@@ -40,6 +40,14 @@ body.view-scorekeeper {
   font-size: 14px;
 }
 
+.scorekeeper-link-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .scorekeeper-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -75,7 +83,20 @@ body.view-scorekeeper {
   margin-top: 12px;
 }
 
+.scorekeeper-view-links {
+  margin-top: 16px;
+}
+
 @media (max-width: 860px) {
+  .scorekeeper-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .scorekeeper-link-row {
+    justify-content: flex-start;
+  }
+
   .scorekeeper-grid {
     grid-template-columns: 1fr;
   }

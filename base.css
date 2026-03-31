@@ -54,6 +54,11 @@ button {
   border-radius: 10px;
 }
 
+a.tool-btn,
+.view-link-card {
+  text-decoration: none;
+}
+
 .tool-btn.primary {
   background: var(--accent);
   border-color: transparent;
@@ -111,6 +116,57 @@ button {
   font-size: 11px;
   color: var(--muted);
   line-height: 1.4;
+}
+
+.session-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255,255,255,0.04);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.session-chip span {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.view-link-list,
+.scorekeeper-view-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.view-link-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255,255,255,0.03);
+  color: var(--text);
+}
+
+.view-link-card:hover {
+  border-color: rgba(76, 141, 255, 0.4);
+  background: rgba(76, 141, 255, 0.08);
+}
+
+.view-link-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.view-link-url {
+  font-size: 12px;
+  word-break: break-all;
 }
 
 .overlay-root {

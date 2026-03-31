@@ -75,6 +75,10 @@ export function getSessionVersion() {
   return SESSION_VERSION;
 }
 
+export function getSessionStorageKey(sessionId) {
+  return storageKey(sessionId);
+}
+
 function loadSession(sessionId) {
   const raw = localStorage.getItem(storageKey(sessionId));
   if (!raw) {

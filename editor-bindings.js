@@ -186,6 +186,7 @@ export function bindEditorView(refs, store, actions, overlayRenderer) {
 
   const render = (session) => {
     refs.layoutName.textContent = `${session.meta.layoutName} · session: ${session.sessionId}`;
+    if (refs.sessionId) refs.sessionId.textContent = session.sessionId;
     refs.presetSelect.value = session.game.preset;
     refs.awayTeamInput.value = session.game.teams.away.name;
     refs.homeTeamInput.value = session.game.teams.home.name;

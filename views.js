@@ -1,14 +1,18 @@
-export function mountEditorView(root) {
+export function mountEditorView(root, options = {}) {
+  const sessionId = options.sessionId || 'demo';
+  const viewLinks = options.viewLinks || {};
+
   root.innerHTML = `
     <div class="editor-shell">
       <header class="editor-topbar">
         <div class="top-cluster">
-          <div class="brand">MVP Sports Timer</div>
+          <div class="brand">GFX Studio</div>
           <div class="layout-name" data-layout-name></div>
         </div>
         <div class="top-cluster">
-          <button class="tool-btn" data-link-view="scorekeeper">Scorekeeper</button>
-          <button class="tool-btn" data-link-view="display">Display</button>
+          <div class="session-chip">Session: <span data-session-id>${sessionId}</span></div>
+          <a class="tool-btn" href="${viewLinks.scorekeeper || '#'}">Scorekeeper</a>
+          <a class="tool-btn" href="${viewLinks.display || '#'}" target="_blank" rel="noreferrer">Display</a>
         </div>
       </header>
 
@@ -83,6 +87,24 @@ export function mountEditorView(root) {
           </div>
           <div class="tiny-note">Editor is the only view allowed to change layout or styling.</div>
         </div>
+
+        <div class="sidebar-card">
+          <h3>Phase A Views</h3>
+          <div class="view-link-list">
+            <a class="view-link-card" href="${viewLinks.editor || '#'}">
+              <span class="view-link-label">Editor</span>
+              <span class="view-link-url">${viewLinks.editor || ''}</span>
+            </a>
+            <a class="view-link-card" href="${viewLinks.scorekeeper || '#'}">
+              <span class="view-link-label">Scorekeeper</span>
+              <span class="view-link-url">${viewLinks.scorekeeper || ''}</span>
+            </a>
+            <a class="view-link-card" href="${viewLinks.display || '#'}" target="_blank" rel="noreferrer">
+              <span class="view-link-label">Display</span>
+              <span class="view-link-url">${viewLinks.display || ''}</span>
+            </a>
+          </div>
+        </div>
       </aside>
 
       <main class="editor-workspace" id="workspace">
@@ -101,6 +123,7 @@ export function mountEditorView(root) {
 
   return collectRefs(root, {
     layoutName: '[data-layout-name]',
+    sessionId: '[data-session-id]',
     presetSelect: '#presetSelect',
     awayTeamInput: '#awayTeamInput',
     awayScoreInput: '#awayScoreInput',
@@ -122,7 +145,10 @@ export function mountEditorView(root) {
   });
 }
 
-export function mountScorekeeperView(root) {
+export function mountScorekeeperView(root, options = {}) {
+  const sessionId = options.sessionId || 'demo';
+  const viewLinks = options.viewLinks || {};
+
   root.innerHTML = `
     <div class="scorekeeper-shell">
       <div class="scorekeeper-panel">
@@ -131,7 +157,11 @@ export function mountScorekeeperView(root) {
             <div class="scorekeeper-title">Scorekeeper</div>
             <div class="scorekeeper-subtitle">Safe game controls only</div>
           </div>
-          <button class="tool-btn" data-link-view="editor">Open Editor</button>
+          <div class="scorekeeper-link-row">
+            <div class="session-chip">Session: <span data-session-id>${sessionId}</span></div>
+            <a class="tool-btn" href="${viewLinks.editor || '#'}">Editor</a>
+            <a class="tool-btn" href="${viewLinks.display || '#'}" target="_blank" rel="noreferrer">Display</a>
+          </div>
         </div>
 
         <div class="scorekeeper-grid">
@@ -192,11 +222,27 @@ export function mountScorekeeperView(root) {
             </div>
           </section>
         </div>
+
+        <div class="scorekeeper-view-links">
+          <a class="view-link-card" href="${viewLinks.editor || '#'}">
+            <span class="view-link-label">Editor URL</span>
+            <span class="view-link-url">${viewLinks.editor || ''}</span>
+          </a>
+          <a class="view-link-card" href="${viewLinks.scorekeeper || '#'}">
+            <span class="view-link-label">Scorekeeper URL</span>
+            <span class="view-link-url">${viewLinks.scorekeeper || ''}</span>
+          </a>
+          <a class="view-link-card" href="${viewLinks.display || '#'}" target="_blank" rel="noreferrer">
+            <span class="view-link-label">Display URL</span>
+            <span class="view-link-url">${viewLinks.display || ''}</span>
+          </a>
+        </div>
       </div>
     </div>
   `;
 
   return collectRefs(root, {
+    sessionId: '[data-session-id]',
     awayTeamInput: '#skAwayTeam',
     awayScoreInput: '#skAwayScore',
     awayMinusBtn: '#skAwayMinus',
