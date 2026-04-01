@@ -164,7 +164,11 @@ export function bindEditorView(refs, store, actions, overlayRenderer) {
   refs.presetSelect.addEventListener('change', (event) => actions.applyPreset(event.target.value));
   refs.awayTeamInput.addEventListener('input', (event) => actions.setTeamName('away', event.target.value));
   refs.homeTeamInput.addEventListener('input', (event) => actions.setTeamName('home', event.target.value));
+  refs.awayMinusBtn.addEventListener('click', () => actions.adjustScore('away', -1));
+  refs.awayPlusBtn.addEventListener('click', () => actions.adjustScore('away', 1));
   refs.awayScoreInput.addEventListener('input', (event) => actions.setScore('away', event.target.value));
+  refs.homeMinusBtn.addEventListener('click', () => actions.adjustScore('home', -1));
+  refs.homePlusBtn.addEventListener('click', () => actions.adjustScore('home', 1));
   refs.homeScoreInput.addEventListener('input', (event) => actions.setScore('home', event.target.value));
   refs.clockInput.addEventListener('input', (event) => actions.setClockFromString(event.target.value));
   refs.periodLabelInput.addEventListener('input', (event) => actions.setPeriodLabel(event.target.value));
@@ -173,11 +177,6 @@ export function bindEditorView(refs, store, actions, overlayRenderer) {
   refs.startPauseBtn.addEventListener('click', () => actions.toggleClock());
   refs.resetClockBtn.addEventListener('click', () => actions.resetClock());
   refs.nextPeriodBtn.addEventListener('click', () => actions.nextPeriod());
-  refs.toggleGuidesBtn.addEventListener('click', () => {
-    store.update((draft) => {
-      draft.layout.canvas.showGuides = !draft.layout.canvas.showGuides;
-    });
-  });
 
   refs.overlayRoot.addEventListener('pointerup', endDrag);
   window.addEventListener('pointermove', handlePointerMove);
@@ -198,7 +197,6 @@ export function bindEditorView(refs, store, actions, overlayRenderer) {
     refs.maxPeriodsInput.value = session.game.period.max;
     refs.startPauseBtn.textContent = session.game.clock.running ? 'Pause' : 'Start';
     refs.startPauseBtn.classList.toggle('warn', session.game.clock.running);
-    document.body.classList.toggle('show-guides', session.layout.canvas.showGuides);
     computeScale();
     renderWidgetList(session);
     renderSelectedWidgetPanel(session);

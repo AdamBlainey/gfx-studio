@@ -81,14 +81,6 @@ export function mountEditorView(root, options = {}) {
         </div>
 
         <div class="sidebar-card">
-          <h3>Layout</h3>
-          <div class="tool-row">
-            <button class="tool-btn" id="toggleGuidesBtn">Canvas Guides</button>
-          </div>
-          <div class="tiny-note">Editor is the only view allowed to change layout or styling.</div>
-        </div>
-
-        <div class="sidebar-card">
           <h3>Phase A Views</h3>
           <div class="view-link-list">
             <a class="view-link-card" href="${viewLinks.editor || '#'}">
@@ -111,8 +103,6 @@ export function mountEditorView(root, options = {}) {
         <div class="stage-viewport">
           <div class="stage-frame" id="stageFrame">
             <div class="editor-stage" id="stage">
-              <div class="stage-label">1920 x 1080 broadcast canvas</div>
-              <div class="safe-guide"></div>
               <div class="overlay-root" id="overlayRoot"></div>
             </div>
           </div>
@@ -126,9 +116,13 @@ export function mountEditorView(root, options = {}) {
     sessionId: '[data-session-id]',
     presetSelect: '#presetSelect',
     awayTeamInput: '#awayTeamInput',
+    awayMinusBtn: '#awayMinusBtn',
     awayScoreInput: '#awayScoreInput',
+    awayPlusBtn: '#awayPlusBtn',
     homeTeamInput: '#homeTeamInput',
+    homeMinusBtn: '#homeMinusBtn',
     homeScoreInput: '#homeScoreInput',
+    homePlusBtn: '#homePlusBtn',
     clockInput: '#clockInput',
     periodLabelInput: '#periodLabelInput',
     currentPeriodInput: '#currentPeriodInput',
@@ -138,7 +132,6 @@ export function mountEditorView(root, options = {}) {
     nextPeriodBtn: '#nextPeriodBtn',
     widgetList: '#widgetList',
     selectedWidgetPanel: '#selectedWidgetPanel',
-    toggleGuidesBtn: '#toggleGuidesBtn',
     workspace: '#workspace',
     stageFrame: '#stageFrame',
     overlayRoot: '#overlayRoot'

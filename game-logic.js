@@ -17,7 +17,7 @@ export function createGameActions(store) {
 
     setTeamName(side, value) {
       store.update((session) => {
-        session.game.teams[side].name = String(value || '').toUpperCase();
+        session.game.teams[side].name = String(value || '');
       });
     },
 

@@ -6,6 +6,23 @@ body.view-display #appRoot {
 }
 
 body.view-display {
+  width: 1920px;
+  height: 1080px;
+}
+
+body.view-display {
+  position: relative;
+  overflow: hidden;
+}
+
+body.view-display #appRoot {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  margin: 0;
+  padding: 0;
   overflow: hidden;
 }
 
@@ -18,9 +35,14 @@ body.view-display {
   - fixed logical render size is 1920x1080 for browser-source workflows
 */
 .display-overlay-root {
-  position: relative;
+  position: absolute;
+  left: 0;
+  top: 0;
   width: 1920px;
   height: 1080px;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
   background: transparent !important;
   pointer-events: none;
 }

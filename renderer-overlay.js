@@ -31,13 +31,14 @@ export function createOverlayRenderer(root, options = {}) {
         node.style.fontSize = `${widget.style.fontSize}px`;
         node.style.fontWeight = widget.style.fontWeight;
         node.style.textAlign = widget.style.textAlign;
+        node.style.justifyContent = resolveJustifyContent(widget.style.textAlign);
         node.style.padding = `${widget.style.paddingY}px ${widget.style.paddingX}px`;
         node.style.fontStyle = widget.style.italic ? 'italic' : 'normal';
         node.classList.toggle('is-interactive', settings.interactive);
         node.classList.toggle('is-selected', settings.showSelection && session.ui.selectedWidgetId === widget.id);
         node.innerHTML = settings.showLabels
-          ? `<span class="overlay-widget-label">${widget.name}</span><span>${resolveWidgetText(widget, session)}</span>`
-          : `<span>${resolveWidgetText(widget, session)}</span>`;
+          ? `<span class="overlay-widget-label">${widget.name}</span><span class="overlay-widget-text">${resolveWidgetText(widget, session)}</span>`
+          : `<span class="overlay-widget-text">${resolveWidgetText(widget, session)}</span>`;
 
         if (!existing) {
           if (settings.interactive && typeof settings.onWidgetPointerDown === 'function') {
@@ -52,6 +53,12 @@ export function createOverlayRenderer(root, options = {}) {
       });
     }
   };
+}
+
+function resolveJustifyContent(textAlign) {
+  if (textAlign === 'left') return 'flex-start';
+  if (textAlign === 'right') return 'flex-end';
+  return 'center';
 }
 
 function resolveWidgetText(widget, session) {
