@@ -1,6 +1,7 @@
 import { buildViewUrl, getViewLinks } from './router.js';
 import { formatTime, getDisplayClockSeconds } from './game-logic.js';
 import { createOverlayRenderer } from './renderer-overlay.js';
+import { getSportDisplayWidgets, getSportLayoutTemplate, getSportModule, getSportScorekeeperControls } from './sport-modules.js';
 import { mountDisplayView, mountEditorView, mountScorekeeperView } from './views.js';
 import { bindEditorView } from './editor-bindings.js';
 
@@ -31,7 +32,14 @@ function createEditorController({ root, route, store, actions }) {
 
   const controller = bindEditorView(refs, store, actions, overlayRenderer);
   beginWidgetDrag = controller.beginWidgetDrag;
-  return controller;
+  return {
+    ...controller,
+    render(session) {
+      root.dataset.sportModule = session.game.preset;
+      root.dataset.sportLayoutTemplate = getSportLayoutTemplate(session.game.preset).name;
+      controller.render(session);
+    }
+  };
 }
 
 function createScorekeeperController({ root, route, actions }) {
@@ -44,6 +52,8 @@ function createScorekeeperController({ root, route, actions }) {
 
   return {
     render(session) {
+      root.dataset.sportModule = session.game.preset;
+      root.dataset.sportControlCount = String(getSportScorekeeperControls(session.game.preset).length);
       refs.sessionId.textContent = session.sessionId;
       refs.awayTeamInput.value = session.game.teams.away.name;
       refs.homeTeamInput.value = session.game.teams.home.name;
@@ -71,6 +81,9 @@ function createDisplayController({ root, store }) {
 
   return {
     render(session) {
+      root.dataset.sportModule = session.game.preset;
+      root.dataset.sportDisplayWidgetCount = String(getSportDisplayWidgets(session.game.preset).length);
+      root.dataset.sportModuleLabel = getSportModule(session.game.preset).label;
       overlayRenderer.render(session);
     }
   };

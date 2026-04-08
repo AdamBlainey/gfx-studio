@@ -68,10 +68,26 @@ body.view-scorekeeper {
 
 .scorekeeper-score-row {
   display: grid;
-  grid-template-columns: 1fr auto auto auto;
+  grid-template-columns: 1fr minmax(96px, 120px) auto;
   gap: 8px;
   align-items: end;
   margin-bottom: 10px;
+}
+
+.scorekeeper-score-row input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.scorekeeper-score-row input[type="number"]::-webkit-outer-spin-button,
+.scorekeeper-score-row input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.scorekeeper-score-actions {
+  display: inline-flex;
+  gap: 8px;
 }
 
 .scorekeeper-score-row .tool-btn {
@@ -102,6 +118,14 @@ body.view-scorekeeper {
   }
 
   .scorekeeper-score-row {
-    grid-template-columns: 1fr 48px 90px 48px;
+    grid-template-columns: 1fr minmax(88px, 96px) auto;
+  }
+
+  .scorekeeper-score-actions {
+    gap: 6px;
+  }
+
+  .scorekeeper-score-row .tool-btn {
+    min-width: 48px;
   }
 }

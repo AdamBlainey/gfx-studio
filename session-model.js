@@ -1,3 +1,6 @@
+import { getDefaultFontKeyForPreset } from './font-library.js';
+import { createSportState, normalizeSportState } from './sport-modules.js';
+
 export const SESSION_VERSION = 1;
 
 export function createDefaultSession(sessionId) {
@@ -26,7 +29,8 @@ export function createDefaultSession(sessionId) {
         label: 'Q',
         current: 1,
         max: 4
-      }
+      },
+      sport: createSportState('basketball')
     },
     layout: {
       canvas: {
@@ -100,6 +104,7 @@ export function repairSessionState(raw, sessionId) {
   session.game.clock.remainingSeconds = toNonNegativeInt(session.game.clock.remainingSeconds);
   session.game.period.current = Math.max(1, toNonNegativeInt(session.game.period.current) || 1);
   session.game.period.max = Math.max(1, toNonNegativeInt(session.game.period.max) || 1);
+  session.game.sport = normalizeSportState(session.game.preset, session.game.sport);
   session.ui.selectedWidgetId = session.layout.widgets.some((widget) => widget.id === session.ui.selectedWidgetId)
     ? session.ui.selectedWidgetId
     : session.layout.widgets[0]?.id || null;
@@ -108,13 +113,14 @@ export function repairSessionState(raw, sessionId) {
 }
 
 function createDefaultWidgets() {
+  const defaultFontKey = getDefaultFontKeyForPreset('basketball');
   return [
-    { id: 'awayTeam', name: 'Away Team', role: 'awayTeam', visible: true, x: 250, y: 44, w: 240, h: 76, z: 1, style: { color: '#ffffff', backgroundColor: 'rgba(22,22,22,0.92)', borderRadius: 12, fontSize: 34, fontWeight: 700, textAlign: 'center', paddingX: 16, paddingY: 10, italic: false } },
-    { id: 'awayScore', name: 'Away Score', role: 'awayScore', visible: true, x: 500, y: 44, w: 110, h: 76, z: 2, style: { color: '#ffffff', backgroundColor: 'rgba(10,10,10,0.96)', borderRadius: 12, fontSize: 48, fontWeight: 700, textAlign: 'center', paddingX: 12, paddingY: 8, italic: false } },
-    { id: 'period', name: 'Period', role: 'period', visible: true, x: 620, y: 44, w: 110, h: 76, z: 3, style: { color: '#ffffff', backgroundColor: 'rgba(22,22,22,0.92)', borderRadius: 12, fontSize: 28, fontWeight: 600, textAlign: 'center', paddingX: 10, paddingY: 8, italic: false } },
-    { id: 'clock', name: 'Clock', role: 'clock', visible: true, x: 740, y: 44, w: 220, h: 76, z: 4, style: { color: '#ffffff', backgroundColor: 'rgba(22,22,22,0.92)', borderRadius: 12, fontSize: 42, fontWeight: 700, textAlign: 'center', paddingX: 14, paddingY: 8, italic: false } },
-    { id: 'homeScore', name: 'Home Score', role: 'homeScore', visible: true, x: 970, y: 44, w: 110, h: 76, z: 5, style: { color: '#ffffff', backgroundColor: 'rgba(10,10,10,0.96)', borderRadius: 12, fontSize: 48, fontWeight: 700, textAlign: 'center', paddingX: 12, paddingY: 8, italic: false } },
-    { id: 'homeTeam', name: 'Home Team', role: 'homeTeam', visible: true, x: 1090, y: 44, w: 240, h: 76, z: 6, style: { color: '#ffffff', backgroundColor: 'rgba(22,22,22,0.92)', borderRadius: 12, fontSize: 34, fontWeight: 700, textAlign: 'center', paddingX: 16, paddingY: 10, italic: false } }
+    { id: 'awayTeam', name: 'Away Team', role: 'awayTeam', visible: true, x: 250, y: 44, w: 240, h: 76, z: 1, style: { color: '#ffffff', fontKey: defaultFontKey, backgroundEnabled: true, backgroundColor: 'rgba(22,22,22,0.92)', borderRadius: 12, fontSize: 34, fontWeight: 700, textAlign: 'center', paddingX: 16, paddingY: 10, italic: false } },
+    { id: 'awayScore', name: 'Away Score', role: 'awayScore', visible: true, x: 500, y: 44, w: 110, h: 76, z: 2, style: { color: '#ffffff', fontKey: defaultFontKey, backgroundEnabled: true, backgroundColor: 'rgba(10,10,10,0.96)', borderRadius: 12, fontSize: 48, fontWeight: 700, textAlign: 'center', paddingX: 12, paddingY: 8, italic: false } },
+    { id: 'period', name: 'Period', role: 'period', visible: true, x: 620, y: 44, w: 110, h: 76, z: 3, style: { color: '#ffffff', fontKey: defaultFontKey, backgroundEnabled: true, backgroundColor: 'rgba(22,22,22,0.92)', borderRadius: 12, fontSize: 28, fontWeight: 600, textAlign: 'center', paddingX: 10, paddingY: 8, italic: false } },
+    { id: 'clock', name: 'Clock', role: 'clock', visible: true, x: 740, y: 44, w: 220, h: 76, z: 4, style: { color: '#ffffff', fontKey: defaultFontKey, backgroundEnabled: true, backgroundColor: 'rgba(22,22,22,0.92)', borderRadius: 12, fontSize: 42, fontWeight: 700, textAlign: 'center', paddingX: 14, paddingY: 8, italic: false } },
+    { id: 'homeScore', name: 'Home Score', role: 'homeScore', visible: true, x: 970, y: 44, w: 110, h: 76, z: 5, style: { color: '#ffffff', fontKey: defaultFontKey, backgroundEnabled: true, backgroundColor: 'rgba(10,10,10,0.96)', borderRadius: 12, fontSize: 48, fontWeight: 700, textAlign: 'center', paddingX: 12, paddingY: 8, italic: false } },
+    { id: 'homeTeam', name: 'Home Team', role: 'homeTeam', visible: true, x: 1090, y: 44, w: 240, h: 76, z: 6, style: { color: '#ffffff', fontKey: defaultFontKey, backgroundEnabled: true, backgroundColor: 'rgba(22,22,22,0.92)', borderRadius: 12, fontSize: 34, fontWeight: 700, textAlign: 'center', paddingX: 16, paddingY: 10, italic: false } }
   ];
 }
 
@@ -176,7 +182,8 @@ function migrateSessionState(raw, sessionId) {
           label: raw.game.periodLabel || 'Q',
           current: raw.game.currentPeriod || 1,
           max: raw.game.maxPeriods || 4
-        }
+        },
+        sport: createSportState(raw.game.preset || 'basketball')
       },
       layout: {
         canvas: {

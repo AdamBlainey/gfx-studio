@@ -32,16 +32,20 @@ export function mountEditorView(root, options = {}) {
 
           <div class="score-inline">
             <input id="awayTeamInput" type="text" placeholder="Away Team" />
-            <button class="mini tool-btn" id="awayMinusBtn">-</button>
             <input id="awayScoreInput" type="number" min="0" />
-            <button class="mini tool-btn" id="awayPlusBtn">+</button>
+            <div class="score-inline-actions">
+              <button class="mini tool-btn" id="awayMinusBtn">-</button>
+              <button class="mini tool-btn" id="awayPlusBtn">+</button>
+            </div>
           </div>
 
           <div class="score-inline">
             <input id="homeTeamInput" type="text" placeholder="Home Team" />
-            <button class="mini tool-btn" id="homeMinusBtn">-</button>
             <input id="homeScoreInput" type="number" min="0" />
-            <button class="mini tool-btn" id="homePlusBtn">+</button>
+            <div class="score-inline-actions">
+              <button class="mini tool-btn" id="homeMinusBtn">-</button>
+              <button class="mini tool-btn" id="homePlusBtn">+</button>
+            </div>
           </div>
 
           <div class="field-grid">
@@ -166,12 +170,14 @@ export function mountScorekeeperView(root, options = {}) {
                 <label for="skAwayTeam">Away Team</label>
                 <input id="skAwayTeam" type="text" />
               </div>
-              <button class="tool-btn" id="skAwayMinus">-</button>
               <div class="field">
                 <label for="skAwayScore">Away Score</label>
                 <input id="skAwayScore" type="number" min="0" />
               </div>
-              <button class="tool-btn" id="skAwayPlus">+</button>
+              <div class="scorekeeper-score-actions">
+                <button class="tool-btn" id="skAwayMinus">-</button>
+                <button class="tool-btn" id="skAwayPlus">+</button>
+              </div>
             </div>
 
             <div class="scorekeeper-score-row">
@@ -179,12 +185,14 @@ export function mountScorekeeperView(root, options = {}) {
                 <label for="skHomeTeam">Home Team</label>
                 <input id="skHomeTeam" type="text" />
               </div>
-              <button class="tool-btn" id="skHomeMinus">-</button>
               <div class="field">
                 <label for="skHomeScore">Home Score</label>
                 <input id="skHomeScore" type="number" min="0" />
               </div>
-              <button class="tool-btn" id="skHomePlus">+</button>
+              <div class="scorekeeper-score-actions">
+                <button class="tool-btn" id="skHomeMinus">-</button>
+                <button class="tool-btn" id="skHomePlus">+</button>
+              </div>
             </div>
           </section>
 

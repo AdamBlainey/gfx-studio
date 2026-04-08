@@ -1,3 +1,4 @@
+import { buildFontSelectOptions, resolveWidgetFontKey } from './font-library.js';
 import { formatTime, getDisplayClockSeconds } from './game-logic.js';
 
 export function bindEditorView(refs, store, actions, overlayRenderer) {
@@ -54,8 +55,15 @@ export function bindEditorView(refs, store, actions, overlayRenderer) {
         <input type="color" value="${toColor(widget.style.color)}" data-label="Text Color">
       </div>
       <div class="field">
+        <label>Font Family</label>
+        <select data-label="Font Family">
+          ${buildFontSelectOptions(session.game.preset, resolveWidgetFontKey(widget, session.game.preset))}
+        </select>
+      </div>
+      <div class="field">
         <label>Background Color</label>
         <input type="text" value="${widget.style.backgroundColor}" data-label="Background Color">
+        <div class="tiny-note">Use a color value, or turn the background off for floating text.</div>
       </div>
       <div class="field">
         <label>Text Align</label>
@@ -65,7 +73,10 @@ export function bindEditorView(refs, store, actions, overlayRenderer) {
           <option value="right" ${widget.style.textAlign === 'right' ? 'selected' : ''}>Right</option>
         </select>
       </div>
-      <div class="tool-row"><button class="tool-btn" id="toggleItalicBtn">${widget.style.italic ? 'Italic On' : 'Italic Off'}</button></div>
+      <div class="tool-row">
+        <button class="tool-btn" id="toggleBackgroundBtn">${widget.style.backgroundEnabled === false ? 'Background Off' : 'Background On'}</button>
+        <button class="tool-btn" id="toggleItalicBtn">${widget.style.italic ? 'Italic On' : 'Italic Off'}</button>
+      </div>
     `;
 
     refs.selectedWidgetPanel.querySelectorAll('input, select').forEach((input) => {
@@ -83,10 +94,18 @@ export function bindEditorView(refs, store, actions, overlayRenderer) {
           if (label === 'Padding X') current.style.paddingX = clamp(parseInt(input.value || 0, 10), 0, 100);
           if (label === 'Padding Y') current.style.paddingY = clamp(parseInt(input.value || 0, 10), 0, 100);
           if (label === 'Text Color') current.style.color = input.value;
+          if (label === 'Font Family') current.style.fontKey = input.value;
           if (label === 'Background Color') current.style.backgroundColor = input.value;
           if (label === 'Text Align') current.style.textAlign = input.value;
           clampWidget(current);
         });
+      });
+    });
+
+    refs.selectedWidgetPanel.querySelector('#toggleBackgroundBtn')?.addEventListener('click', () => {
+      store.update((draft) => {
+        const current = draft.layout.widgets.find((item) => item.id === widget.id);
+        if (current) current.style.backgroundEnabled = current.style.backgroundEnabled === false;
       });
     });
 

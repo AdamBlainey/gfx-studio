@@ -71,11 +71,27 @@ body.view-editor {
 
 .score-inline {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 40px 72px 40px;
+  grid-template-columns: minmax(0, 1fr) 72px auto;
   gap: 8px;
   align-items: center;
   margin-bottom: 8px;
   width: 100%;
+}
+
+.score-inline input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.score-inline input[type="number"]::-webkit-outer-spin-button,
+.score-inline input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.score-inline-actions {
+  display: inline-flex;
+  gap: 8px;
 }
 
 .score-inline .mini {
@@ -187,6 +203,15 @@ body.view-editor {
   }
 
   .score-inline {
-    grid-template-columns: minmax(0, 1fr) 36px 64px 36px;
+    grid-template-columns: minmax(0, 1fr) 64px auto;
+  }
+
+  .score-inline-actions {
+    gap: 6px;
+  }
+
+  .score-inline .mini {
+    width: 36px;
+    min-width: 36px;
   }
 }

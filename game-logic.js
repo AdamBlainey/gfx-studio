@@ -1,17 +1,10 @@
+import { applySportPreset } from './sport-modules.js';
+
 export function createGameActions(store) {
   return {
     applyPreset(preset) {
       store.update((session) => {
-        session.game.preset = preset;
-        if (preset === 'basketball') {
-          setClockShape(session, 600, 'Q', 4);
-        } else if (preset === 'hockey') {
-          setClockShape(session, 1200, 'P', 3);
-        } else if (preset === 'football') {
-          setClockShape(session, 900, 'Q', 4);
-        } else if (preset === 'baseball') {
-          setClockShape(session, 0, 'INN ', 9);
-        }
+        applySportPreset(session, preset);
       });
     },
 
@@ -105,16 +98,6 @@ export function createGameActions(store) {
       });
     }
   };
-}
-
-function setClockShape(session, startSeconds, label, maxPeriods) {
-  session.game.clock.startSeconds = startSeconds;
-  session.game.clock.remainingSeconds = startSeconds;
-  session.game.clock.running = false;
-  session.game.clock.startedAtMs = null;
-  session.game.period.label = label;
-  session.game.period.current = 1;
-  session.game.period.max = maxPeriods;
 }
 
 export function getDisplayClockSeconds(session, now = Date.now()) {

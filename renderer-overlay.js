@@ -1,4 +1,6 @@
+import { resolveFontStack, resolveWidgetFontKey } from './font-library.js';
 import { formatTime, getDisplayClockSeconds } from './game-logic.js';
+import { resolveSportWidgetText } from './sport-modules.js';
 
 export function createOverlayRenderer(root, options = {}) {
   const settings = {
@@ -26,7 +28,8 @@ export function createOverlayRenderer(root, options = {}) {
         node.style.height = `${widget.h}px`;
         node.style.zIndex = widget.z;
         node.style.color = widget.style.color;
-        node.style.background = widget.style.backgroundColor;
+        node.style.fontFamily = resolveFontStack(resolveWidgetFontKey(widget, session.game.preset), session.game.preset);
+        node.style.background = widget.style.backgroundEnabled === false ? 'transparent' : widget.style.backgroundColor;
         node.style.borderRadius = `${widget.style.borderRadius}px`;
         node.style.fontSize = `${widget.style.fontSize}px`;
         node.style.fontWeight = widget.style.fontWeight;
@@ -62,20 +65,8 @@ function resolveJustifyContent(textAlign) {
 }
 
 function resolveWidgetText(widget, session) {
-  switch (widget.role) {
-    case 'awayTeam':
-      return session.game.teams.away.name || 'AWAY';
-    case 'awayScore':
-      return String(session.game.teams.away.score);
-    case 'period':
-      return `${session.game.period.label}${session.game.period.current}`;
-    case 'clock':
-      return formatTime(getDisplayClockSeconds(session));
-    case 'homeScore':
-      return String(session.game.teams.home.score);
-    case 'homeTeam':
-      return session.game.teams.home.name || 'HOME';
-    default:
-      return widget.name;
-  }
+  return resolveSportWidgetText(widget.role, session, {
+    formatTime,
+    getDisplayClockSeconds
+  }) || widget.name;
 }
