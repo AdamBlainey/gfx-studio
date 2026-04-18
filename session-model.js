@@ -1,5 +1,4 @@
-import { getDefaultFontKeyForPreset } from './font-library.js';
-import { createSportState, normalizeSportState } from './sport-modules.js';
+import { applySportPreset, createDefaultWidgetsForPreset, createSportState, normalizeSportState } from './sport-modules.js';
 
 export const SESSION_VERSION = 1;
 
@@ -20,8 +19,8 @@ export function createDefaultSession(sessionId) {
       },
       clock: {
         mode: 'countdown',
-        startSeconds: 600,
-        remainingSeconds: 600,
+        startSeconds: 720,
+        remainingSeconds: 720,
         running: false,
         startedAtMs: null
       },
@@ -38,12 +37,20 @@ export function createDefaultSession(sessionId) {
         height: 1080,
         showGuides: true
       },
-      widgets: createDefaultWidgets()
+      widgets: createDefaultWidgets('basketball')
     },
     ui: {
       selectedWidgetId: 'clock'
     }
   };
+}
+
+export function createDefaultSessionForPreset(sessionId, preset) {
+  const session = createDefaultSession(sessionId);
+  const safePreset = typeof preset === 'string' && preset ? preset : session.game.preset;
+  applySportPreset(session, safePreset);
+
+  return repairSessionState(session, sessionId);
 }
 
 export function repairSessionState(raw, sessionId) {
@@ -88,9 +95,11 @@ export function repairSessionState(raw, sessionId) {
         ...defaults.layout.canvas,
         ...(migrated.layout?.canvas || {})
       },
-      widgets: Array.isArray(migrated.layout?.widgets) && migrated.layout.widgets.length
-        ? migrated.layout.widgets.map((widget, index) => normalizeWidget(widget, defaults.layout.widgets[index] || defaults.layout.widgets[0]))
-        : defaults.layout.widgets
+      widgets: normalizeWidgetsForPreset(
+        migrated.game?.preset || defaults.game.preset,
+        migrated.layout?.widgets,
+        defaults.layout.widgets
+      )
     },
     ui: {
       ...defaults.ui,
@@ -112,16 +121,8 @@ export function repairSessionState(raw, sessionId) {
   return session;
 }
 
-function createDefaultWidgets() {
-  const defaultFontKey = getDefaultFontKeyForPreset('basketball');
-  return [
-    { id: 'awayTeam', name: 'Away Team', role: 'awayTeam', visible: true, x: 250, y: 44, w: 240, h: 76, z: 1, style: { color: '#ffffff', fontKey: defaultFontKey, backgroundEnabled: true, backgroundColor: 'rgba(22,22,22,0.92)', borderRadius: 12, fontSize: 34, fontWeight: 700, textAlign: 'center', paddingX: 16, paddingY: 10, italic: false } },
-    { id: 'awayScore', name: 'Away Score', role: 'awayScore', visible: true, x: 500, y: 44, w: 110, h: 76, z: 2, style: { color: '#ffffff', fontKey: defaultFontKey, backgroundEnabled: true, backgroundColor: 'rgba(10,10,10,0.96)', borderRadius: 12, fontSize: 48, fontWeight: 700, textAlign: 'center', paddingX: 12, paddingY: 8, italic: false } },
-    { id: 'period', name: 'Period', role: 'period', visible: true, x: 620, y: 44, w: 110, h: 76, z: 3, style: { color: '#ffffff', fontKey: defaultFontKey, backgroundEnabled: true, backgroundColor: 'rgba(22,22,22,0.92)', borderRadius: 12, fontSize: 28, fontWeight: 600, textAlign: 'center', paddingX: 10, paddingY: 8, italic: false } },
-    { id: 'clock', name: 'Clock', role: 'clock', visible: true, x: 740, y: 44, w: 220, h: 76, z: 4, style: { color: '#ffffff', fontKey: defaultFontKey, backgroundEnabled: true, backgroundColor: 'rgba(22,22,22,0.92)', borderRadius: 12, fontSize: 42, fontWeight: 700, textAlign: 'center', paddingX: 14, paddingY: 8, italic: false } },
-    { id: 'homeScore', name: 'Home Score', role: 'homeScore', visible: true, x: 970, y: 44, w: 110, h: 76, z: 5, style: { color: '#ffffff', fontKey: defaultFontKey, backgroundEnabled: true, backgroundColor: 'rgba(10,10,10,0.96)', borderRadius: 12, fontSize: 48, fontWeight: 700, textAlign: 'center', paddingX: 12, paddingY: 8, italic: false } },
-    { id: 'homeTeam', name: 'Home Team', role: 'homeTeam', visible: true, x: 1090, y: 44, w: 240, h: 76, z: 6, style: { color: '#ffffff', fontKey: defaultFontKey, backgroundEnabled: true, backgroundColor: 'rgba(22,22,22,0.92)', borderRadius: 12, fontSize: 34, fontWeight: 700, textAlign: 'center', paddingX: 16, paddingY: 10, italic: false } }
-  ];
+function createDefaultWidgets(preset) {
+  return createDefaultWidgetsForPreset(preset);
 }
 
 function normalizeWidget(widget, fallback) {
@@ -134,6 +135,28 @@ function normalizeWidget(widget, fallback) {
       ...(widget?.style || {})
     }
   };
+}
+
+function normalizeWidgetsForPreset(preset, widgets, fallbacks) {
+  const defaults = createDefaultWidgets(preset);
+
+  if (!Array.isArray(widgets) || !widgets.length) {
+    return defaults;
+  }
+
+  const fallbackById = Object.fromEntries(
+    [...defaults, ...(fallbacks || [])].map((widget) => [widget.id, widget])
+  );
+
+  const normalized = widgets.map((widget, index) => normalizeWidget(widget, fallbackById[widget.id] || defaults[index] || defaults[0]));
+
+  defaults.forEach((widget) => {
+    if (!normalized.some((item) => item.id === widget.id)) {
+      normalized.push(widget);
+    }
+  });
+
+  return normalized;
 }
 
 function toNonNegativeInt(value) {

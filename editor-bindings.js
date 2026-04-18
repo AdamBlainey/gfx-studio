@@ -1,8 +1,15 @@
 import { buildFontSelectOptions, resolveWidgetFontKey } from './font-library.js';
+import { recordDebugEvent } from './debug-runtime.js';
 import { formatTime, getDisplayClockSeconds } from './game-logic.js';
+import { bindSportEditorControls, renderSportEditorControls } from './sport-modules.js';
 
 export function bindEditorView(refs, store, actions, overlayRenderer) {
   let dragState = null;
+
+  function trace(type, detail) {
+    console.log('[gfx-trace][editor-bindings]', type, detail);
+    recordDebugEvent(type, { source: 'editor-bindings', ...detail });
+  }
 
   function getSelectedWidget(session) {
     return session.layout.widgets.find((widget) => widget.id === session.ui.selectedWidgetId);
@@ -180,22 +187,78 @@ export function bindEditorView(refs, store, actions, overlayRenderer) {
     dragState = null;
   }
 
-  refs.presetSelect.addEventListener('change', (event) => actions.applyPreset(event.target.value));
-  refs.awayTeamInput.addEventListener('input', (event) => actions.setTeamName('away', event.target.value));
-  refs.homeTeamInput.addEventListener('input', (event) => actions.setTeamName('home', event.target.value));
-  refs.awayMinusBtn.addEventListener('click', () => actions.adjustScore('away', -1));
-  refs.awayPlusBtn.addEventListener('click', () => actions.adjustScore('away', 1));
-  refs.awayScoreInput.addEventListener('input', (event) => actions.setScore('away', event.target.value));
-  refs.homeMinusBtn.addEventListener('click', () => actions.adjustScore('home', -1));
-  refs.homePlusBtn.addEventListener('click', () => actions.adjustScore('home', 1));
-  refs.homeScoreInput.addEventListener('input', (event) => actions.setScore('home', event.target.value));
-  refs.clockInput.addEventListener('input', (event) => actions.setClockFromString(event.target.value));
-  refs.periodLabelInput.addEventListener('input', (event) => actions.setPeriodLabel(event.target.value));
-  refs.currentPeriodInput.addEventListener('input', (event) => actions.setCurrentPeriod(event.target.value));
-  refs.maxPeriodsInput.addEventListener('input', (event) => actions.setMaxPeriods(event.target.value));
-  refs.startPauseBtn.addEventListener('click', () => actions.toggleClock());
-  refs.resetClockBtn.addEventListener('click', () => actions.resetClock());
-  refs.nextPeriodBtn.addEventListener('click', () => actions.nextPeriod());
+  refs.presetSelect.addEventListener('change', (event) => {
+    trace('handler fired', { control: 'presetSelect', value: event.target.value });
+    actions.applyPreset(event.target.value);
+  });
+  refs.awayTeamInput.addEventListener('input', (event) => {
+    trace('handler fired', { control: 'awayTeamInput', value: event.target.value });
+    actions.setTeamName('away', event.target.value);
+  });
+  refs.homeTeamInput.addEventListener('input', (event) => {
+    trace('handler fired', { control: 'homeTeamInput', value: event.target.value });
+    actions.setTeamName('home', event.target.value);
+  });
+  refs.awayMinusBtn.addEventListener('click', () => {
+    trace('handler fired', { control: 'awayMinusBtn' });
+    actions.adjustScore('away', -1);
+  });
+  refs.awayPlusBtn.addEventListener('click', () => {
+    trace('handler fired', { control: 'awayPlusBtn' });
+    actions.adjustScore('away', 1);
+  });
+  refs.awayScoreInput.addEventListener('input', (event) => {
+    trace('handler fired', { control: 'awayScoreInput', value: event.target.value });
+    actions.setScore('away', event.target.value);
+  });
+  refs.homeMinusBtn.addEventListener('click', () => {
+    trace('handler fired', { control: 'homeMinusBtn' });
+    actions.adjustScore('home', -1);
+  });
+  refs.homePlusBtn.addEventListener('click', () => {
+    trace('handler fired', { control: 'homePlusBtn' });
+    actions.adjustScore('home', 1);
+  });
+  refs.homeScoreInput.addEventListener('input', (event) => {
+    trace('handler fired', { control: 'homeScoreInput', value: event.target.value });
+    actions.setScore('home', event.target.value);
+  });
+  refs.clockInput.addEventListener('input', (event) => {
+    trace('handler fired', { control: 'clockInput', value: event.target.value });
+    actions.setClockFromString(event.target.value);
+  });
+  refs.periodLabelInput.addEventListener('input', (event) => {
+    trace('handler fired', { control: 'periodLabelInput', value: event.target.value });
+    actions.setPeriodLabel(event.target.value);
+  });
+  refs.currentPeriodInput.addEventListener('input', (event) => {
+    trace('handler fired', { control: 'currentPeriodInput', value: event.target.value });
+    actions.setCurrentPeriod(event.target.value);
+  });
+  refs.maxPeriodsInput.addEventListener('input', (event) => {
+    trace('handler fired', { control: 'maxPeriodsInput', value: event.target.value });
+    actions.setMaxPeriods(event.target.value);
+  });
+  refs.startPauseBtn.addEventListener('click', () => {
+    trace('handler fired', { control: 'startPauseBtn', running: store.getState().game.clock.running });
+    actions.toggleClock();
+  });
+  refs.resetClockBtn.addEventListener('click', () => {
+    trace('handler fired', { control: 'resetClockBtn' });
+    actions.resetClock();
+  });
+  refs.nextPeriodBtn.addEventListener('click', () => {
+    trace('handler fired', { control: 'nextPeriodBtn' });
+    actions.nextPeriod();
+  });
+  refs.restoreDefaultSessionBtn?.addEventListener('click', () => {
+    const presetLabel = store.getState().game.preset;
+    trace('handler fired', { control: 'restoreDefaultSessionBtn', preset: presetLabel });
+    const confirmed = window.confirm(`Reset this session to the default ${presetLabel} setup? This will replace game data and layout changes for every connected view.`);
+    trace('confirmation result', { control: 'restoreDefaultSessionBtn', confirmed });
+    if (!confirmed) return;
+    actions.restoreDefaultSession();
+  });
 
   refs.overlayRoot.addEventListener('pointerup', endDrag);
   window.addEventListener('pointermove', handlePointerMove);
@@ -217,6 +280,8 @@ export function bindEditorView(refs, store, actions, overlayRenderer) {
     refs.startPauseBtn.textContent = session.game.clock.running ? 'Pause' : 'Start';
     refs.startPauseBtn.classList.toggle('warn', session.game.clock.running);
     computeScale();
+    renderSportEditorControls(refs, session);
+    bindSportEditorControls(refs, session, actions);
     renderWidgetList(session);
     renderSelectedWidgetPanel(session);
     overlayRenderer.render(session);

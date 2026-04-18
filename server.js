@@ -4,6 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createDefaultSession, repairSessionState } from './session-model.js';
+import { applyGameAction } from './game-logic.js';
+import { applySportAction } from './sport-modules.js';
 
 const HOST = '0.0.0.0';
 const PORT = Number(process.env.PORT || 8000);
@@ -19,6 +21,7 @@ const MIME_TYPES = {
 
 const sessions = new Map();
 const subscribers = new Map();
+const trace = (...args) => console.log('[gfx-trace][server]', ...args);
 
 const server = http.createServer(async (request, response) => {
   try {
@@ -59,12 +62,44 @@ async function handleSessionRequest(request, response, url) {
     });
   }
 
-  if (request.method === 'PUT' && segments.length === 3) {
+  if (request.method === 'PATCH' && segments.length === 4 && segments[3] === 'layout') {
     const body = await readJsonBody(request);
     const entry = getOrCreateSession(sessionId);
+    const clientRevision = Number(body?.revision);
+    trace('layout request received', {
+      sessionId,
+      revisionBefore: entry.revision,
+      clientRevision,
+      body
+    });
+
+    if (!Number.isFinite(clientRevision) || clientRevision !== entry.revision) {
+      return sendJson(response, 409, {
+        error: 'Layout patch revision mismatch',
+        revision: entry.revision,
+        state: entry.state
+      });
+    }
+
+    const patch = sanitizeLayoutPatch(body?.patch);
+    const now = Date.now();
+
     entry.revision += 1;
-    entry.state = repairSessionState(body?.state, sessionId);
-    entry.state.meta.updatedAt = Date.now();
+    entry.state = repairSessionState({
+      ...entry.state,
+      meta: {
+        ...entry.state.meta,
+        ...(patch.meta || {})
+      },
+      layout: patch.layout || entry.state.layout,
+      ui: patch.ui || entry.state.ui
+    }, sessionId);
+    entry.state.meta.updatedAt = now;
+    trace('layout request applied', {
+      sessionId,
+      revisionBefore: entry.revision - 1,
+      revisionAfter: entry.revision
+    });
 
     broadcastSession(sessionId, {
       clientId: String(body?.clientId || ''),
@@ -73,6 +108,100 @@ async function handleSessionRequest(request, response, url) {
     });
 
     return sendJson(response, 200, {
+      revision: entry.revision,
+      state: entry.state
+    });
+  }
+
+  if (request.method === 'POST' && segments.length === 4 && segments[3] === 'game-actions') {
+    const body = await readJsonBody(request);
+    const entry = getOrCreateSession(sessionId);
+    const now = Date.now();
+    trace('game action received', {
+      sessionId,
+      revisionBefore: entry.revision,
+      action: body?.action
+    });
+    const applied = applyGameAction(entry.state, body?.action, now);
+    trace('game action reducer result', {
+      sessionId,
+      revisionBefore: entry.revision,
+      applied,
+      action: body?.action
+    });
+
+    if (!applied) {
+      return sendJson(response, 400, { error: 'Game action rejected' });
+    }
+
+    entry.revision += 1;
+    entry.state = repairSessionState(entry.state, sessionId);
+    entry.state.meta.updatedAt = now;
+    trace('game action applied', {
+      sessionId,
+      revisionBefore: entry.revision - 1,
+      revisionAfter: entry.revision,
+      action: body?.action
+    });
+
+    broadcastSession(sessionId, {
+      clientId: String(body?.clientId || ''),
+      revision: entry.revision,
+      state: entry.state
+    });
+
+    return sendJson(response, 200, {
+      revision: entry.revision,
+      state: entry.state
+    });
+  }
+
+  if (request.method === 'POST' && segments.length === 4 && segments[3] === 'sport-actions') {
+    const body = await readJsonBody(request);
+    const entry = getOrCreateSession(sessionId);
+    trace('sport action received', {
+      sessionId,
+      revisionBefore: entry.revision,
+      action: body?.action
+    });
+    const applied = applySportAction(entry.state, body?.action, Date.now());
+    trace('sport action reducer result', {
+      sessionId,
+      revisionBefore: entry.revision,
+      applied,
+      action: body?.action
+    });
+
+    if (!applied) {
+      return sendJson(response, 400, { error: 'Sport action rejected' });
+    }
+
+    entry.revision += 1;
+    entry.state = repairSessionState(entry.state, sessionId);
+    entry.state.meta.updatedAt = Date.now();
+    trace('sport action applied', {
+      sessionId,
+      revisionBefore: entry.revision - 1,
+      revisionAfter: entry.revision,
+      action: body?.action
+    });
+
+    broadcastSession(sessionId, {
+      clientId: String(body?.clientId || ''),
+      revision: entry.revision,
+      state: entry.state
+    });
+
+    return sendJson(response, 200, {
+      revision: entry.revision,
+      state: entry.state
+    });
+  }
+
+  if (request.method === 'PUT' && segments.length === 3) {
+    const entry = getOrCreateSession(sessionId);
+    return sendJson(response, 405, {
+      error: 'Full session overwrite disabled during stabilization',
       revision: entry.revision,
       state: entry.state
     });
@@ -173,4 +302,22 @@ async function readJsonBody(request) {
 
 function sanitizeSessionId(raw) {
   return String(raw || 'demo').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-') || 'demo';
+}
+
+function sanitizeLayoutPatch(rawPatch) {
+  const patch = rawPatch && typeof rawPatch === 'object' ? rawPatch : {};
+  return {
+    meta: sanitizeLayoutMetaPatch(patch.meta),
+    layout: patch.layout && typeof patch.layout === 'object' ? patch.layout : null,
+    ui: patch.ui && typeof patch.ui === 'object' ? patch.ui : null
+  };
+}
+
+function sanitizeLayoutMetaPatch(rawMeta) {
+  if (!rawMeta || typeof rawMeta !== 'object') return {};
+  const meta = {};
+  if (typeof rawMeta.layoutName === 'string') {
+    meta.layoutName = rawMeta.layoutName;
+  }
+  return meta;
 }

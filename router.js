@@ -4,7 +4,14 @@ export function getRoute() {
   const url = new URL(window.location.href);
   const view = VALID_VIEWS.has(url.searchParams.get('view')) ? url.searchParams.get('view') : 'editor';
   const sessionId = sanitizeSessionId(url.searchParams.get('session') || 'demo');
-  return { view, sessionId };
+  const debug = url.searchParams.get('debug') === '1';
+  return { view, sessionId, debug };
+}
+
+export function isDebugUiAvailable(route = getRoute(), href = window.location.href) {
+  const url = new URL(href);
+  const host = url.hostname;
+  return route.debug || host === 'localhost' || host === '127.0.0.1' || host === '::1';
 }
 
 export function buildViewUrl(view, sessionId, baseHref = window.location.href) {

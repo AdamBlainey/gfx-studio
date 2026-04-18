@@ -99,6 +99,47 @@ body.view-scorekeeper {
   margin-top: 12px;
 }
 
+.basketball-module-grid,
+.basketball-foul-grid,
+.basketball-toggle-row {
+  display: grid;
+  gap: 12px;
+}
+
+.basketball-module-grid,
+.basketball-toggle-row {
+  margin-top: 12px;
+}
+
+.basketball-foul-grid {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 14px;
+}
+
+.basketball-team-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.basketball-team-control input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.basketball-team-control input[type="number"]::-webkit-outer-spin-button,
+.basketball-team-control input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.basketball-control-label {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
 .scorekeeper-view-links {
   margin-top: 16px;
 }
@@ -114,6 +155,11 @@ body.view-scorekeeper {
   }
 
   .scorekeeper-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .basketball-foul-grid,
+  .basketball-toggle-row {
     grid-template-columns: 1fr;
   }
 

@@ -1,6 +1,7 @@
 export function mountEditorView(root, options = {}) {
   const sessionId = options.sessionId || 'demo';
   const viewLinks = options.viewLinks || {};
+  const showDebugButton = !!options.showDebugButton;
 
   root.innerHTML = `
     <div class="editor-shell">
@@ -13,6 +14,7 @@ export function mountEditorView(root, options = {}) {
           <div class="session-chip">Session: <span data-session-id>${sessionId}</span></div>
           <a class="tool-btn" href="${viewLinks.scorekeeper || '#'}">Scorekeeper</a>
           <a class="tool-btn" href="${viewLinks.display || '#'}" target="_blank" rel="noreferrer">Display</a>
+          ${showDebugButton ? '<button class="tool-btn" type="button" data-debug-toggle>Debug</button>' : ''}
         </div>
       </header>
 
@@ -72,6 +74,10 @@ export function mountEditorView(root, options = {}) {
             <button class="tool-btn" id="resetClockBtn">Reset</button>
             <button class="tool-btn" id="nextPeriodBtn">Next Period</button>
           </div>
+
+          <div class="tool-row">
+            <button class="tool-btn" id="restoreDefaultSessionBtn">Reset to Default</button>
+          </div>
         </div>
 
         <div class="sidebar-card">
@@ -83,6 +89,8 @@ export function mountEditorView(root, options = {}) {
           <h3>Selected Widget</h3>
           <div id="selectedWidgetPanel"></div>
         </div>
+
+        <div id="editorSportControls"></div>
 
         <div class="sidebar-card">
           <h3>Phase A Views</h3>
@@ -134,8 +142,10 @@ export function mountEditorView(root, options = {}) {
     startPauseBtn: '#startPauseBtn',
     resetClockBtn: '#resetClockBtn',
     nextPeriodBtn: '#nextPeriodBtn',
+    restoreDefaultSessionBtn: '#restoreDefaultSessionBtn',
     widgetList: '#widgetList',
     selectedWidgetPanel: '#selectedWidgetPanel',
+    editorSportControls: '#editorSportControls',
     workspace: '#workspace',
     stageFrame: '#stageFrame',
     overlayRoot: '#overlayRoot'
@@ -145,6 +155,7 @@ export function mountEditorView(root, options = {}) {
 export function mountScorekeeperView(root, options = {}) {
   const sessionId = options.sessionId || 'demo';
   const viewLinks = options.viewLinks || {};
+  const showDebugButton = !!options.showDebugButton;
 
   root.innerHTML = `
     <div class="scorekeeper-shell">
@@ -158,6 +169,7 @@ export function mountScorekeeperView(root, options = {}) {
             <div class="session-chip">Session: <span data-session-id>${sessionId}</span></div>
             <a class="tool-btn" href="${viewLinks.editor || '#'}">Editor</a>
             <a class="tool-btn" href="${viewLinks.display || '#'}" target="_blank" rel="noreferrer">Display</a>
+            ${showDebugButton ? '<button class="tool-btn" type="button" data-debug-toggle>Debug</button>' : ''}
           </div>
         </div>
 
@@ -224,6 +236,8 @@ export function mountScorekeeperView(root, options = {}) {
           </section>
         </div>
 
+        <div id="sportControls"></div>
+
         <div class="scorekeeper-view-links">
           <a class="view-link-card" href="${viewLinks.editor || '#'}">
             <span class="view-link-label">Editor URL</span>
@@ -256,6 +270,7 @@ export function mountScorekeeperView(root, options = {}) {
     periodLabelInput: '#skPeriodLabel',
     currentPeriodInput: '#skCurrentPeriod',
     maxPeriodsInput: '#skMaxPeriods',
+    sportControls: '#sportControls',
     startPauseBtn: '#skStartPause',
     resetClockBtn: '#skResetClock',
     nextPeriodBtn: '#skNextPeriod'
