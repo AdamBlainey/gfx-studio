@@ -1,0 +1,48 @@
+html,
+body,
+body.view-display,
+body.view-display #appRoot {
+  background: transparent !important;
+}
+
+body.view-display {
+  width: 1920px;
+  height: 1080px;
+}
+
+body.view-display {
+  position: relative;
+  overflow: hidden;
+}
+
+body.view-display #appRoot {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+/*
+  Display DOM contract:
+  - html/body/appRoot/display-overlay-root are transparent
+  - display view renders no editor or scorekeeper chrome
+  - appRoot mounts only the fixed logical display root in display mode
+  - only overlay widget nodes are mounted inside .display-overlay-root
+  - fixed logical render size is 1920x1080 for browser-source workflows
+*/
+.display-overlay-root {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent !important;
+  pointer-events: none;
+}

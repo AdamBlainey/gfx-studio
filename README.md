@@ -1,10 +1,38 @@
-# gfx-studio
-Graphics studio for broadcasters and live streamers.
+# GFX Studio
 
-## Local run
+GFX Studio is a browser-based broadcast graphics studio for broadcasters and streamers.
+
+The new product direction is inspired by:
+- Canva-style graphic design
+- NewBlue Titler-style live graphics
+- Pinnacle/Avid Deko-style live operation
+
+The current direction is not a sports timer app. Sports timers, clocks, scores, fouls, and sports widgets may return later as modules or layers inside the broader graphics system.
+
+## Product Surfaces
+
+GFX Studio should preserve three permanent surfaces:
+
+- **Designer / Editor**: Canva-style graphic creation.
+- **Operator / Live Control**: Deko-inspired Preview/Program operation, graphic bins, Take / Clear, and fast live control.
+- **Clean Output / Renderer**: transparent encoder-facing browser output compatible with OBS, Wirecast, vMix, and similar tools.
+
+The first real product surface should be the Designer.
+
+## Local Run
 
 ```bash
 npm start
 ```
 
 The app and shared session transport run together on [http://localhost:8000](http://localhost:8000).
+
+## Archive
+
+The previous sports timer/widget prototype has been preserved under:
+
+```txt
+archive/sports-timer-prototype/
+```
+
+This archive is reference material only. It should not drive new product direction unless sports modules are explicitly reintroduced.

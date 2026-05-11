@@ -1,0 +1,177 @@
+body.view-scorekeeper {
+  background: var(--bg);
+  overflow: auto;
+}
+
+.scorekeeper-shell {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at top, rgba(76, 141, 255, 0.12), transparent 40%),
+    var(--bg);
+}
+
+.scorekeeper-panel {
+  width: min(920px, 100%);
+  background: rgba(20, 23, 29, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 24px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+}
+
+.scorekeeper-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.scorekeeper-title {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.scorekeeper-subtitle {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.scorekeeper-link-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.scorekeeper-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.scorekeeper-card {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px;
+}
+
+.scorekeeper-card h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.scorekeeper-score-row {
+  display: grid;
+  grid-template-columns: 1fr minmax(96px, 120px) auto;
+  gap: 8px;
+  align-items: end;
+  margin-bottom: 10px;
+}
+
+.scorekeeper-score-row input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.scorekeeper-score-row input[type="number"]::-webkit-outer-spin-button,
+.scorekeeper-score-row input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.scorekeeper-score-actions {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.scorekeeper-score-row .tool-btn {
+  min-width: 52px;
+  min-height: 44px;
+}
+
+.scorekeeper-actions {
+  margin-top: 12px;
+}
+
+.basketball-module-grid,
+.basketball-foul-grid,
+.basketball-toggle-row {
+  display: grid;
+  gap: 12px;
+}
+
+.basketball-module-grid,
+.basketball-toggle-row {
+  margin-top: 12px;
+}
+
+.basketball-foul-grid {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 14px;
+}
+
+.basketball-team-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.basketball-team-control input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.basketball-team-control input[type="number"]::-webkit-outer-spin-button,
+.basketball-team-control input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.basketball-control-label {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.scorekeeper-view-links {
+  margin-top: 16px;
+}
+
+@media (max-width: 860px) {
+  .scorekeeper-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .scorekeeper-link-row {
+    justify-content: flex-start;
+  }
+
+  .scorekeeper-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .basketball-foul-grid,
+  .basketball-toggle-row {
+    grid-template-columns: 1fr;
+  }
+
+  .scorekeeper-score-row {
+    grid-template-columns: 1fr minmax(88px, 96px) auto;
+  }
+
+  .scorekeeper-score-actions {
+    gap: 6px;
+  }
+
+  .scorekeeper-score-row .tool-btn {
+    min-width: 48px;
+  }
+}

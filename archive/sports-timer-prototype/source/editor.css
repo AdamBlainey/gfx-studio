@@ -1,0 +1,273 @@
+body.view-editor {
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.editor-shell {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  grid-template-rows: 60px 1fr;
+  width: 100vw;
+  height: 100vh;
+  grid-template-areas:
+    "top top"
+    "sidebar workspace";
+}
+
+.editor-topbar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 16px;
+  background: #101218;
+  border-bottom: 1px solid var(--line);
+}
+
+.top-cluster {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.layout-name {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 320px;
+}
+
+.editor-sidebar {
+  grid-area: sidebar;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 14px;
+}
+
+.sidebar-card {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.sidebar-card h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+}
+
+.score-inline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+  width: 100%;
+}
+
+.score-inline input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.score-inline input[type="number"]::-webkit-outer-spin-button,
+.score-inline input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.score-inline-actions {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.score-inline .mini {
+  width: 40px;
+  min-width: 40px;
+  min-height: 36px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.widget-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.editor-sport-card {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.editor-sport-card h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+}
+
+.editor-sport-grid,
+.editor-basketball-toggle-row,
+.editor-basketball-foul-grid {
+  display: grid;
+  gap: 10px;
+}
+
+.editor-basketball-foul-grid {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 12px;
+}
+
+.editor-basketball-team-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.editor-basketball-team-control input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.editor-basketball-team-control input[type="number"]::-webkit-outer-spin-button,
+.editor-basketball-team-control input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.editor-basketball-control-label {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.list-row button {
+  text-align: left;
+  width: 100%;
+}
+
+.list-row button.selected {
+  background: rgba(76, 141, 255, 0.2);
+  border-color: rgba(76, 141, 255, 0.45);
+}
+
+.editor-workspace {
+  grid-area: workspace;
+  position: relative;
+  overflow: auto;
+  background: var(--workspace);
+  padding: 24px;
+}
+
+.stage-viewport {
+  position: relative;
+  width: 100%;
+  min-height: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: auto;
+}
+
+.stage-frame {
+  position: relative;
+  width: calc(1920px * var(--stage-scale, 0.5));
+  height: calc(1080px * var(--stage-scale, 0.5));
+  flex: 0 0 auto;
+}
+
+.editor-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: top left;
+  transform: scale(var(--stage-scale, 0.5));
+  overflow: hidden;
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0)),
+    #0a0d12;
+  box-shadow:
+    0 24px 60px rgba(0,0,0,0.4),
+    inset 0 0 0 1px rgba(255,255,255,0.06);
+}
+
+.editor-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(45deg, rgba(255,255,255,0.035) 25%, transparent 25%, transparent 75%, rgba(255,255,255,0.035) 75%),
+    linear-gradient(45deg, rgba(255,255,255,0.035) 25%, transparent 25%, transparent 75%, rgba(255,255,255,0.035) 75%);
+  background-position: 0 0, 16px 16px;
+  background-size: 32px 32px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.editor-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(255,255,255,0.14);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.editor-stage > .overlay-root {
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 980px) {
+  .editor-shell {
+    grid-template-columns: 300px 1fr;
+  }
+
+  .score-inline {
+    grid-template-columns: minmax(0, 1fr) 64px auto;
+  }
+
+  .score-inline-actions {
+    gap: 6px;
+  }
+
+  .score-inline .mini {
+    width: 36px;
+    min-width: 36px;
+  }
+
+  .editor-basketball-foul-grid,
+  .editor-basketball-toggle-row {
+    grid-template-columns: 1fr;
+  }
+}
