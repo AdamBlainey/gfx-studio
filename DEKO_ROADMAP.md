@@ -81,7 +81,7 @@ previewGraphicId: null
 programGraphic: null
 ```
 
-Clear Preview should set `previewGraphicId = null`. It should not affect Program or Output. Operator Preview should become empty. Designer should still be able to edit a selected graphic from the graphics list later, but the immediate MVP can keep Designer focused on the current preview graphic and show an empty/select-message if Preview is clear.
+Clear Preview is implemented and sets `previewGraphicId = null`. It does not affect Program or Output. Operator Preview becomes empty. Designer currently shows an empty/select-message if Preview is clear.
 
 Operator should expose separate secondary buttons:
 
@@ -213,7 +213,7 @@ Layers should eventually reference `assetId`, while snapshots preserve enough re
 ## Recommended Implementation Order
 
 1. Pass 4B - Program snapshot isolation - implemented
-2. Pass 4C - Clear Preview / Clear Program
+2. Pass 4C - Clear Preview / Clear Program - implemented
 3. Pass 4D - Add new text layer
 4. Pass 4E - Add rectangle layer
 5. Pass 4F - Image upload layer for JPG / PNG / WebP

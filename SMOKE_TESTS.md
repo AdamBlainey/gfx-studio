@@ -31,7 +31,12 @@ The active app is now the three-surface broadcast graphics studio skeleton.
 - [ ] After Take, Designer edits update Preview but not Program
 - [ ] After Take, Designer edits do not change Output until Take is pressed again
 - [ ] Second Take updates Program/Output with latest Preview
+- [ ] Clear Preview clears Preview without changing Program
+- [ ] Clear Preview does not change Output
+- [ ] Take with Preview clear does not disturb Program
 - [ ] Clear Program clears Program snapshot and Output
+- [ ] Clear Program clears Program/Output without changing Preview
+- [ ] Reset restores default Preview and clears Program
 - [ ] Output has no UI chrome
 - [ ] Output remains clean and does not show diagnostics/reset controls
 - [ ] Output is blank before Take

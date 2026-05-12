@@ -65,7 +65,9 @@ export function repairSessionState(raw, sessionId = 'demo') {
     .filter(Boolean);
   const safeGraphics = graphics.length ? graphics : defaults.graphics;
   const graphicIds = new Set(safeGraphics.map((graphic) => graphic.id));
-  const previewGraphicId = graphicIds.has(raw.previewGraphicId)
+  const previewGraphicId = raw.previewGraphicId === null
+    ? null
+    : graphicIds.has(raw.previewGraphicId)
     ? raw.previewGraphicId
     : safeGraphics[0]?.id || null;
   const programGraphic = normalizeProgramGraphic(rawProgramGraphic)

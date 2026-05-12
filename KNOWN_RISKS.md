@@ -57,15 +57,15 @@ Mitigation:
 
 Program snapshot isolation has been introduced so Take copies the current Preview graphic into Program. Designer edits after Take should no longer mutate live Output until Take is pressed again.
 
-Remaining future work still includes animation playback state, sequence state, and explicit Preview clearing.
+Remaining future work still includes animation playback state, sequence state, Read Preview, Read Program, Preview/Program copy or swap operations, and sequence-driven Preview loading.
 
 Future mitigation:
-- Add explicit Clear Preview behavior.
 - Add Program playback state for in/out animation.
 - Add sequence/rundown state that loads graphics to Preview before Take.
+- Add dedicated Read Preview / Read Program controls.
 
-### Operator Gap: Clear Preview vs Clear Program
+### Operator Gap: Read Preview / Read Program
 
-Deko-style operation should eventually support both Clear Preview and Clear Program.
+Clear Preview and Clear Program are now implemented separately.
 
-The current skeleton only exposes Clear Program. This is acceptable for the current MVP skeleton, but the Operator surface should later add Clear Preview so operators can clear the queued/preview graphic without disturbing Program output.
+Deko-style operation should eventually add more Preview/Program utilities, including Read Preview, Read Program, Preview/Program copy or swap operations, and sequence-driven Preview loading.

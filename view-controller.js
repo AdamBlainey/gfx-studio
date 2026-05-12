@@ -94,11 +94,15 @@ function createDesignerController({ root, route, store, actions }) {
       renderDesignerLayerList(refs.layerList, graphic, selectedLayerId, selectLayer);
       renderLayerInspector(refs.layerInspector, graphic, selectedLayer, actions);
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
-      renderGraphicById(refs.previewRoot, session, session.previewGraphicId, {
-        interactive: true,
-        selectedLayerId,
-        onLayerPointerDown: beginLayerDrag
-      });
+      if (graphic) {
+        renderGraphicById(refs.previewRoot, session, session.previewGraphicId, {
+          interactive: true,
+          selectedLayerId,
+          onLayerPointerDown: beginLayerDrag
+        });
+      } else {
+        renderGraphicOrEmpty(refs.previewRoot, null, 'No preview graphic selected.');
+      }
     }
   };
 
@@ -111,6 +115,7 @@ function createOperatorController({ root, route, store, actions }) {
   });
 
   refs.takeButton.addEventListener('click', () => actions.takePreview());
+  refs.clearPreviewButton.addEventListener('click', () => actions.clearPreview());
   refs.clearProgramButton.addEventListener('click', () => actions.clearProgram());
   refs.resetButton.addEventListener('click', () => store.resetSession());
   window.addEventListener('keydown', (event) => {
@@ -128,8 +133,8 @@ function createOperatorController({ root, route, store, actions }) {
     render(session) {
       renderGraphicBin(refs.graphicBin, session, actions);
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
-      renderGraphicById(refs.previewRoot, session, session.previewGraphicId);
-      renderGraphic(refs.programRoot, session.programGraphic?.graphic);
+      renderGraphicByIdOrEmpty(refs.previewRoot, session, session.previewGraphicId, 'Preview is clear.');
+      renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, 'Program is clear.');
     }
   };
 }
@@ -186,6 +191,11 @@ function getProgramLabel(programGraphic) {
 function renderDesignerLayerList(root, graphic, selectedLayerId, selectLayer) {
   root.innerHTML = '';
 
+  if (!graphic) {
+    root.innerHTML = '<div class="empty-note">No preview graphic selected.</div>';
+    return;
+  }
+
   if (!graphic?.layers?.length) {
     root.innerHTML = '<div class="empty-note">No layers in this graphic.</div>';
     return;
@@ -203,6 +213,11 @@ function renderDesignerLayerList(root, graphic, selectedLayerId, selectLayer) {
 }
 
 function renderLayerInspector(root, graphic, layer, actions) {
+  if (!graphic) {
+    root.innerHTML = '<div class="empty-note">No preview graphic selected.</div>';
+    return;
+  }
+
   if (!graphic || !layer) {
     root.innerHTML = '<div class="empty-note">Select a layer to edit its properties.</div>';
     return;
@@ -253,6 +268,20 @@ function getFieldValue(input) {
   if (!Number.isFinite(value)) return null;
   if (input.dataset.layerField === 'fontSize' && value <= 0) return null;
   return value;
+}
+
+function renderGraphicByIdOrEmpty(root, session, graphicId, message) {
+  renderGraphicOrEmpty(root, getGraphicById(session, graphicId), message);
+}
+
+function renderGraphicOrEmpty(root, graphic, message) {
+  renderGraphic(root, graphic);
+  if (graphic || !root) return;
+
+  const note = document.createElement('div');
+  note.className = 'stage-empty-note';
+  note.textContent = message;
+  root.appendChild(note);
 }
 
 function toColorInputValue(value) {

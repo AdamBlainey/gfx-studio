@@ -63,6 +63,7 @@ export function mountOperatorView(root, options = {}) {
             <h2>Live Controls</h2>
             <div class="operator-actions">
               <button class="tool-btn primary" type="button" data-take>Take</button>
+              <button class="tool-btn" type="button" data-clear-preview>Clear Preview</button>
               <button class="tool-btn" type="button" data-clear-program>Clear Program</button>
               <button class="tool-btn secondary" type="button" data-reset-session>Reset Session</button>
             </div>
@@ -97,6 +98,7 @@ export function mountOperatorView(root, options = {}) {
   return collectRefs(root, {
     graphicBin: '[data-graphic-bin]',
     takeButton: '[data-take]',
+    clearPreviewButton: '[data-clear-preview]',
     clearProgramButton: '[data-clear-program]',
     resetButton: '[data-reset-session]',
     diagnostics: '[data-session-diagnostics]',

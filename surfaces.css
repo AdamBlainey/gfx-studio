@@ -153,6 +153,15 @@ body.view-operator {
   overflow: hidden;
 }
 
+.stage-empty-note {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .graphic-stage {
   position: absolute;
   left: 0;

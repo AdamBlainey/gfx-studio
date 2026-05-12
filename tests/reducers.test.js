@@ -32,6 +32,37 @@ test('clear action clears Program', () => {
   assert.equal(session.programGraphic, null);
 });
 
+test('clearPreview clears Preview without changing Program', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(applyGraphicsAction(session, { type: 'clearPreview' }), true);
+  assert.equal(session.previewGraphicId, null);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('clearProgram clears Program without changing Preview', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, { type: 'takePreview' });
+  assert.equal(applyGraphicsAction(session, { type: 'clearProgram' }), true);
+  assert.equal(session.programGraphic, null);
+  assert.equal(session.previewGraphicId, 'lower-third-demo');
+});
+
+test('takePreview with clear Preview leaves Program unchanged', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const programBefore = structuredClone(session.programGraphic);
+  applyGraphicsAction(session, { type: 'clearPreview' });
+
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
 test('valid views include the new three surfaces', () => {
   assert.deepEqual(getValidViews(), ['designer', 'operator', 'output']);
 });
@@ -179,6 +210,16 @@ test('default session recreation clears Program and restores default graphics', 
   assert.equal(resetSession.graphics[0].layers[0].text, 'GFX Studio');
   assert.equal(resetSession.graphics[0].layers[0].x, 120);
   assert.equal(resetSession.graphics[0].layers[0].y, 820);
+});
+
+test('repairSessionState allows explicit clear Preview', () => {
+  const raw = createDefaultSession('clear-preview');
+  raw.previewGraphicId = null;
+
+  const repaired = repairSessionState(raw, 'clear-preview');
+
+  assert.equal(repaired.previewGraphicId, null);
+  assert.equal(repaired.graphics.length, 1);
 });
 
 test('legacy programGraphicId migrates to a Program snapshot', () => {

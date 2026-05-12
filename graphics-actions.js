@@ -10,6 +10,10 @@ export function createGraphicsActions(store) {
       return store.dispatchAction({ type: 'clearProgram' });
     },
 
+    clearPreview() {
+      return store.dispatchAction({ type: 'clearPreview' });
+    },
+
     setPreviewGraphic(graphicId) {
       return store.dispatchAction({ type: 'setPreviewGraphic', graphicId });
     },
@@ -31,8 +35,13 @@ export function applyGraphicsAction(session, action) {
   switch (action.type) {
     case 'takePreview': {
       const graphic = getGraphicById(session, session.previewGraphicId);
-      if (!graphic) return false;
+      if (!graphic) return true;
       session.programGraphic = createProgramSnapshot(graphic);
+      touch(session);
+      return true;
+    }
+    case 'clearPreview': {
+      session.previewGraphicId = null;
       touch(session);
       return true;
     }
