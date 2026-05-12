@@ -10,6 +10,14 @@ export function mountDesignerView(root, options = {}) {
             <h2>Designer</h2>
             <p>Designer surface - Canva-style broadcast graphics creation will begin here.</p>
           </section>
+          <section class="panel">
+            <h2>Layers</h2>
+            <div class="layer-list" data-layer-list></div>
+          </section>
+          <section class="panel">
+            <h2>Inspector</h2>
+            <div class="layer-inspector" data-layer-inspector></div>
+          </section>
         </aside>
         <section class="canvas-workspace">
           <div class="stage-preview stage-preview--large">
@@ -23,6 +31,8 @@ export function mountDesignerView(root, options = {}) {
   `;
 
   return collectRefs(root, {
+    layerList: '[data-layer-list]',
+    layerInspector: '[data-layer-inspector]',
     previewRoot: '[data-designer-preview]'
   });
 }

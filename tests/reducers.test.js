@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { applyGraphicsAction } from '../graphics-actions.js';
 import { getValidViews, normalizeView } from '../router.js';
-import { createDefaultSession } from '../session-model.js';
+import { createDefaultSession, getGraphicById } from '../session-model.js';
 
 test('default session includes a demo graphic', () => {
   const session = createDefaultSession('demo');
@@ -38,4 +38,100 @@ test('legacy view names map to new surfaces', () => {
   assert.equal(normalizeView('editor'), 'designer');
   assert.equal(normalizeView('scorekeeper'), 'operator');
   assert.equal(normalizeView('display'), 'output');
+});
+
+test('updateLayerProperties changes text', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { text: 'GFX Studio LIVE' }
+  }), true);
+
+  assert.equal(getGraphicById(session, 'lower-third-demo').layers[0].text, 'GFX Studio LIVE');
+});
+
+test('updateLayerProperties changes font size and color', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { fontSize: 72, color: '#ff3366' }
+  }), true);
+
+  const layer = getGraphicById(session, 'lower-third-demo').layers[0];
+  assert.equal(layer.fontSize, 72);
+  assert.equal(layer.color, '#ff3366');
+});
+
+test('updateLayerProperties changes x and y', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { x: 240, y: 760 }
+  }), true);
+
+  const layer = getGraphicById(session, 'lower-third-demo').layers[0];
+  assert.equal(layer.x, 240);
+  assert.equal(layer.y, 760);
+});
+
+test('updateLayerProperties does not mutate unrelated layers or protected fields', () => {
+  const session = createDefaultSession('demo');
+  const otherLayerBefore = structuredClone(getGraphicById(session, 'lower-third-demo').layers[1]);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: {
+      id: 'changed-id',
+      type: 'shape',
+      text: 'Updated'
+    }
+  }), true);
+
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(graphic.layers[0].id, 'text-1');
+  assert.equal(graphic.layers[0].type, 'text');
+  assert.deepEqual(graphic.layers[1], otherLayerBefore);
+});
+
+test('updateLayerProperties rejects invalid graphic or layer ids cleanly', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'missing',
+    layerId: 'text-1',
+    properties: { text: 'Nope' }
+  }), false);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'missing',
+    properties: { text: 'Nope' }
+  }), false);
+});
+
+test('take after editing keeps the edited graphic available as Program', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { text: 'GFX Studio LIVE' }
+  });
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  const programGraphic = getGraphicById(session, session.programGraphicId);
+  assert.equal(programGraphic.layers[0].text, 'GFX Studio LIVE');
 });

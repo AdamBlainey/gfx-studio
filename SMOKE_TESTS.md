@@ -24,6 +24,19 @@ The active app is now the three-surface broadcast graphics studio skeleton.
 - [ ] Output has no UI chrome
 - [ ] No sports/timer controls appear in active skeleton
 
+## Designer MVP Smoke Test
+
+- [ ] Designer can select a text layer from the layer list
+- [ ] Designer can select a text layer on the canvas
+- [ ] Designer inspector can edit text
+- [ ] Designer inspector can edit font size
+- [ ] Designer inspector can edit color
+- [ ] Designer inspector can edit x/y position
+- [ ] Operator Preview reflects Designer edits
+- [ ] Take sends edited graphic to Program
+- [ ] Output renders edited Program without editor chrome
+- [ ] Output does not show selected-layer outlines
+
 ## Future App Smoke Tests
 
 Once the new skeleton exists:

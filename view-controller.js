@@ -1,8 +1,9 @@
 import { renderGraphicById } from './graphics-renderer.js';
+import { getGraphicById } from './session-model.js';
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountOperatorView, mountOutputView } from './views.js';
 
-export function createViewController({ root, route, actions }) {
+export function createViewController({ root, route, store, actions }) {
   if (route.view === 'operator') {
     return createOperatorController({ root, route, actions });
   }
@@ -11,19 +12,42 @@ export function createViewController({ root, route, actions }) {
     return createOutputController({ root });
   }
 
-  return createDesignerController({ root, route });
+  return createDesignerController({ root, route, store, actions });
 }
 
-function createDesignerController({ root, route }) {
+function createDesignerController({ root, route, store, actions }) {
   const refs = mountDesignerView(root, {
     viewLinks: getViewLinks(route.sessionId)
   });
+  let selectedLayerId = null;
+  let latestSession = store.getState();
 
-  return {
+  function selectLayer(layerId) {
+    selectedLayerId = layerId;
+    controller.render(latestSession);
+  }
+
+  const controller = {
     render(session) {
-      renderGraphicById(refs.previewRoot, session, session.previewGraphicId);
+      latestSession = session;
+      const graphic = getGraphicById(session, session.previewGraphicId);
+      const selectedLayer = graphic?.layers.find((layer) => layer.id === selectedLayerId) || null;
+      if (selectedLayerId && !selectedLayer) selectedLayerId = null;
+
+      renderDesignerLayerList(refs.layerList, graphic, selectedLayerId, selectLayer);
+      renderLayerInspector(refs.layerInspector, graphic, selectedLayer, actions);
+      renderGraphicById(refs.previewRoot, session, session.previewGraphicId, {
+        interactive: true,
+        selectedLayerId,
+        onLayerPointerDown: (event, layerId) => {
+          event.preventDefault();
+          selectLayer(layerId);
+        }
+      });
     }
   };
+
+  return controller;
 }
 
 function createOperatorController({ root, route, actions }) {
@@ -75,4 +99,88 @@ function renderGraphicBin(root, session, actions) {
     button.addEventListener('click', () => actions.setPreviewGraphic(graphic.id));
     root.appendChild(button);
   });
+}
+
+function renderDesignerLayerList(root, graphic, selectedLayerId, selectLayer) {
+  root.innerHTML = '';
+
+  if (!graphic?.layers?.length) {
+    root.innerHTML = '<div class="empty-note">No layers in this graphic.</div>';
+    return;
+  }
+
+  graphic.layers.forEach((layer) => {
+    const button = document.createElement('button');
+    button.className = 'layer-list-item';
+    button.type = 'button';
+    button.classList.toggle('is-selected', layer.id === selectedLayerId);
+    button.textContent = `${layer.type}: ${layer.text || layer.id}`;
+    button.addEventListener('click', () => selectLayer(layer.id));
+    root.appendChild(button);
+  });
+}
+
+function renderLayerInspector(root, graphic, layer, actions) {
+  if (!graphic || !layer) {
+    root.innerHTML = '<div class="empty-note">Select a layer to edit its properties.</div>';
+    return;
+  }
+
+  root.innerHTML = `
+    <div class="field">
+      <label for="layerTextInput">Text</label>
+      <input id="layerTextInput" type="text" value="${escapeAttribute(layer.text)}" data-layer-field="text" />
+    </div>
+    <div class="field-grid inspector-grid">
+      <div class="field">
+        <label for="layerFontSizeInput">Font Size</label>
+        <input id="layerFontSizeInput" type="text" inputmode="numeric" value="${layer.fontSize}" data-layer-field="fontSize" />
+      </div>
+      <div class="field">
+        <label for="layerColorInput">Color</label>
+        <input id="layerColorInput" type="color" value="${toColorInputValue(layer.color)}" data-layer-field="color" />
+      </div>
+      <div class="field">
+        <label for="layerXInput">X</label>
+        <input id="layerXInput" type="text" inputmode="numeric" value="${layer.x}" data-layer-field="x" />
+      </div>
+      <div class="field">
+        <label for="layerYInput">Y</label>
+        <input id="layerYInput" type="text" inputmode="numeric" value="${layer.y}" data-layer-field="y" />
+      </div>
+    </div>
+  `;
+
+  root.querySelectorAll('[data-layer-field]').forEach((input) => {
+    input.addEventListener('input', () => {
+      const value = getFieldValue(input);
+      if (value === null) return;
+      actions.updateLayerProperties(graphic.id, layer.id, {
+        [input.dataset.layerField]: value
+      });
+    });
+  });
+}
+
+function getFieldValue(input) {
+  if (input.dataset.layerField === 'text' || input.dataset.layerField === 'color') {
+    return input.value;
+  }
+
+  const value = Number(input.value);
+  if (!Number.isFinite(value)) return null;
+  if (input.dataset.layerField === 'fontSize' && value <= 0) return null;
+  return value;
+}
+
+function toColorInputValue(value) {
+  return /^#[0-9a-f]{6}$/i.test(String(value || '')) ? value : '#ffffff';
+}
+
+function escapeAttribute(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
 }
