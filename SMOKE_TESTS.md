@@ -19,9 +19,19 @@ The active app is now the three-surface broadcast graphics studio skeleton.
 - [ ] `/?view=designer&session=demo` loads
 - [ ] `/?view=operator&session=demo` loads
 - [ ] `/?view=output&session=demo` loads
+- [ ] For fresh-session testing, start with `/?view=designer&session=smoke001&reset=1`
+- [ ] Open matching `/?view=operator&session=smoke001`
+- [ ] Open matching `/?view=output&session=smoke001`
+- [ ] `?reset=1` resets the session to the default demo graphic
+- [ ] Reset Session button works on Designer
+- [ ] Reset Session button works on Operator
+- [ ] Session Diagnostics show session id, graphics count, Preview id, and Program id
 - [ ] Operator Take sends Preview graphic to Program
 - [ ] Operator Clear removes Program graphic
 - [ ] Output has no UI chrome
+- [ ] Output remains clean and does not show diagnostics/reset controls
+- [ ] Output is blank before Take
+- [ ] Output shows Program after Take
 - [ ] No sports/timer controls appear in active skeleton
 
 ## Designer MVP Smoke Test

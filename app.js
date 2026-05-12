@@ -1,5 +1,5 @@
 import { createGraphicsActions } from './graphics-actions.js';
-import { getRoute } from './router.js';
+import { getRoute, removeResetParam } from './router.js';
 import { createSessionStore } from './session-store.js';
 import { createViewController } from './view-controller.js';
 
@@ -10,6 +10,12 @@ const actions = createGraphicsActions(store);
 const viewController = createViewController({ root, route, store, actions });
 
 document.body.className = `view-${route.view}`;
+
+if (route.reset) {
+  store.resetSession().finally(() => {
+    window.history.replaceState({}, '', removeResetParam());
+  });
+}
 
 store.subscribe((session) => {
   viewController.render(session);

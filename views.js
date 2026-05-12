@@ -10,6 +10,13 @@ export function mountDesignerView(root, options = {}) {
             <h2>Designer</h2>
             <p>Designer surface - Canva-style broadcast graphics creation will begin here.</p>
           </section>
+          <section class="panel diagnostics-panel">
+            <div class="panel-heading-row">
+              <h2>Session Diagnostics</h2>
+              <button class="tool-btn secondary" type="button" data-reset-session>Reset Session</button>
+            </div>
+            <div class="session-diagnostics" data-session-diagnostics></div>
+          </section>
           <section class="panel">
             <h2>Layers</h2>
             <div class="layer-list" data-layer-list></div>
@@ -34,7 +41,9 @@ export function mountDesignerView(root, options = {}) {
   return collectRefs(root, {
     layerList: '[data-layer-list]',
     layerInspector: '[data-layer-inspector]',
-    previewRoot: '[data-designer-preview]'
+    previewRoot: '[data-designer-preview]',
+    resetButton: '[data-reset-session]',
+    diagnostics: '[data-session-diagnostics]'
   });
 }
 
@@ -55,7 +64,12 @@ export function mountOperatorView(root, options = {}) {
             <div class="operator-actions">
               <button class="tool-btn primary" type="button" data-take>Take</button>
               <button class="tool-btn" type="button" data-clear-program>Clear Program</button>
+              <button class="tool-btn secondary" type="button" data-reset-session>Reset Session</button>
             </div>
+          </section>
+          <section class="panel diagnostics-panel">
+            <h2>Session Diagnostics</h2>
+            <div class="session-diagnostics" data-session-diagnostics></div>
           </section>
         </aside>
         <section class="operator-monitors">
@@ -84,6 +98,8 @@ export function mountOperatorView(root, options = {}) {
     graphicBin: '[data-graphic-bin]',
     takeButton: '[data-take]',
     clearProgramButton: '[data-clear-program]',
+    resetButton: '[data-reset-session]',
+    diagnostics: '[data-session-diagnostics]',
     previewRoot: '[data-preview-root]',
     programRoot: '[data-program-root]'
   });

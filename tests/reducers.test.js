@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { applyGraphicsAction } from '../graphics-actions.js';
-import { getValidViews, normalizeView } from '../router.js';
+import { getRouteFromUrl, getValidViews, normalizeView } from '../router.js';
 import { createDefaultSession, getGraphicById } from '../session-model.js';
 
 test('default session includes a demo graphic', () => {
@@ -38,6 +38,14 @@ test('legacy view names map to new surfaces', () => {
   assert.equal(normalizeView('editor'), 'designer');
   assert.equal(normalizeView('scorekeeper'), 'operator');
   assert.equal(normalizeView('display'), 'output');
+});
+
+test('route parser detects reset requests', () => {
+  const route = getRouteFromUrl('http://localhost:8000/?view=operator&session=Smoke_001&reset=1');
+
+  assert.equal(route.view, 'operator');
+  assert.equal(route.sessionId, 'smoke_001');
+  assert.equal(route.reset, true);
 });
 
 test('updateLayerProperties changes text', () => {
@@ -134,4 +142,25 @@ test('take after editing keeps the edited graphic available as Program', () => {
 
   const programGraphic = getGraphicById(session, session.programGraphicId);
   assert.equal(programGraphic.layers[0].text, 'GFX Studio LIVE');
+});
+
+test('default session recreation clears Program and restores default graphics', () => {
+  const dirtySession = createDefaultSession('smoke-reset');
+
+  applyGraphicsAction(dirtySession, { type: 'takePreview' });
+  applyGraphicsAction(dirtySession, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { text: 'Dirty State', x: 900, y: 100 }
+  });
+
+  const resetSession = createDefaultSession('smoke-reset');
+
+  assert.equal(resetSession.id, 'smoke-reset');
+  assert.equal(resetSession.programGraphicId, null);
+  assert.equal(resetSession.graphics.length, 1);
+  assert.equal(resetSession.graphics[0].layers[0].text, 'GFX Studio');
+  assert.equal(resetSession.graphics[0].layers[0].x, 120);
+  assert.equal(resetSession.graphics[0].layers[0].y, 820);
 });

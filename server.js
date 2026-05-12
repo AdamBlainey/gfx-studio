@@ -93,6 +93,16 @@ async function handleSessionRequest(request, response, url) {
     return sendSession(response, entry);
   }
 
+  if (request.method === 'POST' && segments.length === 4 && segments[3] === 'reset') {
+    const body = await readJsonBody(request);
+    const entry = getOrCreateSession(sessionId);
+    entry.revision += 1;
+    entry.state = createDefaultSession(sessionId);
+    entry.state.meta.updatedAt = Date.now();
+    broadcastSession(sessionId, body?.clientId, entry);
+    return sendSession(response, entry);
+  }
+
   return sendJson(response, 405, { error: 'Method not allowed' });
 }
 

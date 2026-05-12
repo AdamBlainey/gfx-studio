@@ -52,3 +52,20 @@ Mitigation:
 - Treat Chrome and Safari as primary MVP test browsers for now.
 - Re-test pointer events in Comet later if it becomes an important target.
 - Keep Designer drag behavior based on standard pointer events and avoid browser-specific APIs where possible.
+
+### Risk: Program Currently References Graphic ID, Not A Frozen Snapshot
+
+The current skeleton stores `programGraphicId`, which points to a graphic in the shared session graphics list. This means Designer edits to a graphic after Take may update the Program/Output if Program references the same graphic.
+
+This is acceptable for the early skeleton, but not final broadcast behavior.
+
+Future mitigation:
+- Introduce Program snapshot state.
+- On Take, copy the current Preview graphic into a Program render snapshot.
+- Allow Designer/Preview edits after Take without changing live Output until Take is pressed again.
+
+### Operator Gap: Clear Preview vs Clear Program
+
+Deko-style operation should eventually support both Clear Preview and Clear Program.
+
+The current skeleton only exposes Clear Program. This is acceptable for the current MVP skeleton, but the Operator surface should later add Clear Preview so operators can clear the queued/preview graphic without disturbing Program output.

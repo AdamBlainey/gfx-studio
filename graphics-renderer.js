@@ -1,5 +1,7 @@
 import { getGraphicById } from './session-model.js';
 
+const stageScaleBindings = new WeakMap();
+
 export function renderGraphic(root, graphic, options = {}) {
   const settings = {
     selectedLayerId: null,
@@ -9,8 +11,12 @@ export function renderGraphic(root, graphic, options = {}) {
   };
 
   if (!root) return;
+  resetStageScale(root);
   root.innerHTML = '';
   if (!graphic) return;
+
+  const viewport = document.createElement('div');
+  viewport.className = 'stage-viewport';
 
   const stage = document.createElement('div');
   stage.className = 'graphic-stage';
@@ -23,7 +29,9 @@ export function renderGraphic(root, graphic, options = {}) {
     stage.appendChild(renderTextLayer(layer, settings));
   });
 
-  root.appendChild(stage);
+  viewport.appendChild(stage);
+  root.appendChild(viewport);
+  bindStageScale(root, stage, graphic);
 }
 
 export function renderGraphicById(root, session, graphicId, options = {}) {
@@ -50,4 +58,36 @@ function renderTextLayer(layer, settings) {
   }
 
   return node;
+}
+
+function bindStageScale(root, stage, graphic) {
+  const updateScale = () => {
+    const bounds = root.getBoundingClientRect();
+    const scale = Math.min(
+      bounds.width / graphic.width,
+      bounds.height / graphic.height
+    );
+    stage.style.transform = `scale(${Number.isFinite(scale) && scale > 0 ? scale : 1})`;
+  };
+
+  updateScale();
+  window.requestAnimationFrame(updateScale);
+
+  if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver(updateScale);
+    observer.observe(root);
+    stageScaleBindings.set(root, { observer });
+    return;
+  }
+
+  window.addEventListener('resize', updateScale);
+  stageScaleBindings.set(root, { cleanup: () => window.removeEventListener('resize', updateScale) });
+}
+
+function resetStageScale(root) {
+  const binding = stageScaleBindings.get(root);
+  if (!binding) return;
+  binding.observer?.disconnect();
+  binding.cleanup?.();
+  stageScaleBindings.delete(root);
 }

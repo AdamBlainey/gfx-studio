@@ -5,7 +5,7 @@ import { mountDesignerView, mountOperatorView, mountOutputView } from './views.j
 
 export function createViewController({ root, route, store, actions }) {
   if (route.view === 'operator') {
-    return createOperatorController({ root, route, actions });
+    return createOperatorController({ root, route, store, actions });
   }
 
   if (route.view === 'output') {
@@ -82,6 +82,7 @@ function createDesignerController({ root, route, store, actions }) {
 
   window.addEventListener('pointermove', handlePointerMove);
   window.addEventListener('pointerup', endLayerDrag);
+  refs.resetButton.addEventListener('click', () => store.resetSession());
 
   const controller = {
     render(session) {
@@ -92,6 +93,7 @@ function createDesignerController({ root, route, store, actions }) {
 
       renderDesignerLayerList(refs.layerList, graphic, selectedLayerId, selectLayer);
       renderLayerInspector(refs.layerInspector, graphic, selectedLayer, actions);
+      renderSessionDiagnostics(refs.diagnostics, session, route, store);
       renderGraphicById(refs.previewRoot, session, session.previewGraphicId, {
         interactive: true,
         selectedLayerId,
@@ -103,13 +105,14 @@ function createDesignerController({ root, route, store, actions }) {
   return controller;
 }
 
-function createOperatorController({ root, route, actions }) {
+function createOperatorController({ root, route, store, actions }) {
   const refs = mountOperatorView(root, {
     viewLinks: getViewLinks(route.sessionId)
   });
 
   refs.takeButton.addEventListener('click', () => actions.takePreview());
   refs.clearProgramButton.addEventListener('click', () => actions.clearProgram());
+  refs.resetButton.addEventListener('click', () => store.resetSession());
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -124,6 +127,7 @@ function createOperatorController({ root, route, actions }) {
   return {
     render(session) {
       renderGraphicBin(refs.graphicBin, session, actions);
+      renderSessionDiagnostics(refs.diagnostics, session, route, store);
       renderGraphicById(refs.previewRoot, session, session.previewGraphicId);
       renderGraphicById(refs.programRoot, session, session.programGraphicId);
     }
@@ -152,6 +156,26 @@ function renderGraphicBin(root, session, actions) {
     button.addEventListener('click', () => actions.setPreviewGraphic(graphic.id));
     root.appendChild(button);
   });
+}
+
+function renderSessionDiagnostics(root, session, route, store) {
+  if (!root) return;
+
+  const rows = [
+    ['Session', route.sessionId],
+    ['Revision', String(store.getRevision?.() ?? 'n/a')],
+    ['Graphics', String(session.graphics?.length ?? 0)],
+    ['Preview', session.previewGraphicId || 'none'],
+    ['Program', session.programGraphicId || 'none'],
+    ['Local cache', store.hasLocalCache?.() ? 'yes' : 'no']
+  ];
+
+  root.innerHTML = rows.map(([label, value]) => `
+    <div class="diagnostic-row">
+      <span>${label}</span>
+      <strong>${escapeHtml(value)}</strong>
+    </div>
+  `).join('');
 }
 
 function renderDesignerLayerList(root, graphic, selectedLayerId, selectLayer) {
@@ -234,6 +258,13 @@ function escapeAttribute(value) {
   return String(value ?? '')
     .replaceAll('&', '&amp;')
     .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;');
 }

@@ -22,6 +22,10 @@ export function createSessionStore(sessionId) {
     localStorage.setItem(getSessionStorageKey(sessionId), JSON.stringify(state));
   }
 
+  function clearCache() {
+    localStorage.removeItem(getSessionStorageKey(sessionId));
+  }
+
   function applyRemoteSnapshot(nextState, revision) {
     if (typeof revision === 'number' && revision < currentRevision) return;
     state = repairSessionState(nextState, sessionId);
@@ -115,6 +119,35 @@ export function createSessionStore(sessionId) {
     }
   }
 
+  async function resetSession() {
+    clearCache();
+
+    try {
+      const response = await fetch(resetUrl(sessionId), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json'
+        },
+        body: JSON.stringify({ clientId })
+      });
+
+      if (!response.ok) throw new Error(`Session reset failed with ${response.status}`);
+
+      const payload = await response.json();
+      applyRemoteSnapshot(payload.state, payload.revision);
+      return true;
+    } catch (error) {
+      console.error(error);
+      state = createDefaultSession(sessionId);
+      currentRevision = 0;
+      cacheState();
+      notify();
+      await hydrateFromServer();
+      return false;
+    }
+  }
+
   function subscribe(listener) {
     listeners.add(listener);
     return () => listeners.delete(listener);
@@ -151,8 +184,10 @@ export function createSessionStore(sessionId) {
   return {
     getState: () => state,
     getRevision: () => currentRevision,
+    hasLocalCache: () => localStorage.getItem(getSessionStorageKey(sessionId)) !== null,
     update,
     dispatchAction,
+    resetSession,
     subscribe
   };
 }
@@ -194,6 +229,10 @@ function eventsUrl(sessionId, clientId) {
 
 function actionsUrl(sessionId) {
   return `${sessionUrl(sessionId)}/actions`;
+}
+
+function resetUrl(sessionId) {
+  return `${sessionUrl(sessionId)}/reset`;
 }
 
 function statePatchUrl(sessionId) {

@@ -6,11 +6,16 @@ const LEGACY_VIEW_MAP = {
 };
 
 export function getRoute() {
-  const url = new URL(window.location.href);
+  return getRouteFromUrl(window.location.href);
+}
+
+export function getRouteFromUrl(href) {
+  const url = new URL(href);
   const requestedView = url.searchParams.get('view') || 'designer';
   const view = normalizeView(requestedView);
   const sessionId = sanitizeSessionId(url.searchParams.get('session') || 'demo');
-  return { view, sessionId };
+  const reset = url.searchParams.get('reset') === '1';
+  return { view, sessionId, reset };
 }
 
 export function buildViewUrl(view, sessionId, baseHref = window.location.href) {
@@ -19,6 +24,7 @@ export function buildViewUrl(view, sessionId, baseHref = window.location.href) {
   const url = new URL(baseHref);
   url.searchParams.set('view', safeView);
   url.searchParams.set('session', safeSessionId);
+  url.searchParams.delete('reset');
   return url.toString();
 }
 
@@ -38,6 +44,12 @@ export function normalizeView(view) {
 
 export function getValidViews() {
   return [...VALID_VIEWS];
+}
+
+export function removeResetParam(baseHref = window.location.href) {
+  const url = new URL(baseHref);
+  url.searchParams.delete('reset');
+  return url.toString();
 }
 
 function sanitizeSessionId(raw) {
