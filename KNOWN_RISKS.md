@@ -43,3 +43,12 @@ Mitigation:
 - Archive it.
 - Document it.
 - Do not delete unless Adam explicitly approves.
+
+### Risk: Designer Drag Browser Compatibility
+
+Designer text-layer drag-to-move has been smoke-tested successfully in Chrome and Safari. During early testing, the same interaction did not work reliably in Comet browser.
+
+Mitigation:
+- Treat Chrome and Safari as primary MVP test browsers for now.
+- Re-test pointer events in Comet later if it becomes an important target.
+- Keep Designer drag behavior based on standard pointer events and avoid browser-specific APIs where possible.

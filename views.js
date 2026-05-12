@@ -20,6 +20,7 @@ export function mountDesignerView(root, options = {}) {
           </section>
         </aside>
         <section class="canvas-workspace">
+          <p class="canvas-help">Click a text layer on the canvas to select it, then drag it to reposition.</p>
           <div class="stage-preview stage-preview--large">
             <div class="stage-scale-frame">
               <div class="stage-render-root" data-designer-preview></div>

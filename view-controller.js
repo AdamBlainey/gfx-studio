@@ -21,11 +21,67 @@ function createDesignerController({ root, route, store, actions }) {
   });
   let selectedLayerId = null;
   let latestSession = store.getState();
+  let dragState = null;
 
   function selectLayer(layerId) {
     selectedLayerId = layerId;
     controller.render(latestSession);
   }
+
+  function beginLayerDrag(event, layerId) {
+    const graphic = getGraphicById(latestSession, latestSession.previewGraphicId);
+    const layer = graphic?.layers.find((item) => item.id === layerId);
+    const stage = refs.previewRoot.querySelector('.graphic-stage');
+    if (!graphic || !layer || !stage) return;
+
+    event.preventDefault();
+    selectedLayerId = layerId;
+    const stageRect = stage.getBoundingClientRect();
+    if (!stageRect.width || !stageRect.height) return;
+
+    dragState = {
+      graphicId: graphic.id,
+      layerId,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      startX: layer.x,
+      startY: layer.y,
+      scaleX: graphic.width / stageRect.width,
+      scaleY: graphic.height / stageRect.height,
+      x: layer.x,
+      y: layer.y
+    };
+    root.classList.add('is-dragging-layer');
+    controller.render(latestSession);
+  }
+
+  function handlePointerMove(event) {
+    if (!dragState) return;
+
+    dragState.x = Math.round(dragState.startX + ((event.clientX - dragState.startClientX) * dragState.scaleX));
+    dragState.y = Math.round(dragState.startY + ((event.clientY - dragState.startClientY) * dragState.scaleY));
+
+    const node = refs.previewRoot.querySelector(`[data-layer-id="${dragState.layerId}"]`);
+    if (!node) return;
+    node.style.left = `${dragState.x}px`;
+    node.style.top = `${dragState.y}px`;
+  }
+
+  function endLayerDrag() {
+    if (!dragState) return;
+
+    const finalPosition = {
+      x: dragState.x,
+      y: dragState.y
+    };
+    const { graphicId, layerId } = dragState;
+    dragState = null;
+    root.classList.remove('is-dragging-layer');
+    actions.updateLayerProperties(graphicId, layerId, finalPosition);
+  }
+
+  window.addEventListener('pointermove', handlePointerMove);
+  window.addEventListener('pointerup', endLayerDrag);
 
   const controller = {
     render(session) {
@@ -39,10 +95,7 @@ function createDesignerController({ root, route, store, actions }) {
       renderGraphicById(refs.previewRoot, session, session.previewGraphicId, {
         interactive: true,
         selectedLayerId,
-        onLayerPointerDown: (event, layerId) => {
-          event.preventDefault();
-          selectLayer(layerId);
-        }
+        onLayerPointerDown: beginLayerDrag
       });
     }
   };

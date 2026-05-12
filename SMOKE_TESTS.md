@@ -36,6 +36,12 @@ The active app is now the three-surface broadcast graphics studio skeleton.
 - [ ] Take sends edited graphic to Program
 - [ ] Output renders edited Program without editor chrome
 - [ ] Output does not show selected-layer outlines
+- [ ] Designer can drag a selected text layer on the canvas
+- [ ] Dragging updates the layer x/y position
+- [ ] Inspector x/y reflects the dragged position
+- [ ] Operator Preview reflects the dragged layer position
+- [ ] Take sends dragged position to Program
+- [ ] Output renders dragged Program position without drag UI
 
 ## Future App Smoke Tests
 

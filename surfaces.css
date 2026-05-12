@@ -73,8 +73,17 @@ body.view-operator {
 }
 
 .canvas-workspace {
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.canvas-help {
+  width: min(1200px, 100%);
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .operator-monitors {
@@ -144,12 +153,29 @@ body.view-operator {
 }
 
 .graphic-layer.is-interactive {
-  cursor: pointer;
+  cursor: move;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  border-radius: 4px;
+  background: rgba(76, 141, 255, 0.08);
+  outline: 1px dashed rgba(255, 255, 255, 0.18);
+  outline-offset: 4px;
+}
+
+.graphic-layer.is-interactive:hover {
+  background: rgba(76, 141, 255, 0.14);
+  outline-color: rgba(76, 141, 255, 0.65);
 }
 
 .graphic-layer.is-selected {
   outline: 3px solid rgba(76, 141, 255, 0.95);
   outline-offset: 4px;
+}
+
+.is-dragging-layer .graphic-layer.is-selected {
+  cursor: grabbing;
 }
 
 .graphic-layer--text {
