@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { applyGraphicsAction } from '../graphics-actions.js';
 import { getRouteFromUrl, getValidViews, normalizeView } from '../router.js';
-import { createDefaultSession, getGraphicById } from '../session-model.js';
+import { createDefaultSession, getGraphicById, repairSessionState } from '../session-model.js';
 
 test('default session includes a demo graphic', () => {
   const session = createDefaultSession('demo');
@@ -12,14 +12,16 @@ test('default session includes a demo graphic', () => {
   assert.equal(session.graphics.length, 1);
   assert.equal(session.graphics[0].id, 'lower-third-demo');
   assert.equal(session.previewGraphicId, 'lower-third-demo');
-  assert.equal(session.programGraphicId, null);
+  assert.equal(session.programGraphic, null);
 });
 
-test('take action sets Program from Preview', () => {
+test('take action creates a Program snapshot from Preview', () => {
   const session = createDefaultSession('demo');
 
   assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
-  assert.equal(session.programGraphicId, 'lower-third-demo');
+  assert.equal(session.programGraphic.sourceGraphicId, 'lower-third-demo');
+  assert.equal(session.programGraphic.graphic.id, 'lower-third-demo');
+  assert.equal(session.programGraphic.playback.state, 'static');
 });
 
 test('clear action clears Program', () => {
@@ -27,7 +29,7 @@ test('clear action clears Program', () => {
 
   applyGraphicsAction(session, { type: 'takePreview' });
   assert.equal(applyGraphicsAction(session, { type: 'clearProgram' }), true);
-  assert.equal(session.programGraphicId, null);
+  assert.equal(session.programGraphic, null);
 });
 
 test('valid views include the new three surfaces', () => {
@@ -140,8 +142,22 @@ test('take after editing keeps the edited graphic available as Program', () => {
   });
   assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
 
-  const programGraphic = getGraphicById(session, session.programGraphicId);
-  assert.equal(programGraphic.layers[0].text, 'GFX Studio LIVE');
+  assert.equal(session.programGraphic.graphic.layers[0].text, 'GFX Studio LIVE');
+});
+
+test('Program snapshot is isolated from later Preview edits', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { text: 'Edited After Take' }
+  }), true);
+
+  assert.equal(getGraphicById(session, 'lower-third-demo').layers[0].text, 'Edited After Take');
+  assert.equal(session.programGraphic.graphic.layers[0].text, 'GFX Studio');
 });
 
 test('default session recreation clears Program and restores default graphics', () => {
@@ -158,9 +174,30 @@ test('default session recreation clears Program and restores default graphics', 
   const resetSession = createDefaultSession('smoke-reset');
 
   assert.equal(resetSession.id, 'smoke-reset');
-  assert.equal(resetSession.programGraphicId, null);
+  assert.equal(resetSession.programGraphic, null);
   assert.equal(resetSession.graphics.length, 1);
   assert.equal(resetSession.graphics[0].layers[0].text, 'GFX Studio');
   assert.equal(resetSession.graphics[0].layers[0].x, 120);
   assert.equal(resetSession.graphics[0].layers[0].y, 820);
+});
+
+test('legacy programGraphicId migrates to a Program snapshot', () => {
+  const legacy = createDefaultSession('legacy');
+  legacy.programGraphicId = 'lower-third-demo';
+
+  const repaired = repairSessionState(legacy, 'legacy');
+
+  assert.equal(repaired.programGraphic.sourceGraphicId, 'lower-third-demo');
+  assert.equal(repaired.programGraphic.graphic.layers[0].text, 'GFX Studio');
+  assert.equal('programGraphicId' in repaired, false);
+});
+
+test('invalid legacy programGraphicId becomes an empty Program', () => {
+  const legacy = createDefaultSession('legacy');
+  legacy.programGraphicId = 'missing';
+
+  const repaired = repairSessionState(legacy, 'legacy');
+
+  assert.equal(repaired.programGraphic, null);
+  assert.equal('programGraphicId' in repaired, false);
 });

@@ -45,7 +45,7 @@ export function createDefaultSession(sessionId = 'demo') {
       }
     ],
     previewGraphicId: 'lower-third-demo',
-    programGraphicId: null
+    programGraphic: null
   };
 }
 
@@ -55,6 +55,11 @@ export function repairSessionState(raw, sessionId = 'demo') {
     return defaults;
   }
 
+  const {
+    programGraphicId: legacyProgramGraphicId,
+    programGraphic: rawProgramGraphic,
+    ...rawSession
+  } = raw;
   const graphics = raw.graphics
     .map((graphic, index) => normalizeGraphic(graphic, defaults.graphics[index] || defaults.graphics[0]))
     .filter(Boolean);
@@ -63,13 +68,12 @@ export function repairSessionState(raw, sessionId = 'demo') {
   const previewGraphicId = graphicIds.has(raw.previewGraphicId)
     ? raw.previewGraphicId
     : safeGraphics[0]?.id || null;
-  const programGraphicId = graphicIds.has(raw.programGraphicId)
-    ? raw.programGraphicId
-    : null;
+  const programGraphic = normalizeProgramGraphic(rawProgramGraphic)
+    || migrateLegacyProgramGraphic(legacyProgramGraphicId, safeGraphics);
 
   return {
     ...defaults,
-    ...raw,
+    ...rawSession,
     version: SESSION_VERSION,
     id: sanitizeSessionId(sessionId || raw.id || defaults.id),
     meta: {
@@ -78,12 +82,33 @@ export function repairSessionState(raw, sessionId = 'demo') {
     },
     graphics: safeGraphics,
     previewGraphicId,
-    programGraphicId
+    programGraphic
   };
 }
 
 export function getGraphicById(session, graphicId) {
   return session?.graphics?.find((graphic) => graphic.id === graphicId) || null;
+}
+
+export function cloneGraphic(graphic) {
+  if (!graphic) return null;
+  if (typeof structuredClone === 'function') return structuredClone(graphic);
+  return JSON.parse(JSON.stringify(graphic));
+}
+
+export function createProgramSnapshot(graphic, options = {}) {
+  if (!graphic) return null;
+
+  const takenAt = options.takenAt || new Date().toISOString();
+  return {
+    id: options.id || `program-snapshot-${graphic.id}`,
+    sourceGraphicId: graphic.id,
+    takenAt,
+    graphic: cloneGraphic(graphic),
+    playback: {
+      state: 'static'
+    }
+  };
 }
 
 function normalizeGraphic(graphic, fallback) {
@@ -120,6 +145,27 @@ function normalizeLayer(layer, fallback) {
     fontFamily: String(layer.fontFamily || fallback?.fontFamily || 'Inter, system-ui, sans-serif'),
     color: String(layer.color || fallback?.color || '#ffffff')
   };
+}
+
+function normalizeProgramGraphic(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return null;
+  const graphic = normalizeGraphic(snapshot.graphic, null);
+  if (!graphic) return null;
+
+  return {
+    id: sanitizeId(snapshot.id || `program-snapshot-${graphic.id}`),
+    sourceGraphicId: sanitizeId(snapshot.sourceGraphicId || graphic.id),
+    takenAt: String(snapshot.takenAt || new Date().toISOString()),
+    graphic,
+    playback: {
+      state: snapshot.playback?.state === 'static' ? 'static' : 'static'
+    }
+  };
+}
+
+function migrateLegacyProgramGraphic(programGraphicId, graphics) {
+  const graphic = graphics.find((item) => item.id === programGraphicId);
+  return graphic ? createProgramSnapshot(graphic) : null;
 }
 
 function sanitizeSessionId(raw) {

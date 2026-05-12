@@ -18,15 +18,13 @@ The current session model is intentionally small:
 {
   graphics: [],
   previewGraphicId: "lower-third-demo",
-  programGraphicId: null
+  programGraphic: null
 }
 ```
 
-`graphics` stores reusable graphic definitions. Designer edits mutate graphics in this list. Operator Preview renders `previewGraphicId`. Take currently sets `programGraphicId = previewGraphicId`. Clear Program sets `programGraphicId = null`. Output renders the graphic found by `programGraphicId`.
+`graphics` stores reusable graphic definitions. Designer edits mutate graphics in this list. Operator Preview renders `previewGraphicId`. Take copies the current Preview graphic into `programGraphic`. Clear Program sets `programGraphic = null`. Output renders `programGraphic.graphic`.
 
-This means Program is currently a live reference to the shared graphic, not a frozen on-air snapshot. If Designer edits the same graphic after Take, Output may update because Program and Preview point to the same graphic object.
-
-That behavior is acceptable for the early skeleton, but not final broadcast behavior.
+Program snapshot isolation was introduced in Pass 4B, so Program is no longer a live reference to the shared editable graphic. Designer edits after Take update Preview, but they should not affect Program/Output until Take is pressed again.
 
 ## Deko-Informed Principles
 
@@ -39,7 +37,7 @@ That behavior is acceptable for the early skeleton, but not final broadcast beha
 
 ## Program Snapshot Isolation
 
-Preferred future model:
+Implemented model:
 
 ```js
 {
@@ -67,7 +65,7 @@ Preferred future model:
 
 Take should deep-copy the current Preview graphic into `programGraphic.graphic`. Clear Program should set `programGraphic = null`. Output should render `programGraphic.graphic`.
 
-Keep `previewGraphicId` as a reference into `graphics`, because Preview is still a queued/editable source selection. Replace `programGraphicId` with `programGraphic` during the snapshot pass. If compatibility is needed for one migration step, `repairSessionState` can accept old `programGraphicId` and convert it to an initial snapshot when the referenced graphic exists.
+Keep `previewGraphicId` as a reference into `graphics`, because Preview is still a queued/editable source selection. Legacy sessions with `programGraphicId` should be repaired into `programGraphic` snapshots when the referenced graphic exists.
 
 ## Clear Preview And Clear Program
 
@@ -214,7 +212,7 @@ Layers should eventually reference `assetId`, while snapshots preserve enough re
 
 ## Recommended Implementation Order
 
-1. Pass 4B - Program snapshot isolation
+1. Pass 4B - Program snapshot isolation - implemented
 2. Pass 4C - Clear Preview / Clear Program
 3. Pass 4D - Add new text layer
 4. Pass 4E - Add rectangle layer
@@ -222,7 +220,7 @@ Layers should eventually reference `assetId`, while snapshots preserve enough re
 6. Pass 5A - Sequence/rundown skeleton
 7. Pass 5B - Basic graphic-level animation in/out
 
-Snapshot isolation should come first because it protects live Output before graphics become richer and heavier. Clear Preview should follow because it completes the basic Operator safety model. New text, rectangle, and image layers then expand Designer while relying on a safer Preview/Program contract. Sequence and animation should wait until Take, Clear, and Output state are unambiguous.
+Snapshot isolation now protects live Output before graphics become richer and heavier. Clear Preview should follow because it completes the basic Operator safety model. New text, rectangle, and image layers then expand Designer while relying on a safer Preview/Program contract. Sequence and animation should wait until Take, Clear, and Output state are unambiguous.
 
 ## What Not To Build Yet
 

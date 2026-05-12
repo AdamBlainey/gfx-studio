@@ -53,16 +53,16 @@ Mitigation:
 - Re-test pointer events in Comet later if it becomes an important target.
 - Keep Designer drag behavior based on standard pointer events and avoid browser-specific APIs where possible.
 
-### Risk: Program Currently References Graphic ID, Not A Frozen Snapshot
+### Risk: Program Snapshot Follow-Up Work
 
-The current skeleton stores `programGraphicId`, which points to a graphic in the shared session graphics list. This means Designer edits to a graphic after Take may update the Program/Output if Program references the same graphic.
+Program snapshot isolation has been introduced so Take copies the current Preview graphic into Program. Designer edits after Take should no longer mutate live Output until Take is pressed again.
 
-This is acceptable for the early skeleton, but not final broadcast behavior.
+Remaining future work still includes animation playback state, sequence state, and explicit Preview clearing.
 
 Future mitigation:
-- Introduce Program snapshot state.
-- On Take, copy the current Preview graphic into a Program render snapshot.
-- Allow Designer/Preview edits after Take without changing live Output until Take is pressed again.
+- Add explicit Clear Preview behavior.
+- Add Program playback state for in/out animation.
+- Add sequence/rundown state that loads graphics to Preview before Take.
 
 ### Operator Gap: Clear Preview vs Clear Program
 

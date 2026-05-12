@@ -1,4 +1,4 @@
-import { renderGraphicById } from './graphics-renderer.js';
+import { renderGraphic, renderGraphicById } from './graphics-renderer.js';
 import { getGraphicById } from './session-model.js';
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountOperatorView, mountOutputView } from './views.js';
@@ -129,7 +129,7 @@ function createOperatorController({ root, route, store, actions }) {
       renderGraphicBin(refs.graphicBin, session, actions);
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
       renderGraphicById(refs.previewRoot, session, session.previewGraphicId);
-      renderGraphicById(refs.programRoot, session, session.programGraphicId);
+      renderGraphic(refs.programRoot, session.programGraphic?.graphic);
     }
   };
 }
@@ -139,7 +139,7 @@ function createOutputController({ root }) {
 
   return {
     render(session) {
-      renderGraphicById(refs.outputRoot, session, session.programGraphicId);
+      renderGraphic(refs.outputRoot, session.programGraphic?.graphic);
     }
   };
 }
@@ -166,7 +166,7 @@ function renderSessionDiagnostics(root, session, route, store) {
     ['Revision', String(store.getRevision?.() ?? 'n/a')],
     ['Graphics', String(session.graphics?.length ?? 0)],
     ['Preview', session.previewGraphicId || 'none'],
-    ['Program', session.programGraphicId || 'none'],
+    ['Program', getProgramLabel(session.programGraphic)],
     ['Local cache', store.hasLocalCache?.() ? 'yes' : 'no']
   ];
 
@@ -176,6 +176,11 @@ function renderSessionDiagnostics(root, session, route, store) {
       <strong>${escapeHtml(value)}</strong>
     </div>
   `).join('');
+}
+
+function getProgramLabel(programGraphic) {
+  if (!programGraphic) return 'none';
+  return `${programGraphic.sourceGraphicId || 'unknown'} snapshot`;
 }
 
 function renderDesignerLayerList(root, graphic, selectedLayerId, selectLayer) {

@@ -28,6 +28,10 @@ The active app is now the three-surface broadcast graphics studio skeleton.
 - [ ] Session Diagnostics show session id, graphics count, Preview id, and Program id
 - [ ] Operator Take sends Preview graphic to Program
 - [ ] Operator Clear removes Program graphic
+- [ ] After Take, Designer edits update Preview but not Program
+- [ ] After Take, Designer edits do not change Output until Take is pressed again
+- [ ] Second Take updates Program/Output with latest Preview
+- [ ] Clear Program clears Program snapshot and Output
 - [ ] Output has no UI chrome
 - [ ] Output remains clean and does not show diagnostics/reset controls
 - [ ] Output is blank before Take
