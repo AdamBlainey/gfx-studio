@@ -3,9 +3,8 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { applyGraphicsAction } from './graphics-actions.js';
 import { createDefaultSession, repairSessionState } from './session-model.js';
-import { applyGameAction } from './game-logic.js';
-import { applySportAction } from './sport-modules.js';
 
 const HOST = '0.0.0.0';
 const PORT = Number(process.env.PORT || 8000);
@@ -21,7 +20,6 @@ const MIME_TYPES = {
 
 const sessions = new Map();
 const subscribers = new Map();
-const trace = (...args) => console.log('[gfx-trace][server]', ...args);
 
 const server = http.createServer(async (request, response) => {
   try {
@@ -56,155 +54,43 @@ async function handleSessionRequest(request, response, url) {
 
   if (request.method === 'GET' && segments.length === 3) {
     const entry = getOrCreateSession(sessionId);
-    return sendJson(response, 200, {
-      revision: entry.revision,
-      state: entry.state
-    });
+    return sendSession(response, entry);
   }
 
-  if (request.method === 'PATCH' && segments.length === 4 && segments[3] === 'layout') {
+  if (request.method === 'PATCH' && segments.length === 4 && segments[3] === 'state') {
     const body = await readJsonBody(request);
     const entry = getOrCreateSession(sessionId);
     const clientRevision = Number(body?.revision);
-    trace('layout request received', {
-      sessionId,
-      revisionBefore: entry.revision,
-      clientRevision,
-      body
-    });
 
     if (!Number.isFinite(clientRevision) || clientRevision !== entry.revision) {
       return sendJson(response, 409, {
-        error: 'Layout patch revision mismatch',
+        error: 'Session revision mismatch',
         revision: entry.revision,
         state: entry.state
       });
     }
 
-    const patch = sanitizeLayoutPatch(body?.patch);
-    const now = Date.now();
-
     entry.revision += 1;
-    entry.state = repairSessionState({
-      ...entry.state,
-      meta: {
-        ...entry.state.meta,
-        ...(patch.meta || {})
-      },
-      layout: patch.layout || entry.state.layout,
-      ui: patch.ui || entry.state.ui
-    }, sessionId);
-    entry.state.meta.updatedAt = now;
-    trace('layout request applied', {
-      sessionId,
-      revisionBefore: entry.revision - 1,
-      revisionAfter: entry.revision
-    });
-
-    broadcastSession(sessionId, {
-      clientId: String(body?.clientId || ''),
-      revision: entry.revision,
-      state: entry.state
-    });
-
-    return sendJson(response, 200, {
-      revision: entry.revision,
-      state: entry.state
-    });
+    entry.state = repairSessionState(body?.state, sessionId);
+    entry.state.meta.updatedAt = Date.now();
+    broadcastSession(sessionId, body?.clientId, entry);
+    return sendSession(response, entry);
   }
 
-  if (request.method === 'POST' && segments.length === 4 && segments[3] === 'game-actions') {
+  if (request.method === 'POST' && segments.length === 4 && segments[3] === 'actions') {
     const body = await readJsonBody(request);
     const entry = getOrCreateSession(sessionId);
-    const now = Date.now();
-    trace('game action received', {
-      sessionId,
-      revisionBefore: entry.revision,
-      action: body?.action
-    });
-    const applied = applyGameAction(entry.state, body?.action, now);
-    trace('game action reducer result', {
-      sessionId,
-      revisionBefore: entry.revision,
-      applied,
-      action: body?.action
-    });
+    const applied = applyGraphicsAction(entry.state, body?.action);
 
     if (!applied) {
-      return sendJson(response, 400, { error: 'Game action rejected' });
-    }
-
-    entry.revision += 1;
-    entry.state = repairSessionState(entry.state, sessionId);
-    entry.state.meta.updatedAt = now;
-    trace('game action applied', {
-      sessionId,
-      revisionBefore: entry.revision - 1,
-      revisionAfter: entry.revision,
-      action: body?.action
-    });
-
-    broadcastSession(sessionId, {
-      clientId: String(body?.clientId || ''),
-      revision: entry.revision,
-      state: entry.state
-    });
-
-    return sendJson(response, 200, {
-      revision: entry.revision,
-      state: entry.state
-    });
-  }
-
-  if (request.method === 'POST' && segments.length === 4 && segments[3] === 'sport-actions') {
-    const body = await readJsonBody(request);
-    const entry = getOrCreateSession(sessionId);
-    trace('sport action received', {
-      sessionId,
-      revisionBefore: entry.revision,
-      action: body?.action
-    });
-    const applied = applySportAction(entry.state, body?.action, Date.now());
-    trace('sport action reducer result', {
-      sessionId,
-      revisionBefore: entry.revision,
-      applied,
-      action: body?.action
-    });
-
-    if (!applied) {
-      return sendJson(response, 400, { error: 'Sport action rejected' });
+      return sendJson(response, 400, { error: 'Action rejected' });
     }
 
     entry.revision += 1;
     entry.state = repairSessionState(entry.state, sessionId);
     entry.state.meta.updatedAt = Date.now();
-    trace('sport action applied', {
-      sessionId,
-      revisionBefore: entry.revision - 1,
-      revisionAfter: entry.revision,
-      action: body?.action
-    });
-
-    broadcastSession(sessionId, {
-      clientId: String(body?.clientId || ''),
-      revision: entry.revision,
-      state: entry.state
-    });
-
-    return sendJson(response, 200, {
-      revision: entry.revision,
-      state: entry.state
-    });
-  }
-
-  if (request.method === 'PUT' && segments.length === 3) {
-    const entry = getOrCreateSession(sessionId);
-    return sendJson(response, 405, {
-      error: 'Full session overwrite disabled during stabilization',
-      revision: entry.revision,
-      state: entry.state
-    });
+    broadcastSession(sessionId, body?.clientId, entry);
+    return sendSession(response, entry);
   }
 
   return sendJson(response, 405, { error: 'Method not allowed' });
@@ -237,8 +123,7 @@ function openEventStream(response, sessionId, clientId) {
   subscribers.set(sessionId, listeners);
 
   const entry = getOrCreateSession(sessionId);
-  response.write(`event: session\n`);
-  response.write(`data: ${JSON.stringify({ clientId: '', revision: entry.revision, state: entry.state })}\n\n`);
+  writeSessionEvent(response, '', entry);
 
   const keepAlive = setInterval(() => {
     response.write(': keepalive\n\n');
@@ -251,13 +136,22 @@ function openEventStream(response, sessionId, clientId) {
   });
 }
 
-function broadcastSession(sessionId, payload) {
+function broadcastSession(sessionId, clientId, entry) {
   const listeners = subscribers.get(sessionId);
   if (!listeners?.size) return;
 
-  const message = `event: session\ndata: ${JSON.stringify(payload)}\n\n`;
-  listeners.forEach(({ response }) => {
-    response.write(message);
+  listeners.forEach(({ response }) => writeSessionEvent(response, clientId, entry));
+}
+
+function writeSessionEvent(response, clientId, entry) {
+  response.write('event: session\n');
+  response.write(`data: ${JSON.stringify({ clientId: String(clientId || ''), revision: entry.revision, state: entry.state })}\n\n`);
+}
+
+function sendSession(response, entry) {
+  return sendJson(response, 200, {
+    revision: entry.revision,
+    state: entry.state
   });
 }
 
@@ -302,22 +196,4 @@ async function readJsonBody(request) {
 
 function sanitizeSessionId(raw) {
   return String(raw || 'demo').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-') || 'demo';
-}
-
-function sanitizeLayoutPatch(rawPatch) {
-  const patch = rawPatch && typeof rawPatch === 'object' ? rawPatch : {};
-  return {
-    meta: sanitizeLayoutMetaPatch(patch.meta),
-    layout: patch.layout && typeof patch.layout === 'object' ? patch.layout : null,
-    ui: patch.ui && typeof patch.ui === 'object' ? patch.ui : null
-  };
-}
-
-function sanitizeLayoutMetaPatch(rawMeta) {
-  if (!rawMeta || typeof rawMeta !== 'object') return {};
-  const meta = {};
-  if (typeof rawMeta.layoutName === 'string') {
-    meta.layoutName = rawMeta.layoutName;
-  }
-  return meta;
 }

@@ -1,226 +1,141 @@
-import { applySportPreset, createDefaultWidgetsForPreset, createSportState, normalizeSportState } from './sport-modules.js';
+export const SESSION_VERSION = 2;
 
-export const SESSION_VERSION = 1;
-
-export function createDefaultSession(sessionId) {
+export function createDefaultSession(sessionId = 'demo') {
   return {
     version: SESSION_VERSION,
-    sessionId,
+    id: sanitizeSessionId(sessionId),
     meta: {
-      layoutName: 'Default Sports Layout',
+      projectName: 'GFX Studio Demo',
       createdAt: Date.now(),
       updatedAt: Date.now()
     },
-    game: {
-      preset: 'basketball',
-      teams: {
-        away: { name: 'AWAY', score: 0 },
-        home: { name: 'HOME', score: 0 }
-      },
-      clock: {
-        mode: 'countdown',
-        startSeconds: 720,
-        remainingSeconds: 720,
-        running: false,
-        startedAtMs: null
-      },
-      period: {
-        label: 'Q',
-        current: 1,
-        max: 4
-      },
-      sport: createSportState('basketball')
-    },
-    layout: {
-      canvas: {
+    graphics: [
+      {
+        id: 'lower-third-demo',
+        name: 'Demo Lower Third',
         width: 1920,
         height: 1080,
-        showGuides: true
-      },
-      widgets: createDefaultWidgets('basketball')
-    },
-    ui: {
-      selectedWidgetId: 'clock'
-    }
-  };
-}
-
-export function createDefaultSessionForPreset(sessionId, preset) {
-  const session = createDefaultSession(sessionId);
-  const safePreset = typeof preset === 'string' && preset ? preset : session.game.preset;
-  applySportPreset(session, safePreset);
-
-  return repairSessionState(session, sessionId);
-}
-
-export function repairSessionState(raw, sessionId) {
-  const migrated = migrateSessionState(raw, sessionId);
-  const defaults = createDefaultSession(sessionId);
-
-  const session = {
-    ...defaults,
-    ...migrated,
-    sessionId,
-    version: SESSION_VERSION,
-    meta: {
-      ...defaults.meta,
-      ...(migrated.meta || {})
-    },
-    game: {
-      ...defaults.game,
-      ...(migrated.game || {}),
-      teams: {
-        away: {
-          ...defaults.game.teams.away,
-          ...(migrated.game?.teams?.away || {})
-        },
-        home: {
-          ...defaults.game.teams.home,
-          ...(migrated.game?.teams?.home || {})
-        }
-      },
-      clock: {
-        ...defaults.game.clock,
-        ...(migrated.game?.clock || {})
-      },
-      period: {
-        ...defaults.game.period,
-        ...(migrated.game?.period || {})
+        background: 'transparent',
+        layers: [
+          {
+            id: 'text-1',
+            type: 'text',
+            text: 'GFX Studio',
+            x: 120,
+            y: 820,
+            width: 700,
+            height: 90,
+            fontSize: 64,
+            fontFamily: 'Inter, system-ui, sans-serif',
+            color: '#ffffff'
+          },
+          {
+            id: 'text-2',
+            type: 'text',
+            text: 'Broadcast graphics skeleton',
+            x: 124,
+            y: 900,
+            width: 900,
+            height: 50,
+            fontSize: 34,
+            fontFamily: 'Inter, system-ui, sans-serif',
+            color: '#b8c7ff'
+          }
+        ]
       }
-    },
-    layout: {
-      ...defaults.layout,
-      ...(migrated.layout || {}),
-      canvas: {
-        ...defaults.layout.canvas,
-        ...(migrated.layout?.canvas || {})
-      },
-      widgets: normalizeWidgetsForPreset(
-        migrated.game?.preset || defaults.game.preset,
-        migrated.layout?.widgets,
-        defaults.layout.widgets
-      )
-    },
-    ui: {
-      ...defaults.ui,
-      ...(migrated.ui || {})
-    }
-  };
-
-  session.game.teams.away.score = toNonNegativeInt(session.game.teams.away.score);
-  session.game.teams.home.score = toNonNegativeInt(session.game.teams.home.score);
-  session.game.clock.startSeconds = toNonNegativeInt(session.game.clock.startSeconds);
-  session.game.clock.remainingSeconds = toNonNegativeInt(session.game.clock.remainingSeconds);
-  session.game.period.current = Math.max(1, toNonNegativeInt(session.game.period.current) || 1);
-  session.game.period.max = Math.max(1, toNonNegativeInt(session.game.period.max) || 1);
-  session.game.sport = normalizeSportState(session.game.preset, session.game.sport);
-  session.ui.selectedWidgetId = session.layout.widgets.some((widget) => widget.id === session.ui.selectedWidgetId)
-    ? session.ui.selectedWidgetId
-    : session.layout.widgets[0]?.id || null;
-
-  return session;
-}
-
-function createDefaultWidgets(preset) {
-  return createDefaultWidgetsForPreset(preset);
-}
-
-function normalizeWidget(widget, fallback) {
-  const base = fallback || createDefaultWidgets()[0];
-  return {
-    ...base,
-    ...widget,
-    style: {
-      ...base.style,
-      ...(widget?.style || {})
-    }
+    ],
+    previewGraphicId: 'lower-third-demo',
+    programGraphicId: null
   };
 }
 
-function normalizeWidgetsForPreset(preset, widgets, fallbacks) {
-  const defaults = createDefaultWidgets(preset);
-
-  if (!Array.isArray(widgets) || !widgets.length) {
+export function repairSessionState(raw, sessionId = 'demo') {
+  const defaults = createDefaultSession(sessionId);
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.graphics)) {
     return defaults;
   }
 
-  const fallbackById = Object.fromEntries(
-    [...defaults, ...(fallbacks || [])].map((widget) => [widget.id, widget])
-  );
+  const graphics = raw.graphics
+    .map((graphic, index) => normalizeGraphic(graphic, defaults.graphics[index] || defaults.graphics[0]))
+    .filter(Boolean);
+  const safeGraphics = graphics.length ? graphics : defaults.graphics;
+  const graphicIds = new Set(safeGraphics.map((graphic) => graphic.id));
+  const previewGraphicId = graphicIds.has(raw.previewGraphicId)
+    ? raw.previewGraphicId
+    : safeGraphics[0]?.id || null;
+  const programGraphicId = graphicIds.has(raw.programGraphicId)
+    ? raw.programGraphicId
+    : null;
 
-  const normalized = widgets.map((widget, index) => normalizeWidget(widget, fallbackById[widget.id] || defaults[index] || defaults[0]));
-
-  defaults.forEach((widget) => {
-    if (!normalized.some((item) => item.id === widget.id)) {
-      normalized.push(widget);
-    }
-  });
-
-  return normalized;
+  return {
+    ...defaults,
+    ...raw,
+    version: SESSION_VERSION,
+    id: sanitizeSessionId(sessionId || raw.id || defaults.id),
+    meta: {
+      ...defaults.meta,
+      ...(raw.meta || {})
+    },
+    graphics: safeGraphics,
+    previewGraphicId,
+    programGraphicId
+  };
 }
 
-function toNonNegativeInt(value) {
-  return Math.max(0, parseInt(value || 0, 10) || 0);
+export function getGraphicById(session, graphicId) {
+  return session?.graphics?.find((graphic) => graphic.id === graphicId) || null;
 }
 
-function migrateSessionState(raw, sessionId) {
-  if (!raw || typeof raw !== 'object') {
-    return createDefaultSession(sessionId);
-  }
+function normalizeGraphic(graphic, fallback) {
+  if (!graphic || typeof graphic !== 'object') return fallback || null;
+  const safeId = sanitizeId(graphic.id || fallback?.id || 'graphic');
+  return {
+    ...fallback,
+    ...graphic,
+    id: safeId,
+    name: String(graphic.name || fallback?.name || 'Untitled Graphic'),
+    width: clampPositiveInt(graphic.width, fallback?.width || 1920),
+    height: clampPositiveInt(graphic.height, fallback?.height || 1080),
+    background: graphic.background === 'transparent' ? 'transparent' : String(graphic.background || fallback?.background || 'transparent'),
+    layers: Array.isArray(graphic.layers)
+      ? graphic.layers.map((layer, index) => normalizeLayer(layer, fallback?.layers?.[index])).filter(Boolean)
+      : fallback?.layers || []
+  };
+}
 
-  if (typeof raw.version === 'number' && raw.version === SESSION_VERSION) {
-    return raw;
-  }
+function normalizeLayer(layer, fallback) {
+  if (!layer || typeof layer !== 'object') return fallback || null;
+  const type = layer.type === 'text' ? 'text' : fallback?.type || 'text';
+  return {
+    ...fallback,
+    ...layer,
+    id: sanitizeId(layer.id || fallback?.id || 'layer'),
+    type,
+    text: String(layer.text ?? fallback?.text ?? ''),
+    x: clampNumber(layer.x, fallback?.x || 0),
+    y: clampNumber(layer.y, fallback?.y || 0),
+    width: clampPositiveInt(layer.width, fallback?.width || 100),
+    height: clampPositiveInt(layer.height, fallback?.height || 40),
+    fontSize: clampPositiveInt(layer.fontSize, fallback?.fontSize || 32),
+    fontFamily: String(layer.fontFamily || fallback?.fontFamily || 'Inter, system-ui, sans-serif'),
+    color: String(layer.color || fallback?.color || '#ffffff')
+  };
+}
 
-  if (raw.game && raw.layout) {
-    return {
-      ...raw,
-      version: SESSION_VERSION
-    };
-  }
+function sanitizeSessionId(raw) {
+  return String(raw || 'demo').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-') || 'demo';
+}
 
-  if (raw.game && raw.widgets) {
-    return {
-      version: SESSION_VERSION,
-      sessionId,
-      meta: {
-        layoutName: raw.layoutName || 'Recovered Sports Layout',
-        createdAt: raw.lastUpdated || Date.now(),
-        updatedAt: raw.lastUpdated || Date.now()
-      },
-      game: {
-        preset: raw.game.preset || 'basketball',
-        teams: {
-          away: { name: raw.game.awayTeam || 'AWAY', score: raw.game.awayScore || 0 },
-          home: { name: raw.game.homeTeam || 'HOME', score: raw.game.homeScore || 0 }
-        },
-        clock: {
-          mode: 'countdown',
-          startSeconds: raw.game.startClockSeconds || raw.game.clockSeconds || 600,
-          remainingSeconds: raw.game.clockSeconds || raw.game.startClockSeconds || 600,
-          running: !!raw.game.running,
-          startedAtMs: raw.game.running ? Date.now() : null
-        },
-        period: {
-          label: raw.game.periodLabel || 'Q',
-          current: raw.game.currentPeriod || 1,
-          max: raw.game.maxPeriods || 4
-        },
-        sport: createSportState(raw.game.preset || 'basketball')
-      },
-      layout: {
-        canvas: {
-          width: raw.canvas?.width || 1920,
-          height: raw.canvas?.height || 1080,
-          showGuides: raw.canvas?.showGuides ?? true
-        },
-        widgets: raw.widgets
-      },
-      ui: {
-        selectedWidgetId: raw.selectedWidgetId || 'clock'
-      }
-    };
-  }
+function sanitizeId(raw) {
+  return String(raw || 'item').trim().replace(/[^a-zA-Z0-9_-]/g, '-') || 'item';
+}
 
-  return createDefaultSession(sessionId);
+function clampNumber(value, fallback) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function clampPositiveInt(value, fallback) {
+  const parsed = parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }

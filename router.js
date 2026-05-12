@@ -1,21 +1,20 @@
-const VALID_VIEWS = new Set(['editor', 'scorekeeper', 'display']);
+const VALID_VIEWS = new Set(['designer', 'operator', 'output']);
+const LEGACY_VIEW_MAP = {
+  editor: 'designer',
+  scorekeeper: 'operator',
+  display: 'output'
+};
 
 export function getRoute() {
   const url = new URL(window.location.href);
-  const view = VALID_VIEWS.has(url.searchParams.get('view')) ? url.searchParams.get('view') : 'editor';
+  const requestedView = url.searchParams.get('view') || 'designer';
+  const view = normalizeView(requestedView);
   const sessionId = sanitizeSessionId(url.searchParams.get('session') || 'demo');
-  const debug = url.searchParams.get('debug') === '1';
-  return { view, sessionId, debug };
-}
-
-export function isDebugUiAvailable(route = getRoute(), href = window.location.href) {
-  const url = new URL(href);
-  const host = url.hostname;
-  return route.debug || host === 'localhost' || host === '127.0.0.1' || host === '::1';
+  return { view, sessionId };
 }
 
 export function buildViewUrl(view, sessionId, baseHref = window.location.href) {
-  const safeView = VALID_VIEWS.has(view) ? view : 'editor';
+  const safeView = normalizeView(view);
   const safeSessionId = sanitizeSessionId(sessionId || 'demo');
   const url = new URL(baseHref);
   url.searchParams.set('view', safeView);
@@ -25,10 +24,20 @@ export function buildViewUrl(view, sessionId, baseHref = window.location.href) {
 
 export function getViewLinks(sessionId, baseHref = window.location.href) {
   return {
-    editor: buildViewUrl('editor', sessionId, baseHref),
-    scorekeeper: buildViewUrl('scorekeeper', sessionId, baseHref),
-    display: buildViewUrl('display', sessionId, baseHref)
+    designer: buildViewUrl('designer', sessionId, baseHref),
+    operator: buildViewUrl('operator', sessionId, baseHref),
+    output: buildViewUrl('output', sessionId, baseHref)
   };
+}
+
+export function normalizeView(view) {
+  const raw = String(view || '').trim().toLowerCase();
+  const mapped = LEGACY_VIEW_MAP[raw] || raw;
+  return VALID_VIEWS.has(mapped) ? mapped : 'designer';
+}
+
+export function getValidViews() {
+  return [...VALID_VIEWS];
 }
 
 function sanitizeSessionId(raw) {

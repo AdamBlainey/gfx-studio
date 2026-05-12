@@ -1,21 +1,21 @@
 html,
 body,
-body.view-display,
-body.view-display #appRoot {
+body.view-output,
+body.view-output #appRoot {
   background: transparent !important;
 }
 
-body.view-display {
+body.view-output {
   width: 1920px;
   height: 1080px;
 }
 
-body.view-display {
+body.view-output {
   position: relative;
   overflow: hidden;
 }
 
-body.view-display #appRoot {
+body.view-output #appRoot {
   position: fixed;
   left: 0;
   top: 0;
@@ -28,13 +28,12 @@ body.view-display #appRoot {
 
 /*
   Display DOM contract:
-  - html/body/appRoot/display-overlay-root are transparent
-  - display view renders no editor or scorekeeper chrome
-  - appRoot mounts only the fixed logical display root in display mode
-  - only overlay widget nodes are mounted inside .display-overlay-root
+  - html/body/appRoot/output-render-root are transparent
+  - output view renders no designer or operator chrome
+  - appRoot mounts only the fixed logical output root in output mode
   - fixed logical render size is 1920x1080 for browser-source workflows
 */
-.display-overlay-root {
+.output-render-root {
   position: absolute;
   left: 0;
   top: 0;
@@ -45,4 +44,9 @@ body.view-display #appRoot {
   overflow: visible;
   background: transparent !important;
   pointer-events: none;
+}
+
+.output-render-root .graphic-stage {
+  transform: none;
+  transform-origin: top left;
 }

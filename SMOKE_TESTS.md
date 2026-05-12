@@ -2,7 +2,7 @@
 
 ## Current Smoke Tests
 
-Until the new app skeleton is implemented, smoke testing is documentation/archive focused.
+The active app is now the three-surface broadcast graphics studio skeleton.
 
 ## Documentation / Archive Smoke Test
 
@@ -12,7 +12,17 @@ Until the new app skeleton is implemented, smoke testing is documentation/archiv
 - [ ] Archive README exists
 - [ ] Root documentation files exist
 - [ ] Product direction is clear
-- [ ] No runtime code behavior was intentionally changed
+- [ ] Archived sports timer prototype remains untouched
+
+## Skeleton App Smoke Test
+
+- [ ] `/?view=designer&session=demo` loads
+- [ ] `/?view=operator&session=demo` loads
+- [ ] `/?view=output&session=demo` loads
+- [ ] Operator Take sends Preview graphic to Program
+- [ ] Operator Clear removes Program graphic
+- [ ] Output has no UI chrome
+- [ ] No sports/timer controls appear in active skeleton
 
 ## Future App Smoke Tests
 
