@@ -69,6 +69,10 @@ body.view-operator {
   margin: 0;
 }
 
+.panel-actions {
+  margin: 0 0 10px;
+}
+
 .panel p {
   margin: 0;
   color: var(--muted);

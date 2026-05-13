@@ -1,4 +1,4 @@
-import { createProgramSnapshot, getGraphicById } from './session-model.js';
+import { createDefaultTextLayer, createProgramSnapshot, getGraphicById } from './session-model.js';
 
 export function createGraphicsActions(store) {
   return {
@@ -24,6 +24,14 @@ export function createGraphicsActions(store) {
         graphicId,
         layerId,
         properties
+      });
+    },
+
+    addTextLayer(graphicId, layer) {
+      return store.dispatchAction({
+        type: 'addTextLayer',
+        graphicId,
+        layer
       });
     }
   };
@@ -66,6 +74,14 @@ export function applyGraphicsAction(session, action) {
       if (!Object.keys(patch).length) return false;
 
       Object.assign(layer, patch);
+      touch(session);
+      return true;
+    }
+    case 'addTextLayer': {
+      const graphic = session.graphics.find((item) => item.id === action.graphicId);
+      if (!graphic) return false;
+
+      graphic.layers.push(createDefaultTextLayer(action.layer, graphic.layers.length));
       touch(session);
       return true;
     }

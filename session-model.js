@@ -105,6 +105,23 @@ export function getGraphicById(session, graphicId) {
   return session?.graphics?.find((graphic) => graphic.id === graphicId) || null;
 }
 
+export function createDefaultTextLayer(overrides = {}, index = 0) {
+  const offset = Math.max(0, index) * 40;
+
+  return {
+    id: sanitizeId(overrides.id || `text-${Date.now()}`),
+    type: 'text',
+    text: String(overrides.text ?? 'New Text'),
+    x: clampNumber(overrides.x, 160 + offset),
+    y: clampNumber(overrides.y, 160 + offset),
+    width: clampPositiveInt(overrides.width, 700),
+    height: clampPositiveInt(overrides.height, 90),
+    fontSize: clampPositiveInt(overrides.fontSize, 56),
+    fontFamily: String(overrides.fontFamily || 'Inter, system-ui, sans-serif'),
+    color: String(overrides.color || '#ffffff')
+  };
+}
+
 export function cloneGraphic(graphic) {
   if (!graphic) return null;
   if (typeof structuredClone === 'function') return structuredClone(graphic);

@@ -19,6 +19,9 @@ export function mountDesignerView(root, options = {}) {
           </section>
           <section class="panel">
             <h2>Layers</h2>
+            <div class="panel-actions">
+              <button class="tool-btn primary" type="button" data-add-text-layer>Add Text</button>
+            </div>
             <div class="layer-list" data-layer-list></div>
           </section>
           <section class="panel">
@@ -42,6 +45,7 @@ export function mountDesignerView(root, options = {}) {
     layerList: '[data-layer-list]',
     layerInspector: '[data-layer-inspector]',
     previewRoot: '[data-designer-preview]',
+    addTextButton: '[data-add-text-layer]',
     resetButton: '[data-reset-session]',
     diagnostics: '[data-session-diagnostics]'
   });

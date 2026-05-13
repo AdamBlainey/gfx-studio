@@ -164,6 +164,60 @@ test('updateLayerProperties rejects invalid graphic or layer ids cleanly', () =>
   }), false);
 });
 
+test('addTextLayer adds a text layer with default properties', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addTextLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'text-new' }
+  }), true);
+
+  const layer = getGraphicById(session, 'lower-third-demo').layers.at(-1);
+  assert.equal(layer.id, 'text-new');
+  assert.equal(layer.type, 'text');
+  assert.equal(layer.text, 'New Text');
+  assert.equal(layer.x, 240);
+  assert.equal(layer.y, 240);
+  assert.equal(layer.width, 700);
+  assert.equal(layer.height, 90);
+  assert.equal(layer.fontSize, 56);
+  assert.equal(layer.fontFamily, 'Inter, system-ui, sans-serif');
+  assert.equal(layer.color, '#ffffff');
+});
+
+test('addTextLayer does not mutate unrelated graphics', () => {
+  const session = createDefaultSession('demo');
+  const secondGraphic = {
+    ...structuredClone(session.graphics[0]),
+    id: 'second-graphic',
+    name: 'Second Graphic'
+  };
+  session.graphics.push(secondGraphic);
+  const secondBefore = structuredClone(secondGraphic);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addTextLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'text-new' }
+  }), true);
+
+  assert.equal(getGraphicById(session, 'lower-third-demo').layers.length, 3);
+  assert.deepEqual(getGraphicById(session, 'second-graphic'), secondBefore);
+});
+
+test('addTextLayer rejects invalid graphic ids cleanly', () => {
+  const session = createDefaultSession('demo');
+  const before = structuredClone(session);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addTextLayer',
+    graphicId: 'missing',
+    layer: { id: 'text-new' }
+  }), false);
+  assert.deepEqual(session, before);
+});
+
 test('take after editing keeps the edited graphic available as Program', () => {
   const session = createDefaultSession('demo');
 
@@ -176,6 +230,20 @@ test('take after editing keeps the edited graphic available as Program', () => {
   assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
 
   assert.equal(session.programGraphic.graphic.layers[0].text, 'GFX Studio LIVE');
+});
+
+test('take includes newly added text layers in Program snapshot', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addTextLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'text-new', text: 'New Layer Test' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  assert.equal(session.programGraphic.graphic.layers.at(-1).id, 'text-new');
+  assert.equal(session.programGraphic.graphic.layers.at(-1).text, 'New Layer Test');
 });
 
 test('Program snapshot is isolated from later Preview edits', () => {
@@ -191,6 +259,20 @@ test('Program snapshot is isolated from later Preview edits', () => {
 
   assert.equal(getGraphicById(session, 'lower-third-demo').layers[0].text, 'Edited After Take');
   assert.equal(session.programGraphic.graphic.layers[0].text, 'GFX Studio');
+});
+
+test('Program snapshot is isolated from text layers added after Take', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addTextLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'text-after-take', text: 'After Take' }
+  }), true);
+
+  assert.equal(getGraphicById(session, 'lower-third-demo').layers.length, 3);
+  assert.equal(session.programGraphic.graphic.layers.length, 2);
 });
 
 test('default session recreation clears Program and restores default graphics', () => {

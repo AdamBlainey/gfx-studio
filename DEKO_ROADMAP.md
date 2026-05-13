@@ -216,13 +216,13 @@ Layers should eventually reference `assetId`, while snapshots preserve enough re
 
 1. Pass 4B - Program snapshot isolation - implemented
 2. Pass 4C - Clear Preview / Clear Program - implemented
-3. Pass 4D - Add new text layer
+3. Pass 4D - Add new text layer - implemented
 4. Pass 4E - Add rectangle layer
 5. Pass 4F - Image upload layer for JPG / PNG / WebP
 6. Pass 5A - Sequence/rundown skeleton
 7. Pass 5B - Basic graphic-level animation in/out
 
-Snapshot isolation now protects live Output before graphics become richer and heavier. Clear Preview now clears only the Operator queue, leaving Designer work intact. New text, rectangle, and image layers can expand Designer while relying on a safer Design/Preview/Program contract. Sequence and animation should wait until Take, Clear, and Output state are unambiguous.
+Snapshot isolation now protects live Output before graphics become richer and heavier. Clear Preview now clears only the Operator queue, leaving Designer work intact. Add Text is the first true Designer layer-creation feature and uses the same Design/Preview/Program contract. Rectangle and image layers can expand Designer next. Sequence and animation should wait until Take, Clear, and Output state are unambiguous.
 
 ## What Not To Build Yet
 

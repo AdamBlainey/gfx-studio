@@ -1,5 +1,5 @@
 import { renderGraphic, renderGraphicById } from './graphics-renderer.js';
-import { getGraphicById } from './session-model.js';
+import { createDefaultTextLayer, getGraphicById } from './session-model.js';
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountOperatorView, mountOutputView } from './views.js';
 
@@ -83,6 +83,17 @@ function createDesignerController({ root, route, store, actions }) {
   window.addEventListener('pointermove', handlePointerMove);
   window.addEventListener('pointerup', endLayerDrag);
   refs.resetButton.addEventListener('click', () => store.resetSession());
+  refs.addTextButton.addEventListener('click', async () => {
+    const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
+    if (!graphic) return;
+
+    const layer = createDefaultTextLayer({ id: createLayerId() }, graphic.layers.length);
+    const added = await actions.addTextLayer(graphic.id, layer);
+    if (!added) return;
+
+    selectedLayerId = layer.id;
+    controller.render(latestSession);
+  });
 
   const controller = {
     render(session) {
@@ -90,6 +101,7 @@ function createDesignerController({ root, route, store, actions }) {
       const graphic = getGraphicById(session, session.activeDesignGraphicId);
       const selectedLayer = graphic?.layers.find((layer) => layer.id === selectedLayerId) || null;
       if (selectedLayerId && !selectedLayer) selectedLayerId = null;
+      refs.addTextButton.disabled = !graphic;
 
       renderDesignerLayerList(refs.layerList, graphic, selectedLayerId, selectLayer);
       renderLayerInspector(refs.layerInspector, graphic, selectedLayer, actions);
@@ -284,6 +296,11 @@ function getFieldValue(input) {
   if (!Number.isFinite(value)) return null;
   if (input.dataset.layerField === 'fontSize' && value <= 0) return null;
   return value;
+}
+
+function createLayerId() {
+  if (window.crypto?.randomUUID) return `text-${window.crypto.randomUUID()}`;
+  return `text-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function renderGraphicByIdOrEmpty(root, session, graphicId, message) {

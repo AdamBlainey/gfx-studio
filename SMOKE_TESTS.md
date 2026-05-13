@@ -46,6 +46,15 @@ The active app is now the three-surface broadcast graphics studio skeleton.
 
 ## Designer MVP Smoke Test
 
+- [ ] Designer Add Text creates a new text layer
+- [ ] New text layer appears in layer list
+- [ ] New text layer appears on canvas
+- [ ] New text layer is selected automatically
+- [ ] Inspector can edit the new text layer
+- [ ] New text layer can be dragged
+- [ ] Operator Preview reflects new layer when the design is queued
+- [ ] Output does not change until Take
+- [ ] Take includes new text layer in Program snapshot
 - [ ] Designer can select a text layer from the layer list
 - [ ] Designer can select a text layer on the canvas
 - [ ] Designer inspector can edit text
