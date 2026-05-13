@@ -1,6 +1,8 @@
 export const SESSION_VERSION = 2;
 
 export function createDefaultSession(sessionId = 'demo') {
+  const demoGraphic = createDemoGraphic();
+
   return {
     version: SESSION_VERSION,
     id: sanitizeSessionId(sessionId),
@@ -9,43 +11,9 @@ export function createDefaultSession(sessionId = 'demo') {
       createdAt: Date.now(),
       updatedAt: Date.now()
     },
-    graphics: [
-      {
-        id: 'lower-third-demo',
-        name: 'Demo Lower Third',
-        width: 1920,
-        height: 1080,
-        background: 'transparent',
-        layers: [
-          {
-            id: 'text-1',
-            type: 'text',
-            text: 'GFX Studio',
-            x: 120,
-            y: 820,
-            width: 700,
-            height: 90,
-            fontSize: 64,
-            fontFamily: 'Inter, system-ui, sans-serif',
-            color: '#ffffff'
-          },
-          {
-            id: 'text-2',
-            type: 'text',
-            text: 'Broadcast graphics skeleton',
-            x: 124,
-            y: 900,
-            width: 900,
-            height: 50,
-            fontSize: 34,
-            fontFamily: 'Inter, system-ui, sans-serif',
-            color: '#b8c7ff'
-          }
-        ]
-      }
-    ],
+    graphics: [demoGraphic],
     activeDesignGraphicId: 'lower-third-demo',
-    operatorPreviewGraphicId: 'lower-third-demo',
+    operatorPreviewGraphic: createOperatorPreviewSnapshot(demoGraphic),
     programGraphic: null
   };
 }
@@ -60,6 +28,7 @@ export function repairSessionState(raw, sessionId = 'demo') {
     previewGraphicId: legacyPreviewGraphicId,
     activeDesignGraphicId: rawActiveDesignGraphicId,
     operatorPreviewGraphicId: rawOperatorPreviewGraphicId,
+    operatorPreviewGraphic: rawOperatorPreviewGraphic,
     programGraphicId: legacyProgramGraphicId,
     programGraphic: rawProgramGraphic,
     ...rawSession
@@ -76,14 +45,17 @@ export function repairSessionState(raw, sessionId = 'demo') {
     fallbackGraphicId,
     { allowNull: false }
   );
-  const operatorPreviewGraphicId = normalizeGraphicReference(
-    rawOperatorPreviewGraphicId === undefined ? legacyPreviewGraphicId : rawOperatorPreviewGraphicId,
-    graphicIds,
-    fallbackGraphicId,
-    { allowNull: true }
-  );
-  const programGraphic = normalizeProgramGraphic(rawProgramGraphic)
-    || migrateLegacyProgramGraphic(legacyProgramGraphicId, safeGraphics);
+  const legacyOperatorPreviewId = rawOperatorPreviewGraphicId === undefined
+    ? legacyPreviewGraphicId
+    : rawOperatorPreviewGraphicId;
+  const operatorPreviewGraphic = rawOperatorPreviewGraphic === null
+    ? null
+    : normalizeOperatorPreviewGraphic(rawOperatorPreviewGraphic)
+      || migrateLegacyOperatorPreviewGraphic(legacyOperatorPreviewId, safeGraphics);
+  const programGraphic = rawProgramGraphic === null
+    ? null
+    : normalizeProgramGraphic(rawProgramGraphic)
+      || migrateLegacyProgramGraphic(legacyProgramGraphicId, safeGraphics);
 
   return {
     ...defaults,
@@ -96,7 +68,7 @@ export function repairSessionState(raw, sessionId = 'demo') {
     },
     graphics: safeGraphics,
     activeDesignGraphicId,
-    operatorPreviewGraphicId,
+    operatorPreviewGraphic,
     programGraphic
   };
 }
@@ -128,18 +100,69 @@ export function cloneGraphic(graphic) {
   return JSON.parse(JSON.stringify(graphic));
 }
 
+export function createOperatorPreviewSnapshot(graphic, options = {}) {
+  if (!graphic) return null;
+
+  const loadedAt = options.loadedAt || new Date().toISOString();
+  return {
+    id: options.id || `operator-preview-${graphic.id}`,
+    sourceGraphicId: options.sourceGraphicId || graphic.id,
+    loadedAt,
+    graphic: cloneGraphic(graphic),
+    playback: {
+      state: 'preview'
+    }
+  };
+}
+
 export function createProgramSnapshot(graphic, options = {}) {
   if (!graphic) return null;
 
   const takenAt = options.takenAt || new Date().toISOString();
   return {
     id: options.id || `program-snapshot-${graphic.id}`,
-    sourceGraphicId: graphic.id,
+    sourceGraphicId: options.sourceGraphicId || graphic.id,
     takenAt,
     graphic: cloneGraphic(graphic),
     playback: {
       state: 'static'
     }
+  };
+}
+
+function createDemoGraphic() {
+  return {
+    id: 'lower-third-demo',
+    name: 'Demo Lower Third',
+    width: 1920,
+    height: 1080,
+    background: 'transparent',
+    layers: [
+      {
+        id: 'text-1',
+        type: 'text',
+        text: 'GFX Studio',
+        x: 120,
+        y: 820,
+        width: 700,
+        height: 90,
+        fontSize: 64,
+        fontFamily: 'Inter, system-ui, sans-serif',
+        color: '#ffffff'
+      },
+      {
+        id: 'text-2',
+        type: 'text',
+        text: 'Broadcast graphics skeleton',
+        x: 124,
+        y: 900,
+        width: 900,
+        height: 50,
+        fontSize: 34,
+        fontFamily: 'Inter, system-ui, sans-serif',
+        color: '#b8c7ff'
+      }
+    ]
   };
 }
 
@@ -193,6 +216,27 @@ function normalizeProgramGraphic(snapshot) {
       state: snapshot.playback?.state === 'static' ? 'static' : 'static'
     }
   };
+}
+
+function normalizeOperatorPreviewGraphic(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return null;
+  const graphic = normalizeGraphic(snapshot.graphic, null);
+  if (!graphic) return null;
+
+  return {
+    id: sanitizeId(snapshot.id || `operator-preview-${graphic.id}`),
+    sourceGraphicId: sanitizeId(snapshot.sourceGraphicId || graphic.id),
+    loadedAt: String(snapshot.loadedAt || new Date().toISOString()),
+    graphic,
+    playback: {
+      state: snapshot.playback?.state === 'preview' ? 'preview' : 'preview'
+    }
+  };
+}
+
+function migrateLegacyOperatorPreviewGraphic(operatorPreviewGraphicId, graphics) {
+  const graphic = graphics.find((item) => item.id === operatorPreviewGraphicId);
+  return graphic ? createOperatorPreviewSnapshot(graphic) : null;
 }
 
 function migrateLegacyProgramGraphic(programGraphicId, graphics) {

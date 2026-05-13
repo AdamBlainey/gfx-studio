@@ -1,4 +1,9 @@
-import { createDefaultTextLayer, createProgramSnapshot, getGraphicById } from './session-model.js';
+import {
+  createDefaultTextLayer,
+  createOperatorPreviewSnapshot,
+  createProgramSnapshot,
+  getGraphicById
+} from './session-model.js';
 
 export function createGraphicsActions(store) {
   return {
@@ -14,8 +19,8 @@ export function createGraphicsActions(store) {
       return store.dispatchAction({ type: 'clearPreview' });
     },
 
-    setPreviewGraphic(graphicId) {
-      return store.dispatchAction({ type: 'setPreviewGraphic', graphicId });
+    loadGraphicToPreview(graphicId) {
+      return store.dispatchAction({ type: 'loadGraphicToPreview', graphicId });
     },
 
     updateLayerProperties(graphicId, layerId, properties) {
@@ -42,14 +47,16 @@ export function applyGraphicsAction(session, action) {
 
   switch (action.type) {
     case 'takePreview': {
-      const graphic = getGraphicById(session, session.operatorPreviewGraphicId);
-      if (!graphic) return true;
-      session.programGraphic = createProgramSnapshot(graphic);
+      const preview = session.operatorPreviewGraphic;
+      if (!preview?.graphic) return true;
+      session.programGraphic = createProgramSnapshot(preview.graphic, {
+        sourceGraphicId: preview.sourceGraphicId
+      });
       touch(session);
       return true;
     }
     case 'clearPreview': {
-      session.operatorPreviewGraphicId = null;
+      session.operatorPreviewGraphic = null;
       touch(session);
       return true;
     }
@@ -58,9 +65,11 @@ export function applyGraphicsAction(session, action) {
       touch(session);
       return true;
     }
+    case 'loadGraphicToPreview':
     case 'setPreviewGraphic': {
-      if (!getGraphicById(session, action.graphicId)) return false;
-      session.operatorPreviewGraphicId = action.graphicId;
+      const graphic = getGraphicById(session, action.graphicId);
+      if (!graphic) return false;
+      session.operatorPreviewGraphic = createOperatorPreviewSnapshot(graphic);
       touch(session);
       return true;
     }

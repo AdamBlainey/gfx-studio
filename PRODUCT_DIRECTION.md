@@ -117,4 +117,13 @@ The MVP should establish:
 5. Program rendering
 6. Save/load workflow
 
+Current doctrine:
+
+- Designer edits saved design graphics.
+- Operator loads saved graphics into Preview as snapshots/instances.
+- Take freezes Operator Preview into Program.
+- Output renders Program only.
+
+Future architecture should allow Designer, Operator, and Output to become separate clients coordinated by server-owned project/show state.
+
 Do not make timers the MVP center.

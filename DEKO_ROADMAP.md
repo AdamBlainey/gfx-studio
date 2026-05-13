@@ -18,14 +18,22 @@ The current session model is intentionally small:
 {
   graphics: [],
   activeDesignGraphicId: "lower-third-demo",
-  operatorPreviewGraphicId: "lower-third-demo",
+  operatorPreviewGraphic: {
+    id: "operator-preview-lower-third-demo",
+    sourceGraphicId: "lower-third-demo",
+    loadedAt: "2026-05-13T00:00:00.000Z",
+    graphic: { ... },
+    playback: {
+      state: "preview"
+    }
+  },
   programGraphic: null
 }
 ```
 
-`graphics` stores reusable graphic definitions. Designer edits mutate graphics in this list through `activeDesignGraphicId`. Operator Preview renders `operatorPreviewGraphicId`. Take copies the current Operator Preview graphic into `programGraphic`. Clear Preview sets `operatorPreviewGraphicId = null`. Clear Program sets `programGraphic = null`. Output renders `programGraphic.graphic`.
+`graphics` stores reusable saved graphic definitions. Designer edits mutate graphics in this list through `activeDesignGraphicId`. Operator Preview renders `operatorPreviewGraphic.graphic`, which is a loaded snapshot/instance of a saved graphic. Take copies the current Operator Preview snapshot into `programGraphic`. Clear Preview sets `operatorPreviewGraphic = null`. Clear Program sets `programGraphic = null`. Output renders `programGraphic.graphic`.
 
-Program snapshot isolation was introduced in Pass 4B, so Program is no longer a live reference to the shared editable graphic. Designer edits after Take update Preview, but they should not affect Program/Output until Take is pressed again.
+Program snapshot isolation was introduced in Pass 4B, so Program is no longer a live reference to the shared editable graphic. Operator Preview snapshot isolation was introduced in Pass 4E, so Designer edits no longer mutate Operator Preview until the operator loads the saved graphic to Preview again.
 
 ## Deko-Informed Principles
 
@@ -44,7 +52,22 @@ Implemented model:
 {
   graphics: [],
   activeDesignGraphicId: "lower-third-demo",
-  operatorPreviewGraphicId: "lower-third-demo",
+  operatorPreviewGraphic: {
+    id: "operator-preview-lower-third-demo",
+    sourceGraphicId: "lower-third-demo",
+    loadedAt: "2026-05-13T00:00:00.000Z",
+    graphic: {
+      id: "lower-third-demo",
+      name: "Demo Lower Third",
+      width: 1920,
+      height: 1080,
+      background: "transparent",
+      layers: []
+    },
+    playback: {
+      state: "preview"
+    }
+  },
   programGraphic: {
     id: "program-snapshot-...",
     sourceGraphicId: "lower-third-demo",
@@ -65,9 +88,9 @@ Implemented model:
 }
 ```
 
-Take should deep-copy the current Preview graphic into `programGraphic.graphic`. Clear Program should set `programGraphic = null`. Output should render `programGraphic.graphic`.
+Take should deep-copy the current Operator Preview graphic into `programGraphic.graphic`. Clear Program should set `programGraphic = null`. Output should render `programGraphic.graphic`.
 
-Keep `activeDesignGraphicId` as the Designer working document selection. Keep `operatorPreviewGraphicId` as the queued Operator Preview selection. Legacy sessions with `previewGraphicId` should repair that value into both fields. Legacy sessions with `programGraphicId` should be repaired into `programGraphic` snapshots when the referenced graphic exists.
+Keep `activeDesignGraphicId` as the Designer working document selection. Keep `operatorPreviewGraphic` as the queued Operator Preview snapshot/instance. Legacy sessions with `previewGraphicId` should repair that value into both `activeDesignGraphicId` and an Operator Preview snapshot. Legacy sessions with `operatorPreviewGraphicId` should repair into an Operator Preview snapshot. Legacy sessions with `programGraphicId` should be repaired into `programGraphic` snapshots when the referenced graphic exists.
 
 ## Clear Preview And Clear Program
 
@@ -79,11 +102,11 @@ Deko-style operation should support both:
 Recommended MVP behavior:
 
 ```js
-operatorPreviewGraphicId: null
+operatorPreviewGraphic: null
 programGraphic: null
 ```
 
-Clear Preview is implemented and sets `operatorPreviewGraphicId = null`. It does not affect Designer, Program, or Output. Operator Preview becomes empty. Designer remains on `activeDesignGraphicId`.
+Clear Preview is implemented and sets `operatorPreviewGraphic = null`. It does not affect Designer, Program, or Output. Operator Preview becomes empty. Designer remains on `activeDesignGraphicId`.
 
 Operator should expose separate secondary buttons:
 
@@ -114,7 +137,7 @@ Suggested state:
 }
 ```
 
-Sequence steps should reference graphics, not snapshots. Loading a step should set Preview to that step's `graphicId`. Take should snapshot the current Preview into Program. This keeps rundowns editable and lets each Take capture the latest Designer version.
+Sequence steps should reference saved graphics, not Program snapshots. Loading a step should copy the referenced saved graphic into `operatorPreviewGraphic`. Take should snapshot the current Operator Preview into Program. This keeps rundowns editable while preventing Designer edits from changing an already-loaded Preview unexpectedly.
 
 Effects and motions can start as metadata on sequence steps, then feed the Program snapshot playback state when Take occurs.
 
@@ -217,12 +240,13 @@ Layers should eventually reference `assetId`, while snapshots preserve enough re
 1. Pass 4B - Program snapshot isolation - implemented
 2. Pass 4C - Clear Preview / Clear Program - implemented
 3. Pass 4D - Add new text layer - implemented
-4. Pass 4E - Add rectangle layer
-5. Pass 4F - Image upload layer for JPG / PNG / WebP
-6. Pass 5A - Sequence/rundown skeleton
-7. Pass 5B - Basic graphic-level animation in/out
+4. Pass 4E - Designer save / Operator load architecture - implemented
+5. Pass 4F - Add rectangle layer
+6. Pass 4G - Image upload layer for JPG / PNG / WebP
+7. Pass 5A - Sequence/rundown skeleton
+8. Pass 5B - Basic graphic-level animation in/out
 
-Snapshot isolation now protects live Output before graphics become richer and heavier. Clear Preview now clears only the Operator queue, leaving Designer work intact. Add Text is the first true Designer layer-creation feature and uses the same Design/Preview/Program contract. Rectangle and image layers can expand Designer next. Sequence and animation should wait until Take, Clear, and Output state are unambiguous.
+Snapshot isolation now protects live Output before graphics become richer and heavier. Clear Preview now clears only the Operator queue, leaving Designer work intact. Add Text is the first true Designer layer-creation feature. Pass 4E made Operator Preview a loaded snapshot/instance instead of a live design reference. Rectangle and image layers can expand Designer next. Sequence and animation should wait until Take, Clear, and Output state are unambiguous.
 
 ## What Not To Build Yet
 

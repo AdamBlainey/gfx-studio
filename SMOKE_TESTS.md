@@ -26,11 +26,12 @@ The active app is now the three-surface broadcast graphics studio skeleton.
 - [ ] Reset Session button works on Designer
 - [ ] Reset Session button works on Operator
 - [ ] Session Diagnostics show session id, graphics count, Preview id, and Program id
-- [ ] Operator Take sends Preview graphic to Program
+- [ ] Operator Take sends Preview snapshot to Program
 - [ ] Operator Clear removes Program graphic
-- [ ] After Take, Designer edits update Preview but not Program
-- [ ] After Take, Designer edits do not change Output until Take is pressed again
-- [ ] Second Take updates Program/Output with latest Preview
+- [ ] Designer edits do not change Operator Preview until Load to Preview is pressed
+- [ ] Operator Load to Preview refreshes Preview from the saved Designer graphic
+- [ ] After Take, Designer edits do not change Preview, Program, or Output until Load to Preview and Take are pressed again
+- [ ] Second Take updates Program/Output with latest loaded Preview
 - [ ] Clear Preview clears Preview without changing Program
 - [ ] Clear Preview does not clear the Designer working canvas
 - [ ] Clear Preview does not change Output
@@ -52,7 +53,8 @@ The active app is now the three-surface broadcast graphics studio skeleton.
 - [ ] New text layer is selected automatically
 - [ ] Inspector can edit the new text layer
 - [ ] New text layer can be dragged
-- [ ] Operator Preview reflects new layer when the design is queued
+- [ ] Operator Preview does not reflect new layer until Load to Preview is pressed
+- [ ] Operator Preview reflects new layer after Load to Preview
 - [ ] Output does not change until Take
 - [ ] Take includes new text layer in Program snapshot
 - [ ] Designer can select a text layer from the layer list
@@ -61,7 +63,7 @@ The active app is now the three-surface broadcast graphics studio skeleton.
 - [ ] Designer inspector can edit font size
 - [ ] Designer inspector can edit color
 - [ ] Designer inspector can edit x/y position
-- [ ] Operator Preview reflects Designer edits
+- [ ] Operator Preview reflects Designer edits only after Load to Preview
 - [ ] Take sends edited graphic to Program
 - [ ] Output renders edited Program without editor chrome
 - [ ] Output does not show selected-layer outlines

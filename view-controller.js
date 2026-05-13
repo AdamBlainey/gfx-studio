@@ -145,7 +145,7 @@ function createOperatorController({ root, route, store, actions }) {
     render(session) {
       renderGraphicBin(refs.graphicBin, session, actions);
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
-      renderGraphicByIdOrEmpty(refs.previewRoot, session, session.operatorPreviewGraphicId, 'Preview is clear.');
+      renderGraphicOrEmpty(refs.previewRoot, session.operatorPreviewGraphic?.graphic, 'Preview is clear.');
       renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, 'Program is clear.');
     }
   };
@@ -168,9 +168,9 @@ function renderGraphicBin(root, session, actions) {
     const button = document.createElement('button');
     button.className = 'graphic-bin-item';
     button.type = 'button';
-    button.textContent = graphic.name;
-    button.classList.toggle('is-selected', graphic.id === session.operatorPreviewGraphicId);
-    button.addEventListener('click', () => actions.setPreviewGraphic(graphic.id));
+    button.textContent = `Load to Preview: ${graphic.name}`;
+    button.classList.toggle('is-selected', graphic.id === session.operatorPreviewGraphic?.sourceGraphicId);
+    button.addEventListener('click', () => actions.loadGraphicToPreview(graphic.id));
     root.appendChild(button);
   });
 }
@@ -183,7 +183,7 @@ function renderSessionDiagnostics(root, session, route, store) {
     ['Revision', String(store.getRevision?.() ?? 'n/a')],
     ['Graphics', String(session.graphics?.length ?? 0)],
     ['Design', session.activeDesignGraphicId || 'none'],
-    ['Preview', session.operatorPreviewGraphicId || 'none'],
+    ['Preview', getSnapshotLabel(session.operatorPreviewGraphic)],
     ['Program', getProgramLabel(session.programGraphic)],
     ['Local cache', store.hasLocalCache?.() ? 'yes' : 'no']
   ];
@@ -199,6 +199,11 @@ function renderSessionDiagnostics(root, session, route, store) {
 function getProgramLabel(programGraphic) {
   if (!programGraphic) return 'none';
   return `${programGraphic.sourceGraphicId || 'unknown'} snapshot`;
+}
+
+function getSnapshotLabel(snapshot) {
+  if (!snapshot) return 'none';
+  return `${snapshot.sourceGraphicId || 'unknown'} snapshot`;
 }
 
 function renderDesignerLayerList(root, graphic, selectedLayerId, selectLayer) {
@@ -301,10 +306,6 @@ function getFieldValue(input) {
 function createLayerId() {
   if (window.crypto?.randomUUID) return `text-${window.crypto.randomUUID()}`;
   return `text-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function renderGraphicByIdOrEmpty(root, session, graphicId, message) {
-  renderGraphicOrEmpty(root, getGraphicById(session, graphicId), message);
 }
 
 function renderGraphicOrEmpty(root, graphic, message) {

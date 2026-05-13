@@ -69,3 +69,12 @@ Future mitigation:
 Clear Preview and Clear Program are now implemented separately.
 
 Deko-style operation should eventually add more Preview/Program utilities, including Read Preview, Read Program, Preview/Program copy or swap operations, and sequence-driven Preview loading. Clear Preview currently clears only the Operator Preview queue and leaves the Designer working graphic intact.
+
+### Risk: Design Library Is Still Session-Local
+
+Designer now edits saved graphics in the session `graphics` list, and Operator loads a snapshot of a saved graphic into Preview. This is the right separation for broadcast behavior, but the library is still local/in-memory plus browser cache for the current MVP.
+
+Future mitigation:
+- Move project/library/show state behind server-owned APIs.
+- Treat Designer, Operator, and Output as separate clients coordinated by server state.
+- Keep Operator Preview and Program as snapshots/instances rather than live Designer references.

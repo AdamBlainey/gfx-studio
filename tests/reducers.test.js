@@ -12,8 +12,18 @@ test('default session includes a demo graphic', () => {
   assert.equal(session.graphics.length, 1);
   assert.equal(session.graphics[0].id, 'lower-third-demo');
   assert.equal(session.activeDesignGraphicId, 'lower-third-demo');
-  assert.equal(session.operatorPreviewGraphicId, 'lower-third-demo');
+  assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'lower-third-demo');
+  assert.equal(session.operatorPreviewGraphic.graphic.id, 'lower-third-demo');
+  assert.equal(session.operatorPreviewGraphic.playback.state, 'preview');
   assert.equal(session.programGraphic, null);
+});
+
+test('default Operator Preview snapshot is isolated from saved graphic', () => {
+  const session = createDefaultSession('demo');
+
+  session.graphics[0].layers[0].text = 'Changed Design';
+
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'GFX Studio');
 });
 
 test('take action creates a Program snapshot from Preview', () => {
@@ -41,7 +51,7 @@ test('clearPreview clears Preview without changing Program', () => {
 
   assert.equal(applyGraphicsAction(session, { type: 'clearPreview' }), true);
   assert.equal(session.activeDesignGraphicId, 'lower-third-demo');
-  assert.equal(session.operatorPreviewGraphicId, null);
+  assert.equal(session.operatorPreviewGraphic, null);
   assert.deepEqual(session.programGraphic, programBefore);
 });
 
@@ -49,9 +59,10 @@ test('clearProgram clears Program without changing Preview', () => {
   const session = createDefaultSession('demo');
 
   applyGraphicsAction(session, { type: 'takePreview' });
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
   assert.equal(applyGraphicsAction(session, { type: 'clearProgram' }), true);
   assert.equal(session.programGraphic, null);
-  assert.equal(session.operatorPreviewGraphicId, 'lower-third-demo');
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
 });
 
 test('takePreview with clear Preview leaves Program unchanged', () => {
@@ -218,21 +229,21 @@ test('addTextLayer rejects invalid graphic ids cleanly', () => {
   assert.deepEqual(session, before);
 });
 
-test('take after editing keeps the edited graphic available as Program', () => {
+test('Designer edits do not mutate existing Operator Preview snapshot', () => {
   const session = createDefaultSession('demo');
 
-  applyGraphicsAction(session, {
+  assert.equal(applyGraphicsAction(session, {
     type: 'updateLayerProperties',
     graphicId: 'lower-third-demo',
     layerId: 'text-1',
     properties: { text: 'GFX Studio LIVE' }
-  });
-  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  }), true);
 
-  assert.equal(session.programGraphic.graphic.layers[0].text, 'GFX Studio LIVE');
+  assert.equal(getGraphicById(session, 'lower-third-demo').layers[0].text, 'GFX Studio LIVE');
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'GFX Studio');
 });
 
-test('take includes newly added text layers in Program snapshot', () => {
+test('addTextLayer does not mutate existing Operator Preview snapshot', () => {
   const session = createDefaultSession('demo');
 
   assert.equal(applyGraphicsAction(session, {
@@ -240,13 +251,81 @@ test('take includes newly added text layers in Program snapshot', () => {
     graphicId: 'lower-third-demo',
     layer: { id: 'text-new', text: 'New Layer Test' }
   }), true);
+
+  assert.equal(getGraphicById(session, 'lower-third-demo').layers.length, 3);
+  assert.equal(session.operatorPreviewGraphic.graphic.layers.length, 2);
+});
+
+test('loadGraphicToPreview refreshes Operator Preview from saved graphic', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { text: 'Loaded Edit' }
+  }), true);
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'GFX Studio');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+
+  assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'lower-third-demo');
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'Loaded Edit');
+  assert.equal(session.operatorPreviewGraphic.playback.state, 'preview');
+});
+
+test('loadGraphicToPreview rejects invalid graphic ids cleanly', () => {
+  const session = createDefaultSession('demo');
+  const before = structuredClone(session);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'missing'
+  }), false);
+  assert.deepEqual(session, before);
+});
+
+test('take copies Operator Preview snapshot into Program snapshot', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { text: 'Loaded to Preview' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  assert.equal(session.programGraphic.sourceGraphicId, 'lower-third-demo');
+  assert.equal(session.programGraphic.graphic.layers[0].text, 'Loaded to Preview');
+});
+
+test('take includes newly loaded text layers in Program snapshot', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addTextLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'text-new', text: 'New Layer Test' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
   assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
 
   assert.equal(session.programGraphic.graphic.layers.at(-1).id, 'text-new');
   assert.equal(session.programGraphic.graphic.layers.at(-1).text, 'New Layer Test');
 });
 
-test('Program snapshot is isolated from later Preview edits', () => {
+test('Designer edits after Take do not mutate Operator Preview or Program', () => {
   const session = createDefaultSession('demo');
 
   assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
@@ -258,10 +337,11 @@ test('Program snapshot is isolated from later Preview edits', () => {
   }), true);
 
   assert.equal(getGraphicById(session, 'lower-third-demo').layers[0].text, 'Edited After Take');
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'GFX Studio');
   assert.equal(session.programGraphic.graphic.layers[0].text, 'GFX Studio');
 });
 
-test('Program snapshot is isolated from text layers added after Take', () => {
+test('Operator Preview and Program are isolated from text layers added after Take', () => {
   const session = createDefaultSession('demo');
 
   assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
@@ -272,6 +352,7 @@ test('Program snapshot is isolated from text layers added after Take', () => {
   }), true);
 
   assert.equal(getGraphicById(session, 'lower-third-demo').layers.length, 3);
+  assert.equal(session.operatorPreviewGraphic.graphic.layers.length, 2);
   assert.equal(session.programGraphic.graphic.layers.length, 2);
 });
 
@@ -290,7 +371,8 @@ test('default session recreation clears Program and restores default graphics', 
 
   assert.equal(resetSession.id, 'smoke-reset');
   assert.equal(resetSession.activeDesignGraphicId, 'lower-third-demo');
-  assert.equal(resetSession.operatorPreviewGraphicId, 'lower-third-demo');
+  assert.equal(resetSession.operatorPreviewGraphic.sourceGraphicId, 'lower-third-demo');
+  assert.equal(resetSession.operatorPreviewGraphic.graphic.layers[0].text, 'GFX Studio');
   assert.equal(resetSession.programGraphic, null);
   assert.equal(resetSession.graphics.length, 1);
   assert.equal(resetSession.graphics[0].layers[0].text, 'GFX Studio');
@@ -300,12 +382,12 @@ test('default session recreation clears Program and restores default graphics', 
 
 test('repairSessionState allows explicit clear Operator Preview', () => {
   const raw = createDefaultSession('clear-preview');
-  raw.operatorPreviewGraphicId = null;
+  raw.operatorPreviewGraphic = null;
 
   const repaired = repairSessionState(raw, 'clear-preview');
 
   assert.equal(repaired.activeDesignGraphicId, 'lower-third-demo');
-  assert.equal(repaired.operatorPreviewGraphicId, null);
+  assert.equal(repaired.operatorPreviewGraphic, null);
   assert.equal(repaired.graphics.length, 1);
 });
 
@@ -313,18 +395,34 @@ test('legacy previewGraphicId migrates to Design and Operator Preview', () => {
   const legacy = createDefaultSession('legacy-preview');
   legacy.previewGraphicId = 'lower-third-demo';
   delete legacy.activeDesignGraphicId;
+  delete legacy.operatorPreviewGraphic;
   delete legacy.operatorPreviewGraphicId;
 
   const repaired = repairSessionState(legacy, 'legacy-preview');
 
   assert.equal(repaired.activeDesignGraphicId, 'lower-third-demo');
-  assert.equal(repaired.operatorPreviewGraphicId, 'lower-third-demo');
+  assert.equal(repaired.operatorPreviewGraphic.sourceGraphicId, 'lower-third-demo');
+  assert.equal(repaired.operatorPreviewGraphic.graphic.layers[0].text, 'GFX Studio');
   assert.equal('previewGraphicId' in repaired, false);
+});
+
+test('legacy operatorPreviewGraphicId migrates to Operator Preview snapshot', () => {
+  const legacy = createDefaultSession('legacy-operator-preview');
+  legacy.operatorPreviewGraphicId = 'lower-third-demo';
+  delete legacy.operatorPreviewGraphic;
+
+  const repaired = repairSessionState(legacy, 'legacy-operator-preview');
+
+  assert.equal(repaired.activeDesignGraphicId, 'lower-third-demo');
+  assert.equal(repaired.operatorPreviewGraphic.sourceGraphicId, 'lower-third-demo');
+  assert.equal(repaired.operatorPreviewGraphic.graphic.layers[0].text, 'GFX Studio');
+  assert.equal('operatorPreviewGraphicId' in repaired, false);
 });
 
 test('legacy programGraphicId migrates to a Program snapshot', () => {
   const legacy = createDefaultSession('legacy');
   legacy.programGraphicId = 'lower-third-demo';
+  delete legacy.programGraphic;
 
   const repaired = repairSessionState(legacy, 'legacy');
 
@@ -336,6 +434,7 @@ test('legacy programGraphicId migrates to a Program snapshot', () => {
 test('invalid legacy programGraphicId becomes an empty Program', () => {
   const legacy = createDefaultSession('legacy');
   legacy.programGraphicId = 'missing';
+  delete legacy.programGraphic;
 
   const repaired = repairSessionState(legacy, 'legacy');
 
