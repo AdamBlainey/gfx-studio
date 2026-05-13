@@ -229,6 +229,126 @@ test('addTextLayer rejects invalid graphic ids cleanly', () => {
   assert.deepEqual(session, before);
 });
 
+test('addRectangleLayer adds a rectangle layer with default properties', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  }), true);
+
+  const layer = getGraphicById(session, 'lower-third-demo').layers.at(-1);
+  assert.equal(layer.id, 'rect-new');
+  assert.equal(layer.type, 'rectangle');
+  assert.equal(layer.x, 204);
+  assert.equal(layer.y, 784);
+  assert.equal(layer.width, 900);
+  assert.equal(layer.height, 120);
+  assert.equal(layer.fill, '#1d4ed8');
+  assert.equal(layer.opacity, 0.85);
+  assert.equal(layer.borderRadius, 0);
+});
+
+test('addRectangleLayer does not mutate unrelated graphics', () => {
+  const session = createDefaultSession('demo');
+  const secondGraphic = {
+    ...structuredClone(session.graphics[0]),
+    id: 'second-graphic',
+    name: 'Second Graphic'
+  };
+  session.graphics.push(secondGraphic);
+  const secondBefore = structuredClone(secondGraphic);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  }), true);
+
+  assert.equal(getGraphicById(session, 'lower-third-demo').layers.length, 3);
+  assert.deepEqual(getGraphicById(session, 'second-graphic'), secondBefore);
+});
+
+test('addRectangleLayer rejects invalid graphic ids cleanly', () => {
+  const session = createDefaultSession('demo');
+  const before = structuredClone(session);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'missing',
+    layer: { id: 'rect-new' }
+  }), false);
+  assert.deepEqual(session, before);
+});
+
+test('updateLayerProperties changes rectangle x and y', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  });
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'rect-new',
+    properties: { x: 320, y: 640 }
+  }), true);
+
+  const layer = getGraphicById(session, 'lower-third-demo').layers.at(-1);
+  assert.equal(layer.x, 320);
+  assert.equal(layer.y, 640);
+});
+
+test('updateLayerProperties changes rectangle size and fill', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  });
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'rect-new',
+    properties: { width: 640, height: 80, fill: '#ff3366', borderRadius: 12 }
+  }), true);
+
+  const layer = getGraphicById(session, 'lower-third-demo').layers.at(-1);
+  assert.equal(layer.width, 640);
+  assert.equal(layer.height, 80);
+  assert.equal(layer.fill, '#ff3366');
+  assert.equal(layer.borderRadius, 12);
+});
+
+test('updateLayerProperties clamps rectangle opacity', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  });
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'rect-new',
+    properties: { opacity: 2 }
+  }), true);
+  assert.equal(getGraphicById(session, 'lower-third-demo').layers.at(-1).opacity, 1);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'rect-new',
+    properties: { opacity: -1 }
+  }), true);
+  assert.equal(getGraphicById(session, 'lower-third-demo').layers.at(-1).opacity, 0);
+});
+
 test('Designer edits do not mutate existing Operator Preview snapshot', () => {
   const session = createDefaultSession('demo');
 
@@ -250,6 +370,19 @@ test('addTextLayer does not mutate existing Operator Preview snapshot', () => {
     type: 'addTextLayer',
     graphicId: 'lower-third-demo',
     layer: { id: 'text-new', text: 'New Layer Test' }
+  }), true);
+
+  assert.equal(getGraphicById(session, 'lower-third-demo').layers.length, 3);
+  assert.equal(session.operatorPreviewGraphic.graphic.layers.length, 2);
+});
+
+test('addRectangleLayer does not mutate existing Operator Preview snapshot', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
   }), true);
 
   assert.equal(getGraphicById(session, 'lower-third-demo').layers.length, 3);
@@ -325,6 +458,26 @@ test('take includes newly loaded text layers in Program snapshot', () => {
   assert.equal(session.programGraphic.graphic.layers.at(-1).text, 'New Layer Test');
 });
 
+test('take includes newly loaded rectangle layers in Program snapshot', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new', fill: '#ff3366' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  const layer = session.programGraphic.graphic.layers.at(-1);
+  assert.equal(layer.id, 'rect-new');
+  assert.equal(layer.type, 'rectangle');
+  assert.equal(layer.fill, '#ff3366');
+});
+
 test('Designer edits after Take do not mutate Operator Preview or Program', () => {
   const session = createDefaultSession('demo');
 
@@ -354,6 +507,34 @@ test('Operator Preview and Program are isolated from text layers added after Tak
   assert.equal(getGraphicById(session, 'lower-third-demo').layers.length, 3);
   assert.equal(session.operatorPreviewGraphic.graphic.layers.length, 2);
   assert.equal(session.programGraphic.graphic.layers.length, 2);
+});
+
+test('Program snapshot is isolated from rectangle edits after Take', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new', fill: '#1d4ed8' }
+  });
+  applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  });
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'rect-new',
+    properties: { fill: '#ff3366', x: 500 }
+  }), true);
+
+  const savedLayer = getGraphicById(session, 'lower-third-demo').layers.find((layer) => layer.id === 'rect-new');
+  const programLayer = session.programGraphic.graphic.layers.find((layer) => layer.id === 'rect-new');
+  assert.equal(savedLayer.fill, '#ff3366');
+  assert.equal(savedLayer.x, 500);
+  assert.equal(programLayer.fill, '#1d4ed8');
+  assert.equal(programLayer.x, 204);
 });
 
 test('default session recreation clears Program and restores default graphics', () => {

@@ -1,4 +1,5 @@
 import {
+  createDefaultRectangleLayer,
   createDefaultTextLayer,
   createOperatorPreviewSnapshot,
   createProgramSnapshot,
@@ -35,6 +36,14 @@ export function createGraphicsActions(store) {
     addTextLayer(graphicId, layer) {
       return store.dispatchAction({
         type: 'addTextLayer',
+        graphicId,
+        layer
+      });
+    },
+
+    addRectangleLayer(graphicId, layer) {
+      return store.dispatchAction({
+        type: 'addRectangleLayer',
         graphicId,
         layer
       });
@@ -94,6 +103,14 @@ export function applyGraphicsAction(session, action) {
       touch(session);
       return true;
     }
+    case 'addRectangleLayer': {
+      const graphic = session.graphics.find((item) => item.id === action.graphicId);
+      if (!graphic) return false;
+
+      graphic.layers.push(createDefaultRectangleLayer(action.layer, graphic.layers.length));
+      touch(session);
+      return true;
+    }
     default:
       return false;
   }
@@ -112,8 +129,25 @@ function sanitizeLayerProperties(properties) {
   const patch = {};
   if ('text' in properties) patch.text = String(properties.text ?? '');
   if ('color' in properties) patch.color = String(properties.color || '#ffffff');
+  if ('fill' in properties) patch.fill = String(properties.fill || '#1d4ed8');
   if ('x' in properties && Number.isFinite(Number(properties.x))) patch.x = Number(properties.x);
   if ('y' in properties && Number.isFinite(Number(properties.y))) patch.y = Number(properties.y);
+  if ('width' in properties) {
+    const width = parseInt(properties.width, 10);
+    if (Number.isFinite(width) && width > 0) patch.width = width;
+  }
+  if ('height' in properties) {
+    const height = parseInt(properties.height, 10);
+    if (Number.isFinite(height) && height > 0) patch.height = height;
+  }
+  if ('opacity' in properties) {
+    const opacity = Number(properties.opacity);
+    if (Number.isFinite(opacity)) patch.opacity = Math.min(1, Math.max(0, opacity));
+  }
+  if ('borderRadius' in properties) {
+    const borderRadius = parseInt(properties.borderRadius, 10);
+    if (Number.isFinite(borderRadius) && borderRadius >= 0) patch.borderRadius = borderRadius;
+  }
   if ('fontSize' in properties) {
     const fontSize = parseInt(properties.fontSize, 10);
     if (Number.isFinite(fontSize) && fontSize > 0) patch.fontSize = fontSize;

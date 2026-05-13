@@ -25,8 +25,13 @@ export function renderGraphic(root, graphic, options = {}) {
   stage.style.background = graphic.background === 'transparent' ? 'transparent' : graphic.background;
 
   graphic.layers.forEach((layer) => {
-    if (layer.type !== 'text') return;
-    stage.appendChild(renderTextLayer(layer, settings));
+    if (layer.type === 'text') {
+      stage.appendChild(renderTextLayer(layer, settings));
+      return;
+    }
+    if (layer.type === 'rectangle') {
+      stage.appendChild(renderRectangleLayer(layer, settings));
+    }
   });
 
   viewport.appendChild(stage);
@@ -50,6 +55,27 @@ function renderTextLayer(layer, settings) {
   node.style.fontSize = `${layer.fontSize}px`;
   node.style.fontFamily = layer.fontFamily;
   node.style.color = layer.color;
+  node.classList.toggle('is-interactive', settings.interactive);
+  node.classList.toggle('is-selected', layer.id === settings.selectedLayerId);
+
+  if (settings.interactive && typeof settings.onLayerPointerDown === 'function') {
+    node.addEventListener('pointerdown', (event) => settings.onLayerPointerDown(event, layer.id));
+  }
+
+  return node;
+}
+
+function renderRectangleLayer(layer, settings) {
+  const node = document.createElement('div');
+  node.className = 'graphic-layer graphic-layer--rectangle';
+  node.dataset.layerId = layer.id;
+  node.style.left = `${layer.x}px`;
+  node.style.top = `${layer.y}px`;
+  node.style.width = `${layer.width}px`;
+  node.style.height = `${layer.height}px`;
+  node.style.background = layer.fill;
+  node.style.opacity = String(layer.opacity);
+  node.style.borderRadius = `${layer.borderRadius || 0}px`;
   node.classList.toggle('is-interactive', settings.interactive);
   node.classList.toggle('is-selected', layer.id === settings.selectedLayerId);
 

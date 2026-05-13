@@ -21,6 +21,7 @@ export function mountDesignerView(root, options = {}) {
             <h2>Layers</h2>
             <div class="panel-actions">
               <button class="tool-btn primary" type="button" data-add-text-layer>Add Text</button>
+              <button class="tool-btn" type="button" data-add-rectangle-layer>Add Rectangle</button>
             </div>
             <div class="layer-list" data-layer-list></div>
           </section>
@@ -46,6 +47,7 @@ export function mountDesignerView(root, options = {}) {
     layerInspector: '[data-layer-inspector]',
     previewRoot: '[data-designer-preview]',
     addTextButton: '[data-add-text-layer]',
+    addRectangleButton: '[data-add-rectangle-layer]',
     resetButton: '[data-reset-session]',
     diagnostics: '[data-session-diagnostics]'
   });

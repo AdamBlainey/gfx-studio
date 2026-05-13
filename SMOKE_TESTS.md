@@ -57,6 +57,15 @@ The active app is now the three-surface broadcast graphics studio skeleton.
 - [ ] Operator Preview reflects new layer after Load to Preview
 - [ ] Output does not change until Take
 - [ ] Take includes new text layer in Program snapshot
+- [ ] Designer Add Rectangle creates a new rectangle layer
+- [ ] New rectangle appears in layer list
+- [ ] New rectangle appears on canvas
+- [ ] New rectangle is selected automatically
+- [ ] Inspector can edit rectangle x/y/width/height/fill/opacity
+- [ ] Rectangle can be dragged
+- [ ] Operator Preview does not show rectangle until Load to Preview
+- [ ] Take includes rectangle in Program snapshot
+- [ ] Output renders rectangle cleanly after Take
 - [ ] Designer can select a text layer from the layer list
 - [ ] Designer can select a text layer on the canvas
 - [ ] Designer inspector can edit text

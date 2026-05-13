@@ -94,6 +94,22 @@ export function createDefaultTextLayer(overrides = {}, index = 0) {
   };
 }
 
+export function createDefaultRectangleLayer(overrides = {}, index = 0) {
+  const offset = Math.max(0, index) * 32;
+
+  return {
+    id: sanitizeId(overrides.id || `rect-${Date.now()}`),
+    type: 'rectangle',
+    x: clampNumber(overrides.x, 140 + offset),
+    y: clampNumber(overrides.y, 720 + offset),
+    width: clampPositiveInt(overrides.width, 900),
+    height: clampPositiveInt(overrides.height, 120),
+    fill: String(overrides.fill || '#1d4ed8'),
+    opacity: clampUnitNumber(overrides.opacity, 0.85),
+    borderRadius: clampNonNegativeInt(overrides.borderRadius, 0)
+  };
+}
+
 export function cloneGraphic(graphic) {
   if (!graphic) return null;
   if (typeof structuredClone === 'function') return structuredClone(graphic);
@@ -185,7 +201,9 @@ function normalizeGraphic(graphic, fallback) {
 
 function normalizeLayer(layer, fallback) {
   if (!layer || typeof layer !== 'object') return fallback || null;
-  const type = layer.type === 'text' ? 'text' : fallback?.type || 'text';
+  const type = layer.type === 'rectangle' ? 'rectangle' : 'text';
+  if (type === 'rectangle') return normalizeRectangleLayer(layer, fallback);
+
   return {
     ...fallback,
     ...layer,
@@ -199,6 +217,22 @@ function normalizeLayer(layer, fallback) {
     fontSize: clampPositiveInt(layer.fontSize, fallback?.fontSize || 32),
     fontFamily: String(layer.fontFamily || fallback?.fontFamily || 'Inter, system-ui, sans-serif'),
     color: String(layer.color || fallback?.color || '#ffffff')
+  };
+}
+
+function normalizeRectangleLayer(layer, fallback) {
+  return {
+    ...fallback,
+    ...layer,
+    id: sanitizeId(layer.id || fallback?.id || 'rect'),
+    type: 'rectangle',
+    x: clampNumber(layer.x, fallback?.x || 0),
+    y: clampNumber(layer.y, fallback?.y || 0),
+    width: clampPositiveInt(layer.width, fallback?.width || 100),
+    height: clampPositiveInt(layer.height, fallback?.height || 100),
+    fill: String(layer.fill || fallback?.fill || '#1d4ed8'),
+    opacity: clampUnitNumber(layer.opacity, fallback?.opacity ?? 1),
+    borderRadius: clampNonNegativeInt(layer.borderRadius, fallback?.borderRadius || 0)
   };
 }
 
@@ -266,4 +300,15 @@ function clampNumber(value, fallback) {
 function clampPositiveInt(value, fallback) {
   const parsed = parseInt(value, 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function clampNonNegativeInt(value, fallback) {
+  const parsed = parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+function clampUnitNumber(value, fallback) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(1, Math.max(0, parsed));
 }

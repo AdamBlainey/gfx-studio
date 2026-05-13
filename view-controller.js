@@ -1,5 +1,5 @@
 import { renderGraphic, renderGraphicById } from './graphics-renderer.js';
-import { createDefaultTextLayer, getGraphicById } from './session-model.js';
+import { createDefaultRectangleLayer, createDefaultTextLayer, getGraphicById } from './session-model.js';
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountOperatorView, mountOutputView } from './views.js';
 
@@ -94,6 +94,17 @@ function createDesignerController({ root, route, store, actions }) {
     selectedLayerId = layer.id;
     controller.render(latestSession);
   });
+  refs.addRectangleButton.addEventListener('click', async () => {
+    const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
+    if (!graphic) return;
+
+    const layer = createDefaultRectangleLayer({ id: createLayerId('rect') }, graphic.layers.length);
+    const added = await actions.addRectangleLayer(graphic.id, layer);
+    if (!added) return;
+
+    selectedLayerId = layer.id;
+    controller.render(latestSession);
+  });
 
   const controller = {
     render(session) {
@@ -102,6 +113,7 @@ function createDesignerController({ root, route, store, actions }) {
       const selectedLayer = graphic?.layers.find((layer) => layer.id === selectedLayerId) || null;
       if (selectedLayerId && !selectedLayer) selectedLayerId = null;
       refs.addTextButton.disabled = !graphic;
+      refs.addRectangleButton.disabled = !graphic;
 
       renderDesignerLayerList(refs.layerList, graphic, selectedLayerId, selectLayer);
       renderLayerInspector(refs.layerInspector, graphic, selectedLayer, actions);
@@ -224,7 +236,7 @@ function renderDesignerLayerList(root, graphic, selectedLayerId, selectLayer) {
     button.className = 'layer-list-item';
     button.type = 'button';
     button.classList.toggle('is-selected', layer.id === selectedLayerId);
-    button.textContent = `${layer.type}: ${layer.text || layer.id}`;
+    button.textContent = getLayerLabel(layer);
     button.addEventListener('click', () => selectLayer(layer.id));
     root.appendChild(button);
   });
@@ -241,6 +253,15 @@ function renderLayerInspector(root, graphic, layer, actions) {
     return;
   }
 
+  if (layer.type === 'rectangle') {
+    renderRectangleInspector(root, graphic, layer, actions);
+    return;
+  }
+
+  renderTextInspector(root, graphic, layer, actions);
+}
+
+function renderTextInspector(root, graphic, layer, actions) {
   root.innerHTML = `
     <div class="field">
       <label for="layerTextInput">Text</label>
@@ -266,8 +287,49 @@ function renderLayerInspector(root, graphic, layer, actions) {
     </div>
   `;
 
+  bindInspectorInputs(root, graphic, layer, actions);
+}
+
+function renderRectangleInspector(root, graphic, layer, actions) {
+  root.innerHTML = `
+    <div class="field-grid inspector-grid">
+      <div class="field">
+        <label for="rectXInput">X</label>
+        <input id="rectXInput" type="text" inputmode="numeric" value="${layer.x}" data-layer-field="x" />
+      </div>
+      <div class="field">
+        <label for="rectYInput">Y</label>
+        <input id="rectYInput" type="text" inputmode="numeric" value="${layer.y}" data-layer-field="y" />
+      </div>
+      <div class="field">
+        <label for="rectWidthInput">Width</label>
+        <input id="rectWidthInput" type="text" inputmode="numeric" value="${layer.width}" data-layer-field="width" />
+      </div>
+      <div class="field">
+        <label for="rectHeightInput">Height</label>
+        <input id="rectHeightInput" type="text" inputmode="numeric" value="${layer.height}" data-layer-field="height" />
+      </div>
+      <div class="field">
+        <label for="rectFillInput">Fill</label>
+        <input id="rectFillInput" type="color" value="${toColorInputValue(layer.fill)}" data-layer-field="fill" />
+      </div>
+      <div class="field">
+        <label for="rectOpacityInput">Opacity</label>
+        <input id="rectOpacityInput" type="text" inputmode="decimal" value="${layer.opacity}" data-layer-field="opacity" />
+      </div>
+      <div class="field">
+        <label for="rectBorderRadiusInput">Radius</label>
+        <input id="rectBorderRadiusInput" type="text" inputmode="numeric" value="${layer.borderRadius || 0}" data-layer-field="borderRadius" />
+      </div>
+    </div>
+  `;
+
+  bindInspectorInputs(root, graphic, layer, actions);
+}
+
+function bindInspectorInputs(root, graphic, layer, actions) {
   root.querySelectorAll('[data-layer-field]').forEach((input) => {
-    if (input.dataset.layerField === 'color') {
+    if (input.dataset.layerField === 'color' || input.dataset.layerField === 'fill') {
       input.addEventListener('change', () => commitLayerInput(input, graphic, layer, actions));
       return;
     }
@@ -293,19 +355,27 @@ function commitLayerInput(input, graphic, layer, actions) {
 }
 
 function getFieldValue(input) {
-  if (input.dataset.layerField === 'text' || input.dataset.layerField === 'color') {
+  if (input.dataset.layerField === 'text' || input.dataset.layerField === 'color' || input.dataset.layerField === 'fill') {
     return input.value;
   }
 
   const value = Number(input.value);
   if (!Number.isFinite(value)) return null;
   if (input.dataset.layerField === 'fontSize' && value <= 0) return null;
+  if ((input.dataset.layerField === 'width' || input.dataset.layerField === 'height') && value <= 0) return null;
+  if (input.dataset.layerField === 'opacity') return Math.min(1, Math.max(0, value));
+  if (input.dataset.layerField === 'borderRadius' && value < 0) return null;
   return value;
 }
 
-function createLayerId() {
-  if (window.crypto?.randomUUID) return `text-${window.crypto.randomUUID()}`;
-  return `text-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+function getLayerLabel(layer) {
+  if (layer.type === 'rectangle') return `rectangle: ${layer.width}x${layer.height}`;
+  return `${layer.type}: ${layer.text || layer.id}`;
+}
+
+function createLayerId(prefix = 'text') {
+  if (window.crypto?.randomUUID) return `${prefix}-${window.crypto.randomUUID()}`;
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function renderGraphicOrEmpty(root, graphic, message) {
