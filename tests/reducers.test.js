@@ -16,6 +16,9 @@ test('default session includes a demo graphic', () => {
   assert.equal(session.graphics.length, 1);
   assert.equal(session.graphics[0].id, 'lower-third-demo');
   assert.equal(session.activeDesignGraphicId, 'lower-third-demo');
+  assert.equal(session.graphics[0].layers[0].fontWeight, '700');
+  assert.equal(session.graphics[0].layers[0].fontStyle, 'normal');
+  assert.equal(session.graphics[0].layers[0].textAlign, 'left');
   assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'lower-third-demo');
   assert.equal(session.operatorPreviewGraphic.graphic.id, 'lower-third-demo');
   assert.equal(session.operatorPreviewGraphic.playback.state, 'preview');
@@ -126,6 +129,46 @@ test('updateLayerProperties changes font size and color', () => {
   assert.equal(layer.color, '#ff3366');
 });
 
+test('updateLayerProperties changes text font family and style controls', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: {
+      fontFamily: 'Georgia, serif',
+      fontWeight: '800',
+      fontStyle: 'italic',
+      textAlign: 'center'
+    }
+  }), true);
+
+  const layer = getGraphicById(session, 'lower-third-demo').layers[0];
+  assert.equal(layer.fontFamily, 'Georgia, serif');
+  assert.equal(layer.fontWeight, '800');
+  assert.equal(layer.fontStyle, 'italic');
+  assert.equal(layer.textAlign, 'center');
+});
+
+test('updateLayerProperties ignores invalid text font controls safely', () => {
+  const session = createDefaultSession('demo');
+  const before = structuredClone(getGraphicById(session, 'lower-third-demo').layers[0]);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: {
+      fontWeight: '950',
+      fontStyle: 'oblique',
+      textAlign: 'justify'
+    }
+  }), false);
+
+  assert.deepEqual(getGraphicById(session, 'lower-third-demo').layers[0], before);
+});
+
 test('updateLayerProperties changes x and y', () => {
   const session = createDefaultSession('demo');
 
@@ -198,6 +241,9 @@ test('addTextLayer adds a text layer with default properties', () => {
   assert.equal(layer.height, 90);
   assert.equal(layer.fontSize, 56);
   assert.equal(layer.fontFamily, 'Inter, system-ui, sans-serif');
+  assert.equal(layer.fontWeight, '700');
+  assert.equal(layer.fontStyle, 'normal');
+  assert.equal(layer.textAlign, 'left');
   assert.equal(layer.color, '#ffffff');
 });
 
@@ -529,6 +575,85 @@ test('reorderLayer saved design does not mutate existing Operator Preview snapsh
   assert.deepEqual(session.operatorPreviewGraphic.graphic.layers.map((layer) => layer.id), ['text-1', 'text-2']);
 });
 
+test('font edits do not mutate existing Operator Preview snapshot', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: {
+      fontFamily: 'Impact, Haettenschweiler, Arial Narrow Bold, sans-serif',
+      fontWeight: '800',
+      fontStyle: 'italic',
+      textAlign: 'right'
+    }
+  }), true);
+
+  const savedLayer = getGraphicById(session, 'lower-third-demo').layers[0];
+  const previewLayer = session.operatorPreviewGraphic.graphic.layers[0];
+  assert.equal(savedLayer.fontWeight, '800');
+  assert.equal(savedLayer.fontStyle, 'italic');
+  assert.equal(savedLayer.textAlign, 'right');
+  assert.equal(previewLayer.fontFamily, 'Inter, system-ui, sans-serif');
+  assert.equal(previewLayer.fontWeight, '700');
+  assert.equal(previewLayer.fontStyle, 'normal');
+  assert.equal(previewLayer.textAlign, 'left');
+});
+
+test('loadGraphicToPreview reflects text font edits', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: {
+      fontFamily: 'Courier New, monospace',
+      fontWeight: '600',
+      fontStyle: 'italic',
+      textAlign: 'center'
+    }
+  });
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+
+  const previewLayer = session.operatorPreviewGraphic.graphic.layers[0];
+  assert.equal(previewLayer.fontFamily, 'Courier New, monospace');
+  assert.equal(previewLayer.fontWeight, '600');
+  assert.equal(previewLayer.fontStyle, 'italic');
+  assert.equal(previewLayer.textAlign, 'center');
+});
+
+test('take reflects loaded text font edits in Program snapshot', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: {
+      fontFamily: 'Verdana, Geneva, sans-serif',
+      fontWeight: '500',
+      fontStyle: 'italic',
+      textAlign: 'right'
+    }
+  });
+  applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  });
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  const programLayer = session.programGraphic.graphic.layers[0];
+  assert.equal(programLayer.fontFamily, 'Verdana, Geneva, sans-serif');
+  assert.equal(programLayer.fontWeight, '500');
+  assert.equal(programLayer.fontStyle, 'italic');
+  assert.equal(programLayer.textAlign, 'right');
+});
+
 test('loadGraphicToPreview reflects reordered saved design', () => {
   const session = createDefaultSession('demo');
 
@@ -795,6 +920,21 @@ test('repairSessionState allows explicit clear Operator Preview', () => {
   assert.equal(repaired.activeDesignGraphicId, 'lower-third-demo');
   assert.equal(repaired.operatorPreviewGraphic, null);
   assert.equal(repaired.graphics.length, 1);
+});
+
+test('repairSessionState adds safe defaults to legacy text font fields', () => {
+  const raw = createDefaultSession('legacy-fonts');
+  delete raw.graphics[0].layers[0].fontWeight;
+  delete raw.graphics[0].layers[0].fontStyle;
+  delete raw.graphics[0].layers[0].textAlign;
+  raw.operatorPreviewGraphic = null;
+
+  const repaired = repairSessionState(raw, 'legacy-fonts');
+  const layer = repaired.graphics[0].layers[0];
+
+  assert.equal(layer.fontWeight, '700');
+  assert.equal(layer.fontStyle, 'normal');
+  assert.equal(layer.textAlign, 'left');
 });
 
 test('legacy previewGraphicId migrates to Design and Operator Preview', () => {

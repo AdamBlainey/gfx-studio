@@ -73,6 +73,12 @@ The active app is now the three-surface broadcast graphics studio skeleton.
 - [ ] Rectangle can be placed behind text
 - [ ] Layer order does not update Operator Preview until Load to Preview
 - [ ] Layer order does not update Output until Load to Preview + Take
+- [ ] Designer text layer can change font family
+- [ ] Designer text layer can change font weight
+- [ ] Designer text layer can toggle italic
+- [ ] Designer text layer can change text alignment
+- [ ] Font edits do not update Operator Preview until Load to Preview
+- [ ] Font edits do not update Output until Load to Preview + Take
 - [ ] Designer can select a text layer from the layer list
 - [ ] Designer can select a text layer on the canvas
 - [ ] Designer inspector can edit text

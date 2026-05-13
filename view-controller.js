@@ -3,6 +3,35 @@ import { createDefaultRectangleLayer, createDefaultTextLayer, getGraphicById } f
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountOperatorView, mountOutputView } from './views.js';
 
+const FONT_FAMILY_OPTIONS = [
+  ['Inter, system-ui, sans-serif', 'Inter / System'],
+  ['Arial, Helvetica, sans-serif', 'Arial'],
+  ['Georgia, serif', 'Georgia'],
+  ['Times New Roman, Times, serif', 'Times New Roman'],
+  ['Courier New, monospace', 'Courier New'],
+  ['Verdana, Geneva, sans-serif', 'Verdana'],
+  ['Impact, Haettenschweiler, Arial Narrow Bold, sans-serif', 'Impact']
+];
+
+const FONT_WEIGHT_OPTIONS = [
+  ['400', '400 Regular'],
+  ['500', '500 Medium'],
+  ['600', '600 Semi Bold'],
+  ['700', '700 Bold'],
+  ['800', '800 Extra Bold']
+];
+
+const FONT_STYLE_OPTIONS = [
+  ['normal', 'Normal'],
+  ['italic', 'Italic']
+];
+
+const TEXT_ALIGN_OPTIONS = [
+  ['left', 'Left'],
+  ['center', 'Center'],
+  ['right', 'Right']
+];
+
 export function createViewController({ root, route, store, actions }) {
   if (route.view === 'operator') {
     return createOperatorController({ root, route, store, actions });
@@ -270,6 +299,30 @@ function renderTextInspector(root, graphic, layer, actions) {
     </div>
     <div class="field-grid inspector-grid">
       <div class="field">
+        <label for="layerFontFamilyInput">Font</label>
+        <select id="layerFontFamilyInput" data-layer-field="fontFamily">
+          ${renderSelectOptions(FONT_FAMILY_OPTIONS, layer.fontFamily)}
+        </select>
+      </div>
+      <div class="field">
+        <label for="layerFontWeightInput">Weight</label>
+        <select id="layerFontWeightInput" data-layer-field="fontWeight">
+          ${renderSelectOptions(FONT_WEIGHT_OPTIONS, layer.fontWeight || '700')}
+        </select>
+      </div>
+      <div class="field">
+        <label for="layerFontStyleInput">Style</label>
+        <select id="layerFontStyleInput" data-layer-field="fontStyle">
+          ${renderSelectOptions(FONT_STYLE_OPTIONS, layer.fontStyle || 'normal')}
+        </select>
+      </div>
+      <div class="field">
+        <label for="layerTextAlignInput">Align</label>
+        <select id="layerTextAlignInput" data-layer-field="textAlign">
+          ${renderSelectOptions(TEXT_ALIGN_OPTIONS, layer.textAlign || 'left')}
+        </select>
+      </div>
+      <div class="field">
         <label for="layerFontSizeInput">Font Size</label>
         <input id="layerFontSizeInput" type="text" inputmode="numeric" value="${layer.fontSize}" data-layer-field="fontSize" />
       </div>
@@ -355,7 +408,11 @@ function bindLayerOrderControls(root, graphic, layer, actions) {
 
 function bindInspectorInputs(root, graphic, layer, actions) {
   root.querySelectorAll('[data-layer-field]').forEach((input) => {
-    if (input.dataset.layerField === 'color' || input.dataset.layerField === 'fill') {
+    if (
+      input.tagName === 'SELECT'
+      || input.dataset.layerField === 'color'
+      || input.dataset.layerField === 'fill'
+    ) {
       input.addEventListener('change', () => commitLayerInput(input, graphic, layer, actions));
       return;
     }
@@ -381,7 +438,15 @@ function commitLayerInput(input, graphic, layer, actions) {
 }
 
 function getFieldValue(input) {
-  if (input.dataset.layerField === 'text' || input.dataset.layerField === 'color' || input.dataset.layerField === 'fill') {
+  if (
+    input.dataset.layerField === 'text'
+    || input.dataset.layerField === 'color'
+    || input.dataset.layerField === 'fill'
+    || input.dataset.layerField === 'fontFamily'
+    || input.dataset.layerField === 'fontWeight'
+    || input.dataset.layerField === 'fontStyle'
+    || input.dataset.layerField === 'textAlign'
+  ) {
     return input.value;
   }
 
@@ -416,6 +481,12 @@ function renderGraphicOrEmpty(root, graphic, message) {
 
 function toColorInputValue(value) {
   return /^#[0-9a-f]{6}$/i.test(String(value || '')) ? value : '#ffffff';
+}
+
+function renderSelectOptions(options, selectedValue) {
+  return options.map(([value, label]) => `
+    <option value="${escapeAttribute(value)}"${value === selectedValue ? ' selected' : ''}>${escapeHtml(label)}</option>
+  `).join('');
 }
 
 function escapeAttribute(value) {

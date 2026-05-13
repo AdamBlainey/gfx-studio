@@ -54,6 +54,10 @@ function renderTextLayer(layer, settings) {
   node.style.height = `${layer.height}px`;
   node.style.fontSize = `${layer.fontSize}px`;
   node.style.fontFamily = layer.fontFamily;
+  node.style.fontWeight = layer.fontWeight || '700';
+  node.style.fontStyle = layer.fontStyle || 'normal';
+  node.style.textAlign = layer.textAlign || 'left';
+  node.style.justifyContent = getTextJustifyContent(layer.textAlign);
   node.style.color = layer.color;
   node.classList.toggle('is-interactive', settings.interactive);
   node.classList.toggle('is-selected', layer.id === settings.selectedLayerId);
@@ -63,6 +67,12 @@ function renderTextLayer(layer, settings) {
   }
 
   return node;
+}
+
+function getTextJustifyContent(textAlign) {
+  if (textAlign === 'center') return 'center';
+  if (textAlign === 'right') return 'flex-end';
+  return 'flex-start';
 }
 
 function renderRectangleLayer(layer, settings) {

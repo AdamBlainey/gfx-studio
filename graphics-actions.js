@@ -153,6 +153,17 @@ function sanitizeLayerProperties(properties) {
   if ('text' in properties) patch.text = String(properties.text ?? '');
   if ('color' in properties) patch.color = String(properties.color || '#ffffff');
   if ('fill' in properties) patch.fill = String(properties.fill || '#1d4ed8');
+  if ('fontFamily' in properties) patch.fontFamily = String(properties.fontFamily || 'Inter, system-ui, sans-serif');
+  if ('fontWeight' in properties) {
+    const fontWeight = String(properties.fontWeight || '');
+    if (['400', '500', '600', '700', '800'].includes(fontWeight)) patch.fontWeight = fontWeight;
+  }
+  if ('fontStyle' in properties && ['normal', 'italic'].includes(properties.fontStyle)) {
+    patch.fontStyle = properties.fontStyle;
+  }
+  if ('textAlign' in properties && ['left', 'center', 'right'].includes(properties.textAlign)) {
+    patch.textAlign = properties.textAlign;
+  }
   if ('x' in properties && Number.isFinite(Number(properties.x))) patch.x = Number(properties.x);
   if ('y' in properties && Number.isFinite(Number(properties.y))) patch.y = Number(properties.y);
   if ('width' in properties) {

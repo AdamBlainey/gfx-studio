@@ -90,6 +90,9 @@ export function createDefaultTextLayer(overrides = {}, index = 0) {
     height: clampPositiveInt(overrides.height, 90),
     fontSize: clampPositiveInt(overrides.fontSize, 56),
     fontFamily: String(overrides.fontFamily || 'Inter, system-ui, sans-serif'),
+    fontWeight: normalizeFontWeight(overrides.fontWeight, '700'),
+    fontStyle: normalizeFontStyle(overrides.fontStyle, 'normal'),
+    textAlign: normalizeTextAlign(overrides.textAlign, 'left'),
     color: String(overrides.color || '#ffffff')
   };
 }
@@ -164,6 +167,9 @@ function createDemoGraphic() {
         height: 90,
         fontSize: 64,
         fontFamily: 'Inter, system-ui, sans-serif',
+        fontWeight: '700',
+        fontStyle: 'normal',
+        textAlign: 'left',
         color: '#ffffff'
       },
       {
@@ -176,6 +182,9 @@ function createDemoGraphic() {
         height: 50,
         fontSize: 34,
         fontFamily: 'Inter, system-ui, sans-serif',
+        fontWeight: '700',
+        fontStyle: 'normal',
+        textAlign: 'left',
         color: '#b8c7ff'
       }
     ]
@@ -216,6 +225,9 @@ function normalizeLayer(layer, fallback) {
     height: clampPositiveInt(layer.height, fallback?.height || 40),
     fontSize: clampPositiveInt(layer.fontSize, fallback?.fontSize || 32),
     fontFamily: String(layer.fontFamily || fallback?.fontFamily || 'Inter, system-ui, sans-serif'),
+    fontWeight: normalizeFontWeight(layer.fontWeight, fallback?.fontWeight || '700'),
+    fontStyle: normalizeFontStyle(layer.fontStyle, fallback?.fontStyle || 'normal'),
+    textAlign: normalizeTextAlign(layer.textAlign, fallback?.textAlign || 'left'),
     color: String(layer.color || fallback?.color || '#ffffff')
   };
 }
@@ -311,4 +323,17 @@ function clampUnitNumber(value, fallback) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(1, Math.max(0, parsed));
+}
+
+function normalizeFontWeight(value, fallback = '400') {
+  const weight = String(value || fallback);
+  return ['400', '500', '600', '700', '800'].includes(weight) ? weight : fallback;
+}
+
+function normalizeFontStyle(value, fallback = 'normal') {
+  return value === 'italic' ? 'italic' : fallback;
+}
+
+function normalizeTextAlign(value, fallback = 'left') {
+  return ['left', 'center', 'right'].includes(value) ? value : fallback;
 }
