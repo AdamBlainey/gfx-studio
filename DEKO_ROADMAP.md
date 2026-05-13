@@ -242,11 +242,12 @@ Layers should eventually reference `assetId`, while snapshots preserve enough re
 3. Pass 4D - Add new text layer - implemented
 4. Pass 4E - Designer save / Operator load architecture - implemented
 5. Pass 4F - Add rectangle layer - implemented
-6. Pass 4G - Image upload layer for JPG / PNG / WebP
-7. Pass 5A - Sequence/rundown skeleton
-8. Pass 5B - Basic graphic-level animation in/out
+6. Pass 4G - Layer ordering controls - implemented
+7. Pass 4H - Image upload layer for JPG / PNG / WebP
+8. Pass 5A - Sequence/rundown skeleton
+9. Pass 5B - Basic graphic-level animation in/out
 
-Snapshot isolation now protects live Output before graphics become richer and heavier. Clear Preview now clears only the Operator queue, leaving Designer work intact. Add Text is the first true Designer layer-creation feature. Pass 4E made Operator Preview a loaded snapshot/instance instead of a live design reference. Rectangle layers now provide the first simple shape primitive for lower-third and panel composition. Image layers can expand Designer next. Sequence and animation should wait until Take, Clear, and Output state are unambiguous.
+Snapshot isolation now protects live Output before graphics become richer and heavier. Clear Preview now clears only the Operator queue, leaving Designer work intact. Add Text is the first true Designer layer-creation feature. Pass 4E made Operator Preview a loaded snapshot/instance instead of a live design reference. Rectangle layers now provide the first simple shape primitive for lower-third and panel composition. Layer ordering controls let users place panels behind text and preserve that order through Load to Preview, Take, and Output. Image layers can expand Designer next. Sequence and animation should wait until Take, Clear, and Output state are unambiguous.
 
 ## What Not To Build Yet
 

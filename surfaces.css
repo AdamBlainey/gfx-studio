@@ -250,6 +250,24 @@ body.view-operator {
   margin-top: 8px;
 }
 
+.inspector-section {
+  margin-bottom: 12px;
+}
+
+.inspector-section h3 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.layer-order-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
 .graphic-bin {
   display: grid;
   gap: 8px;

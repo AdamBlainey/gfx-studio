@@ -263,6 +263,7 @@ function renderLayerInspector(root, graphic, layer, actions) {
 
 function renderTextInspector(root, graphic, layer, actions) {
   root.innerHTML = `
+    ${renderLayerOrderControls()}
     <div class="field">
       <label for="layerTextInput">Text</label>
       <input id="layerTextInput" type="text" value="${escapeAttribute(layer.text)}" data-layer-field="text" />
@@ -287,11 +288,13 @@ function renderTextInspector(root, graphic, layer, actions) {
     </div>
   `;
 
+  bindLayerOrderControls(root, graphic, layer, actions);
   bindInspectorInputs(root, graphic, layer, actions);
 }
 
 function renderRectangleInspector(root, graphic, layer, actions) {
   root.innerHTML = `
+    ${renderLayerOrderControls()}
     <div class="field-grid inspector-grid">
       <div class="field">
         <label for="rectXInput">X</label>
@@ -324,7 +327,30 @@ function renderRectangleInspector(root, graphic, layer, actions) {
     </div>
   `;
 
+  bindLayerOrderControls(root, graphic, layer, actions);
   bindInspectorInputs(root, graphic, layer, actions);
+}
+
+function renderLayerOrderControls() {
+  return `
+    <section class="inspector-section">
+      <h3>Layer Order</h3>
+      <div class="layer-order-controls">
+        <button class="tool-btn" type="button" data-layer-order="back">Send to Back</button>
+        <button class="tool-btn" type="button" data-layer-order="backward">Send Backward</button>
+        <button class="tool-btn" type="button" data-layer-order="forward">Bring Forward</button>
+        <button class="tool-btn" type="button" data-layer-order="front">Bring to Front</button>
+      </div>
+    </section>
+  `;
+}
+
+function bindLayerOrderControls(root, graphic, layer, actions) {
+  root.querySelectorAll('[data-layer-order]').forEach((button) => {
+    button.addEventListener('click', () => {
+      actions.reorderLayer(graphic.id, layer.id, button.dataset.layerOrder);
+    });
+  });
 }
 
 function bindInspectorInputs(root, graphic, layer, actions) {

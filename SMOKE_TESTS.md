@@ -66,6 +66,13 @@ The active app is now the three-surface broadcast graphics studio skeleton.
 - [ ] Operator Preview does not show rectangle until Load to Preview
 - [ ] Take includes rectangle in Program snapshot
 - [ ] Output renders rectangle cleanly after Take
+- [ ] Designer can send selected layer backward
+- [ ] Designer can bring selected layer forward
+- [ ] Designer can send selected layer to back
+- [ ] Designer can bring selected layer to front
+- [ ] Rectangle can be placed behind text
+- [ ] Layer order does not update Operator Preview until Load to Preview
+- [ ] Layer order does not update Output until Load to Preview + Take
 - [ ] Designer can select a text layer from the layer list
 - [ ] Designer can select a text layer on the canvas
 - [ ] Designer inspector can edit text

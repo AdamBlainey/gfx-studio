@@ -47,6 +47,15 @@ export function createGraphicsActions(store) {
         graphicId,
         layer
       });
+    },
+
+    reorderLayer(graphicId, layerId, direction) {
+      return store.dispatchAction({
+        type: 'reorderLayer',
+        graphicId,
+        layerId,
+        direction
+      });
     }
   };
 }
@@ -111,6 +120,20 @@ export function applyGraphicsAction(session, action) {
       touch(session);
       return true;
     }
+    case 'reorderLayer': {
+      const graphic = session.graphics.find((item) => item.id === action.graphicId);
+      if (!graphic) return false;
+      const layerIndex = graphic.layers.findIndex((item) => item.id === action.layerId);
+      if (layerIndex < 0) return false;
+      const targetIndex = getReorderTargetIndex(layerIndex, graphic.layers.length, action.direction);
+      if (targetIndex === null) return false;
+      if (targetIndex === layerIndex) return true;
+
+      const [layer] = graphic.layers.splice(layerIndex, 1);
+      graphic.layers.splice(targetIndex, 0, layer);
+      touch(session);
+      return true;
+    }
     default:
       return false;
   }
@@ -154,4 +177,19 @@ function sanitizeLayerProperties(properties) {
   }
 
   return patch;
+}
+
+function getReorderTargetIndex(index, length, direction) {
+  switch (direction) {
+    case 'forward':
+      return Math.min(length - 1, index + 1);
+    case 'backward':
+      return Math.max(0, index - 1);
+    case 'front':
+      return length - 1;
+    case 'back':
+      return 0;
+    default:
+      return null;
+  }
 }

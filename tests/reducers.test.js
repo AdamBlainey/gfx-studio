@@ -5,6 +5,10 @@ import { applyGraphicsAction } from '../graphics-actions.js';
 import { getRouteFromUrl, getValidViews, normalizeView } from '../router.js';
 import { createDefaultSession, getGraphicById, repairSessionState } from '../session-model.js';
 
+function getLayerIds(session, graphicId = 'lower-third-demo') {
+  return getGraphicById(session, graphicId).layers.map((layer) => layer.id);
+}
+
 test('default session includes a demo graphic', () => {
   const session = createDefaultSession('demo');
 
@@ -347,6 +351,227 @@ test('updateLayerProperties clamps rectangle opacity', () => {
     properties: { opacity: -1 }
   }), true);
   assert.equal(getGraphicById(session, 'lower-third-demo').layers.at(-1).opacity, 0);
+});
+
+test('reorderLayer forward moves selected layer one index higher', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  });
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-2',
+    direction: 'forward'
+  }), true);
+
+  assert.deepEqual(getLayerIds(session), ['text-1', 'rect-new', 'text-2']);
+});
+
+test('reorderLayer backward moves selected layer one index lower', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  });
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-2',
+    direction: 'backward'
+  }), true);
+
+  assert.deepEqual(getLayerIds(session), ['text-2', 'text-1', 'rect-new']);
+});
+
+test('reorderLayer front moves selected layer to the render front', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  });
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    direction: 'front'
+  }), true);
+
+  assert.deepEqual(getLayerIds(session), ['text-2', 'rect-new', 'text-1']);
+});
+
+test('reorderLayer back moves selected layer to the render back', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  });
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'rect-new',
+    direction: 'back'
+  }), true);
+
+  assert.deepEqual(getLayerIds(session), ['rect-new', 'text-1', 'text-2']);
+});
+
+test('reorderLayer at render boundaries no-ops safely', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  });
+  const before = getLayerIds(session);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    direction: 'backward'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'rect-new',
+    direction: 'front'
+  }), true);
+
+  assert.deepEqual(getLayerIds(session), before);
+});
+
+test('reorderLayer rejects invalid inputs cleanly', () => {
+  const session = createDefaultSession('demo');
+  const before = structuredClone(session);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayer',
+    graphicId: 'missing',
+    layerId: 'text-1',
+    direction: 'front'
+  }), false);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'missing',
+    direction: 'front'
+  }), false);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    direction: 'sideways'
+  }), false);
+  assert.deepEqual(session, before);
+});
+
+test('reorderLayer does not mutate unrelated graphics', () => {
+  const session = createDefaultSession('demo');
+  const secondGraphic = {
+    ...structuredClone(session.graphics[0]),
+    id: 'second-graphic',
+    name: 'Second Graphic'
+  };
+  session.graphics.push(secondGraphic);
+  const secondBefore = structuredClone(secondGraphic);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    direction: 'front'
+  }), true);
+
+  assert.deepEqual(getGraphicById(session, 'second-graphic'), secondBefore);
+});
+
+test('reorderLayer preserves layer object data', () => {
+  const session = createDefaultSession('demo');
+  const layerBefore = structuredClone(getGraphicById(session, 'lower-third-demo').layers[0]);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    direction: 'front'
+  }), true);
+
+  assert.deepEqual(getGraphicById(session, 'lower-third-demo').layers.at(-1), layerBefore);
+});
+
+test('reorderLayer saved design does not mutate existing Operator Preview snapshot', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  });
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'rect-new',
+    direction: 'back'
+  }), true);
+
+  assert.deepEqual(getLayerIds(session), ['rect-new', 'text-1', 'text-2']);
+  assert.deepEqual(session.operatorPreviewGraphic.graphic.layers.map((layer) => layer.id), ['text-1', 'text-2']);
+});
+
+test('loadGraphicToPreview reflects reordered saved design', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  });
+  applyGraphicsAction(session, {
+    type: 'reorderLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'rect-new',
+    direction: 'back'
+  });
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+
+  assert.deepEqual(session.operatorPreviewGraphic.graphic.layers.map((layer) => layer.id), ['rect-new', 'text-1', 'text-2']);
+});
+
+test('take reflects reordered Preview in Program snapshot', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  });
+  applyGraphicsAction(session, {
+    type: 'reorderLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'rect-new',
+    direction: 'back'
+  });
+  applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  });
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  assert.deepEqual(session.programGraphic.graphic.layers.map((layer) => layer.id), ['rect-new', 'text-1', 'text-2']);
 });
 
 test('Designer edits do not mutate existing Operator Preview snapshot', () => {
