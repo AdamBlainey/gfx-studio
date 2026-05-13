@@ -2,6 +2,8 @@ html,
 body,
 body.view-output,
 body.view-output #appRoot {
+  margin: 0 !important;
+  padding: 0 !important;
   background: transparent !important;
 }
 
@@ -44,6 +46,15 @@ body.view-output #appRoot {
   overflow: visible;
   background: transparent !important;
   pointer-events: none;
+}
+
+.output-render-root .stage-viewport {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: visible;
 }
 
 .output-render-root .graphic-stage {

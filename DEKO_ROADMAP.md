@@ -17,12 +17,13 @@ The current session model is intentionally small:
 ```js
 {
   graphics: [],
-  previewGraphicId: "lower-third-demo",
+  activeDesignGraphicId: "lower-third-demo",
+  operatorPreviewGraphicId: "lower-third-demo",
   programGraphic: null
 }
 ```
 
-`graphics` stores reusable graphic definitions. Designer edits mutate graphics in this list. Operator Preview renders `previewGraphicId`. Take copies the current Preview graphic into `programGraphic`. Clear Program sets `programGraphic = null`. Output renders `programGraphic.graphic`.
+`graphics` stores reusable graphic definitions. Designer edits mutate graphics in this list through `activeDesignGraphicId`. Operator Preview renders `operatorPreviewGraphicId`. Take copies the current Operator Preview graphic into `programGraphic`. Clear Preview sets `operatorPreviewGraphicId = null`. Clear Program sets `programGraphic = null`. Output renders `programGraphic.graphic`.
 
 Program snapshot isolation was introduced in Pass 4B, so Program is no longer a live reference to the shared editable graphic. Designer edits after Take update Preview, but they should not affect Program/Output until Take is pressed again.
 
@@ -42,7 +43,8 @@ Implemented model:
 ```js
 {
   graphics: [],
-  previewGraphicId: "lower-third-demo",
+  activeDesignGraphicId: "lower-third-demo",
+  operatorPreviewGraphicId: "lower-third-demo",
   programGraphic: {
     id: "program-snapshot-...",
     sourceGraphicId: "lower-third-demo",
@@ -65,7 +67,7 @@ Implemented model:
 
 Take should deep-copy the current Preview graphic into `programGraphic.graphic`. Clear Program should set `programGraphic = null`. Output should render `programGraphic.graphic`.
 
-Keep `previewGraphicId` as a reference into `graphics`, because Preview is still a queued/editable source selection. Legacy sessions with `programGraphicId` should be repaired into `programGraphic` snapshots when the referenced graphic exists.
+Keep `activeDesignGraphicId` as the Designer working document selection. Keep `operatorPreviewGraphicId` as the queued Operator Preview selection. Legacy sessions with `previewGraphicId` should repair that value into both fields. Legacy sessions with `programGraphicId` should be repaired into `programGraphic` snapshots when the referenced graphic exists.
 
 ## Clear Preview And Clear Program
 
@@ -77,11 +79,11 @@ Deko-style operation should support both:
 Recommended MVP behavior:
 
 ```js
-previewGraphicId: null
+operatorPreviewGraphicId: null
 programGraphic: null
 ```
 
-Clear Preview is implemented and sets `previewGraphicId = null`. It does not affect Program or Output. Operator Preview becomes empty. Designer currently shows an empty/select-message if Preview is clear.
+Clear Preview is implemented and sets `operatorPreviewGraphicId = null`. It does not affect Designer, Program, or Output. Operator Preview becomes empty. Designer remains on `activeDesignGraphicId`.
 
 Operator should expose separate secondary buttons:
 
@@ -220,7 +222,7 @@ Layers should eventually reference `assetId`, while snapshots preserve enough re
 6. Pass 5A - Sequence/rundown skeleton
 7. Pass 5B - Basic graphic-level animation in/out
 
-Snapshot isolation now protects live Output before graphics become richer and heavier. Clear Preview should follow because it completes the basic Operator safety model. New text, rectangle, and image layers then expand Designer while relying on a safer Preview/Program contract. Sequence and animation should wait until Take, Clear, and Output state are unambiguous.
+Snapshot isolation now protects live Output before graphics become richer and heavier. Clear Preview now clears only the Operator queue, leaving Designer work intact. New text, rectangle, and image layers can expand Designer while relying on a safer Design/Preview/Program contract. Sequence and animation should wait until Take, Clear, and Output state are unambiguous.
 
 ## What Not To Build Yet
 

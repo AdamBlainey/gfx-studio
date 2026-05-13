@@ -34,14 +34,14 @@ export function applyGraphicsAction(session, action) {
 
   switch (action.type) {
     case 'takePreview': {
-      const graphic = getGraphicById(session, session.previewGraphicId);
+      const graphic = getGraphicById(session, session.operatorPreviewGraphicId);
       if (!graphic) return true;
       session.programGraphic = createProgramSnapshot(graphic);
       touch(session);
       return true;
     }
     case 'clearPreview': {
-      session.previewGraphicId = null;
+      session.operatorPreviewGraphicId = null;
       touch(session);
       return true;
     }
@@ -52,7 +52,7 @@ export function applyGraphicsAction(session, action) {
     }
     case 'setPreviewGraphic': {
       if (!getGraphicById(session, action.graphicId)) return false;
-      session.previewGraphicId = action.graphicId;
+      session.operatorPreviewGraphicId = action.graphicId;
       touch(session);
       return true;
     }

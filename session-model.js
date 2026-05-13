@@ -44,7 +44,8 @@ export function createDefaultSession(sessionId = 'demo') {
         ]
       }
     ],
-    previewGraphicId: 'lower-third-demo',
+    activeDesignGraphicId: 'lower-third-demo',
+    operatorPreviewGraphicId: 'lower-third-demo',
     programGraphic: null
   };
 }
@@ -56,6 +57,9 @@ export function repairSessionState(raw, sessionId = 'demo') {
   }
 
   const {
+    previewGraphicId: legacyPreviewGraphicId,
+    activeDesignGraphicId: rawActiveDesignGraphicId,
+    operatorPreviewGraphicId: rawOperatorPreviewGraphicId,
     programGraphicId: legacyProgramGraphicId,
     programGraphic: rawProgramGraphic,
     ...rawSession
@@ -65,11 +69,19 @@ export function repairSessionState(raw, sessionId = 'demo') {
     .filter(Boolean);
   const safeGraphics = graphics.length ? graphics : defaults.graphics;
   const graphicIds = new Set(safeGraphics.map((graphic) => graphic.id));
-  const previewGraphicId = raw.previewGraphicId === null
-    ? null
-    : graphicIds.has(raw.previewGraphicId)
-    ? raw.previewGraphicId
-    : safeGraphics[0]?.id || null;
+  const fallbackGraphicId = safeGraphics[0]?.id || null;
+  const activeDesignGraphicId = normalizeGraphicReference(
+    rawActiveDesignGraphicId === undefined ? legacyPreviewGraphicId : rawActiveDesignGraphicId,
+    graphicIds,
+    fallbackGraphicId,
+    { allowNull: false }
+  );
+  const operatorPreviewGraphicId = normalizeGraphicReference(
+    rawOperatorPreviewGraphicId === undefined ? legacyPreviewGraphicId : rawOperatorPreviewGraphicId,
+    graphicIds,
+    fallbackGraphicId,
+    { allowNull: true }
+  );
   const programGraphic = normalizeProgramGraphic(rawProgramGraphic)
     || migrateLegacyProgramGraphic(legacyProgramGraphicId, safeGraphics);
 
@@ -83,7 +95,8 @@ export function repairSessionState(raw, sessionId = 'demo') {
       ...(raw.meta || {})
     },
     graphics: safeGraphics,
-    previewGraphicId,
+    activeDesignGraphicId,
+    operatorPreviewGraphicId,
     programGraphic
   };
 }
@@ -168,6 +181,12 @@ function normalizeProgramGraphic(snapshot) {
 function migrateLegacyProgramGraphic(programGraphicId, graphics) {
   const graphic = graphics.find((item) => item.id === programGraphicId);
   return graphic ? createProgramSnapshot(graphic) : null;
+}
+
+function normalizeGraphicReference(value, graphicIds, fallback, options = {}) {
+  if (value === null && options.allowNull) return null;
+  if (graphicIds.has(value)) return value;
+  return fallback;
 }
 
 function sanitizeSessionId(raw) {

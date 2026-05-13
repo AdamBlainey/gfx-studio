@@ -29,7 +29,7 @@ function createDesignerController({ root, route, store, actions }) {
   }
 
   function beginLayerDrag(event, layerId) {
-    const graphic = getGraphicById(latestSession, latestSession.previewGraphicId);
+    const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
     const layer = graphic?.layers.find((item) => item.id === layerId);
     const stage = refs.previewRoot.querySelector('.graphic-stage');
     if (!graphic || !layer || !stage) return;
@@ -87,7 +87,7 @@ function createDesignerController({ root, route, store, actions }) {
   const controller = {
     render(session) {
       latestSession = session;
-      const graphic = getGraphicById(session, session.previewGraphicId);
+      const graphic = getGraphicById(session, session.activeDesignGraphicId);
       const selectedLayer = graphic?.layers.find((layer) => layer.id === selectedLayerId) || null;
       if (selectedLayerId && !selectedLayer) selectedLayerId = null;
 
@@ -95,13 +95,13 @@ function createDesignerController({ root, route, store, actions }) {
       renderLayerInspector(refs.layerInspector, graphic, selectedLayer, actions);
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
       if (graphic) {
-        renderGraphicById(refs.previewRoot, session, session.previewGraphicId, {
+        renderGraphicById(refs.previewRoot, session, session.activeDesignGraphicId, {
           interactive: true,
           selectedLayerId,
           onLayerPointerDown: beginLayerDrag
         });
       } else {
-        renderGraphicOrEmpty(refs.previewRoot, null, 'No preview graphic selected.');
+        renderGraphicOrEmpty(refs.previewRoot, null, 'No design graphic selected.');
       }
     }
   };
@@ -133,7 +133,7 @@ function createOperatorController({ root, route, store, actions }) {
     render(session) {
       renderGraphicBin(refs.graphicBin, session, actions);
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
-      renderGraphicByIdOrEmpty(refs.previewRoot, session, session.previewGraphicId, 'Preview is clear.');
+      renderGraphicByIdOrEmpty(refs.previewRoot, session, session.operatorPreviewGraphicId, 'Preview is clear.');
       renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, 'Program is clear.');
     }
   };
@@ -157,7 +157,7 @@ function renderGraphicBin(root, session, actions) {
     button.className = 'graphic-bin-item';
     button.type = 'button';
     button.textContent = graphic.name;
-    button.classList.toggle('is-selected', graphic.id === session.previewGraphicId);
+    button.classList.toggle('is-selected', graphic.id === session.operatorPreviewGraphicId);
     button.addEventListener('click', () => actions.setPreviewGraphic(graphic.id));
     root.appendChild(button);
   });
@@ -170,7 +170,8 @@ function renderSessionDiagnostics(root, session, route, store) {
     ['Session', route.sessionId],
     ['Revision', String(store.getRevision?.() ?? 'n/a')],
     ['Graphics', String(session.graphics?.length ?? 0)],
-    ['Preview', session.previewGraphicId || 'none'],
+    ['Design', session.activeDesignGraphicId || 'none'],
+    ['Preview', session.operatorPreviewGraphicId || 'none'],
     ['Program', getProgramLabel(session.programGraphic)],
     ['Local cache', store.hasLocalCache?.() ? 'yes' : 'no']
   ];
@@ -192,7 +193,7 @@ function renderDesignerLayerList(root, graphic, selectedLayerId, selectLayer) {
   root.innerHTML = '';
 
   if (!graphic) {
-    root.innerHTML = '<div class="empty-note">No preview graphic selected.</div>';
+    root.innerHTML = '<div class="empty-note">No design graphic selected.</div>';
     return;
   }
 
@@ -214,7 +215,7 @@ function renderDesignerLayerList(root, graphic, selectedLayerId, selectLayer) {
 
 function renderLayerInspector(root, graphic, layer, actions) {
   if (!graphic) {
-    root.innerHTML = '<div class="empty-note">No preview graphic selected.</div>';
+    root.innerHTML = '<div class="empty-note">No design graphic selected.</div>';
     return;
   }
 
@@ -249,13 +250,28 @@ function renderLayerInspector(root, graphic, layer, actions) {
   `;
 
   root.querySelectorAll('[data-layer-field]').forEach((input) => {
-    input.addEventListener('input', () => {
-      const value = getFieldValue(input);
-      if (value === null) return;
-      actions.updateLayerProperties(graphic.id, layer.id, {
-        [input.dataset.layerField]: value
-      });
+    if (input.dataset.layerField === 'color') {
+      input.addEventListener('change', () => commitLayerInput(input, graphic, layer, actions));
+      return;
+    }
+
+    input.addEventListener('blur', () => commitLayerInput(input, graphic, layer, actions));
+    input.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      commitLayerInput(input, graphic, layer, actions);
+      input.blur();
     });
+  });
+}
+
+function commitLayerInput(input, graphic, layer, actions) {
+  const value = getFieldValue(input);
+  if (value === null) return;
+  if (String(value) === String(layer[input.dataset.layerField] ?? '')) return;
+
+  actions.updateLayerProperties(graphic.id, layer.id, {
+    [input.dataset.layerField]: value
   });
 }
 

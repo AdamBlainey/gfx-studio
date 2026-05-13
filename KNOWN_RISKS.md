@@ -68,4 +68,4 @@ Future mitigation:
 
 Clear Preview and Clear Program are now implemented separately.
 
-Deko-style operation should eventually add more Preview/Program utilities, including Read Preview, Read Program, Preview/Program copy or swap operations, and sequence-driven Preview loading.
+Deko-style operation should eventually add more Preview/Program utilities, including Read Preview, Read Program, Preview/Program copy or swap operations, and sequence-driven Preview loading. Clear Preview currently clears only the Operator Preview queue and leaves the Designer working graphic intact.

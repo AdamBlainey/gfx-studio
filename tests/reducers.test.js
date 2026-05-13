@@ -11,7 +11,8 @@ test('default session includes a demo graphic', () => {
   assert.equal(session.id, 'demo');
   assert.equal(session.graphics.length, 1);
   assert.equal(session.graphics[0].id, 'lower-third-demo');
-  assert.equal(session.previewGraphicId, 'lower-third-demo');
+  assert.equal(session.activeDesignGraphicId, 'lower-third-demo');
+  assert.equal(session.operatorPreviewGraphicId, 'lower-third-demo');
   assert.equal(session.programGraphic, null);
 });
 
@@ -39,7 +40,8 @@ test('clearPreview clears Preview without changing Program', () => {
   const programBefore = structuredClone(session.programGraphic);
 
   assert.equal(applyGraphicsAction(session, { type: 'clearPreview' }), true);
-  assert.equal(session.previewGraphicId, null);
+  assert.equal(session.activeDesignGraphicId, 'lower-third-demo');
+  assert.equal(session.operatorPreviewGraphicId, null);
   assert.deepEqual(session.programGraphic, programBefore);
 });
 
@@ -49,7 +51,7 @@ test('clearProgram clears Program without changing Preview', () => {
   applyGraphicsAction(session, { type: 'takePreview' });
   assert.equal(applyGraphicsAction(session, { type: 'clearProgram' }), true);
   assert.equal(session.programGraphic, null);
-  assert.equal(session.previewGraphicId, 'lower-third-demo');
+  assert.equal(session.operatorPreviewGraphicId, 'lower-third-demo');
 });
 
 test('takePreview with clear Preview leaves Program unchanged', () => {
@@ -205,6 +207,8 @@ test('default session recreation clears Program and restores default graphics', 
   const resetSession = createDefaultSession('smoke-reset');
 
   assert.equal(resetSession.id, 'smoke-reset');
+  assert.equal(resetSession.activeDesignGraphicId, 'lower-third-demo');
+  assert.equal(resetSession.operatorPreviewGraphicId, 'lower-third-demo');
   assert.equal(resetSession.programGraphic, null);
   assert.equal(resetSession.graphics.length, 1);
   assert.equal(resetSession.graphics[0].layers[0].text, 'GFX Studio');
@@ -212,14 +216,28 @@ test('default session recreation clears Program and restores default graphics', 
   assert.equal(resetSession.graphics[0].layers[0].y, 820);
 });
 
-test('repairSessionState allows explicit clear Preview', () => {
+test('repairSessionState allows explicit clear Operator Preview', () => {
   const raw = createDefaultSession('clear-preview');
-  raw.previewGraphicId = null;
+  raw.operatorPreviewGraphicId = null;
 
   const repaired = repairSessionState(raw, 'clear-preview');
 
-  assert.equal(repaired.previewGraphicId, null);
+  assert.equal(repaired.activeDesignGraphicId, 'lower-third-demo');
+  assert.equal(repaired.operatorPreviewGraphicId, null);
   assert.equal(repaired.graphics.length, 1);
+});
+
+test('legacy previewGraphicId migrates to Design and Operator Preview', () => {
+  const legacy = createDefaultSession('legacy-preview');
+  legacy.previewGraphicId = 'lower-third-demo';
+  delete legacy.activeDesignGraphicId;
+  delete legacy.operatorPreviewGraphicId;
+
+  const repaired = repairSessionState(legacy, 'legacy-preview');
+
+  assert.equal(repaired.activeDesignGraphicId, 'lower-third-demo');
+  assert.equal(repaired.operatorPreviewGraphicId, 'lower-third-demo');
+  assert.equal('previewGraphicId' in repaired, false);
 });
 
 test('legacy programGraphicId migrates to a Program snapshot', () => {
