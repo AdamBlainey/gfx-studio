@@ -1,6 +1,8 @@
 import {
+  createDefaultImageLayer,
   createDefaultRectangleLayer,
   createDefaultTextLayer,
+  createImageAsset,
   createOperatorPreviewSnapshot,
   createProgramSnapshot,
   getGraphicById
@@ -49,6 +51,15 @@ export function createGraphicsActions(store) {
       });
     },
 
+    addImageAssetAndLayer(graphicId, asset, layer) {
+      return store.dispatchAction({
+        type: 'addImageAssetAndLayer',
+        graphicId,
+        asset,
+        layer
+      });
+    },
+
     reorderLayer(graphicId, layerId, direction) {
       return store.dispatchAction({
         type: 'reorderLayer',
@@ -68,7 +79,8 @@ export function applyGraphicsAction(session, action) {
       const preview = session.operatorPreviewGraphic;
       if (!preview?.graphic) return true;
       session.programGraphic = createProgramSnapshot(preview.graphic, {
-        sourceGraphicId: preview.sourceGraphicId
+        sourceGraphicId: preview.sourceGraphicId,
+        assets: preview.assets
       });
       touch(session);
       return true;
@@ -87,7 +99,9 @@ export function applyGraphicsAction(session, action) {
     case 'setPreviewGraphic': {
       const graphic = getGraphicById(session, action.graphicId);
       if (!graphic) return false;
-      session.operatorPreviewGraphic = createOperatorPreviewSnapshot(graphic);
+      session.operatorPreviewGraphic = createOperatorPreviewSnapshot(graphic, {
+        assets: session.assets || []
+      });
       touch(session);
       return true;
     }
@@ -117,6 +131,26 @@ export function applyGraphicsAction(session, action) {
       if (!graphic) return false;
 
       graphic.layers.push(createDefaultRectangleLayer(action.layer, graphic.layers.length));
+      touch(session);
+      return true;
+    }
+    case 'addImageAssetAndLayer': {
+      const graphic = session.graphics.find((item) => item.id === action.graphicId);
+      if (!graphic) return false;
+
+      const asset = createImageAsset(action.asset);
+      if (!asset) return false;
+      const layer = createDefaultImageLayer({
+        ...action.layer,
+        assetId: asset.id
+      }, graphic.layers.length);
+      if (!layer.assetId || layer.assetId !== asset.id) return false;
+
+      session.assets = Array.isArray(session.assets) ? session.assets : [];
+      const existingIndex = session.assets.findIndex((item) => item.id === asset.id);
+      if (existingIndex >= 0) session.assets[existingIndex] = asset;
+      else session.assets.push(asset);
+      graphic.layers.push(layer);
       touch(session);
       return true;
     }
@@ -163,6 +197,12 @@ function sanitizeLayerProperties(properties) {
   }
   if ('textAlign' in properties && ['left', 'center', 'right'].includes(properties.textAlign)) {
     patch.textAlign = properties.textAlign;
+  }
+  if ('objectFit' in properties && ['contain', 'cover', 'fill'].includes(properties.objectFit)) {
+    patch.objectFit = properties.objectFit;
+  }
+  if ('preserveAspectRatio' in properties) {
+    patch.preserveAspectRatio = properties.preserveAspectRatio !== false;
   }
   if ('x' in properties && Number.isFinite(Number(properties.x))) patch.x = Number(properties.x);
   if ('y' in properties && Number.isFinite(Number(properties.y))) patch.y = Number(properties.y);

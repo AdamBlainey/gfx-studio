@@ -12,8 +12,9 @@ export function createDefaultSession(sessionId = 'demo') {
       updatedAt: Date.now()
     },
     graphics: [demoGraphic],
+    assets: [],
     activeDesignGraphicId: 'lower-third-demo',
-    operatorPreviewGraphic: createOperatorPreviewSnapshot(demoGraphic),
+    operatorPreviewGraphic: createOperatorPreviewSnapshot(demoGraphic, { assets: [] }),
     programGraphic: null
   };
 }
@@ -36,6 +37,9 @@ export function repairSessionState(raw, sessionId = 'demo') {
   const graphics = raw.graphics
     .map((graphic, index) => normalizeGraphic(graphic, defaults.graphics[index] || defaults.graphics[0]))
     .filter(Boolean);
+  const assets = Array.isArray(raw.assets)
+    ? raw.assets.map(normalizeAsset).filter(Boolean)
+    : [];
   const safeGraphics = graphics.length ? graphics : defaults.graphics;
   const graphicIds = new Set(safeGraphics.map((graphic) => graphic.id));
   const fallbackGraphicId = safeGraphics[0]?.id || null;
@@ -51,11 +55,11 @@ export function repairSessionState(raw, sessionId = 'demo') {
   const operatorPreviewGraphic = rawOperatorPreviewGraphic === null
     ? null
     : normalizeOperatorPreviewGraphic(rawOperatorPreviewGraphic)
-      || migrateLegacyOperatorPreviewGraphic(legacyOperatorPreviewId, safeGraphics);
+      || migrateLegacyOperatorPreviewGraphic(legacyOperatorPreviewId, safeGraphics, assets);
   const programGraphic = rawProgramGraphic === null
     ? null
     : normalizeProgramGraphic(rawProgramGraphic)
-      || migrateLegacyProgramGraphic(legacyProgramGraphicId, safeGraphics);
+      || migrateLegacyProgramGraphic(legacyProgramGraphicId, safeGraphics, assets);
 
   return {
     ...defaults,
@@ -67,6 +71,7 @@ export function repairSessionState(raw, sessionId = 'demo') {
       ...(raw.meta || {})
     },
     graphics: safeGraphics,
+    assets,
     activeDesignGraphicId,
     operatorPreviewGraphic,
     programGraphic
@@ -113,6 +118,36 @@ export function createDefaultRectangleLayer(overrides = {}, index = 0) {
   };
 }
 
+export function createDefaultImageLayer(overrides = {}, index = 0) {
+  const offset = Math.max(0, index) * 32;
+
+  return {
+    id: sanitizeId(overrides.id || `image-layer-${Date.now()}`),
+    type: 'image',
+    assetId: sanitizeId(overrides.assetId || ''),
+    x: clampNumber(overrides.x, 160 + offset),
+    y: clampNumber(overrides.y, 160 + offset),
+    width: clampPositiveInt(overrides.width, 600),
+    height: clampPositiveInt(overrides.height, 300),
+    opacity: clampUnitNumber(overrides.opacity, 1),
+    objectFit: normalizeObjectFit(overrides.objectFit, 'contain'),
+    preserveAspectRatio: overrides.preserveAspectRatio !== false
+  };
+}
+
+export function createImageAsset(overrides = {}) {
+  return normalizeAsset({
+    id: overrides.id || `asset-${Date.now()}`,
+    type: 'image',
+    fileName: overrides.fileName || 'image',
+    mimeType: overrides.mimeType,
+    dataUrl: overrides.dataUrl,
+    width: overrides.width,
+    height: overrides.height,
+    createdAt: overrides.createdAt || new Date().toISOString()
+  });
+}
+
 export function cloneGraphic(graphic) {
   if (!graphic) return null;
   if (typeof structuredClone === 'function') return structuredClone(graphic);
@@ -128,6 +163,7 @@ export function createOperatorPreviewSnapshot(graphic, options = {}) {
     sourceGraphicId: options.sourceGraphicId || graphic.id,
     loadedAt,
     graphic: cloneGraphic(graphic),
+    assets: cloneAssetBundle(options.assets || [], graphic),
     playback: {
       state: 'preview'
     }
@@ -143,10 +179,32 @@ export function createProgramSnapshot(graphic, options = {}) {
     sourceGraphicId: options.sourceGraphicId || graphic.id,
     takenAt,
     graphic: cloneGraphic(graphic),
+    assets: cloneAssetBundle(options.assets || {}, graphic),
     playback: {
       state: 'static'
     }
   };
+}
+
+export function cloneAssetBundle(assets, graphic) {
+  const assetList = Array.isArray(assets) ? assets : Object.values(assets || {});
+  const assetMap = new Map(assetList.filter(Boolean).map((asset) => [asset.id, asset]));
+  const bundle = {};
+
+  getUsedAssetIds(graphic).forEach((assetId) => {
+    const asset = assetMap.get(assetId);
+    if (asset) bundle[assetId] = cloneGraphic(asset);
+  });
+
+  return bundle;
+}
+
+function getUsedAssetIds(graphic) {
+  return new Set(
+    (graphic?.layers || [])
+      .filter((layer) => layer.type === 'image' && layer.assetId)
+      .map((layer) => layer.assetId)
+  );
 }
 
 function createDemoGraphic() {
@@ -210,8 +268,9 @@ function normalizeGraphic(graphic, fallback) {
 
 function normalizeLayer(layer, fallback) {
   if (!layer || typeof layer !== 'object') return fallback || null;
-  const type = layer.type === 'rectangle' ? 'rectangle' : 'text';
+  const type = ['rectangle', 'image'].includes(layer.type) ? layer.type : 'text';
   if (type === 'rectangle') return normalizeRectangleLayer(layer, fallback);
+  if (type === 'image') return normalizeImageLayer(layer, fallback);
 
   return {
     ...fallback,
@@ -229,6 +288,43 @@ function normalizeLayer(layer, fallback) {
     fontStyle: normalizeFontStyle(layer.fontStyle, fallback?.fontStyle || 'normal'),
     textAlign: normalizeTextAlign(layer.textAlign, fallback?.textAlign || 'left'),
     color: String(layer.color || fallback?.color || '#ffffff')
+  };
+}
+
+function normalizeAsset(asset) {
+  if (!asset || typeof asset !== 'object') return null;
+  if (asset.type !== 'image') return null;
+  const mimeType = String(asset.mimeType || '');
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeType)) return null;
+  const dataUrl = String(asset.dataUrl || '');
+  if (!dataUrl.startsWith(`data:${mimeType};`)) return null;
+
+  return {
+    id: sanitizeId(asset.id || 'asset'),
+    type: 'image',
+    fileName: String(asset.fileName || 'image'),
+    mimeType,
+    dataUrl,
+    width: clampPositiveInt(asset.width, 1),
+    height: clampPositiveInt(asset.height, 1),
+    createdAt: String(asset.createdAt || new Date().toISOString())
+  };
+}
+
+function normalizeImageLayer(layer, fallback) {
+  return {
+    ...fallback,
+    ...layer,
+    id: sanitizeId(layer.id || fallback?.id || 'image-layer'),
+    type: 'image',
+    assetId: sanitizeId(layer.assetId || fallback?.assetId || ''),
+    x: clampNumber(layer.x, fallback?.x || 0),
+    y: clampNumber(layer.y, fallback?.y || 0),
+    width: clampPositiveInt(layer.width, fallback?.width || 100),
+    height: clampPositiveInt(layer.height, fallback?.height || 100),
+    opacity: clampUnitNumber(layer.opacity, fallback?.opacity ?? 1),
+    objectFit: normalizeObjectFit(layer.objectFit, fallback?.objectFit || 'contain'),
+    preserveAspectRatio: layer.preserveAspectRatio !== false
   };
 }
 
@@ -258,6 +354,7 @@ function normalizeProgramGraphic(snapshot) {
     sourceGraphicId: sanitizeId(snapshot.sourceGraphicId || graphic.id),
     takenAt: String(snapshot.takenAt || new Date().toISOString()),
     graphic,
+    assets: normalizeAssetBundle(snapshot.assets, graphic),
     playback: {
       state: snapshot.playback?.state === 'static' ? 'static' : 'static'
     }
@@ -274,20 +371,26 @@ function normalizeOperatorPreviewGraphic(snapshot) {
     sourceGraphicId: sanitizeId(snapshot.sourceGraphicId || graphic.id),
     loadedAt: String(snapshot.loadedAt || new Date().toISOString()),
     graphic,
+    assets: normalizeAssetBundle(snapshot.assets, graphic),
     playback: {
       state: snapshot.playback?.state === 'preview' ? 'preview' : 'preview'
     }
   };
 }
 
-function migrateLegacyOperatorPreviewGraphic(operatorPreviewGraphicId, graphics) {
-  const graphic = graphics.find((item) => item.id === operatorPreviewGraphicId);
-  return graphic ? createOperatorPreviewSnapshot(graphic) : null;
+function normalizeAssetBundle(assets, graphic) {
+  const assetList = Array.isArray(assets) ? assets : Object.values(assets || {});
+  return cloneAssetBundle(assetList.map(normalizeAsset).filter(Boolean), graphic);
 }
 
-function migrateLegacyProgramGraphic(programGraphicId, graphics) {
+function migrateLegacyOperatorPreviewGraphic(operatorPreviewGraphicId, graphics, assets) {
+  const graphic = graphics.find((item) => item.id === operatorPreviewGraphicId);
+  return graphic ? createOperatorPreviewSnapshot(graphic, { assets }) : null;
+}
+
+function migrateLegacyProgramGraphic(programGraphicId, graphics, assets) {
   const graphic = graphics.find((item) => item.id === programGraphicId);
-  return graphic ? createProgramSnapshot(graphic) : null;
+  return graphic ? createProgramSnapshot(graphic, { assets }) : null;
 }
 
 function normalizeGraphicReference(value, graphicIds, fallback, options = {}) {
@@ -336,4 +439,8 @@ function normalizeFontStyle(value, fallback = 'normal') {
 
 function normalizeTextAlign(value, fallback = 'left') {
   return ['left', 'center', 'right'].includes(value) ? value : fallback;
+}
+
+function normalizeObjectFit(value, fallback = 'contain') {
+  return ['contain', 'cover', 'fill'].includes(value) ? value : fallback;
 }

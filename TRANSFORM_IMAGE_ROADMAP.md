@@ -249,7 +249,7 @@ Recommended session shape:
 }
 ```
 
-Use an `assets` collection even for MVP. Store image data URLs in the session for now, but keep layers referencing `assetId`. This makes the later server migration much cleaner because layers can keep the same schema while assets move from data URLs to server URLs or CDN URLs.
+Pass 4L implemented the local MVP asset model. Sessions now include an `assets` collection, image layers reference assets by `assetId`, and Operator Preview / Program snapshots copy the asset bundle used by the graphic. Store image data URLs in the session for now, but keep layers referencing `assetId`. This makes the later server migration much cleaner because layers can keep the same schema while assets move from data URLs to server URLs or CDN URLs.
 
 Image upload details:
 
@@ -257,7 +257,7 @@ Image upload details:
 - Preserve PNG/WebP alpha through the data URL and renderer.
 - Read natural image width/height after upload.
 - Default display size should fit within a reasonable stage area while preserving aspect ratio.
-- Suggested default max display size: 600px wide or 360px tall, whichever fits first.
+- Implemented default max display size: 600px wide or 400px tall, whichever fits first.
 - Default `objectFit` should be `"contain"`.
 - Cropping should wait.
 
@@ -270,13 +270,13 @@ File size risks:
 
 MVP mitigations:
 
-- Warn above 2 MB.
 - Block above 5 MB.
+- Warning above 2 MB remains future polish.
 - Reject unsupported MIME types.
 - Store natural dimensions.
 - Document that data URLs are local MVP storage, not final asset architecture.
 
-Program snapshots should include a copied asset bundle for assets used by the Program graphic. This preserves broadcast-safe output if Designer later changes or deletes an asset before the next Take.
+Program snapshots include a copied asset bundle for assets used by the Program graphic. Operator Preview snapshots do the same when a saved graphic is loaded to Preview. This preserves broadcast-safe output if Designer later changes or deletes an asset before the next Take.
 
 Suggested Program snapshot shape:
 
@@ -351,7 +351,7 @@ Recommended next pass:
 
 1. Pass 4J - Text bounding box and overflow policy - implemented.
 2. Pass 4K - Resize handles for text and rectangle - implemented.
-3. Pass 4L - Image asset model and upload layer.
+3. Pass 4L - Image asset model and upload layer - implemented.
 4. Pass 4M - Image resize and aspect-ratio polish.
 5. Pass 4N - Image crop planning or implementation.
 
@@ -368,7 +368,7 @@ This keeps image upload from becoming a one-off interaction path.
 - Existing text layers should switch to wrap-and-clip as the default MVP behavior.
 - Text should not auto-expand by default.
 - Text should not shrink-to-fit by default.
-- Local MVP image upload should warn above 2 MB and block above 5 MB.
+- Local MVP image upload blocks above 5 MB; warning above 2 MB remains future polish.
 - Program snapshots should include copied asset data for assets used by the Program graphic.
 
 ## Remaining Questions

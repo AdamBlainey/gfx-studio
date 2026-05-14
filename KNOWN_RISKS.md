@@ -79,15 +79,14 @@ Future mitigation:
 - Treat Designer, Operator, and Output as separate clients coordinated by server state.
 - Keep Operator Preview and Program as snapshots/instances rather than live Designer references.
 
-### Risk: Bounds And Asset Handling Before Image Upload
+### Risk: Local Data URL Asset Storage
 
-Text and rectangle layers share `x`, `y`, `width`, and `height`, but resize handles, explicit text overflow behavior, and image asset storage are not implemented yet. Adding image upload before those decisions could create one-off behavior for image sizing, cropping, and aspect ratio.
+Image upload now uses a session-level `assets` collection, image layers reference `assetId`, and Preview/Program snapshots copy used assets so live Output remains stable. The current MVP stores images as data URLs in session state, which is convenient but not final production storage.
 
 Mitigation:
-- Use `TRANSFORM_IMAGE_ROADMAP.md` as the plan before image upload.
-- Establish text bounding box and overflow behavior first.
-- Add shared resize handles before or alongside image upload.
-- Store uploaded images in an `assets` collection and reference them from image layers by `assetId`.
-- Warn above 2 MB and block local MVP image uploads above 5 MB.
-- Copy used asset data into Program snapshots so live Output survives later Designer asset edits.
+- Keep the 5 MB per-image upload cap while storage is local/session-based.
+- Treat warning above 2 MB as future polish.
+- Move assets to server/object storage or CDN before supporting larger production media libraries.
+- Keep image layers referencing `assetId` so the schema can migrate from data URLs to URLs/storage keys.
+- Continue copying used asset data or immutable asset versions into Preview/Program snapshots.
 - Keep all bounding boxes, handles, and crop controls Designer-only.

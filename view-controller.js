@@ -1,5 +1,5 @@
 import { renderGraphic, renderGraphicById } from './graphics-renderer.js';
-import { createDefaultRectangleLayer, createDefaultTextLayer, getGraphicById } from './session-model.js';
+import { createDefaultImageLayer, createDefaultRectangleLayer, createDefaultTextLayer, getGraphicById } from './session-model.js';
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountOperatorView, mountOutputView } from './views.js';
 
@@ -31,6 +31,16 @@ const TEXT_ALIGN_OPTIONS = [
   ['center', 'Center'],
   ['right', 'Right']
 ];
+
+const IMAGE_OBJECT_FIT_OPTIONS = [
+  ['contain', 'Contain'],
+  ['cover', 'Cover'],
+  ['fill', 'Fill']
+];
+
+const MAX_IMAGE_FILE_SIZE = 5 * 1024 * 1024;
+const SUPPORTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const SUPPORTED_IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
 
 export function createViewController({ root, route, store, actions }) {
   if (route.view === 'operator') {
@@ -207,6 +217,33 @@ function createDesignerController({ root, route, store, actions }) {
     selectedLayerId = layer.id;
     controller.render(latestSession);
   });
+  refs.uploadImageButton.addEventListener('click', () => refs.uploadImageInput.click());
+  refs.uploadImageInput.addEventListener('change', async () => {
+    const [file] = Array.from(refs.uploadImageInput.files || []);
+    refs.uploadImageInput.value = '';
+    if (!file) return;
+    await handleImageUpload(file);
+  });
+
+  async function handleImageUpload(file) {
+    const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
+    if (!graphic) return;
+
+    try {
+      setUploadStatus(refs.uploadStatus, '');
+      const { asset, layer } = await createImageUploadPayload(file, graphic.layers.length);
+      const added = await actions.addImageAssetAndLayer(graphic.id, asset, layer);
+      if (!added) {
+        setUploadStatus(refs.uploadStatus, 'Image upload was rejected.');
+        return;
+      }
+
+      selectedLayerId = layer.id;
+      controller.render(latestSession);
+    } catch (error) {
+      setUploadStatus(refs.uploadStatus, error.message || 'Image upload failed.');
+    }
+  }
 
   const controller = {
     render(session) {
@@ -216,12 +253,14 @@ function createDesignerController({ root, route, store, actions }) {
       if (selectedLayerId && !selectedLayer) selectedLayerId = null;
       refs.addTextButton.disabled = !graphic;
       refs.addRectangleButton.disabled = !graphic;
+      refs.uploadImageButton.disabled = !graphic;
 
-      renderDesignerLayerList(refs.layerList, graphic, selectedLayerId, selectLayer);
-      renderLayerInspector(refs.layerInspector, graphic, selectedLayer, actions);
+      renderDesignerLayerList(refs.layerList, graphic, session.assets, selectedLayerId, selectLayer);
+      renderLayerInspector(refs.layerInspector, graphic, selectedLayer, session.assets, actions);
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
       if (graphic) {
         renderGraphicById(refs.previewRoot, session, session.activeDesignGraphicId, {
+          assets: session.assets,
           interactive: true,
           selectedLayerId,
           onLayerPointerDown: beginLayerDrag,
@@ -237,7 +276,7 @@ function createDesignerController({ root, route, store, actions }) {
 }
 
 function canResizeLayer(layer) {
-  return layer?.type === 'text' || layer?.type === 'rectangle';
+  return layer?.type === 'text' || layer?.type === 'rectangle' || layer?.type === 'image';
 }
 
 function getResizeDraft(state, dx, dy) {
@@ -300,8 +339,8 @@ function createOperatorController({ root, route, store, actions }) {
     render(session) {
       renderGraphicBin(refs.graphicBin, session, actions);
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
-      renderGraphicOrEmpty(refs.previewRoot, session.operatorPreviewGraphic?.graphic, 'Preview is clear.');
-      renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, 'Program is clear.');
+      renderGraphicOrEmpty(refs.previewRoot, session.operatorPreviewGraphic?.graphic, 'Preview is clear.', session.operatorPreviewGraphic?.assets);
+      renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, 'Program is clear.', session.programGraphic?.assets);
     }
   };
 }
@@ -311,7 +350,9 @@ function createOutputController({ root }) {
 
   return {
     render(session) {
-      renderGraphic(refs.outputRoot, session.programGraphic?.graphic);
+      renderGraphic(refs.outputRoot, session.programGraphic?.graphic, {
+        assets: session.programGraphic?.assets
+      });
     }
   };
 }
@@ -361,7 +402,7 @@ function getSnapshotLabel(snapshot) {
   return `${snapshot.sourceGraphicId || 'unknown'} snapshot`;
 }
 
-function renderDesignerLayerList(root, graphic, selectedLayerId, selectLayer) {
+function renderDesignerLayerList(root, graphic, assets, selectedLayerId, selectLayer) {
   root.innerHTML = '';
 
   if (!graphic) {
@@ -379,13 +420,13 @@ function renderDesignerLayerList(root, graphic, selectedLayerId, selectLayer) {
     button.className = 'layer-list-item';
     button.type = 'button';
     button.classList.toggle('is-selected', layer.id === selectedLayerId);
-    button.textContent = getLayerLabel(layer);
+    button.textContent = getLayerLabel(layer, assets);
     button.addEventListener('click', () => selectLayer(layer.id));
     root.appendChild(button);
   });
 }
 
-function renderLayerInspector(root, graphic, layer, actions) {
+function renderLayerInspector(root, graphic, layer, assets, actions) {
   if (!graphic) {
     root.innerHTML = '<div class="empty-note">No design graphic selected.</div>';
     return;
@@ -398,6 +439,11 @@ function renderLayerInspector(root, graphic, layer, actions) {
 
   if (layer.type === 'rectangle') {
     renderRectangleInspector(root, graphic, layer, actions);
+    return;
+  }
+
+  if (layer.type === 'image') {
+    renderImageInspector(root, graphic, layer, assets, actions);
     return;
   }
 
@@ -506,6 +552,48 @@ function renderRectangleInspector(root, graphic, layer, actions) {
   bindInspectorInputs(root, graphic, layer, actions);
 }
 
+function renderImageInspector(root, graphic, layer, assets, actions) {
+  const asset = getAssetById(assets, layer.assetId);
+  root.innerHTML = `
+    ${renderLayerOrderControls()}
+    <div class="image-asset-summary">
+      <strong>${escapeHtml(asset?.fileName || 'Missing image asset')}</strong>
+      ${asset ? `<span>${escapeHtml(asset.mimeType)} - ${asset.width}x${asset.height}</span>` : ''}
+    </div>
+    <div class="field-grid inspector-grid">
+      <div class="field">
+        <label for="imageXInput">X</label>
+        <input id="imageXInput" type="text" inputmode="numeric" value="${layer.x}" data-layer-field="x" />
+      </div>
+      <div class="field">
+        <label for="imageYInput">Y</label>
+        <input id="imageYInput" type="text" inputmode="numeric" value="${layer.y}" data-layer-field="y" />
+      </div>
+      <div class="field">
+        <label for="imageWidthInput">Width</label>
+        <input id="imageWidthInput" type="text" inputmode="numeric" value="${layer.width}" data-layer-field="width" />
+      </div>
+      <div class="field">
+        <label for="imageHeightInput">Height</label>
+        <input id="imageHeightInput" type="text" inputmode="numeric" value="${layer.height}" data-layer-field="height" />
+      </div>
+      <div class="field">
+        <label for="imageOpacityInput">Opacity</label>
+        <input id="imageOpacityInput" type="text" inputmode="decimal" value="${layer.opacity}" data-layer-field="opacity" />
+      </div>
+      <div class="field">
+        <label for="imageObjectFitInput">Fit</label>
+        <select id="imageObjectFitInput" data-layer-field="objectFit">
+          ${renderSelectOptions(IMAGE_OBJECT_FIT_OPTIONS, layer.objectFit || 'contain')}
+        </select>
+      </div>
+    </div>
+  `;
+
+  bindLayerOrderControls(root, graphic, layer, actions);
+  bindInspectorInputs(root, graphic, layer, actions);
+}
+
 function renderLayerOrderControls() {
   return `
     <section class="inspector-section">
@@ -568,6 +656,7 @@ function getFieldValue(input) {
     || input.dataset.layerField === 'fontWeight'
     || input.dataset.layerField === 'fontStyle'
     || input.dataset.layerField === 'textAlign'
+    || input.dataset.layerField === 'objectFit'
   ) {
     return input.value;
   }
@@ -581,8 +670,12 @@ function getFieldValue(input) {
   return value;
 }
 
-function getLayerLabel(layer) {
+function getLayerLabel(layer, assets) {
   if (layer.type === 'rectangle') return `rectangle: ${layer.width}x${layer.height}`;
+  if (layer.type === 'image') {
+    const asset = getAssetById(assets, layer.assetId);
+    return `image: ${asset?.fileName || layer.assetId}`;
+  }
   return `${layer.type}: ${layer.text || layer.id}`;
 }
 
@@ -591,8 +684,8 @@ function createLayerId(prefix = 'text') {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function renderGraphicOrEmpty(root, graphic, message) {
-  renderGraphic(root, graphic);
+function renderGraphicOrEmpty(root, graphic, message, assets = null) {
+  renderGraphic(root, graphic, { assets });
   if (graphic || !root) return;
 
   const note = document.createElement('div');
@@ -609,6 +702,79 @@ function renderSelectOptions(options, selectedValue) {
   return options.map(([value, label]) => `
     <option value="${escapeAttribute(value)}"${value === selectedValue ? ' selected' : ''}>${escapeHtml(label)}</option>
   `).join('');
+}
+
+async function createImageUploadPayload(file, layerIndex) {
+  if (!SUPPORTED_IMAGE_TYPES.has(file.type)) {
+    throw new Error('Unsupported image type. Use JPG, PNG, or WebP.');
+  }
+
+  if (!SUPPORTED_IMAGE_EXTENSIONS.some((extension) => file.name.toLowerCase().endsWith(extension))) {
+    throw new Error('Unsupported image extension. Use .jpg, .jpeg, .png, or .webp.');
+  }
+
+  if (file.size > MAX_IMAGE_FILE_SIZE) {
+    throw new Error('Image is too large. Maximum size is 5 MB.');
+  }
+
+  const dataUrl = await readFileAsDataUrl(file);
+  const dimensions = await readImageDimensions(dataUrl);
+  const scale = Math.min(600 / dimensions.width, 400 / dimensions.height, 1);
+  const width = Math.max(20, Math.round(dimensions.width * scale));
+  const height = Math.max(20, Math.round(dimensions.height * scale));
+  const assetId = createLayerId('asset');
+  const layer = createDefaultImageLayer({
+    id: createLayerId('image-layer'),
+    assetId,
+    width,
+    height
+  }, layerIndex);
+
+  return {
+    asset: {
+      id: assetId,
+      type: 'image',
+      fileName: file.name,
+      mimeType: file.type,
+      dataUrl,
+      width: dimensions.width,
+      height: dimensions.height,
+      createdAt: new Date().toISOString()
+    },
+    layer
+  };
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => resolve(String(reader.result || '')));
+    reader.addEventListener('error', () => reject(new Error('Could not read image file.')));
+    reader.readAsDataURL(file);
+  });
+}
+
+function readImageDimensions(src) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.addEventListener('load', () => resolve({
+      width: image.naturalWidth,
+      height: image.naturalHeight
+    }));
+    image.addEventListener('error', () => reject(new Error('Could not load image dimensions.')));
+    image.src = src;
+  });
+}
+
+function setUploadStatus(root, message) {
+  if (!root) return;
+  root.textContent = message;
+}
+
+function getAssetById(assets, assetId) {
+  if (!assets || !assetId) return null;
+  if (Array.isArray(assets)) return assets.find((asset) => asset.id === assetId) || null;
+  return assets[assetId] || null;
 }
 
 function escapeAttribute(value) {

@@ -190,7 +190,6 @@ Suggested image layer:
 {
   id: "image-1",
   type: "image",
-  src: "data:image/png;base64,...",
   assetId: "asset-1",
   x: 120,
   y: 120,
@@ -225,11 +224,12 @@ Future asset library shape:
   assets: [
     {
       id: "asset-1",
-      name: "Sponsor Logo.png",
+      fileName: "Sponsor Logo.png",
+      type: "image",
       mimeType: "image/png",
       width: 1200,
       height: 400,
-      src: "..."
+      dataUrl: "data:image/png;base64,..."
     }
   ]
 }
@@ -249,12 +249,12 @@ Layers should eventually reference `assetId`, while snapshots preserve enough re
 8. Pass 4I - Bounding box / transform / image upload planning - documented
 9. Pass 4J - Text bounding box and overflow policy - implemented
 10. Pass 4K - Resize handles for text and rectangle - implemented
-11. Pass 4L - Image asset model and upload layer
+11. Pass 4L - Image asset model and upload layer - implemented
 12. Pass 4M - Image resize and aspect-ratio polish
 13. Pass 5A - Sequence/rundown skeleton
 14. Pass 5B - Basic graphic-level animation in/out
 
-Snapshot isolation now protects live Output before graphics become richer and heavier. Clear Preview now clears only the Operator queue, leaving Designer work intact. Add Text is the first true Designer layer-creation feature. Pass 4E made Operator Preview a loaded snapshot/instance instead of a live design reference. Rectangle layers now provide the first simple shape primitive for lower-third and panel composition. Layer ordering controls let users place panels behind text and preserve that order through Load to Preview, Take, and Output. Font controls make text layers more useful for lower thirds and title design. Bounding-box, transform, and image upload planning separated text overflow, resize handles, and asset schema before upload work begins. Text now wraps and clips inside its layer bounds. Text and rectangle layers now have basic Designer-only corner resize handles. Image layers can expand Designer after asset schema is ready. Sequence and animation should wait until Take, Clear, and Output state are unambiguous.
+Snapshot isolation now protects live Output before graphics become richer and heavier. Clear Preview now clears only the Operator queue, leaving Designer work intact. Add Text is the first true Designer layer-creation feature. Pass 4E made Operator Preview a loaded snapshot/instance instead of a live design reference. Rectangle layers now provide the first simple shape primitive for lower-third and panel composition. Layer ordering controls let users place panels behind text and preserve that order through Load to Preview, Take, and Output. Font controls make text layers more useful for lower thirds and title design. Bounding-box, transform, and image upload planning separated text overflow, resize handles, and asset schema before upload work begins. Text now wraps and clips inside its layer bounds. Text and rectangle layers now have basic Designer-only corner resize handles. Image upload now uses session assets, image layers, and copied Preview/Program asset bundles. Sequence and animation should wait until Take, Clear, and Output state are unambiguous.
 
 ## What Not To Build Yet
 

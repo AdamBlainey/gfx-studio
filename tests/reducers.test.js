@@ -9,6 +9,36 @@ function getLayerIds(session, graphicId = 'lower-third-demo') {
   return getGraphicById(session, graphicId).layers.map((layer) => layer.id);
 }
 
+function createTestImageAsset(overrides = {}) {
+  return {
+    id: 'asset-logo',
+    type: 'image',
+    fileName: 'logo.png',
+    mimeType: 'image/png',
+    dataUrl: 'data:image/png;base64,abc123',
+    width: 1200,
+    height: 600,
+    createdAt: '2026-05-14T00:00:00.000Z',
+    ...overrides
+  };
+}
+
+function addTestImage(session, overrides = {}) {
+  return applyGraphicsAction(session, {
+    type: 'addImageAssetAndLayer',
+    graphicId: overrides.graphicId || 'lower-third-demo',
+    asset: createTestImageAsset(overrides.asset),
+    layer: {
+      id: 'image-layer-logo',
+      x: 160,
+      y: 160,
+      width: 600,
+      height: 300,
+      ...overrides.layer
+    }
+  });
+}
+
 test('default session includes a demo graphic', () => {
   const session = createDefaultSession('demo');
 
@@ -19,8 +49,10 @@ test('default session includes a demo graphic', () => {
   assert.equal(session.graphics[0].layers[0].fontWeight, '700');
   assert.equal(session.graphics[0].layers[0].fontStyle, 'normal');
   assert.equal(session.graphics[0].layers[0].textAlign, 'left');
+  assert.deepEqual(session.assets, []);
   assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'lower-third-demo');
   assert.equal(session.operatorPreviewGraphic.graphic.id, 'lower-third-demo');
+  assert.deepEqual(session.operatorPreviewGraphic.assets, {});
   assert.equal(session.operatorPreviewGraphic.playback.state, 'preview');
   assert.equal(session.programGraphic, null);
 });
@@ -428,6 +460,77 @@ test('updateLayerProperties clamps rectangle opacity', () => {
   assert.equal(getGraphicById(session, 'lower-third-demo').layers.at(-1).opacity, 0);
 });
 
+test('addImageAssetAndLayer adds an image asset and layer', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(addTestImage(session), true);
+
+  const layer = getGraphicById(session, 'lower-third-demo').layers.at(-1);
+  assert.equal(session.assets.length, 1);
+  assert.equal(session.assets[0].id, 'asset-logo');
+  assert.equal(session.assets[0].mimeType, 'image/png');
+  assert.equal(layer.id, 'image-layer-logo');
+  assert.equal(layer.type, 'image');
+  assert.equal(layer.assetId, 'asset-logo');
+  assert.equal(layer.x, 160);
+  assert.equal(layer.y, 160);
+  assert.equal(layer.width, 600);
+  assert.equal(layer.height, 300);
+  assert.equal(layer.opacity, 1);
+  assert.equal(layer.objectFit, 'contain');
+  assert.equal(layer.preserveAspectRatio, true);
+});
+
+test('addImageAssetAndLayer rejects invalid input cleanly', () => {
+  const session = createDefaultSession('demo');
+  const before = structuredClone(session);
+
+  assert.equal(addTestImage(session, { graphicId: 'missing' }), false);
+  assert.deepEqual(session, before);
+
+  assert.equal(addTestImage(session, {
+    asset: {
+      id: 'bad-asset',
+      mimeType: 'text/plain',
+      dataUrl: 'data:text/plain;base64,abc'
+    }
+  }), false);
+  assert.deepEqual(session, before);
+});
+
+test('updateLayerProperties changes image size opacity and fit', () => {
+  const session = createDefaultSession('demo');
+
+  addTestImage(session);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'image-layer-logo',
+    properties: {
+      width: 420,
+      height: 240,
+      opacity: 2,
+      objectFit: 'cover'
+    }
+  }), true);
+
+  const layer = getGraphicById(session, 'lower-third-demo').layers.at(-1);
+  assert.equal(layer.width, 420);
+  assert.equal(layer.height, 240);
+  assert.equal(layer.opacity, 1);
+  assert.equal(layer.objectFit, 'cover');
+});
+
+test('image layer edits do not mutate existing Operator Preview snapshot', () => {
+  const session = createDefaultSession('demo');
+
+  addTestImage(session);
+
+  assert.equal(getGraphicById(session, 'lower-third-demo').layers.length, 3);
+  assert.equal(session.operatorPreviewGraphic.graphic.layers.length, 2);
+  assert.deepEqual(session.operatorPreviewGraphic.assets, {});
+});
+
 test('reorderLayer forward moves selected layer one index higher', () => {
   const session = createDefaultSession('demo');
 
@@ -693,6 +796,36 @@ test('loadGraphicToPreview reflects text bounds edits', () => {
   assert.equal(previewLayer.height, 160);
 });
 
+test('loadGraphicToPreview copies image assets used by the saved graphic', () => {
+  const session = createDefaultSession('demo');
+
+  addTestImage(session);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+
+  const previewLayer = session.operatorPreviewGraphic.graphic.layers.at(-1);
+  assert.equal(previewLayer.type, 'image');
+  assert.equal(previewLayer.assetId, 'asset-logo');
+  assert.equal(session.operatorPreviewGraphic.assets['asset-logo'].fileName, 'logo.png');
+});
+
+test('Operator Preview asset bundle is isolated from later Designer asset changes', () => {
+  const session = createDefaultSession('demo');
+
+  addTestImage(session);
+  applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  });
+  session.assets[0].dataUrl = 'data:image/png;base64,changed';
+  session.assets[0].fileName = 'changed.png';
+
+  assert.equal(session.operatorPreviewGraphic.assets['asset-logo'].dataUrl, 'data:image/png;base64,abc123');
+  assert.equal(session.operatorPreviewGraphic.assets['asset-logo'].fileName, 'logo.png');
+});
+
 test('take reflects loaded text font edits in Program snapshot', () => {
   const session = createDefaultSession('demo');
 
@@ -738,6 +871,24 @@ test('take reflects loaded text bounds edits in Program snapshot', () => {
   const programLayer = session.programGraphic.graphic.layers[0];
   assert.equal(programLayer.width, 420);
   assert.equal(programLayer.height, 160);
+});
+
+test('take copies Preview image asset bundle into Program snapshot', () => {
+  const session = createDefaultSession('demo');
+
+  addTestImage(session);
+  applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  });
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  session.assets[0].dataUrl = 'data:image/png;base64,changed';
+  session.operatorPreviewGraphic.assets['asset-logo'].dataUrl = 'data:image/png;base64,preview-changed';
+
+  const programLayer = session.programGraphic.graphic.layers.at(-1);
+  assert.equal(programLayer.type, 'image');
+  assert.equal(programLayer.assetId, 'asset-logo');
+  assert.equal(session.programGraphic.assets['asset-logo'].dataUrl, 'data:image/png;base64,abc123');
 });
 
 test('loadGraphicToPreview reflects reordered saved design', () => {
@@ -1021,6 +1172,33 @@ test('repairSessionState adds safe defaults to legacy text font fields', () => {
   assert.equal(layer.fontWeight, '700');
   assert.equal(layer.fontStyle, 'normal');
   assert.equal(layer.textAlign, 'left');
+});
+
+test('repairSessionState preserves valid image assets and image layers', () => {
+  const raw = createDefaultSession('image-repair');
+  raw.assets = [createTestImageAsset()];
+  raw.graphics[0].layers.push({
+    id: 'image-layer-logo',
+    type: 'image',
+    assetId: 'asset-logo',
+    x: 10,
+    y: 20,
+    width: 300,
+    height: 200,
+    opacity: 0.5,
+    objectFit: 'cover',
+    preserveAspectRatio: true
+  });
+  raw.operatorPreviewGraphic = null;
+
+  const repaired = repairSessionState(raw, 'image-repair');
+  const layer = repaired.graphics[0].layers.at(-1);
+
+  assert.equal(repaired.assets.length, 1);
+  assert.equal(repaired.assets[0].id, 'asset-logo');
+  assert.equal(layer.type, 'image');
+  assert.equal(layer.assetId, 'asset-logo');
+  assert.equal(layer.objectFit, 'cover');
 });
 
 test('legacy previewGraphicId migrates to Design and Operator Preview', () => {

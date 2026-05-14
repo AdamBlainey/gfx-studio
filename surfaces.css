@@ -76,6 +76,18 @@ body.view-operator {
   margin: 0 0 10px;
 }
 
+.hidden-file-input {
+  display: none;
+}
+
+.upload-status {
+  min-height: 18px;
+  margin: -2px 0 10px;
+  color: #fecaca;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .panel p {
   margin: 0;
   color: var(--muted);
@@ -244,6 +256,33 @@ body.view-operator {
   contain: paint;
 }
 
+.graphic-layer--image {
+  display: block;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.graphic-image-content {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.graphic-missing-asset {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  color: #fecaca;
+  background: rgba(127, 29, 29, 0.35);
+  box-sizing: border-box;
+  font-size: 28px;
+  text-align: center;
+}
+
 .resize-handle {
   position: absolute;
   z-index: 3;
@@ -334,6 +373,20 @@ body.view-operator {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+
+.image-asset-summary {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #11131a;
+  font-size: 13px;
+}
+
+.image-asset-summary span {
+  color: var(--muted);
 }
 
 .graphic-bin {

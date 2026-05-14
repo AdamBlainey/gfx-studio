@@ -6,6 +6,7 @@ export function renderGraphic(root, graphic, options = {}) {
   const settings = {
     selectedLayerId: null,
     interactive: false,
+    assets: null,
     onLayerPointerDown: null,
     onResizeHandlePointerDown: null,
     ...options
@@ -32,6 +33,10 @@ export function renderGraphic(root, graphic, options = {}) {
     }
     if (layer.type === 'rectangle') {
       stage.appendChild(renderRectangleLayer(layer, settings));
+      return;
+    }
+    if (layer.type === 'image') {
+      stage.appendChild(renderImageLayer(layer, settings));
     }
   });
 
@@ -99,9 +104,47 @@ function renderRectangleLayer(layer, settings) {
   return node;
 }
 
+function renderImageLayer(layer, settings) {
+  const node = document.createElement('div');
+  node.className = 'graphic-layer graphic-layer--image';
+  node.dataset.layerId = layer.id;
+  node.style.left = `${layer.x}px`;
+  node.style.top = `${layer.y}px`;
+  node.style.width = `${layer.width}px`;
+  node.style.height = `${layer.height}px`;
+  node.style.opacity = String(layer.opacity);
+
+  const asset = getAssetById(settings.assets, layer.assetId);
+  if (asset?.dataUrl) {
+    const image = document.createElement('img');
+    image.className = 'graphic-image-content';
+    image.src = asset.dataUrl;
+    image.alt = asset.fileName || '';
+    image.draggable = false;
+    image.style.objectFit = layer.objectFit || 'contain';
+    node.appendChild(image);
+  } else if (settings.interactive) {
+    const missing = document.createElement('div');
+    missing.className = 'graphic-missing-asset';
+    missing.textContent = 'Missing image asset';
+    node.appendChild(missing);
+  }
+
+  node.classList.toggle('is-interactive', settings.interactive);
+  node.classList.toggle('is-selected', layer.id === settings.selectedLayerId);
+
+  if (settings.interactive && typeof settings.onLayerPointerDown === 'function') {
+    node.addEventListener('pointerdown', (event) => settings.onLayerPointerDown(event, layer.id));
+  }
+
+  appendResizeHandles(node, layer, settings);
+
+  return node;
+}
+
 function appendResizeHandles(node, layer, settings) {
   if (!settings.interactive || layer.id !== settings.selectedLayerId) return;
-  if (!['text', 'rectangle'].includes(layer.type)) return;
+  if (!['text', 'rectangle', 'image'].includes(layer.type)) return;
 
   ['top-left', 'top-right', 'bottom-left', 'bottom-right'].forEach((handle) => {
     const button = document.createElement('button');
@@ -118,6 +161,12 @@ function appendResizeHandles(node, layer, settings) {
     }
     node.appendChild(button);
   });
+}
+
+function getAssetById(assets, assetId) {
+  if (!assets || !assetId) return null;
+  if (Array.isArray(assets)) return assets.find((asset) => asset.id === assetId) || null;
+  return assets[assetId] || null;
 }
 
 function bindStageScale(root, stage, graphic) {

@@ -95,6 +95,22 @@ The active app is now the three-surface broadcast graphics studio skeleton.
 - [ ] Resize handles do not appear in Output
 - [ ] Resize edits do not update Operator Preview until Load to Preview
 - [ ] Resize edits do not update Output until Load to Preview + Take
+- [ ] Designer can upload JPG image
+- [ ] Designer can upload PNG image
+- [ ] Designer can upload WebP image
+- [ ] Oversized image above 5 MB is rejected
+- [ ] Unsupported file type is rejected
+- [ ] Uploaded image appears as image layer
+- [ ] Uploaded image appears in layer list
+- [ ] Image layer is selected automatically
+- [ ] Image layer can be dragged
+- [ ] Image layer can be resized
+- [ ] Image opacity can be edited
+- [ ] Image objectFit can be changed
+- [ ] Operator Preview does not update until Load to Preview
+- [ ] Take includes image and asset bundle in Program snapshot
+- [ ] Output renders image cleanly after Take
+- [ ] Output shows no editor handles/chrome
 - [ ] Designer can select a text layer from the layer list
 - [ ] Designer can select a text layer on the canvas
 - [ ] Designer inspector can edit text

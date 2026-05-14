@@ -22,7 +22,10 @@ export function mountDesignerView(root, options = {}) {
             <div class="panel-actions">
               <button class="tool-btn primary" type="button" data-add-text-layer>Add Text</button>
               <button class="tool-btn" type="button" data-add-rectangle-layer>Add Rectangle</button>
+              <button class="tool-btn" type="button" data-upload-image-trigger>Upload Image</button>
+              <input class="hidden-file-input" type="file" accept="image/jpeg,image/png,image/webp" data-upload-image />
             </div>
+            <div class="upload-status" data-upload-status></div>
             <div class="layer-list" data-layer-list></div>
           </section>
           <section class="panel">
@@ -48,6 +51,9 @@ export function mountDesignerView(root, options = {}) {
     previewRoot: '[data-designer-preview]',
     addTextButton: '[data-add-text-layer]',
     addRectangleButton: '[data-add-rectangle-layer]',
+    uploadImageButton: '[data-upload-image-trigger]',
+    uploadImageInput: '[data-upload-image]',
+    uploadStatus: '[data-upload-status]',
     resetButton: '[data-reset-session]',
     diagnostics: '[data-session-diagnostics]'
   });
