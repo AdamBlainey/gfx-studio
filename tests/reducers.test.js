@@ -184,6 +184,35 @@ test('updateLayerProperties changes x and y', () => {
   assert.equal(layer.y, 760);
 });
 
+test('updateLayerProperties changes text width and height', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { width: 360, height: 140 }
+  }), true);
+
+  const layer = getGraphicById(session, 'lower-third-demo').layers[0];
+  assert.equal(layer.width, 360);
+  assert.equal(layer.height, 140);
+});
+
+test('updateLayerProperties rejects invalid text width and height safely', () => {
+  const session = createDefaultSession('demo');
+  const before = structuredClone(getGraphicById(session, 'lower-third-demo').layers[0]);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { width: 0, height: -20 }
+  }), false);
+
+  assert.deepEqual(getGraphicById(session, 'lower-third-demo').layers[0], before);
+});
+
 test('updateLayerProperties does not mutate unrelated layers or protected fields', () => {
   const session = createDefaultSession('demo');
   const otherLayerBefore = structuredClone(getGraphicById(session, 'lower-third-demo').layers[1]);
@@ -601,6 +630,24 @@ test('font edits do not mutate existing Operator Preview snapshot', () => {
   assert.equal(previewLayer.textAlign, 'left');
 });
 
+test('text bounds edits do not mutate existing Operator Preview snapshot', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { width: 420, height: 160 }
+  }), true);
+
+  const savedLayer = getGraphicById(session, 'lower-third-demo').layers[0];
+  const previewLayer = session.operatorPreviewGraphic.graphic.layers[0];
+  assert.equal(savedLayer.width, 420);
+  assert.equal(savedLayer.height, 160);
+  assert.equal(previewLayer.width, 700);
+  assert.equal(previewLayer.height, 90);
+});
+
 test('loadGraphicToPreview reflects text font edits', () => {
   const session = createDefaultSession('demo');
 
@@ -625,6 +672,25 @@ test('loadGraphicToPreview reflects text font edits', () => {
   assert.equal(previewLayer.fontWeight, '600');
   assert.equal(previewLayer.fontStyle, 'italic');
   assert.equal(previewLayer.textAlign, 'center');
+});
+
+test('loadGraphicToPreview reflects text bounds edits', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { width: 420, height: 160 }
+  });
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+
+  const previewLayer = session.operatorPreviewGraphic.graphic.layers[0];
+  assert.equal(previewLayer.width, 420);
+  assert.equal(previewLayer.height, 160);
 });
 
 test('take reflects loaded text font edits in Program snapshot', () => {
@@ -652,6 +718,26 @@ test('take reflects loaded text font edits in Program snapshot', () => {
   assert.equal(programLayer.fontWeight, '500');
   assert.equal(programLayer.fontStyle, 'italic');
   assert.equal(programLayer.textAlign, 'right');
+});
+
+test('take reflects loaded text bounds edits in Program snapshot', () => {
+  const session = createDefaultSession('demo');
+
+  applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { width: 420, height: 160 }
+  });
+  applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  });
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  const programLayer = session.programGraphic.graphic.layers[0];
+  assert.equal(programLayer.width, 420);
+  assert.equal(programLayer.height, 160);
 });
 
 test('loadGraphicToPreview reflects reordered saved design', () => {

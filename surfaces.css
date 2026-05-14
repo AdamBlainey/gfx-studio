@@ -210,9 +210,34 @@ body.view-operator {
 }
 
 .graphic-layer--text {
-  display: flex;
-  align-items: center;
-  white-space: nowrap;
+  display: block;
+  overflow: hidden;
+  clip-path: inset(0);
+  contain: paint;
+  box-sizing: border-box;
+  padding: 0;
+  line-height: 1;
+}
+
+.graphic-layer--text.is-interactive,
+.graphic-layer--text.is-selected {
+  outline-offset: 0;
+}
+
+.graphic-text-content {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  clip-path: inset(0);
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+  box-sizing: border-box;
+  line-height: inherit;
+  contain: paint;
 }
 
 .layer-list,

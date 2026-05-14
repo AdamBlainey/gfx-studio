@@ -47,18 +47,22 @@ function renderTextLayer(layer, settings) {
   const node = document.createElement('div');
   node.className = 'graphic-layer graphic-layer--text';
   node.dataset.layerId = layer.id;
-  node.textContent = layer.text;
   node.style.left = `${layer.x}px`;
   node.style.top = `${layer.y}px`;
   node.style.width = `${layer.width}px`;
   node.style.height = `${layer.height}px`;
-  node.style.fontSize = `${layer.fontSize}px`;
-  node.style.fontFamily = layer.fontFamily;
-  node.style.fontWeight = layer.fontWeight || '700';
-  node.style.fontStyle = layer.fontStyle || 'normal';
-  node.style.textAlign = layer.textAlign || 'left';
-  node.style.justifyContent = getTextJustifyContent(layer.textAlign);
-  node.style.color = layer.color;
+
+  const content = document.createElement('div');
+  content.className = 'graphic-text-content';
+  content.textContent = layer.text;
+  content.style.fontSize = `${layer.fontSize}px`;
+  content.style.fontFamily = layer.fontFamily;
+  content.style.fontWeight = layer.fontWeight || '700';
+  content.style.fontStyle = layer.fontStyle || 'normal';
+  content.style.textAlign = layer.textAlign || 'left';
+  content.style.color = layer.color;
+  node.appendChild(content);
+
   node.classList.toggle('is-interactive', settings.interactive);
   node.classList.toggle('is-selected', layer.id === settings.selectedLayerId);
 
@@ -67,12 +71,6 @@ function renderTextLayer(layer, settings) {
   }
 
   return node;
-}
-
-function getTextJustifyContent(textAlign) {
-  if (textAlign === 'center') return 'center';
-  if (textAlign === 'right') return 'flex-end';
-  return 'flex-start';
 }
 
 function renderRectangleLayer(layer, settings) {

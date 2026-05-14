@@ -131,7 +131,7 @@ Avoid adding unused transform fields early. The schema should grow when the UI c
 
 Text is already bounded by `width` and `height`, but the current behavior is single-line and clipped by layer overflow.
 
-Recommended MVP policy:
+Implemented MVP policy:
 
 - Text should wrap inside its bounding box by default.
 - Text should clip to its bounding box after wrapping.
@@ -146,7 +146,7 @@ Why:
 - Shrink-to-fit can make live output hard to read.
 - Lower thirds often need fixed title/subtitle zones that remain visually stable.
 
-Recommended future text layer fields:
+Pass 4J implemented this policy with the existing text layer `width` and `height` fields. Future text layer fields may include:
 
 ```js
 {
@@ -156,7 +156,7 @@ Recommended future text layer fields:
 }
 ```
 
-Do not implement these fields until the bounding-box pass needs them. For the next implementation pass, changing the renderer/CSS to allow wrapping inside the existing box may be enough.
+Do not implement these extra fields until a later typography pass needs them.
 
 ## Designer Bounding Boxes
 
@@ -347,7 +347,7 @@ Avoid browser-local-only assumptions in IDs and layer references. Data URLs are 
 
 Recommended next pass:
 
-1. Pass 4J - Text bounding box and overflow policy.
+1. Pass 4J - Text bounding box and overflow policy - implemented.
 2. Pass 4K - Resize handles for text and rectangle.
 3. Pass 4L - Image asset model and upload layer.
 4. Pass 4M - Image resize and aspect-ratio polish.

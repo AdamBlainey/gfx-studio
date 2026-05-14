@@ -338,6 +338,14 @@ function renderTextInspector(root, graphic, layer, actions) {
         <label for="layerYInput">Y</label>
         <input id="layerYInput" type="text" inputmode="numeric" value="${layer.y}" data-layer-field="y" />
       </div>
+      <div class="field">
+        <label for="layerWidthInput">Width</label>
+        <input id="layerWidthInput" type="text" inputmode="numeric" value="${layer.width}" data-layer-field="width" />
+      </div>
+      <div class="field">
+        <label for="layerHeightInput">Height</label>
+        <input id="layerHeightInput" type="text" inputmode="numeric" value="${layer.height}" data-layer-field="height" />
+      </div>
     </div>
   `;
 
