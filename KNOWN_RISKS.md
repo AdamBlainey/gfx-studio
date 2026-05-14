@@ -78,3 +78,16 @@ Future mitigation:
 - Move project/library/show state behind server-owned APIs.
 - Treat Designer, Operator, and Output as separate clients coordinated by server state.
 - Keep Operator Preview and Program as snapshots/instances rather than live Designer references.
+
+### Risk: Bounds And Asset Handling Before Image Upload
+
+Text and rectangle layers share `x`, `y`, `width`, and `height`, but resize handles, explicit text overflow behavior, and image asset storage are not implemented yet. Adding image upload before those decisions could create one-off behavior for image sizing, cropping, and aspect ratio.
+
+Mitigation:
+- Use `TRANSFORM_IMAGE_ROADMAP.md` as the plan before image upload.
+- Establish text bounding box and overflow behavior first.
+- Add shared resize handles before or alongside image upload.
+- Store uploaded images in an `assets` collection and reference them from image layers by `assetId`.
+- Warn above 2 MB and block local MVP image uploads above 5 MB.
+- Copy used asset data into Program snapshots so live Output survives later Designer asset edits.
+- Keep all bounding boxes, handles, and crop controls Designer-only.
