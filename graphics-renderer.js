@@ -7,6 +7,7 @@ export function renderGraphic(root, graphic, options = {}) {
     selectedLayerId: null,
     interactive: false,
     onLayerPointerDown: null,
+    onResizeHandlePointerDown: null,
     ...options
   };
 
@@ -70,6 +71,8 @@ function renderTextLayer(layer, settings) {
     node.addEventListener('pointerdown', (event) => settings.onLayerPointerDown(event, layer.id));
   }
 
+  appendResizeHandles(node, layer, settings);
+
   return node;
 }
 
@@ -91,7 +94,30 @@ function renderRectangleLayer(layer, settings) {
     node.addEventListener('pointerdown', (event) => settings.onLayerPointerDown(event, layer.id));
   }
 
+  appendResizeHandles(node, layer, settings);
+
   return node;
+}
+
+function appendResizeHandles(node, layer, settings) {
+  if (!settings.interactive || layer.id !== settings.selectedLayerId) return;
+  if (!['text', 'rectangle'].includes(layer.type)) return;
+
+  ['top-left', 'top-right', 'bottom-left', 'bottom-right'].forEach((handle) => {
+    const button = document.createElement('button');
+    button.className = `resize-handle resize-handle--${handle}`;
+    button.type = 'button';
+    button.dataset.resizeHandle = handle;
+    button.setAttribute('aria-label', `Resize ${handle}`);
+    if (typeof settings.onResizeHandlePointerDown === 'function') {
+      button.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        settings.onResizeHandlePointerDown(event, layer.id, handle);
+      });
+    }
+    node.appendChild(button);
+  });
 }
 
 function bindStageScale(root, stage, graphic) {

@@ -171,19 +171,21 @@ Recommended behavior:
 - Text, rectangle, and image should share the same handle component and pointer math.
 - Operator and Output must never render handles or selection outlines.
 
-First implementation should focus on:
+Pass 4K implemented the first resize-handle slice:
 
 - Selected bounding box for text and rectangle.
-- Corner and side resize handles.
+- Four corner resize handles for text and rectangle.
+- Local draft resizing during pointermove.
+- One saved-state update on pointerup.
 - No rotation handle.
 - No crop handle.
 - No multi-select.
 
 ## Resize Handle Plan
 
-Recommended MVP handle behavior:
+Implemented MVP handle behavior:
 
-- Use corners plus side handles for text and rectangle.
+- Use four corner handles for text and rectangle.
 - Persist final `width` and `height` on `pointerup`, matching current drag behavior.
 - During pointermove, update a local draft visual position/size to avoid flooding server actions.
 - Clamp width and height to positive values.
@@ -348,7 +350,7 @@ Avoid browser-local-only assumptions in IDs and layer references. Data URLs are 
 Recommended next pass:
 
 1. Pass 4J - Text bounding box and overflow policy - implemented.
-2. Pass 4K - Resize handles for text and rectangle.
+2. Pass 4K - Resize handles for text and rectangle - implemented.
 3. Pass 4L - Image asset model and upload layer.
 4. Pass 4M - Image resize and aspect-ratio polish.
 5. Pass 4N - Image crop planning or implementation.

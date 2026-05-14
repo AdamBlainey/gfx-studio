@@ -85,6 +85,16 @@ The active app is now the three-surface broadcast graphics studio skeleton.
 - [ ] Text width/height inspector controls change the text box
 - [ ] Text bounding behavior does not update Operator Preview until Load to Preview
 - [ ] Text bounding behavior does not update Output until Load to Preview + Take
+- [ ] Selected text layer shows resize handles in Designer
+- [ ] Selected rectangle layer shows resize handles in Designer
+- [ ] Resizing text changes width/height but not font size
+- [ ] Resizing rectangle changes width/height
+- [ ] Resize persists after pointerup
+- [ ] Inspector width/height update after resize
+- [ ] Resize handles do not appear in Operator Preview
+- [ ] Resize handles do not appear in Output
+- [ ] Resize edits do not update Operator Preview until Load to Preview
+- [ ] Resize edits do not update Output until Load to Preview + Take
 - [ ] Designer can select a text layer from the layer list
 - [ ] Designer can select a text layer on the canvas
 - [ ] Designer inspector can edit text

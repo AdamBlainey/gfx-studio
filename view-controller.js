@@ -51,6 +51,7 @@ function createDesignerController({ root, route, store, actions }) {
   let selectedLayerId = null;
   let latestSession = store.getState();
   let dragState = null;
+  let resizeState = null;
 
   function selectLayer(layerId) {
     selectedLayerId = layerId;
@@ -58,6 +59,7 @@ function createDesignerController({ root, route, store, actions }) {
   }
 
   function beginLayerDrag(event, layerId) {
+    if (resizeState) return;
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
     const layer = graphic?.layers.find((item) => item.id === layerId);
     const stage = refs.previewRoot.querySelector('.graphic-stage');
@@ -84,7 +86,43 @@ function createDesignerController({ root, route, store, actions }) {
     controller.render(latestSession);
   }
 
+  function beginLayerResize(event, layerId, handle) {
+    const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
+    const layer = graphic?.layers.find((item) => item.id === layerId);
+    const stage = refs.previewRoot.querySelector('.graphic-stage');
+    if (!graphic || !layer || !stage || !canResizeLayer(layer)) return;
+
+    event.preventDefault();
+    selectedLayerId = layerId;
+    const stageRect = stage.getBoundingClientRect();
+    if (!stageRect.width || !stageRect.height) return;
+
+    resizeState = {
+      graphicId: graphic.id,
+      layerId,
+      handle,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      startX: layer.x,
+      startY: layer.y,
+      startWidth: layer.width,
+      startHeight: layer.height,
+      scaleX: graphic.width / stageRect.width,
+      scaleY: graphic.height / stageRect.height,
+      x: layer.x,
+      y: layer.y,
+      width: layer.width,
+      height: layer.height
+    };
+    root.classList.add('is-resizing-layer');
+    controller.render(latestSession);
+  }
+
   function handlePointerMove(event) {
+    if (resizeState) {
+      updateResizeDraft(event);
+      return;
+    }
     if (!dragState) return;
 
     dragState.x = Math.round(dragState.startX + ((event.clientX - dragState.startClientX) * dragState.scaleX));
@@ -96,7 +134,27 @@ function createDesignerController({ root, route, store, actions }) {
     node.style.top = `${dragState.y}px`;
   }
 
+  function updateResizeDraft(event) {
+    if (!resizeState) return;
+
+    const dx = (event.clientX - resizeState.startClientX) * resizeState.scaleX;
+    const dy = (event.clientY - resizeState.startClientY) * resizeState.scaleY;
+    const draft = getResizeDraft(resizeState, dx, dy);
+    Object.assign(resizeState, draft);
+
+    const node = refs.previewRoot.querySelector(`[data-layer-id="${resizeState.layerId}"]`);
+    if (!node) return;
+    node.style.left = `${resizeState.x}px`;
+    node.style.top = `${resizeState.y}px`;
+    node.style.width = `${resizeState.width}px`;
+    node.style.height = `${resizeState.height}px`;
+  }
+
   function endLayerDrag() {
+    if (resizeState) {
+      endLayerResize();
+      return;
+    }
     if (!dragState) return;
 
     const finalPosition = {
@@ -107,6 +165,21 @@ function createDesignerController({ root, route, store, actions }) {
     dragState = null;
     root.classList.remove('is-dragging-layer');
     actions.updateLayerProperties(graphicId, layerId, finalPosition);
+  }
+
+  function endLayerResize() {
+    if (!resizeState) return;
+
+    const finalBounds = {
+      x: resizeState.x,
+      y: resizeState.y,
+      width: resizeState.width,
+      height: resizeState.height
+    };
+    const { graphicId, layerId } = resizeState;
+    resizeState = null;
+    root.classList.remove('is-resizing-layer');
+    actions.updateLayerProperties(graphicId, layerId, finalBounds);
   }
 
   window.addEventListener('pointermove', handlePointerMove);
@@ -151,7 +224,8 @@ function createDesignerController({ root, route, store, actions }) {
         renderGraphicById(refs.previewRoot, session, session.activeDesignGraphicId, {
           interactive: true,
           selectedLayerId,
-          onLayerPointerDown: beginLayerDrag
+          onLayerPointerDown: beginLayerDrag,
+          onResizeHandlePointerDown: beginLayerResize
         });
       } else {
         renderGraphicOrEmpty(refs.previewRoot, null, 'No design graphic selected.');
@@ -160,6 +234,46 @@ function createDesignerController({ root, route, store, actions }) {
   };
 
   return controller;
+}
+
+function canResizeLayer(layer) {
+  return layer?.type === 'text' || layer?.type === 'rectangle';
+}
+
+function getResizeDraft(state, dx, dy) {
+  const minWidth = 20;
+  const minHeight = 20;
+  const right = state.startX + state.startWidth;
+  const bottom = state.startY + state.startHeight;
+  let x = state.startX;
+  let y = state.startY;
+  let width = state.startWidth;
+  let height = state.startHeight;
+
+  if (state.handle.includes('left')) {
+    x = Math.min(state.startX + dx, right - minWidth);
+    width = right - x;
+  }
+
+  if (state.handle.includes('right')) {
+    width = Math.max(minWidth, state.startWidth + dx);
+  }
+
+  if (state.handle.includes('top')) {
+    y = Math.min(state.startY + dy, bottom - minHeight);
+    height = bottom - y;
+  }
+
+  if (state.handle.includes('bottom')) {
+    height = Math.max(minHeight, state.startHeight + dy);
+  }
+
+  return {
+    x: Math.round(x),
+    y: Math.round(y),
+    width: Math.round(width),
+    height: Math.round(height)
+  };
 }
 
 function createOperatorController({ root, route, store, actions }) {

@@ -209,6 +209,10 @@ body.view-operator {
   cursor: grabbing;
 }
 
+.is-resizing-layer .graphic-layer.is-selected {
+  cursor: default;
+}
+
 .graphic-layer--text {
   display: block;
   overflow: hidden;
@@ -238,6 +242,45 @@ body.view-operator {
   box-sizing: border-box;
   line-height: inherit;
   contain: paint;
+}
+
+.resize-handle {
+  position: absolute;
+  z-index: 3;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid #ffffff;
+  border-radius: 3px;
+  background: #3b82f6;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.5);
+  font-size: 0;
+  pointer-events: auto;
+}
+
+.resize-handle--top-left {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+.resize-handle--top-right {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+
+.resize-handle--bottom-left {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+.resize-handle--bottom-right {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
 }
 
 .layer-list,
