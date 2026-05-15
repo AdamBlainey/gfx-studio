@@ -82,6 +82,23 @@ export function getGraphicById(session, graphicId) {
   return session?.graphics?.find((graphic) => graphic.id === graphicId) || null;
 }
 
+export function createDefaultGraphic(overrides = {}, index = 0) {
+  const fallbackName = index > 0 ? `Untitled Graphic ${index + 1}` : 'Untitled Graphic';
+
+  return {
+    id: sanitizeId(overrides.id || `graphic-${Date.now()}`),
+    name: String(overrides.name || fallbackName),
+    width: clampPositiveInt(overrides.width, 1920),
+    height: clampPositiveInt(overrides.height, 1080),
+    background: overrides.background === 'transparent'
+      ? 'transparent'
+      : String(overrides.background || 'transparent'),
+    layers: Array.isArray(overrides.layers)
+      ? overrides.layers.map((layer) => normalizeLayer(layer, null)).filter(Boolean)
+      : []
+  };
+}
+
 export function createDefaultTextLayer(overrides = {}, index = 0) {
   const offset = Math.max(0, index) * 40;
 

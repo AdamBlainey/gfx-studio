@@ -39,6 +39,19 @@ function addTestImage(session, overrides = {}) {
   });
 }
 
+function addSecondGraphic(session, overrides = {}) {
+  assert.equal(applyGraphicsAction(session, {
+    type: 'createGraphic',
+    graphic: {
+      id: 'second-graphic',
+      name: 'Second Graphic',
+      ...overrides
+    }
+  }), true);
+
+  return getGraphicById(session, overrides.id || 'second-graphic');
+}
+
 test('default session includes a demo graphic', () => {
   const session = createDefaultSession('demo');
 
@@ -131,6 +144,253 @@ test('route parser detects reset requests', () => {
   assert.equal(route.view, 'operator');
   assert.equal(route.sessionId, 'smoke_001');
   assert.equal(route.reset, true);
+});
+
+test('createGraphic adds one saved graphic and sets it active', () => {
+  const session = createDefaultSession('demo');
+  const previewBefore = session.operatorPreviewGraphic;
+  const programBefore = session.programGraphic;
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'createGraphic',
+    graphic: {
+      id: 'promo-graphic',
+      name: 'Promo Graphic',
+      width: 1280,
+      height: 720,
+      background: '#000000'
+    }
+  }), true);
+
+  const graphic = getGraphicById(session, 'promo-graphic');
+  assert.equal(session.graphics.length, 2);
+  assert.equal(session.activeDesignGraphicId, 'promo-graphic');
+  assert.equal(graphic.name, 'Promo Graphic');
+  assert.equal(graphic.width, 1280);
+  assert.equal(graphic.height, 720);
+  assert.deepEqual(graphic.layers, []);
+  assert.equal(session.operatorPreviewGraphic, previewBefore);
+  assert.equal(session.programGraphic, programBefore);
+});
+
+test('createGraphic repairs duplicate ids to a unique saved graphic id', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'createGraphic',
+    graphic: { id: 'lower-third-demo', name: 'Second Lower Third' }
+  }), true);
+
+  assert.equal(session.graphics.length, 2);
+  assert.equal(session.graphics[1].id, 'lower-third-demo-2');
+  assert.equal(session.activeDesignGraphicId, 'lower-third-demo-2');
+});
+
+test('renameGraphic changes only the saved graphic name', () => {
+  const session = createDefaultSession('demo');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const layersBefore = structuredClone(getGraphicById(session, 'lower-third-demo').layers);
+  const previewBefore = session.operatorPreviewGraphic;
+  const programBefore = session.programGraphic;
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'renameGraphic',
+    graphicId: 'lower-third-demo',
+    name: 'Renamed Lower Third'
+  }), true);
+
+  assert.equal(getGraphicById(session, 'lower-third-demo').name, 'Renamed Lower Third');
+  assert.deepEqual(getGraphicById(session, 'lower-third-demo').layers, layersBefore);
+  assert.equal(session.operatorPreviewGraphic, previewBefore);
+  assert.equal(session.programGraphic, programBefore);
+  assert.equal(session.operatorPreviewGraphic.graphic.name, 'Demo Lower Third');
+  assert.equal(session.programGraphic.graphic.name, 'Demo Lower Third');
+});
+
+test('renameGraphic rejects invalid ids and blank names safely', () => {
+  const session = createDefaultSession('demo');
+  const before = structuredClone(session);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'renameGraphic',
+    graphicId: 'missing',
+    name: 'Nope'
+  }), false);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'renameGraphic',
+    graphicId: 'lower-third-demo',
+    name: '   '
+  }), false);
+
+  assert.deepEqual(session, before);
+});
+
+test('duplicateGraphic creates a new saved graphic id and makes it active', () => {
+  const session = createDefaultSession('demo');
+  const previewBefore = session.operatorPreviewGraphic;
+  const programBefore = session.programGraphic;
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'duplicateGraphic',
+    graphicId: 'lower-third-demo'
+  }), true);
+
+  const duplicate = session.graphics[1];
+  assert.equal(session.graphics.length, 2);
+  assert.equal(duplicate.id, 'lower-third-demo-copy');
+  assert.equal(duplicate.name, 'Demo Lower Third Copy');
+  assert.equal(session.activeDesignGraphicId, duplicate.id);
+  assert.deepEqual(duplicate.layers, getGraphicById(session, 'lower-third-demo').layers);
+  assert.equal(session.operatorPreviewGraphic, previewBefore);
+  assert.equal(session.programGraphic, programBefore);
+});
+
+test('duplicateGraphic deep-copies layers and does not mutate source graphic', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'duplicateGraphic',
+    graphicId: 'lower-third-demo'
+  }), true);
+
+  const source = getGraphicById(session, 'lower-third-demo');
+  const duplicate = getGraphicById(session, 'lower-third-demo-copy');
+  duplicate.layers[0].text = 'Duplicate Edit';
+  duplicate.layers.push({ ...duplicate.layers[0], id: 'duplicate-extra' });
+
+  assert.notEqual(duplicate.layers, source.layers);
+  assert.notEqual(duplicate.layers[0], source.layers[0]);
+  assert.equal(source.layers[0].text, 'GFX Studio');
+  assert.equal(source.layers.length, 2);
+});
+
+test('duplicateGraphic does not mutate source, Operator Preview, or Program snapshots', () => {
+  const session = createDefaultSession('demo');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const sourceBefore = structuredClone(getGraphicById(session, 'lower-third-demo'));
+  const previewBefore = session.operatorPreviewGraphic;
+  const previewContentBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = session.programGraphic;
+  const programContentBefore = structuredClone(session.programGraphic);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'duplicateGraphic',
+    graphicId: 'lower-third-demo'
+  }), true);
+
+  assert.deepEqual(getGraphicById(session, 'lower-third-demo'), sourceBefore);
+  assert.equal(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewContentBefore);
+  assert.equal(session.programGraphic, programBefore);
+  assert.deepEqual(session.programGraphic, programContentBefore);
+});
+
+test('deleteGraphic removes only the saved graphic library entry', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session);
+  const previewBefore = session.operatorPreviewGraphic;
+  const programBefore = session.programGraphic;
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'deleteGraphic',
+    graphicId: 'second-graphic'
+  }), true);
+
+  assert.equal(session.graphics.length, 1);
+  assert.equal(getGraphicById(session, 'second-graphic'), null);
+  assert.equal(getGraphicById(session, 'lower-third-demo').name, 'Demo Lower Third');
+  assert.equal(session.operatorPreviewGraphic, previewBefore);
+  assert.equal(session.programGraphic, programBefore);
+});
+
+test('deleteGraphic does not clear or mutate live snapshots when deleting their source graphic', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session);
+  assert.equal(applyGraphicsAction(session, { type: 'setActiveDesignGraphic', graphicId: 'lower-third-demo' }), true);
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  const previewBefore = session.operatorPreviewGraphic;
+  const previewContentBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = session.programGraphic;
+  const programContentBefore = structuredClone(session.programGraphic);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'deleteGraphic',
+    graphicId: 'lower-third-demo'
+  }), true);
+
+  assert.equal(getGraphicById(session, 'lower-third-demo'), null);
+  assert.equal(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewContentBefore);
+  assert.equal(session.programGraphic, programBefore);
+  assert.deepEqual(session.programGraphic, programContentBefore);
+  assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'lower-third-demo');
+  assert.equal(session.programGraphic.sourceGraphicId, 'lower-third-demo');
+});
+
+test('delete active graphic repairs activeDesignGraphicId to an existing graphic', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session);
+
+  assert.equal(session.activeDesignGraphicId, 'second-graphic');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'deleteGraphic',
+    graphicId: 'second-graphic'
+  }), true);
+
+  assert.equal(session.activeDesignGraphicId, 'lower-third-demo');
+  assert.ok(getGraphicById(session, session.activeDesignGraphicId));
+});
+
+test('delete last remaining graphic is rejected and never leaves zero graphics', () => {
+  const session = createDefaultSession('demo');
+  const before = structuredClone(session);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'deleteGraphic',
+    graphicId: 'lower-third-demo'
+  }), false);
+
+  assert.equal(session.graphics.length, 1);
+  assert.equal(session.activeDesignGraphicId, 'lower-third-demo');
+  assert.deepEqual(session, before);
+});
+
+test('setActiveDesignGraphic sets the Designer active graphic for valid ids only', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session);
+  const previewBefore = session.operatorPreviewGraphic;
+  const programBefore = session.programGraphic;
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'setActiveDesignGraphic',
+    graphicId: 'lower-third-demo'
+  }), true);
+
+  assert.equal(session.activeDesignGraphicId, 'lower-third-demo');
+  assert.equal(session.operatorPreviewGraphic, previewBefore);
+  assert.equal(session.programGraphic, programBefore);
+});
+
+test('setActiveDesignGraphic ignores invalid ids without loading Preview or mutating Program', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const beforeActiveId = session.activeDesignGraphicId;
+  const previewBefore = session.operatorPreviewGraphic;
+  const previewContentBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = session.programGraphic;
+  const programContentBefore = structuredClone(session.programGraphic);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'setActiveDesignGraphic',
+    graphicId: 'missing'
+  }), false);
+
+  assert.equal(session.activeDesignGraphicId, beforeActiveId);
+  assert.equal(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewContentBefore);
+  assert.equal(session.programGraphic, programBefore);
+  assert.deepEqual(session.programGraphic, programContentBefore);
 });
 
 test('updateLayerProperties changes text', () => {

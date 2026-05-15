@@ -1,4 +1,6 @@
 import {
+  cloneGraphic,
+  createDefaultGraphic,
   createDefaultImageLayer,
   createDefaultRectangleLayer,
   createDefaultTextLayer,
@@ -24,6 +26,26 @@ export function createGraphicsActions(store) {
 
     loadGraphicToPreview(graphicId) {
       return store.dispatchAction({ type: 'loadGraphicToPreview', graphicId });
+    },
+
+    createGraphic(graphic) {
+      return store.dispatchAction({ type: 'createGraphic', graphic });
+    },
+
+    renameGraphic(graphicId, name) {
+      return store.dispatchAction({ type: 'renameGraphic', graphicId, name });
+    },
+
+    duplicateGraphic(graphicId) {
+      return store.dispatchAction({ type: 'duplicateGraphic', graphicId });
+    },
+
+    deleteGraphic(graphicId) {
+      return store.dispatchAction({ type: 'deleteGraphic', graphicId });
+    },
+
+    setActiveDesignGraphic(graphicId) {
+      return store.dispatchAction({ type: 'setActiveDesignGraphic', graphicId });
     },
 
     updateLayerProperties(graphicId, layerId, properties) {
@@ -105,6 +127,61 @@ export function applyGraphicsAction(session, action) {
       touch(session);
       return true;
     }
+    case 'createGraphic': {
+      session.graphics = Array.isArray(session.graphics) ? session.graphics : [];
+      const graphic = createDefaultGraphic({
+        ...action.graphic,
+        id: getUniqueGraphicId(session, action.graphic?.id || 'graphic')
+      }, session.graphics.length);
+
+      session.graphics.push(graphic);
+      session.activeDesignGraphicId = graphic.id;
+      touch(session);
+      return true;
+    }
+    case 'renameGraphic': {
+      const graphic = getGraphicById(session, action.graphicId);
+      if (!graphic) return false;
+      const name = String(action.name || '').trim();
+      if (!name) return false;
+
+      graphic.name = name;
+      touch(session);
+      return true;
+    }
+    case 'duplicateGraphic': {
+      const source = getGraphicById(session, action.graphicId);
+      if (!source) return false;
+
+      const copy = cloneGraphic(source);
+      copy.id = getUniqueGraphicId(session, `${source.id}-copy`);
+      copy.name = getDuplicateGraphicName(session, source.name);
+      session.graphics.push(copy);
+      session.activeDesignGraphicId = copy.id;
+      touch(session);
+      return true;
+    }
+    case 'deleteGraphic': {
+      const graphics = Array.isArray(session.graphics) ? session.graphics : [];
+      const index = graphics.findIndex((graphic) => graphic.id === action.graphicId);
+      if (index < 0 || graphics.length <= 1) return false;
+
+      const [deleted] = graphics.splice(index, 1);
+      if (session.activeDesignGraphicId === deleted.id) {
+        session.activeDesignGraphicId = graphics[Math.min(index, graphics.length - 1)]?.id || graphics[0]?.id || null;
+      }
+      touch(session);
+      return true;
+    }
+    case 'setActiveDesignGraphic': {
+      const graphic = getGraphicById(session, action.graphicId);
+      if (!graphic) return false;
+      if (session.activeDesignGraphicId === graphic.id) return true;
+
+      session.activeDesignGraphicId = graphic.id;
+      touch(session);
+      return true;
+    }
     case 'updateLayerProperties': {
       const graphic = session.graphics.find((item) => item.id === action.graphicId);
       if (!graphic) return false;
@@ -178,6 +255,38 @@ function touch(session) {
     ...(session.meta || {}),
     updatedAt: Date.now()
   };
+}
+
+function getUniqueGraphicId(session, baseId) {
+  const existingIds = new Set((session.graphics || []).map((graphic) => graphic.id));
+  const safeBase = sanitizeActionId(baseId || 'graphic');
+  if (!existingIds.has(safeBase)) return safeBase;
+
+  let index = 2;
+  let candidate = `${safeBase}-${index}`;
+  while (existingIds.has(candidate)) {
+    index += 1;
+    candidate = `${safeBase}-${index}`;
+  }
+  return candidate;
+}
+
+function getDuplicateGraphicName(session, sourceName) {
+  const existingNames = new Set((session.graphics || []).map((graphic) => graphic.name));
+  const baseName = `${String(sourceName || 'Untitled Graphic')} Copy`;
+  if (!existingNames.has(baseName)) return baseName;
+
+  let index = 2;
+  let candidate = `${baseName} ${index}`;
+  while (existingNames.has(candidate)) {
+    index += 1;
+    candidate = `${baseName} ${index}`;
+  }
+  return candidate;
+}
+
+function sanitizeActionId(raw) {
+  return String(raw || 'item').trim().replace(/[^a-zA-Z0-9_-]/g, '-') || 'item';
 }
 
 function sanitizeLayerProperties(properties) {
