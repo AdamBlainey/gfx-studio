@@ -454,8 +454,8 @@ function createOperatorController({ root, route, store, actions }) {
   let selectedOperatorGraphicId = null;
 
   refs.takeButton.addEventListener('click', () => actions.takePreview());
-  refs.clearPreviewButton.addEventListener('click', () => actions.clearPreview());
-  refs.clearProgramButton.addEventListener('click', () => actions.clearProgram());
+  refs.clearPreviewButton.addEventListener('click', () => actions.clearPreviewGraphic());
+  refs.clearProgramButton.addEventListener('click', () => actions.clearProgramGraphic());
   refs.resetButton.addEventListener('click', () => store.resetSession());
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -479,6 +479,8 @@ function createOperatorController({ root, route, store, actions }) {
         }
       });
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
+      renderSnapshotStatus(refs.previewStatus, getPreviewSnapshotStatus(session));
+      renderSnapshotStatus(refs.programStatus, getProgramSnapshotStatus(session));
       renderGraphicOrEmpty(refs.previewRoot, session.operatorPreviewGraphic?.graphic, 'Preview is clear.', session.operatorPreviewGraphic?.assets);
       renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, 'Program is clear.', session.programGraphic?.assets);
     }
@@ -490,11 +492,51 @@ function createOutputController({ root }) {
 
   return {
     render(session) {
-      renderGraphic(refs.outputRoot, session.programGraphic?.graphic, {
-        assets: session.programGraphic?.assets
+      const outputState = getOutputRenderState(session);
+      renderGraphic(refs.outputRoot, outputState.graphic, {
+        assets: outputState.assets
       });
     }
   };
+}
+
+export function getPreviewSnapshotStatus(session) {
+  return getSnapshotStatus(session?.operatorPreviewGraphic);
+}
+
+export function getProgramSnapshotStatus(session) {
+  return getSnapshotStatus(session?.programGraphic);
+}
+
+export function getOutputRenderState(session) {
+  return {
+    graphic: session?.programGraphic?.graphic || null,
+    assets: session?.programGraphic?.assets || null
+  };
+}
+
+function getSnapshotStatus(snapshot) {
+  if (!snapshot?.graphic) {
+    return {
+      state: 'empty',
+      label: 'Empty',
+      detail: 'No snapshot loaded'
+    };
+  }
+
+  return {
+    state: 'loaded',
+    label: snapshot.graphic.name || snapshot.sourceGraphicId || 'Loaded graphic',
+    detail: `${snapshot.sourceGraphicId || 'unknown'} snapshot`
+  };
+}
+
+function renderSnapshotStatus(root, status) {
+  if (!root) return;
+  root.innerHTML = `
+    <span class="snapshot-status-state snapshot-status-state--${escapeAttribute(status.state)}">${escapeHtml(status.label)}</span>
+    <span class="snapshot-status-detail">${escapeHtml(status.detail)}</span>
+  `;
 }
 
 export function getOperatorGraphicBinViewModel(session, selectedGraphicId = null) {

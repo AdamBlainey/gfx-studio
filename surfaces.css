@@ -135,6 +135,38 @@ body.view-operator {
   text-transform: uppercase;
 }
 
+.snapshot-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 34px;
+  margin: 0 0 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #11131a;
+  font-size: 12px;
+}
+
+.snapshot-status-state {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.snapshot-status-state--empty {
+  color: var(--muted);
+}
+
+.snapshot-status-detail {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
 .stage-preview {
   aspect-ratio: 16 / 9;
   width: 100%;

@@ -20,8 +20,16 @@ export function createGraphicsActions(store) {
       return store.dispatchAction({ type: 'clearProgram' });
     },
 
+    clearProgramGraphic() {
+      return store.dispatchAction({ type: 'clearProgramGraphic' });
+    },
+
     clearPreview() {
       return store.dispatchAction({ type: 'clearPreview' });
+    },
+
+    clearPreviewGraphic() {
+      return store.dispatchAction({ type: 'clearPreviewGraphic' });
     },
 
     loadGraphicToPreview(graphicId) {
@@ -107,12 +115,14 @@ export function applyGraphicsAction(session, action) {
       touch(session);
       return true;
     }
-    case 'clearPreview': {
+    case 'clearPreview':
+    case 'clearPreviewGraphic': {
       session.operatorPreviewGraphic = null;
       touch(session);
       return true;
     }
-    case 'clearProgram': {
+    case 'clearProgram':
+    case 'clearProgramGraphic': {
       session.programGraphic = null;
       touch(session);
       return true;

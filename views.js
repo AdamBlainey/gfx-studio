@@ -93,6 +93,7 @@ export function mountOperatorView(root, options = {}) {
         <section class="operator-monitors">
           <article class="monitor-panel">
             <div class="monitor-label">Preview</div>
+            <div class="snapshot-status" data-preview-status></div>
             <div class="stage-preview">
               <div class="stage-scale-frame">
                 <div class="stage-render-root" data-preview-root></div>
@@ -101,6 +102,7 @@ export function mountOperatorView(root, options = {}) {
           </article>
           <article class="monitor-panel">
             <div class="monitor-label">Program</div>
+            <div class="snapshot-status" data-program-status></div>
             <div class="stage-preview">
               <div class="stage-scale-frame">
                 <div class="stage-render-root" data-program-root></div>
@@ -119,6 +121,8 @@ export function mountOperatorView(root, options = {}) {
     clearProgramButton: '[data-clear-program]',
     resetButton: '[data-reset-session]',
     diagnostics: '[data-session-diagnostics]',
+    previewStatus: '[data-preview-status]',
+    programStatus: '[data-program-status]',
     previewRoot: '[data-preview-root]',
     programRoot: '[data-program-root]'
   });

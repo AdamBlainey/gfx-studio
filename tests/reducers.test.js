@@ -8,6 +8,9 @@ import {
   createGraphicLibraryCreatePayload,
   getGraphicLibraryViewModel,
   getOperatorGraphicBinViewModel,
+  getOutputRenderState,
+  getPreviewSnapshotStatus,
+  getProgramSnapshotStatus,
   handleGraphicLibraryCommand,
   handleOperatorGraphicBinCommand,
   renderOperatorGraphicBinMarkup,
@@ -516,6 +519,147 @@ test('Designer active graphic selection does not auto-load Operator Preview', ()
   }, session, createLibraryActions(session)), true);
   assert.equal(session.activeDesignGraphicId, 'second-graphic');
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+});
+
+test('snapshot status reports empty Preview and Program states', () => {
+  const session = createDefaultSession('demo');
+  applyGraphicsAction(session, { type: 'clearPreviewGraphic' });
+
+  assert.deepEqual(getPreviewSnapshotStatus(session), {
+    state: 'empty',
+    label: 'Empty',
+    detail: 'No snapshot loaded'
+  });
+  assert.deepEqual(getProgramSnapshotStatus(session), {
+    state: 'empty',
+    label: 'Empty',
+    detail: 'No snapshot loaded'
+  });
+});
+
+test('loading Preview and taking Program update snapshot status labels', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+  assert.equal(getPreviewSnapshotStatus(session).label, 'Demo Lower Third');
+  assert.equal(getPreviewSnapshotStatus(session).detail, 'lower-third-demo snapshot');
+
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  assert.equal(getProgramSnapshotStatus(session).label, 'Demo Lower Third');
+  assert.equal(getProgramSnapshotStatus(session).detail, 'lower-third-demo snapshot');
+});
+
+test('clearPreviewGraphic clears Preview only', () => {
+  const session = createDefaultSession('demo');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const programBefore = structuredClone(session.programGraphic);
+  const graphicsBefore = structuredClone(session.graphics);
+
+  assert.equal(applyGraphicsAction(session, { type: 'clearPreviewGraphic' }), true);
+
+  assert.equal(session.operatorPreviewGraphic, null);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(session.graphics, graphicsBefore);
+  assert.equal(getPreviewSnapshotStatus(session).state, 'empty');
+  assert.equal(getProgramSnapshotStatus(session).state, 'loaded');
+});
+
+test('clearProgramGraphic clears Program only', () => {
+  const session = createDefaultSession('demo');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const graphicsBefore = structuredClone(session.graphics);
+
+  assert.equal(applyGraphicsAction(session, { type: 'clearProgramGraphic' }), true);
+
+  assert.equal(session.programGraphic, null);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.graphics, graphicsBefore);
+  assert.equal(getPreviewSnapshotStatus(session).state, 'loaded');
+  assert.equal(getProgramSnapshotStatus(session).state, 'empty');
+});
+
+test('legacy clearPreview and clearProgram action names preserve snapshot isolation', () => {
+  const session = createDefaultSession('demo');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(applyGraphicsAction(session, { type: 'clearPreview' }), true);
+  assert.deepEqual(session.programGraphic, programBefore);
+
+  assert.equal(applyGraphicsAction(session, { type: 'clearProgram' }), true);
+  assert.equal(session.operatorPreviewGraphic, null);
+  assert.equal(session.programGraphic, null);
+});
+
+test('Output render state remains Program-only when Preview changes or clears', () => {
+  const session = createDefaultSession('demo');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { text: 'Preview Update Only' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+
+  assert.equal(applyGraphicsAction(session, { type: 'clearPreviewGraphic' }), true);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('Output render state becomes empty when Program is cleared', () => {
+  const session = createDefaultSession('demo');
+  applyGraphicsAction(session, { type: 'takePreview' });
+
+  assert.equal(getOutputRenderState(session).graphic.id, 'lower-third-demo');
+  assert.equal(applyGraphicsAction(session, { type: 'clearProgramGraphic' }), true);
+  assert.deepEqual(getOutputRenderState(session), {
+    graphic: null,
+    assets: null
+  });
+});
+
+test('Take still works after clearing Preview and reloading Preview', () => {
+  const session = createDefaultSession('demo');
+  applyGraphicsAction(session, { type: 'clearPreviewGraphic' });
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  assert.equal(session.programGraphic, null);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { text: 'Reloaded Take' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  assert.equal(session.programGraphic.graphic.layers[0].text, 'Reloaded Take');
+});
+
+test('snapshot status helpers tolerate invalid empty state', () => {
+  assert.deepEqual(getPreviewSnapshotStatus({ operatorPreviewGraphic: {} }), {
+    state: 'empty',
+    label: 'Empty',
+    detail: 'No snapshot loaded'
+  });
+  assert.deepEqual(getProgramSnapshotStatus({ programGraphic: null }), {
+    state: 'empty',
+    label: 'Empty',
+    detail: 'No snapshot loaded'
+  });
 });
 
 test('createGraphic adds one saved graphic and sets it active', () => {
