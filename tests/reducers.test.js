@@ -365,9 +365,127 @@ test('operator graphic bin view model and markup render saved graphics', () => {
   assert.equal(model.graphics.find((graphic) => graphic.id === 'lower-third-demo').loaded, true);
   assert.equal(model.graphics.find((graphic) => graphic.id === 'second-graphic').selected, true);
   assert.match(markup, /data-operator-graphic-select/);
+  assert.match(markup, /data-operator-select-row="lower-third-demo"/);
+  assert.match(markup, /data-operator-select-row="second-graphic"/);
+  assert.match(markup, /data-load-row-preview="second-graphic"/);
+  assert.match(markup, /operator-fast-action-row is-selected/);
   assert.match(markup, /value="lower-third-demo"/);
   assert.match(markup, /value="second-graphic" selected/);
   assert.match(markup, /Load to Preview/);
+});
+
+test('operator fast-action rows render all saved graphics and mark selected row', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session);
+  const model = getOperatorGraphicBinViewModel(session, 'second-graphic');
+  const markup = renderOperatorGraphicBinMarkup(session, 'second-graphic');
+
+  assert.deepEqual(model.graphics.map((graphic) => graphic.id), ['lower-third-demo', 'second-graphic']);
+  assert.equal(model.graphics.find((graphic) => graphic.id === 'second-graphic').selected, true);
+  assert.match(markup, /role="list" aria-label="Operator fast action graphics"/);
+  assert.match(markup, /data-operator-graphic-row="lower-third-demo"/);
+  assert.match(markup, /data-operator-graphic-row="second-graphic"/);
+  assert.match(markup, /data-operator-select-row="second-graphic"[\s\S]*aria-pressed="true"/);
+});
+
+test('operator fast-action row select changes Operator selection only', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session);
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const graphicsBefore = structuredClone(session.graphics);
+  let selectedGraphicId = 'lower-third-demo';
+
+  assert.equal(handleOperatorGraphicBinCommand({
+    type: 'select',
+    graphicId: 'second-graphic'
+  }, session, createOperatorActions(session), {
+    setSelectedGraphicId: (graphicId) => {
+      selectedGraphicId = graphicId;
+    }
+  }), true);
+
+  assert.equal(selectedGraphicId, 'second-graphic');
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(session.graphics, graphicsBefore);
+});
+
+test('operator fast-action row select rejects missing graphics safely', () => {
+  const session = createDefaultSession('demo');
+  const before = structuredClone(session);
+  let selectedGraphicId = 'lower-third-demo';
+
+  assert.equal(handleOperatorGraphicBinCommand({
+    type: 'select',
+    graphicId: 'missing'
+  }, session, createOperatorActions(session), {
+    setSelectedGraphicId: (graphicId) => {
+      selectedGraphicId = graphicId;
+    }
+  }), false);
+
+  assert.equal(selectedGraphicId, 'lower-third-demo');
+  assert.deepEqual(session, before);
+});
+
+test('operator fast-action row Load to Preview loads that row as an isolated snapshot', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Row Load',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const programBefore = structuredClone(session.programGraphic);
+  let selectedGraphicId = 'lower-third-demo';
+
+  assert.equal(handleOperatorGraphicBinCommand({
+    type: 'select',
+    graphicId: 'second-graphic'
+  }, session, createOperatorActions(session), {
+    setSelectedGraphicId: (graphicId) => {
+      selectedGraphicId = graphicId;
+    }
+  }), true);
+  assert.equal(handleOperatorGraphicBinCommand({
+    type: 'load',
+    graphicId: selectedGraphicId
+  }, session, createOperatorActions(session)), true);
+
+  const savedLayer = getGraphicById(session, 'second-graphic').layers[0];
+  const previewLayer = session.operatorPreviewGraphic.graphic.layers[0];
+  assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'second-graphic');
+  assert.equal(previewLayer.text, 'Row Load');
+  assert.notEqual(previewLayer, savedLayer);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('operator fast-action row selection remains separate from Designer active graphic', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, { type: 'setActiveDesignGraphic', graphicId: 'lower-third-demo' });
+  let selectedGraphicId = 'lower-third-demo';
+
+  assert.equal(handleOperatorGraphicBinCommand({
+    type: 'select',
+    graphicId: 'second-graphic'
+  }, session, createOperatorActions(session), {
+    setSelectedGraphicId: (graphicId) => {
+      selectedGraphicId = graphicId;
+    }
+  }), true);
+
+  assert.equal(selectedGraphicId, 'second-graphic');
+  assert.equal(session.activeDesignGraphicId, 'lower-third-demo');
 });
 
 test('operator load command loads selected saved graphic into Preview snapshot', () => {

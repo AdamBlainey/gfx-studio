@@ -477,7 +477,8 @@ function createOperatorController({ root, route, store, actions }) {
         selectedGraphicId: selectedOperatorGraphicId,
         onSelect: (graphicId) => {
           selectedOperatorGraphicId = graphicId;
-        }
+        },
+        rerender: () => controller.render(latestSession)
       });
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
       renderSnapshotStatus(refs.previewStatus, getPreviewSnapshotStatus(session));
@@ -580,10 +581,33 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
     <div class="operator-load-actions">
       <button class="tool-btn primary" type="button" data-load-selected-preview${model.canLoad ? '' : ' disabled'}>Load to Preview</button>
     </div>
+    <div class="operator-fast-action-list" role="list" aria-label="Operator fast action graphics">
+      ${model.graphics.map((graphic) => `
+        <div class="operator-fast-action-row${graphic.selected ? ' is-selected' : ''}${graphic.loaded ? ' is-loaded' : ''}" role="listitem" data-operator-graphic-row="${escapeAttribute(graphic.id)}">
+          <button
+            class="operator-fast-action-select"
+            type="button"
+            data-operator-select-row="${escapeAttribute(graphic.id)}"
+            aria-pressed="${graphic.selected ? 'true' : 'false'}"
+          >
+            <span class="operator-fast-action-indicator">${graphic.selected ? 'Selected' : ''}</span>
+            <span class="operator-fast-action-name">${escapeHtml(graphic.name)}</span>
+            ${graphic.loaded ? '<span class="operator-fast-action-badge">Preview</span>' : ''}
+          </button>
+          <button class="tool-btn" type="button" data-load-row-preview="${escapeAttribute(graphic.id)}">Load</button>
+        </div>
+      `).join('')}
+    </div>
   `;
 }
 
-export function handleOperatorGraphicBinCommand(command, session, actions) {
+export function handleOperatorGraphicBinCommand(command, session, actions, options = {}) {
+  if (command.type === 'select') {
+    if (!getGraphicById(session, command.graphicId)) return false;
+    options.setSelectedGraphicId?.(command.graphicId);
+    return true;
+  }
+
   if (command.type !== 'load') return false;
   if (!getGraphicById(session, command.graphicId)) return false;
   return actions.loadGraphicToPreview(command.graphicId);
@@ -664,14 +688,37 @@ function renderGraphicBin(root, session, actions, options = {}) {
 
   const select = root.querySelector('[data-operator-graphic-select]');
   const loadButton = root.querySelector('[data-load-selected-preview]');
+  const rowSelectButtons = root.querySelectorAll('[data-operator-select-row]');
+  const rowLoadButtons = root.querySelectorAll('[data-load-row-preview]');
 
   select?.addEventListener('change', () => {
     options.onSelect?.(select.value);
+    options.rerender?.();
   });
   loadButton?.addEventListener('click', () => {
     const graphicId = select?.value || options.selectedGraphicId;
     options.onSelect?.(graphicId);
     handleOperatorGraphicBinCommand({ type: 'load', graphicId }, session, actions);
+  });
+  rowSelectButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      const graphicId = button.dataset.operatorSelectRow;
+      const didSelect = handleOperatorGraphicBinCommand({ type: 'select', graphicId }, session, actions, {
+        setSelectedGraphicId: options.onSelect
+      });
+      if (didSelect) options.rerender?.();
+    });
+  });
+  rowLoadButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      const graphicId = button.dataset.loadRowPreview;
+      const didSelect = handleOperatorGraphicBinCommand({ type: 'select', graphicId }, session, actions, {
+        setSelectedGraphicId: options.onSelect
+      });
+      if (didSelect) {
+        handleOperatorGraphicBinCommand({ type: 'load', graphicId }, session, actions);
+      }
+    });
   });
 }
 
