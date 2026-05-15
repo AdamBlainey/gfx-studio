@@ -452,24 +452,25 @@ function createOperatorController({ root, route, store, actions }) {
     viewLinks: getViewLinks(route.sessionId)
   });
   let selectedOperatorGraphicId = null;
+  let latestSession = store.getState();
 
   refs.takeButton.addEventListener('click', () => actions.takePreview());
   refs.clearPreviewButton.addEventListener('click', () => actions.clearPreviewGraphic());
   refs.clearProgramButton.addEventListener('click', () => actions.clearProgramGraphic());
   refs.resetButton.addEventListener('click', () => store.resetSession());
   window.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      actions.takePreview();
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      actions.clearProgram();
-    }
+    handleOperatorKeyboardShortcut(event, latestSession, actions, {
+      getSelectedGraphicId: () => selectedOperatorGraphicId,
+      setSelectedGraphicId: (graphicId) => {
+        selectedOperatorGraphicId = graphicId;
+      },
+      rerender: () => controller.render(latestSession)
+    });
   });
 
-  return {
+  const controller = {
     render(session) {
+      latestSession = session;
       const model = getOperatorGraphicBinViewModel(session, selectedOperatorGraphicId);
       selectedOperatorGraphicId = model.selectedGraphicId || null;
       renderGraphicBin(refs.graphicBin, session, actions, {
@@ -485,6 +486,8 @@ function createOperatorController({ root, route, store, actions }) {
       renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, 'Program is clear.', session.programGraphic?.assets);
     }
   };
+
+  return controller;
 }
 
 function createOutputController({ root }) {
@@ -584,6 +587,75 @@ export function handleOperatorGraphicBinCommand(command, session, actions) {
   if (command.type !== 'load') return false;
   if (!getGraphicById(session, command.graphicId)) return false;
   return actions.loadGraphicToPreview(command.graphicId);
+}
+
+export function isKeyboardShortcutSuppressed(event) {
+  const target = event?.target;
+  if (!target) return false;
+
+  const tagName = String(target.tagName || '').toLowerCase();
+  if (['input', 'textarea', 'select'].includes(tagName)) return true;
+  if (target.isContentEditable) return true;
+  if (typeof target.closest === 'function' && target.closest('[contenteditable="true"]')) return true;
+  return false;
+}
+
+export function getNextOperatorGraphicId(session, selectedGraphicId, direction) {
+  const graphics = Array.isArray(session?.graphics) ? session.graphics : [];
+  if (!graphics.length) return '';
+
+  const currentIndex = graphics.findIndex((graphic) => graphic.id === selectedGraphicId);
+  if (currentIndex < 0) return graphics[0].id;
+
+  const offset = direction === 'up' ? -1 : 1;
+  const nextIndex = (currentIndex + offset + graphics.length) % graphics.length;
+  return graphics[nextIndex].id;
+}
+
+export function handleOperatorKeyboardShortcut(event, session, actions, options = {}) {
+  if (isKeyboardShortcutSuppressed(event)) return false;
+
+  const key = event?.key || '';
+  const hasCommandModifier = !!(event?.altKey || event?.ctrlKey || event?.metaKey);
+  const prevent = () => event?.preventDefault?.();
+  const selectedGraphicId = options.getSelectedGraphicId?.()
+    || getOperatorGraphicBinViewModel(session).selectedGraphicId;
+
+  if (!hasCommandModifier && (key === 'ArrowDown' || key === 'ArrowUp')) {
+    const nextGraphicId = getNextOperatorGraphicId(session, selectedGraphicId, key === 'ArrowUp' ? 'up' : 'down');
+    if (!nextGraphicId) return false;
+    prevent();
+    options.setSelectedGraphicId?.(nextGraphicId);
+    options.rerender?.();
+    return true;
+  }
+
+  if (!hasCommandModifier && key.toLowerCase() === 'l') {
+    if (!selectedGraphicId) return false;
+    prevent();
+    actions.loadGraphicToPreview(selectedGraphicId);
+    return true;
+  }
+
+  if (!hasCommandModifier && key === 'Enter') {
+    prevent();
+    actions.takePreview();
+    return true;
+  }
+
+  if (!hasCommandModifier && key === 'Escape') {
+    prevent();
+    actions.clearPreviewGraphic();
+    return true;
+  }
+
+  if (!hasCommandModifier && event?.shiftKey && (key === 'Delete' || key === 'Backspace')) {
+    prevent();
+    actions.clearProgramGraphic();
+    return true;
+  }
+
+  return false;
 }
 
 function renderGraphicBin(root, session, actions, options = {}) {

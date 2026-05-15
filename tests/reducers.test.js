@@ -11,8 +11,11 @@ import {
   getOutputRenderState,
   getPreviewSnapshotStatus,
   getProgramSnapshotStatus,
+  getNextOperatorGraphicId,
   handleGraphicLibraryCommand,
+  handleOperatorKeyboardShortcut,
   handleOperatorGraphicBinCommand,
+  isKeyboardShortcutSuppressed,
   renderOperatorGraphicBinMarkup,
   renderGraphicLibraryMarkup
 } from '../view-controller.js';
@@ -76,7 +79,26 @@ function createLibraryActions(session) {
 
 function createOperatorActions(session) {
   return {
-    loadGraphicToPreview: (graphicId) => applyGraphicsAction(session, { type: 'loadGraphicToPreview', graphicId })
+    loadGraphicToPreview: (graphicId) => applyGraphicsAction(session, { type: 'loadGraphicToPreview', graphicId }),
+    takePreview: () => applyGraphicsAction(session, { type: 'takePreview' }),
+    clearPreviewGraphic: () => applyGraphicsAction(session, { type: 'clearPreviewGraphic' }),
+    clearProgramGraphic: () => applyGraphicsAction(session, { type: 'clearProgramGraphic' })
+  };
+}
+
+function createKeyboardEvent(key, overrides = {}) {
+  return {
+    key,
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    target: { tagName: 'body' },
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
+    ...overrides
   };
 }
 
@@ -519,6 +541,201 @@ test('Designer active graphic selection does not auto-load Operator Preview', ()
   }, session, createLibraryActions(session)), true);
   assert.equal(session.activeDesignGraphicId, 'second-graphic');
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+});
+
+test('Operator ArrowDown and ArrowUp cycle selected saved graphics', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session);
+  let selectedGraphicId = 'lower-third-demo';
+  let renderCount = 0;
+
+  const downEvent = createKeyboardEvent('ArrowDown');
+  assert.equal(handleOperatorKeyboardShortcut(downEvent, session, createOperatorActions(session), {
+    getSelectedGraphicId: () => selectedGraphicId,
+    setSelectedGraphicId: (graphicId) => {
+      selectedGraphicId = graphicId;
+    },
+    rerender: () => {
+      renderCount += 1;
+    }
+  }), true);
+  assert.equal(selectedGraphicId, 'second-graphic');
+  assert.equal(downEvent.defaultPrevented, true);
+
+  const upEvent = createKeyboardEvent('ArrowUp');
+  assert.equal(handleOperatorKeyboardShortcut(upEvent, session, createOperatorActions(session), {
+    getSelectedGraphicId: () => selectedGraphicId,
+    setSelectedGraphicId: (graphicId) => {
+      selectedGraphicId = graphicId;
+    },
+    rerender: () => {
+      renderCount += 1;
+    }
+  }), true);
+  assert.equal(selectedGraphicId, 'lower-third-demo');
+  assert.equal(upEvent.defaultPrevented, true);
+  assert.equal(renderCount, 2);
+});
+
+test('Operator graphic keyboard selection wraps at list boundaries', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session);
+
+  assert.equal(getNextOperatorGraphicId(session, 'lower-third-demo', 'up'), 'second-graphic');
+  assert.equal(getNextOperatorGraphicId(session, 'second-graphic', 'down'), 'lower-third-demo');
+});
+
+test('Operator L shortcut loads selected graphic to Preview as a deep copy', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Keyboard Load',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  const event = createKeyboardEvent('l');
+
+  assert.equal(handleOperatorKeyboardShortcut(event, session, createOperatorActions(session), {
+    getSelectedGraphicId: () => 'second-graphic'
+  }), true);
+
+  const savedLayer = getGraphicById(session, 'second-graphic').layers[0];
+  const previewLayer = session.operatorPreviewGraphic.graphic.layers[0];
+  assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'second-graphic');
+  assert.equal(previewLayer.text, 'Keyboard Load');
+  assert.notEqual(previewLayer, savedLayer);
+  assert.equal(event.defaultPrevented, true);
+});
+
+test('Operator Enter shortcut takes Preview to Program and preserves Program snapshot isolation', () => {
+  const session = createDefaultSession('demo');
+  const event = createKeyboardEvent('Enter');
+
+  assert.equal(handleOperatorKeyboardShortcut(event, session, createOperatorActions(session)), true);
+  assert.equal(session.programGraphic.sourceGraphicId, 'lower-third-demo');
+  assert.equal(event.defaultPrevented, true);
+
+  applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { text: 'Edited After Keyboard Take' }
+  });
+  assert.equal(session.programGraphic.graphic.layers[0].text, 'GFX Studio');
+});
+
+test('Operator Escape shortcut clears Preview only', () => {
+  const session = createDefaultSession('demo');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const programBefore = structuredClone(session.programGraphic);
+  const event = createKeyboardEvent('Escape');
+
+  assert.equal(handleOperatorKeyboardShortcut(event, session, createOperatorActions(session)), true);
+  assert.equal(session.operatorPreviewGraphic, null);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.equal(event.defaultPrevented, true);
+});
+
+test('Operator Shift Delete and Shift Backspace shortcuts clear Program only', () => {
+  const deleteSession = createDefaultSession('delete-shortcut');
+  applyGraphicsAction(deleteSession, { type: 'takePreview' });
+  const deletePreviewBefore = structuredClone(deleteSession.operatorPreviewGraphic);
+  const deleteEvent = createKeyboardEvent('Delete', { shiftKey: true });
+
+  assert.equal(handleOperatorKeyboardShortcut(deleteEvent, deleteSession, createOperatorActions(deleteSession)), true);
+  assert.equal(deleteSession.programGraphic, null);
+  assert.deepEqual(deleteSession.operatorPreviewGraphic, deletePreviewBefore);
+  assert.equal(deleteEvent.defaultPrevented, true);
+
+  const backspaceSession = createDefaultSession('backspace-shortcut');
+  applyGraphicsAction(backspaceSession, { type: 'takePreview' });
+  const backspacePreviewBefore = structuredClone(backspaceSession.operatorPreviewGraphic);
+  const backspaceEvent = createKeyboardEvent('Backspace', { shiftKey: true });
+
+  assert.equal(handleOperatorKeyboardShortcut(backspaceEvent, backspaceSession, createOperatorActions(backspaceSession)), true);
+  assert.equal(backspaceSession.programGraphic, null);
+  assert.deepEqual(backspaceSession.operatorPreviewGraphic, backspacePreviewBefore);
+  assert.equal(backspaceEvent.defaultPrevented, true);
+});
+
+test('Operator plain Delete and Backspace do not clear Program', () => {
+  const session = createDefaultSession('plain-delete');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(handleOperatorKeyboardShortcut(createKeyboardEvent('Delete'), session, createOperatorActions(session)), false);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.equal(handleOperatorKeyboardShortcut(createKeyboardEvent('Backspace'), session, createOperatorActions(session)), false);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('Operator keyboard shortcuts are suppressed from form and editable targets', () => {
+  const suppressedTargets = [
+    { tagName: 'input' },
+    { tagName: 'textarea' },
+    { tagName: 'select' },
+    { tagName: 'div', isContentEditable: true },
+    { tagName: 'span', closest: (selector) => selector === '[contenteditable="true"]' ? {} : null }
+  ];
+
+  suppressedTargets.forEach((target) => {
+    assert.equal(isKeyboardShortcutSuppressed({ target }), true);
+  });
+});
+
+test('Operator keyboard shortcuts do not fire while typing or renaming', () => {
+  const session = createDefaultSession('typing');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const before = structuredClone(session);
+
+  ['input', 'textarea', 'select'].forEach((tagName) => {
+    const event = createKeyboardEvent('Escape', { target: { tagName } });
+    assert.equal(handleOperatorKeyboardShortcut(event, session, createOperatorActions(session)), false);
+    assert.equal(event.defaultPrevented, false);
+  });
+
+  const renameEvent = createKeyboardEvent('l', {
+    target: {
+      tagName: 'input',
+      dataset: { graphicLibraryName: '' }
+    }
+  });
+  assert.equal(handleOperatorKeyboardShortcut(renameEvent, session, createOperatorActions(session)), false);
+  assert.deepEqual(session, before);
+});
+
+test('Output remains Program-only after keyboard load and clear actions', () => {
+  const session = createDefaultSession('keyboard-output');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Keyboard Preview Only',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  handleOperatorKeyboardShortcut(createKeyboardEvent('l'), session, createOperatorActions(session), {
+    getSelectedGraphicId: () => 'second-graphic'
+  });
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+
+  handleOperatorKeyboardShortcut(createKeyboardEvent('Escape'), session, createOperatorActions(session));
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
 });
 
 test('snapshot status reports empty Preview and Program states', () => {
