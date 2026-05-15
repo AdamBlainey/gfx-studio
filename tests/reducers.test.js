@@ -4,6 +4,12 @@ import assert from 'node:assert/strict';
 import { applyGraphicsAction } from '../graphics-actions.js';
 import { getRouteFromUrl, getValidViews, normalizeView } from '../router.js';
 import { createDefaultSession, getGraphicById, repairSessionState } from '../session-model.js';
+import {
+  createGraphicLibraryCreatePayload,
+  getGraphicLibraryViewModel,
+  handleGraphicLibraryCommand,
+  renderGraphicLibraryMarkup
+} from '../view-controller.js';
 
 function getLayerIds(session, graphicId = 'lower-third-demo') {
   return getGraphicById(session, graphicId).layers.map((layer) => layer.id);
@@ -50,6 +56,16 @@ function addSecondGraphic(session, overrides = {}) {
   }), true);
 
   return getGraphicById(session, overrides.id || 'second-graphic');
+}
+
+function createLibraryActions(session) {
+  return {
+    createGraphic: (graphic) => applyGraphicsAction(session, { type: 'createGraphic', graphic }),
+    renameGraphic: (graphicId, name) => applyGraphicsAction(session, { type: 'renameGraphic', graphicId, name }),
+    duplicateGraphic: (graphicId) => applyGraphicsAction(session, { type: 'duplicateGraphic', graphicId }),
+    deleteGraphic: (graphicId) => applyGraphicsAction(session, { type: 'deleteGraphic', graphicId }),
+    setActiveDesignGraphic: (graphicId) => applyGraphicsAction(session, { type: 'setActiveDesignGraphic', graphicId })
+  };
 }
 
 test('default session includes a demo graphic', () => {
@@ -144,6 +160,163 @@ test('route parser detects reset requests', () => {
   assert.equal(route.view, 'operator');
   assert.equal(route.sessionId, 'smoke_001');
   assert.equal(route.reset, true);
+});
+
+test('graphic library view model and markup render saved graphics', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session);
+
+  const model = getGraphicLibraryViewModel(session);
+  const markup = renderGraphicLibraryMarkup(session);
+
+  assert.equal(model.graphics.length, 2);
+  assert.equal(model.activeGraphicId, 'second-graphic');
+  assert.equal(model.canDelete, true);
+  assert.match(markup, /data-graphic-library-select/);
+  assert.match(markup, /value="lower-third-demo"/);
+  assert.match(markup, /value="second-graphic" selected/);
+  assert.match(markup, /data-graphic-library-action="create"/);
+  assert.match(markup, /data-graphic-library-action="rename"/);
+  assert.match(markup, /data-graphic-library-action="duplicate"/);
+  assert.match(markup, /data-graphic-library-action="delete"/);
+});
+
+test('graphic library create payload uses a safe next saved graphic name', () => {
+  const session = createDefaultSession('demo');
+
+  assert.deepEqual(createGraphicLibraryCreatePayload(session, 'graphic-fixed'), {
+    id: 'graphic-fixed',
+    name: 'Untitled Graphic 2'
+  });
+});
+
+test('graphic library select command dispatches setActiveDesignGraphic only', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, { type: 'setActiveDesignGraphic', graphicId: 'lower-third-demo' });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'select',
+    graphicId: 'second-graphic'
+  }, session, createLibraryActions(session)), true);
+
+  assert.equal(session.activeDesignGraphicId, 'second-graphic');
+  assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'lower-third-demo');
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('graphic library select updates Designer editing target', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Second Graphic Text',
+      x: 10,
+      y: 10,
+      width: 400,
+      height: 80,
+      fontSize: 40,
+      color: '#ffffff'
+    }]
+  });
+
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'select',
+    graphicId: 'lower-third-demo'
+  }, session, createLibraryActions(session)), true);
+
+  assert.equal(getGraphicById(session, session.activeDesignGraphicId).id, 'lower-third-demo');
+  assert.equal(getGraphicById(session, session.activeDesignGraphicId).layers[0].text, 'GFX Studio');
+});
+
+test('graphic library create command adds a saved graphic and makes it active', () => {
+  const session = createDefaultSession('demo');
+  const previewBefore = session.operatorPreviewGraphic;
+  const programBefore = session.programGraphic;
+
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'create',
+    id: 'new-library-graphic'
+  }, session, createLibraryActions(session)), true);
+
+  assert.equal(session.graphics.length, 2);
+  assert.equal(session.activeDesignGraphicId, 'new-library-graphic');
+  assert.equal(getGraphicById(session, 'new-library-graphic').name, 'Untitled Graphic 2');
+  assert.equal(session.operatorPreviewGraphic, previewBefore);
+  assert.equal(session.programGraphic, programBefore);
+});
+
+test('graphic library rename command updates active saved graphic name only', () => {
+  const session = createDefaultSession('demo');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'rename',
+    name: 'Show Open'
+  }, session, createLibraryActions(session)), true);
+
+  assert.equal(getGraphicById(session, 'lower-third-demo').name, 'Show Open');
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('graphic library duplicate command creates a new active graphic without touching live snapshots', () => {
+  const session = createDefaultSession('demo');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'duplicate'
+  }, session, createLibraryActions(session)), true);
+
+  assert.equal(session.graphics.length, 2);
+  assert.equal(session.activeDesignGraphicId, 'lower-third-demo-copy');
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('graphic library delete command removes active graphic and reflects repaired active graphic', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'delete'
+  }, session, createLibraryActions(session), {
+    confirmDelete: () => true
+  }), true);
+
+  assert.equal(getGraphicById(session, 'second-graphic'), null);
+  assert.equal(session.activeDesignGraphicId, 'lower-third-demo');
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.equal(session.graphics.length, 1);
+});
+
+test('graphic library delete command cannot create a zero-graphic UI state', () => {
+  const session = createDefaultSession('demo');
+  const before = structuredClone(session);
+
+  assert.equal(getGraphicLibraryViewModel(session).canDelete, false);
+  assert.match(renderGraphicLibraryMarkup(session), /data-graphic-library-action="delete" disabled/);
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'delete'
+  }, session, createLibraryActions(session), {
+    confirmDelete: () => true
+  }), false);
+
+  assert.equal(session.graphics.length, 1);
+  assert.deepEqual(session, before);
 });
 
 test('createGraphic adds one saved graphic and sets it active', () => {

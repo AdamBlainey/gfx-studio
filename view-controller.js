@@ -260,6 +260,10 @@ function createDesignerController({ root, route, store, actions }) {
       refs.addRectangleButton.disabled = !graphic;
       refs.uploadImageButton.disabled = !graphic;
 
+      renderGraphicLibrary(refs.graphicLibrary, session, actions, {
+        createId: () => createLayerId('graphic'),
+        confirmDelete: (activeGraphic) => window.confirm(`Delete "${activeGraphic.name}" from saved graphics?`)
+      });
       renderDesignerLayerList(refs.layerList, graphic, session.assets, selectedLayerId, selectLayer);
       renderLayerInspector(refs.layerInspector, graphic, selectedLayer, session.assets, actions);
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
@@ -278,6 +282,129 @@ function createDesignerController({ root, route, store, actions }) {
   };
 
   return controller;
+}
+
+export function getGraphicLibraryViewModel(session) {
+  const graphics = Array.isArray(session?.graphics) ? session.graphics : [];
+  const activeGraphic = getGraphicById(session, session?.activeDesignGraphicId) || graphics[0] || null;
+
+  return {
+    graphics: graphics.map((graphic) => ({
+      id: graphic.id,
+      name: graphic.name || 'Untitled Graphic',
+      active: graphic.id === activeGraphic?.id
+    })),
+    activeGraphicId: activeGraphic?.id || '',
+    activeGraphicName: activeGraphic?.name || '',
+    canDelete: graphics.length > 1 && !!activeGraphic
+  };
+}
+
+export function renderGraphicLibraryMarkup(session) {
+  const model = getGraphicLibraryViewModel(session);
+
+  if (!model.graphics.length) {
+    return '<div class="empty-note">No saved graphics.</div>';
+  }
+
+  return `
+    <div class="field">
+      <label for="graphicLibrarySelect">Active Graphic</label>
+      <select id="graphicLibrarySelect" data-graphic-library-select>
+        ${model.graphics.map((graphic) => `
+          <option value="${escapeAttribute(graphic.id)}"${graphic.active ? ' selected' : ''}>${escapeHtml(graphic.name)}</option>
+        `).join('')}
+      </select>
+    </div>
+    <div class="field">
+      <label for="graphicLibraryNameInput">Name</label>
+      <input id="graphicLibraryNameInput" type="text" value="${escapeAttribute(model.activeGraphicName)}" data-graphic-library-name />
+    </div>
+    <div class="graphic-library-actions">
+      <button class="tool-btn primary" type="button" data-graphic-library-action="create">New</button>
+      <button class="tool-btn" type="button" data-graphic-library-action="rename">Rename</button>
+      <button class="tool-btn" type="button" data-graphic-library-action="duplicate">Duplicate</button>
+      <button class="tool-btn warn" type="button" data-graphic-library-action="delete"${model.canDelete ? '' : ' disabled'}>Delete</button>
+    </div>
+  `;
+}
+
+export function createGraphicLibraryCreatePayload(session, id = createTimestampId('graphic')) {
+  return {
+    id,
+    name: getNextGraphicName(session)
+  };
+}
+
+export function handleGraphicLibraryCommand(command, session, actions, options = {}) {
+  const model = getGraphicLibraryViewModel(session);
+  const activeGraphic = getGraphicById(session, model.activeGraphicId);
+
+  switch (command.type) {
+    case 'select':
+      if (!command.graphicId || command.graphicId === model.activeGraphicId) return false;
+      return actions.setActiveDesignGraphic(command.graphicId);
+    case 'create':
+      return actions.createGraphic(createGraphicLibraryCreatePayload(session, command.id || options.createId?.()));
+    case 'rename': {
+      if (!activeGraphic) return false;
+      const name = String(command.name || '').trim();
+      if (!name || name === activeGraphic.name) return false;
+      return actions.renameGraphic(activeGraphic.id, name);
+    }
+    case 'duplicate':
+      if (!activeGraphic) return false;
+      return actions.duplicateGraphic(activeGraphic.id);
+    case 'delete': {
+      if (!activeGraphic || !model.canDelete) return false;
+      const confirmDelete = options.confirmDelete || (() => true);
+      if (!confirmDelete(activeGraphic)) return false;
+      return actions.deleteGraphic(activeGraphic.id);
+    }
+    default:
+      return false;
+  }
+}
+
+function renderGraphicLibrary(root, session, actions, options = {}) {
+  if (!root) return;
+  root.innerHTML = renderGraphicLibraryMarkup(session);
+
+  const select = root.querySelector('[data-graphic-library-select]');
+  const nameInput = root.querySelector('[data-graphic-library-name]');
+  select?.addEventListener('change', () => {
+    handleGraphicLibraryCommand({ type: 'select', graphicId: select.value }, session, actions);
+  });
+  nameInput?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    handleGraphicLibraryCommand({ type: 'rename', name: nameInput.value }, session, actions);
+    nameInput.blur();
+  });
+
+  root.querySelectorAll('[data-graphic-library-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      handleGraphicLibraryCommand({
+        type: button.dataset.graphicLibraryAction,
+        name: nameInput?.value
+      }, session, actions, options);
+    });
+  });
+}
+
+function getNextGraphicName(session) {
+  const existingNames = new Set((session?.graphics || []).map((graphic) => graphic.name));
+  let index = (session?.graphics?.length || 0) + 1;
+  let name = `Untitled Graphic ${index}`;
+  while (existingNames.has(name)) {
+    index += 1;
+    name = `Untitled Graphic ${index}`;
+  }
+  return name;
+}
+
+function createTimestampId(prefix) {
+  return `${prefix}-${Date.now()}`;
 }
 
 function canResizeLayer(layer) {

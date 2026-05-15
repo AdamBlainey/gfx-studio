@@ -18,6 +18,10 @@ export function mountDesignerView(root, options = {}) {
             <div class="session-diagnostics" data-session-diagnostics></div>
           </section>
           <section class="panel">
+            <h2>Saved Graphics</h2>
+            <div class="graphic-library" data-graphic-library></div>
+          </section>
+          <section class="panel">
             <h2>Layers</h2>
             <div class="panel-actions">
               <button class="tool-btn primary" type="button" data-add-text-layer>Add Text</button>
@@ -46,6 +50,7 @@ export function mountDesignerView(root, options = {}) {
   `;
 
   return collectRefs(root, {
+    graphicLibrary: '[data-graphic-library]',
     layerList: '[data-layer-list]',
     layerInspector: '[data-layer-inspector]',
     previewRoot: '[data-designer-preview]',

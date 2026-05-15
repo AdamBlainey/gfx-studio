@@ -323,9 +323,20 @@ body.view-operator {
 }
 
 .layer-list,
-.layer-inspector {
+.layer-inspector,
+.graphic-library {
   display: grid;
   gap: 8px;
+}
+
+.graphic-library-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.graphic-library-actions .tool-btn {
+  min-width: 0;
 }
 
 .layer-list-item {
