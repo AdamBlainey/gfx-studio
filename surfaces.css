@@ -460,7 +460,7 @@ body.view-operator {
 
 .operator-fast-action-select {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) auto;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
   min-height: 42px;
@@ -470,6 +470,18 @@ body.view-operator {
   color: var(--text);
   padding: 8px 10px;
   text-align: left;
+}
+
+.operator-fast-action-hotkey {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .operator-fast-action-row.is-selected .operator-fast-action-select {
@@ -485,6 +497,13 @@ body.view-operator {
   color: var(--muted);
   font-size: 10px;
   text-transform: uppercase;
+}
+
+.operator-fast-action-state {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 20px;
 }
 
 .operator-fast-action-name {

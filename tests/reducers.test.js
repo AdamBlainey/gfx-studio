@@ -11,6 +11,7 @@ import {
   getOutputRenderState,
   getPreviewSnapshotStatus,
   getProgramSnapshotStatus,
+  getOperatorGraphicIdForNumberKey,
   getNextOperatorGraphicId,
   handleGraphicLibraryCommand,
   handleOperatorKeyboardShortcut,
@@ -65,6 +66,29 @@ function addSecondGraphic(session, overrides = {}) {
   }), true);
 
   return getGraphicById(session, overrides.id || 'second-graphic');
+}
+
+function addNumberedGraphics(session, count) {
+  for (let index = 2; index <= count; index += 1) {
+    assert.equal(applyGraphicsAction(session, {
+      type: 'createGraphic',
+      graphic: {
+        id: `graphic-${index}`,
+        name: `Graphic ${index}`,
+        layers: [{
+          id: `text-${index}`,
+          type: 'text',
+          text: `Graphic ${index}`,
+          x: 10,
+          y: 10,
+          width: 500,
+          height: 80,
+          fontSize: 42,
+          color: '#ffffff'
+        }]
+      }
+    }), true);
+  }
 }
 
 function createLibraryActions(session) {
@@ -364,11 +388,14 @@ test('operator graphic bin view model and markup render saved graphics', () => {
   assert.equal(model.selectedGraphicId, 'second-graphic');
   assert.equal(model.graphics.find((graphic) => graphic.id === 'lower-third-demo').loaded, true);
   assert.equal(model.graphics.find((graphic) => graphic.id === 'second-graphic').selected, true);
+  assert.equal(model.graphics.find((graphic) => graphic.id === 'lower-third-demo').hotkey, '1');
+  assert.equal(model.graphics.find((graphic) => graphic.id === 'second-graphic').hotkey, '2');
   assert.match(markup, /data-operator-graphic-select/);
   assert.match(markup, /data-operator-select-row="lower-third-demo"/);
   assert.match(markup, /data-operator-select-row="second-graphic"/);
   assert.match(markup, /data-load-row-preview="second-graphic"/);
   assert.match(markup, /operator-fast-action-row is-selected/);
+  assert.match(markup, /operator-fast-action-hotkey">2/);
   assert.match(markup, /value="lower-third-demo"/);
   assert.match(markup, /value="second-graphic" selected/);
   assert.match(markup, /Load to Preview/);
@@ -701,6 +728,204 @@ test('Operator graphic keyboard selection wraps at list boundaries', () => {
 
   assert.equal(getNextOperatorGraphicId(session, 'lower-third-demo', 'up'), 'second-graphic');
   assert.equal(getNextOperatorGraphicId(session, 'second-graphic', 'down'), 'lower-third-demo');
+});
+
+test('Operator number keys 1 and 2 select matching fast-action rows only', () => {
+  const session = createDefaultSession('number-keys');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const graphicsBefore = structuredClone(session.graphics);
+  let selectedGraphicId = 'lower-third-demo';
+  let renderCount = 0;
+
+  const twoEvent = createKeyboardEvent('2', { code: 'Digit2' });
+  assert.equal(handleOperatorKeyboardShortcut(twoEvent, session, createOperatorActions(session), {
+    getSelectedGraphicId: () => selectedGraphicId,
+    setSelectedGraphicId: (graphicId) => {
+      selectedGraphicId = graphicId;
+    },
+    rerender: () => {
+      renderCount += 1;
+    }
+  }), true);
+  assert.equal(selectedGraphicId, 'second-graphic');
+  assert.equal(twoEvent.defaultPrevented, true);
+
+  const oneEvent = createKeyboardEvent('1', { code: 'Digit1' });
+  assert.equal(handleOperatorKeyboardShortcut(oneEvent, session, createOperatorActions(session), {
+    getSelectedGraphicId: () => selectedGraphicId,
+    setSelectedGraphicId: (graphicId) => {
+      selectedGraphicId = graphicId;
+    },
+    rerender: () => {
+      renderCount += 1;
+    }
+  }), true);
+  assert.equal(selectedGraphicId, 'lower-third-demo');
+  assert.equal(oneEvent.defaultPrevented, true);
+  assert.equal(renderCount, 2);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(session.graphics, graphicsBefore);
+});
+
+test('Operator number key 9 selects the ninth row when present', () => {
+  const session = createDefaultSession('number-nine');
+  addNumberedGraphics(session, 9);
+  let selectedGraphicId = 'lower-third-demo';
+
+  assert.equal(getOperatorGraphicIdForNumberKey(session, createKeyboardEvent('9', { code: 'Digit9' })), 'graphic-9');
+  assert.equal(handleOperatorKeyboardShortcut(createKeyboardEvent('9', { code: 'Digit9' }), session, createOperatorActions(session), {
+    getSelectedGraphicId: () => selectedGraphicId,
+    setSelectedGraphicId: (graphicId) => {
+      selectedGraphicId = graphicId;
+    }
+  }), true);
+
+  assert.equal(selectedGraphicId, 'graphic-9');
+});
+
+test('Operator number keys beyond available rows and 0 safely no-op', () => {
+  const session = createDefaultSession('number-noop');
+  addSecondGraphic(session);
+  const before = structuredClone(session);
+  let selectedGraphicId = 'lower-third-demo';
+
+  const threeEvent = createKeyboardEvent('3', { code: 'Digit3' });
+  assert.equal(handleOperatorKeyboardShortcut(threeEvent, session, createOperatorActions(session), {
+    getSelectedGraphicId: () => selectedGraphicId,
+    setSelectedGraphicId: (graphicId) => {
+      selectedGraphicId = graphicId;
+    }
+  }), false);
+  assert.equal(threeEvent.defaultPrevented, false);
+
+  const zeroEvent = createKeyboardEvent('0', { code: 'Digit0' });
+  assert.equal(handleOperatorKeyboardShortcut(zeroEvent, session, createOperatorActions(session), {
+    getSelectedGraphicId: () => selectedGraphicId,
+    setSelectedGraphicId: (graphicId) => {
+      selectedGraphicId = graphicId;
+    }
+  }), false);
+  assert.equal(zeroEvent.defaultPrevented, false);
+  assert.equal(selectedGraphicId, 'lower-third-demo');
+  assert.deepEqual(session, before);
+});
+
+test('Operator number key selection updates selected row state', () => {
+  const session = createDefaultSession('number-row-state');
+  addSecondGraphic(session);
+  let selectedGraphicId = 'lower-third-demo';
+
+  handleOperatorKeyboardShortcut(createKeyboardEvent('2', { code: 'Digit2' }), session, createOperatorActions(session), {
+    getSelectedGraphicId: () => selectedGraphicId,
+    setSelectedGraphicId: (graphicId) => {
+      selectedGraphicId = graphicId;
+    }
+  });
+
+  const model = getOperatorGraphicBinViewModel(session, selectedGraphicId);
+  const markup = renderOperatorGraphicBinMarkup(session, selectedGraphicId);
+  assert.equal(model.selectedGraphicId, 'second-graphic');
+  assert.equal(model.graphics.find((graphic) => graphic.id === 'second-graphic').selected, true);
+  assert.match(markup, /data-operator-select-row="second-graphic"[\s\S]*aria-pressed="true"/);
+});
+
+test('Operator L and Enter still work after number key row selection', () => {
+  const session = createDefaultSession('number-load-take');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Number Selected',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  let selectedGraphicId = 'lower-third-demo';
+
+  handleOperatorKeyboardShortcut(createKeyboardEvent('2', { code: 'Digit2' }), session, createOperatorActions(session), {
+    getSelectedGraphicId: () => selectedGraphicId,
+    setSelectedGraphicId: (graphicId) => {
+      selectedGraphicId = graphicId;
+    }
+  });
+  assert.equal(handleOperatorKeyboardShortcut(createKeyboardEvent('l'), session, createOperatorActions(session), {
+    getSelectedGraphicId: () => selectedGraphicId
+  }), true);
+  assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'second-graphic');
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'Number Selected');
+
+  assert.equal(handleOperatorKeyboardShortcut(createKeyboardEvent('Enter'), session, createOperatorActions(session), {
+    getSelectedGraphicId: () => selectedGraphicId
+  }), true);
+  assert.equal(session.programGraphic.sourceGraphicId, 'second-graphic');
+  assert.equal(session.programGraphic.graphic.layers[0].text, 'Number Selected');
+});
+
+test('Operator number key shortcuts are suppressed while typing or editing', () => {
+  const session = createDefaultSession('number-suppressed');
+  addSecondGraphic(session);
+  const before = structuredClone(session);
+  let selectedGraphicId = 'lower-third-demo';
+
+  [
+    { tagName: 'input' },
+    { tagName: 'textarea' },
+    { tagName: 'select' },
+    { tagName: 'div', isContentEditable: true },
+    { tagName: 'span', closest: (selector) => selector === '[contenteditable="true"]' ? {} : null }
+  ].forEach((target) => {
+    const event = createKeyboardEvent('2', { code: 'Digit2', target });
+    assert.equal(handleOperatorKeyboardShortcut(event, session, createOperatorActions(session), {
+      getSelectedGraphicId: () => selectedGraphicId,
+      setSelectedGraphicId: (graphicId) => {
+        selectedGraphicId = graphicId;
+      }
+    }), false);
+    assert.equal(event.defaultPrevented, false);
+  });
+
+  assert.equal(selectedGraphicId, 'lower-third-demo');
+  assert.deepEqual(session, before);
+});
+
+test('Operator number key selection keeps Designer active graphic separate and Output Program-only', () => {
+  const session = createDefaultSession('number-output');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Preview Only Number',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  applyGraphicsAction(session, { type: 'setActiveDesignGraphic', graphicId: 'lower-third-demo' });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const outputBefore = structuredClone(getOutputRenderState(session));
+  let selectedGraphicId = 'lower-third-demo';
+
+  handleOperatorKeyboardShortcut(createKeyboardEvent('2', { code: 'Digit2' }), session, createOperatorActions(session), {
+    getSelectedGraphicId: () => selectedGraphicId,
+    setSelectedGraphicId: (graphicId) => {
+      selectedGraphicId = graphicId;
+    }
+  });
+
+  assert.equal(selectedGraphicId, 'second-graphic');
+  assert.equal(session.activeDesignGraphicId, 'lower-third-demo');
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
 });
 
 test('Operator L shortcut loads selected graphic to Preview as a deep copy', () => {

@@ -551,11 +551,12 @@ export function getOperatorGraphicBinViewModel(session, selectedGraphicId = null
     || null;
 
   return {
-    graphics: graphics.map((graphic) => ({
+    graphics: graphics.map((graphic, index) => ({
       id: graphic.id,
       name: graphic.name || 'Untitled Graphic',
       selected: graphic.id === selectedGraphic?.id,
-      loaded: graphic.id === session?.operatorPreviewGraphic?.sourceGraphicId
+      loaded: graphic.id === session?.operatorPreviewGraphic?.sourceGraphicId,
+      hotkey: index < 9 ? String(index + 1) : ''
     })),
     selectedGraphicId: selectedGraphic?.id || '',
     canLoad: !!selectedGraphic
@@ -590,9 +591,12 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
             data-operator-select-row="${escapeAttribute(graphic.id)}"
             aria-pressed="${graphic.selected ? 'true' : 'false'}"
           >
-            <span class="operator-fast-action-indicator">${graphic.selected ? 'Selected' : ''}</span>
+            <span class="operator-fast-action-hotkey">${escapeHtml(graphic.hotkey)}</span>
             <span class="operator-fast-action-name">${escapeHtml(graphic.name)}</span>
-            ${graphic.loaded ? '<span class="operator-fast-action-badge">Preview</span>' : ''}
+            <span class="operator-fast-action-state">
+              ${graphic.selected ? '<span class="operator-fast-action-indicator">Selected</span>' : ''}
+              ${graphic.loaded ? '<span class="operator-fast-action-badge">Preview</span>' : ''}
+            </span>
           </button>
           <button class="tool-btn" type="button" data-load-row-preview="${escapeAttribute(graphic.id)}">Load</button>
         </div>
@@ -636,6 +640,18 @@ export function getNextOperatorGraphicId(session, selectedGraphicId, direction) 
   return graphics[nextIndex].id;
 }
 
+export function getOperatorGraphicIdForNumberKey(session, event) {
+  const key = event?.key || '';
+  const code = event?.code || '';
+  const keyMatch = /^[1-9]$/.test(key) ? key : '';
+  const codeMatch = /^Digit[1-9]$/.test(code) ? code.replace('Digit', '') : '';
+  const number = Number(keyMatch || codeMatch);
+  if (!number) return '';
+
+  const graphics = Array.isArray(session?.graphics) ? session.graphics : [];
+  return graphics[number - 1]?.id || '';
+}
+
 export function handleOperatorKeyboardShortcut(event, session, actions, options = {}) {
   if (isKeyboardShortcutSuppressed(event)) return false;
 
@@ -644,6 +660,17 @@ export function handleOperatorKeyboardShortcut(event, session, actions, options 
   const prevent = () => event?.preventDefault?.();
   const selectedGraphicId = options.getSelectedGraphicId?.()
     || getOperatorGraphicBinViewModel(session).selectedGraphicId;
+
+  if (!hasCommandModifier && !event?.shiftKey) {
+    const numberGraphicId = getOperatorGraphicIdForNumberKey(session, event);
+    if ((/^[0-9]$/.test(key) || /^Digit[0-9]$/.test(event?.code || '')) && !numberGraphicId) return false;
+    if (numberGraphicId) {
+      prevent();
+      options.setSelectedGraphicId?.(numberGraphicId);
+      options.rerender?.();
+      return true;
+    }
+  }
 
   if (!hasCommandModifier && (key === 'ArrowDown' || key === 'ArrowUp')) {
     const nextGraphicId = getNextOperatorGraphicId(session, selectedGraphicId, key === 'ArrowUp' ? 'up' : 'down');
