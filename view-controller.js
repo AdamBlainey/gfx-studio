@@ -40,7 +40,12 @@ const IMAGE_OBJECT_FIT_OPTIONS = [
 
 const MAX_IMAGE_FILE_SIZE = 5 * 1024 * 1024;
 const SUPPORTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const SUPPORTED_IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
+const SUPPORTED_IMAGE_EXTENSION_TYPES = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp'
+};
 
 export function createViewController({ root, route, store, actions }) {
   if (route.view === 'operator') {
@@ -705,19 +710,23 @@ function renderSelectOptions(options, selectedValue) {
 }
 
 async function createImageUploadPayload(file, layerIndex) {
-  if (!SUPPORTED_IMAGE_TYPES.has(file.type)) {
-    throw new Error('Unsupported image type. Use JPG, PNG, or WebP.');
-  }
-
-  if (!SUPPORTED_IMAGE_EXTENSIONS.some((extension) => file.name.toLowerCase().endsWith(extension))) {
-    throw new Error('Unsupported image extension. Use .jpg, .jpeg, .png, or .webp.');
-  }
-
   if (file.size > MAX_IMAGE_FILE_SIZE) {
     throw new Error('Image is too large. Maximum size is 5 MB.');
   }
 
-  const dataUrl = await readFileAsDataUrl(file);
+  const extension = getFileExtension(file.name);
+  const mimeTypeFromExtension = SUPPORTED_IMAGE_EXTENSION_TYPES[extension];
+  if (!mimeTypeFromExtension) {
+    throw new Error('Unsupported image type. Use JPG, PNG, or WebP.');
+  }
+
+  if (file.type && !SUPPORTED_IMAGE_TYPES.has(file.type)) {
+    throw new Error('Unsupported image type. Use JPG, PNG, or WebP.');
+  }
+
+  const mimeType = SUPPORTED_IMAGE_TYPES.has(file.type) ? file.type : mimeTypeFromExtension;
+  const rawDataUrl = await readFileAsDataUrl(file);
+  const dataUrl = normalizeImageDataUrl(rawDataUrl, mimeType);
   const dimensions = await readImageDimensions(dataUrl);
   const scale = Math.min(600 / dimensions.width, 400 / dimensions.height, 1);
   const width = Math.max(20, Math.round(dimensions.width * scale));
@@ -735,7 +744,7 @@ async function createImageUploadPayload(file, layerIndex) {
       id: assetId,
       type: 'image',
       fileName: file.name,
-      mimeType: file.type,
+      mimeType,
       dataUrl,
       width: dimensions.width,
       height: dimensions.height,
@@ -743,6 +752,21 @@ async function createImageUploadPayload(file, layerIndex) {
     },
     layer
   };
+}
+
+function getFileExtension(fileName) {
+  const name = String(fileName || '').toLowerCase();
+  const dotIndex = name.lastIndexOf('.');
+  return dotIndex >= 0 ? name.slice(dotIndex) : '';
+}
+
+function normalizeImageDataUrl(dataUrl, mimeType) {
+  const value = String(dataUrl || '');
+  if (value.startsWith(`data:${mimeType};`)) return value;
+  if (/^data:[^;]*;base64,/i.test(value)) {
+    return value.replace(/^data:[^;]*;/i, `data:${mimeType};`);
+  }
+  return value;
 }
 
 function readFileAsDataUrl(file) {
@@ -761,7 +785,7 @@ function readImageDimensions(src) {
       width: image.naturalWidth,
       height: image.naturalHeight
     }));
-    image.addEventListener('error', () => reject(new Error('Could not load image dimensions.')));
+    image.addEventListener('error', () => reject(new Error('Image could not be loaded. Please try another JPG, PNG, or WebP file.')));
     image.src = src;
   });
 }

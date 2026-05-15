@@ -23,7 +23,7 @@ export function mountDesignerView(root, options = {}) {
               <button class="tool-btn primary" type="button" data-add-text-layer>Add Text</button>
               <button class="tool-btn" type="button" data-add-rectangle-layer>Add Rectangle</button>
               <button class="tool-btn" type="button" data-upload-image-trigger>Upload Image</button>
-              <input class="hidden-file-input" type="file" accept="image/jpeg,image/png,image/webp" data-upload-image />
+              <input class="hidden-file-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-upload-image />
             </div>
             <div class="upload-status" data-upload-status></div>
             <div class="layer-list" data-layer-list></div>
