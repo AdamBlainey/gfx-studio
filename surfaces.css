@@ -405,6 +405,15 @@ body.view-operator {
   gap: 8px;
 }
 
+.operator-load-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.operator-load-actions .tool-btn {
+  width: 100%;
+}
+
 .graphic-bin-item {
   width: 100%;
   min-height: 42px;

@@ -7,7 +7,10 @@ import { createDefaultSession, getGraphicById, repairSessionState } from '../ses
 import {
   createGraphicLibraryCreatePayload,
   getGraphicLibraryViewModel,
+  getOperatorGraphicBinViewModel,
   handleGraphicLibraryCommand,
+  handleOperatorGraphicBinCommand,
+  renderOperatorGraphicBinMarkup,
   renderGraphicLibraryMarkup
 } from '../view-controller.js';
 
@@ -65,6 +68,12 @@ function createLibraryActions(session) {
     duplicateGraphic: (graphicId) => applyGraphicsAction(session, { type: 'duplicateGraphic', graphicId }),
     deleteGraphic: (graphicId) => applyGraphicsAction(session, { type: 'deleteGraphic', graphicId }),
     setActiveDesignGraphic: (graphicId) => applyGraphicsAction(session, { type: 'setActiveDesignGraphic', graphicId })
+  };
+}
+
+function createOperatorActions(session) {
+  return {
+    loadGraphicToPreview: (graphicId) => applyGraphicsAction(session, { type: 'loadGraphicToPreview', graphicId })
   };
 }
 
@@ -317,6 +326,196 @@ test('graphic library delete command cannot create a zero-graphic UI state', () 
 
   assert.equal(session.graphics.length, 1);
   assert.deepEqual(session, before);
+});
+
+test('operator graphic bin view model and markup render saved graphics', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, { type: 'setActiveDesignGraphic', graphicId: 'second-graphic' });
+  const model = getOperatorGraphicBinViewModel(session, 'second-graphic');
+  const markup = renderOperatorGraphicBinMarkup(session, 'second-graphic');
+
+  assert.equal(model.graphics.length, 2);
+  assert.equal(model.selectedGraphicId, 'second-graphic');
+  assert.equal(model.graphics.find((graphic) => graphic.id === 'lower-third-demo').loaded, true);
+  assert.equal(model.graphics.find((graphic) => graphic.id === 'second-graphic').selected, true);
+  assert.match(markup, /data-operator-graphic-select/);
+  assert.match(markup, /value="lower-third-demo"/);
+  assert.match(markup, /value="second-graphic" selected/);
+  assert.match(markup, /Load to Preview/);
+});
+
+test('operator load command loads selected saved graphic into Preview snapshot', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Second Preview',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  const programBefore = session.programGraphic;
+
+  assert.equal(handleOperatorGraphicBinCommand({
+    type: 'load',
+    graphicId: 'second-graphic'
+  }, session, createOperatorActions(session)), true);
+
+  assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'second-graphic');
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'Second Preview');
+  assert.equal(session.programGraphic, programBefore);
+});
+
+test('operator load command deep-copies layers into Preview', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(handleOperatorGraphicBinCommand({
+    type: 'load',
+    graphicId: 'lower-third-demo'
+  }, session, createOperatorActions(session)), true);
+
+  const savedLayer = getGraphicById(session, 'lower-third-demo').layers[0];
+  const previewLayer = session.operatorPreviewGraphic.graphic.layers[0];
+  assert.notEqual(previewLayer, savedLayer);
+
+  savedLayer.text = 'Saved Later';
+  assert.equal(previewLayer.text, 'GFX Studio');
+});
+
+test('operator Load to Preview does not mutate Program or Output source state', () => {
+  const session = createDefaultSession('demo');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Preview Only',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(handleOperatorGraphicBinCommand({
+    type: 'load',
+    graphicId: 'second-graphic'
+  }, session, createOperatorActions(session)), true);
+
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'Preview Only');
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('Take still copies Operator Preview into Program after explicit load', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Ready For Program',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+
+  handleOperatorGraphicBinCommand({ type: 'load', graphicId: 'second-graphic' }, session, createOperatorActions(session));
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  assert.equal(session.programGraphic.sourceGraphicId, 'second-graphic');
+  assert.equal(session.programGraphic.graphic.layers[0].text, 'Ready For Program');
+});
+
+test('source rename and delete after load do not mutate Preview or Program snapshots', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Loaded Source',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  handleOperatorGraphicBinCommand({ type: 'load', graphicId: 'second-graphic' }, session, createOperatorActions(session));
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'renameGraphic',
+    graphicId: 'second-graphic',
+    name: 'Renamed Source'
+  }), true);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'deleteGraphic',
+    graphicId: 'second-graphic'
+  }), true);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('invalid operator load is safe and does not clear Preview or Program', () => {
+  const session = createDefaultSession('demo');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'missing'
+  }), true);
+  assert.equal(handleOperatorGraphicBinCommand({
+    type: 'load',
+    graphicId: 'missing'
+  }, session, createOperatorActions(session)), false);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('Designer active graphic selection does not auto-load Operator Preview', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Designer Only',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  applyGraphicsAction(session, { type: 'setActiveDesignGraphic', graphicId: 'lower-third-demo' });
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'select',
+    graphicId: 'second-graphic'
+  }, session, createLibraryActions(session)), true);
+  assert.equal(session.activeDesignGraphicId, 'second-graphic');
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
 });
 
 test('createGraphic adds one saved graphic and sets it active', () => {
@@ -1430,14 +1629,15 @@ test('loadGraphicToPreview refreshes Operator Preview from saved graphic', () =>
   assert.equal(session.operatorPreviewGraphic.playback.state, 'preview');
 });
 
-test('loadGraphicToPreview rejects invalid graphic ids cleanly', () => {
+test('loadGraphicToPreview ignores invalid graphic ids without clearing live snapshots', () => {
   const session = createDefaultSession('demo');
+  applyGraphicsAction(session, { type: 'takePreview' });
   const before = structuredClone(session);
 
   assert.equal(applyGraphicsAction(session, {
     type: 'loadGraphicToPreview',
     graphicId: 'missing'
-  }), false);
+  }), true);
   assert.deepEqual(session, before);
 });
 

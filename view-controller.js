@@ -451,6 +451,7 @@ function createOperatorController({ root, route, store, actions }) {
   const refs = mountOperatorView(root, {
     viewLinks: getViewLinks(route.sessionId)
   });
+  let selectedOperatorGraphicId = null;
 
   refs.takeButton.addEventListener('click', () => actions.takePreview());
   refs.clearPreviewButton.addEventListener('click', () => actions.clearPreview());
@@ -469,7 +470,14 @@ function createOperatorController({ root, route, store, actions }) {
 
   return {
     render(session) {
-      renderGraphicBin(refs.graphicBin, session, actions);
+      const model = getOperatorGraphicBinViewModel(session, selectedOperatorGraphicId);
+      selectedOperatorGraphicId = model.selectedGraphicId || null;
+      renderGraphicBin(refs.graphicBin, session, actions, {
+        selectedGraphicId: selectedOperatorGraphicId,
+        onSelect: (graphicId) => {
+          selectedOperatorGraphicId = graphicId;
+        }
+      });
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
       renderGraphicOrEmpty(refs.previewRoot, session.operatorPreviewGraphic?.graphic, 'Preview is clear.', session.operatorPreviewGraphic?.assets);
       renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, 'Program is clear.', session.programGraphic?.assets);
@@ -489,17 +497,67 @@ function createOutputController({ root }) {
   };
 }
 
-function renderGraphicBin(root, session, actions) {
-  root.innerHTML = '';
+export function getOperatorGraphicBinViewModel(session, selectedGraphicId = null) {
+  const graphics = Array.isArray(session?.graphics) ? session.graphics : [];
+  const selectedGraphic = getGraphicById(session, selectedGraphicId)
+    || getGraphicById(session, session?.operatorPreviewGraphic?.sourceGraphicId)
+    || graphics[0]
+    || null;
 
-  session.graphics.forEach((graphic) => {
-    const button = document.createElement('button');
-    button.className = 'graphic-bin-item';
-    button.type = 'button';
-    button.textContent = `Load to Preview: ${graphic.name}`;
-    button.classList.toggle('is-selected', graphic.id === session.operatorPreviewGraphic?.sourceGraphicId);
-    button.addEventListener('click', () => actions.loadGraphicToPreview(graphic.id));
-    root.appendChild(button);
+  return {
+    graphics: graphics.map((graphic) => ({
+      id: graphic.id,
+      name: graphic.name || 'Untitled Graphic',
+      selected: graphic.id === selectedGraphic?.id,
+      loaded: graphic.id === session?.operatorPreviewGraphic?.sourceGraphicId
+    })),
+    selectedGraphicId: selectedGraphic?.id || '',
+    canLoad: !!selectedGraphic
+  };
+}
+
+export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null) {
+  const model = getOperatorGraphicBinViewModel(session, selectedGraphicId);
+
+  if (!model.graphics.length) {
+    return '<div class="empty-note">No saved graphics available.</div>';
+  }
+
+  return `
+    <div class="field">
+      <label for="operatorGraphicSelect">Saved Graphic</label>
+      <select id="operatorGraphicSelect" data-operator-graphic-select>
+        ${model.graphics.map((graphic) => `
+          <option value="${escapeAttribute(graphic.id)}"${graphic.selected ? ' selected' : ''}>${escapeHtml(graphic.name)}${graphic.loaded ? ' (Preview)' : ''}</option>
+        `).join('')}
+      </select>
+    </div>
+    <div class="operator-load-actions">
+      <button class="tool-btn primary" type="button" data-load-selected-preview${model.canLoad ? '' : ' disabled'}>Load to Preview</button>
+    </div>
+  `;
+}
+
+export function handleOperatorGraphicBinCommand(command, session, actions) {
+  if (command.type !== 'load') return false;
+  if (!getGraphicById(session, command.graphicId)) return false;
+  return actions.loadGraphicToPreview(command.graphicId);
+}
+
+function renderGraphicBin(root, session, actions, options = {}) {
+  if (!root) return;
+  root.innerHTML = renderOperatorGraphicBinMarkup(session, options.selectedGraphicId);
+
+  const select = root.querySelector('[data-operator-graphic-select]');
+  const loadButton = root.querySelector('[data-load-selected-preview]');
+
+  select?.addEventListener('change', () => {
+    options.onSelect?.(select.value);
+  });
+  loadButton?.addEventListener('click', () => {
+    const graphicId = select?.value || options.selectedGraphicId;
+    options.onSelect?.(graphicId);
+    handleOperatorGraphicBinCommand({ type: 'load', graphicId }, session, actions);
   });
 }
 

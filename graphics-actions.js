@@ -120,7 +120,7 @@ export function applyGraphicsAction(session, action) {
     case 'loadGraphicToPreview':
     case 'setPreviewGraphic': {
       const graphic = getGraphicById(session, action.graphicId);
-      if (!graphic) return false;
+      if (!graphic) return true;
       session.operatorPreviewGraphic = createOperatorPreviewSnapshot(graphic, {
         assets: session.assets || []
       });
