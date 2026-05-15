@@ -78,6 +78,7 @@ Future mitigation:
 - Move project/library/show state behind server-owned APIs.
 - Treat Designer, Operator, and Output as separate clients coordinated by server state.
 - Keep Operator Preview and Program as snapshots/instances rather than live Designer references.
+- Use `PASS_5A_PROJECT_GRAPHICS_PLAN.md` as the near-term source of truth for saved graphic CRUD, active Designer graphic selection, Operator graphic bin behavior, and local-vs-server persistence boundaries.
 
 ### Risk: Local Data URL Asset Storage
 

@@ -124,6 +124,8 @@ Current doctrine:
 - Take freezes Operator Preview into Program.
 - Output renders Program only.
 
+The saved graphics and project/show planning bridge is captured in `PASS_5A_PROJECT_GRAPHICS_PLAN.md`.
+
 Future architecture should allow Designer, Operator, and Output to become separate clients coordinated by server-owned project/show state.
 
 Do not make timers the MVP center.
