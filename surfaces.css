@@ -522,6 +522,45 @@ body.view-operator {
   text-transform: uppercase;
 }
 
+.operator-shortcut-help {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 10px;
+}
+
+.operator-shortcut-help-title {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.operator-shortcut-help-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.operator-shortcut-help-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.operator-shortcut-help-item kbd {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+
 .graphic-bin-item {
   width: 100%;
   min-height: 42px;

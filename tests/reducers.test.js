@@ -18,6 +18,7 @@ import {
   handleOperatorGraphicBinCommand,
   isKeyboardShortcutSuppressed,
   renderOperatorGraphicBinMarkup,
+  renderOperatorShortcutHelpMarkup,
   renderGraphicLibraryMarkup
 } from '../view-controller.js';
 
@@ -399,6 +400,38 @@ test('operator graphic bin view model and markup render saved graphics', () => {
   assert.match(markup, /value="lower-third-demo"/);
   assert.match(markup, /value="second-graphic" selected/);
   assert.match(markup, /Load to Preview/);
+});
+
+test('operator shortcut help renders current safe shortcuts', () => {
+  const helpMarkup = renderOperatorShortcutHelpMarkup();
+  const session = createDefaultSession('demo');
+  const binMarkup = renderOperatorGraphicBinMarkup(session);
+
+  assert.match(helpMarkup, /data-operator-shortcut-help/);
+  assert.match(helpMarkup, /1-9[\s\S]*Select row/);
+  assert.match(helpMarkup, /Arrow Up \/ Down[\s\S]*Move selection/);
+  assert.match(helpMarkup, />L<[\s\S]*Load to Preview/);
+  assert.match(helpMarkup, /Enter[\s\S]*Take to Program/);
+  assert.match(helpMarkup, /Esc[\s\S]*Clear Preview/);
+  assert.match(helpMarkup, /Shift\+Delete[\s\S]*Clear Program/);
+  assert.match(binMarkup, /data-operator-shortcut-help/);
+});
+
+test('operator empty snapshot statuses remain clear and safe', () => {
+  const session = createDefaultSession('empty-status');
+  applyGraphicsAction(session, { type: 'clearPreviewGraphic' });
+  applyGraphicsAction(session, { type: 'clearProgramGraphic' });
+
+  assert.deepEqual(getPreviewSnapshotStatus(session), {
+    state: 'empty',
+    label: 'Empty',
+    detail: 'No snapshot loaded'
+  });
+  assert.deepEqual(getProgramSnapshotStatus(session), {
+    state: 'empty',
+    label: 'Empty',
+    detail: 'No snapshot loaded'
+  });
 });
 
 test('operator fast-action rows render all saved graphics and mark selected row', () => {

@@ -483,8 +483,8 @@ function createOperatorController({ root, route, store, actions }) {
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
       renderSnapshotStatus(refs.previewStatus, getPreviewSnapshotStatus(session));
       renderSnapshotStatus(refs.programStatus, getProgramSnapshotStatus(session));
-      renderGraphicOrEmpty(refs.previewRoot, session.operatorPreviewGraphic?.graphic, 'Preview is clear.', session.operatorPreviewGraphic?.assets);
-      renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, 'Program is clear.', session.programGraphic?.assets);
+      renderGraphicOrEmpty(refs.previewRoot, session.operatorPreviewGraphic?.graphic, 'Preview is clear. Load a graphic before Take.', session.operatorPreviewGraphic?.assets);
+      renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, 'Program is clear. Output follows Program only.', session.programGraphic?.assets);
     }
   };
 
@@ -601,6 +601,32 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
           <button class="tool-btn" type="button" data-load-row-preview="${escapeAttribute(graphic.id)}">Load</button>
         </div>
       `).join('')}
+    </div>
+    ${renderOperatorShortcutHelpMarkup()}
+  `;
+}
+
+export function renderOperatorShortcutHelpMarkup() {
+  const shortcuts = [
+    ['1-9', 'Select row'],
+    ['Arrow Up / Down', 'Move selection'],
+    ['L', 'Load to Preview'],
+    ['Enter', 'Take to Program'],
+    ['Esc', 'Clear Preview'],
+    ['Shift+Delete', 'Clear Program']
+  ];
+
+  return `
+    <div class="operator-shortcut-help" data-operator-shortcut-help>
+      <div class="operator-shortcut-help-title">Shortcuts</div>
+      <div class="operator-shortcut-help-grid">
+        ${shortcuts.map(([key, label]) => `
+          <div class="operator-shortcut-help-item">
+            <kbd>${escapeHtml(key)}</kbd>
+            <span>${escapeHtml(label)}</span>
+          </div>
+        `).join('')}
+      </div>
     </div>
   `;
 }
