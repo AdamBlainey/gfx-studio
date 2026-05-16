@@ -2,6 +2,7 @@ export const SESSION_VERSION = 2;
 
 export function createDefaultSession(sessionId = 'demo') {
   const demoGraphic = createDemoGraphic();
+  const demoRundownItem = createRundownItem(demoGraphic, { id: 'rundown-item-lower-third-demo' });
 
   return {
     version: SESSION_VERSION,
@@ -14,6 +15,10 @@ export function createDefaultSession(sessionId = 'demo') {
     graphics: [demoGraphic],
     assets: [],
     activeDesignGraphicId: 'lower-third-demo',
+    operatorRundownItems: [demoRundownItem],
+    selectedOperatorRundownItemId: demoRundownItem.id,
+    lastLoadedPreviewRundownItemId: demoRundownItem.id,
+    lastTakenProgramRundownItemId: null,
     operatorPreviewGraphic: createOperatorPreviewSnapshot(demoGraphic, { assets: [] }),
     programGraphic: null
   };
@@ -32,6 +37,10 @@ export function repairSessionState(raw, sessionId = 'demo') {
     operatorPreviewGraphic: rawOperatorPreviewGraphic,
     programGraphicId: legacyProgramGraphicId,
     programGraphic: rawProgramGraphic,
+    operatorRundownItems: rawOperatorRundownItems,
+    selectedOperatorRundownItemId: rawSelectedOperatorRundownItemId,
+    lastLoadedPreviewRundownItemId: rawLastLoadedPreviewRundownItemId,
+    lastTakenProgramRundownItemId: rawLastTakenProgramRundownItemId,
     ...rawSession
   } = raw;
   const graphics = raw.graphics
@@ -60,6 +69,27 @@ export function repairSessionState(raw, sessionId = 'demo') {
     ? null
     : normalizeProgramGraphic(rawProgramGraphic)
       || migrateLegacyProgramGraphic(legacyProgramGraphicId, safeGraphics, assets);
+  const fallbackRundownItems = safeGraphics.map((graphic) => createRundownItem(graphic, {
+    id: `rundown-item-${graphic.id}`
+  }));
+  const operatorRundownItems = normalizeRundownItems(rawOperatorRundownItems, safeGraphics, fallbackRundownItems);
+  const rundownItemIds = new Set(operatorRundownItems.map((item) => item.id));
+  const fallbackRundownItemId = operatorRundownItems[0]?.id || null;
+  const selectedOperatorRundownItemId = normalizeRundownItemReference(
+    rawSelectedOperatorRundownItemId,
+    rundownItemIds,
+    fallbackRundownItemId
+  );
+  const lastLoadedPreviewRundownItemId = normalizeRundownItemReference(
+    rawLastLoadedPreviewRundownItemId,
+    rundownItemIds,
+    null
+  );
+  const lastTakenProgramRundownItemId = normalizeRundownItemReference(
+    rawLastTakenProgramRundownItemId,
+    rundownItemIds,
+    null
+  );
 
   return {
     ...defaults,
@@ -73,6 +103,10 @@ export function repairSessionState(raw, sessionId = 'demo') {
     graphics: safeGraphics,
     assets,
     activeDesignGraphicId,
+    operatorRundownItems,
+    selectedOperatorRundownItemId,
+    lastLoadedPreviewRundownItemId,
+    lastTakenProgramRundownItemId,
     operatorPreviewGraphic,
     programGraphic
   };
@@ -80,6 +114,22 @@ export function repairSessionState(raw, sessionId = 'demo') {
 
 export function getGraphicById(session, graphicId) {
   return session?.graphics?.find((graphic) => graphic.id === graphicId) || null;
+}
+
+export function getRundownItemById(session, rundownItemId) {
+  return session?.operatorRundownItems?.find((item) => item.id === rundownItemId) || null;
+}
+
+export function createRundownItem(graphic, overrides = {}, index = 0) {
+  const sourceGraphicId = sanitizeId(overrides.sourceGraphicId || graphic?.id || '');
+  const fallbackId = sourceGraphicId ? `rundown-item-${sourceGraphicId}` : `rundown-item-${Date.now()}`;
+
+  return {
+    id: sanitizeId(overrides.id || fallbackId),
+    sourceGraphicId,
+    label: String(overrides.label || graphic?.name || 'Untitled Rundown Item'),
+    missingSource: overrides.missingSource === true || !graphic
+  };
 }
 
 export function createDefaultGraphic(overrides = {}, index = 0) {
@@ -178,6 +228,7 @@ export function createOperatorPreviewSnapshot(graphic, options = {}) {
   return {
     id: options.id || `operator-preview-${graphic.id}`,
     sourceGraphicId: options.sourceGraphicId || graphic.id,
+    sourceRundownItemId: options.sourceRundownItemId || null,
     loadedAt,
     graphic: cloneGraphic(graphic),
     assets: cloneAssetBundle(options.assets || [], graphic),
@@ -194,6 +245,7 @@ export function createProgramSnapshot(graphic, options = {}) {
   return {
     id: options.id || `program-snapshot-${graphic.id}`,
     sourceGraphicId: options.sourceGraphicId || graphic.id,
+    sourceRundownItemId: options.sourceRundownItemId || null,
     takenAt,
     graphic: cloneGraphic(graphic),
     assets: cloneAssetBundle(options.assets || {}, graphic),
@@ -369,6 +421,7 @@ function normalizeProgramGraphic(snapshot) {
   return {
     id: sanitizeId(snapshot.id || `program-snapshot-${graphic.id}`),
     sourceGraphicId: sanitizeId(snapshot.sourceGraphicId || graphic.id),
+    sourceRundownItemId: snapshot.sourceRundownItemId ? sanitizeId(snapshot.sourceRundownItemId) : null,
     takenAt: String(snapshot.takenAt || new Date().toISOString()),
     graphic,
     assets: normalizeAssetBundle(snapshot.assets, graphic),
@@ -386,12 +439,49 @@ function normalizeOperatorPreviewGraphic(snapshot) {
   return {
     id: sanitizeId(snapshot.id || `operator-preview-${graphic.id}`),
     sourceGraphicId: sanitizeId(snapshot.sourceGraphicId || graphic.id),
+    sourceRundownItemId: snapshot.sourceRundownItemId ? sanitizeId(snapshot.sourceRundownItemId) : null,
     loadedAt: String(snapshot.loadedAt || new Date().toISOString()),
     graphic,
     assets: normalizeAssetBundle(snapshot.assets, graphic),
     playback: {
       state: snapshot.playback?.state === 'preview' ? 'preview' : 'preview'
     }
+  };
+}
+
+function normalizeRundownItems(items, graphics, fallbackItems = []) {
+  const sourceItems = Array.isArray(items) ? items : fallbackItems;
+  const graphicsById = new Map((graphics || []).map((graphic) => [graphic.id, graphic]));
+  const usedIds = new Set();
+
+  return sourceItems
+    .map((item, index) => normalizeRundownItem(item, graphicsById, usedIds, index))
+    .filter(Boolean);
+}
+
+function normalizeRundownItem(item, graphicsById, usedIds, index) {
+  if (!item || typeof item !== 'object') return null;
+
+  const sourceGraphicId = sanitizeId(item.sourceGraphicId || item.graphicId || '');
+  const sourceGraphic = graphicsById.get(sourceGraphicId) || null;
+  const fallbackId = sourceGraphicId ? `rundown-item-${sourceGraphicId}` : `rundown-item-${index + 1}`;
+  let id = sanitizeId(item.id || fallbackId);
+  if (usedIds.has(id)) {
+    let suffix = 2;
+    let candidate = `${id}-${suffix}`;
+    while (usedIds.has(candidate)) {
+      suffix += 1;
+      candidate = `${id}-${suffix}`;
+    }
+    id = candidate;
+  }
+  usedIds.add(id);
+
+  return {
+    id,
+    sourceGraphicId,
+    label: String(item.label || sourceGraphic?.name || 'Untitled Rundown Item'),
+    missingSource: !sourceGraphic
   };
 }
 
@@ -414,6 +504,11 @@ function normalizeGraphicReference(value, graphicIds, fallback, options = {}) {
   if (value === null && options.allowNull) return null;
   if (graphicIds.has(value)) return value;
   return fallback;
+}
+
+function normalizeRundownItemReference(value, itemIds, fallback) {
+  if (value === null || value === undefined) return fallback;
+  return itemIds.has(value) ? value : fallback;
 }
 
 function sanitizeSessionId(raw) {

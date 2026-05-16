@@ -7,6 +7,7 @@ import {
   createImageAsset,
   createOperatorPreviewSnapshot,
   createProgramSnapshot,
+  createRundownItem,
   getGraphicById
 } from './session-model.js';
 
@@ -97,6 +98,34 @@ export function createGraphicsActions(store) {
         layerId,
         direction
       });
+    },
+
+    createRundownFromSavedGraphics() {
+      return store.dispatchAction({ type: 'createRundownFromSavedGraphics' });
+    },
+
+    addGraphicToRundown(graphicId, item) {
+      return store.dispatchAction({ type: 'addGraphicToRundown', graphicId, item });
+    },
+
+    removeRundownItem(rundownItemId) {
+      return store.dispatchAction({ type: 'removeRundownItem', rundownItemId });
+    },
+
+    duplicateRundownItem(rundownItemId) {
+      return store.dispatchAction({ type: 'duplicateRundownItem', rundownItemId });
+    },
+
+    reorderRundownItem(rundownItemId, direction) {
+      return store.dispatchAction({ type: 'reorderRundownItem', rundownItemId, direction });
+    },
+
+    selectRundownItem(rundownItemId) {
+      return store.dispatchAction({ type: 'selectRundownItem', rundownItemId });
+    },
+
+    loadRundownItemToPreview(rundownItemId) {
+      return store.dispatchAction({ type: 'loadRundownItemToPreview', rundownItemId });
     }
   };
 }
@@ -110,8 +139,10 @@ export function applyGraphicsAction(session, action) {
       if (!preview?.graphic) return true;
       session.programGraphic = createProgramSnapshot(preview.graphic, {
         sourceGraphicId: preview.sourceGraphicId,
+        sourceRundownItemId: preview.sourceRundownItemId,
         assets: preview.assets
       });
+      session.lastTakenProgramRundownItemId = preview.sourceRundownItemId || null;
       touch(session);
       return true;
     }
@@ -189,6 +220,101 @@ export function applyGraphicsAction(session, action) {
       if (session.activeDesignGraphicId === graphic.id) return true;
 
       session.activeDesignGraphicId = graphic.id;
+      touch(session);
+      return true;
+    }
+    case 'createRundownFromSavedGraphics': {
+      const graphics = Array.isArray(session.graphics) ? session.graphics : [];
+      session.operatorRundownItems = graphics.map((graphic) => createRundownItem(graphic, {
+        id: getUniqueRundownItemId(session, `rundown-item-${graphic.id}`)
+      }));
+      session.selectedOperatorRundownItemId = session.operatorRundownItems[0]?.id || null;
+      session.lastLoadedPreviewRundownItemId = null;
+      session.lastTakenProgramRundownItemId = null;
+      touch(session);
+      return true;
+    }
+    case 'addGraphicToRundown': {
+      const graphic = getGraphicById(session, action.graphicId);
+      if (!graphic) return false;
+      session.operatorRundownItems = Array.isArray(session.operatorRundownItems) ? session.operatorRundownItems : [];
+      const item = createRundownItem(graphic, {
+        ...action.item,
+        id: getUniqueRundownItemId(session, action.item?.id || `rundown-item-${graphic.id}`),
+        sourceGraphicId: graphic.id
+      });
+
+      session.operatorRundownItems.push(item);
+      session.selectedOperatorRundownItemId = item.id;
+      touch(session);
+      return true;
+    }
+    case 'removeRundownItem': {
+      const items = Array.isArray(session.operatorRundownItems) ? session.operatorRundownItems : [];
+      const index = items.findIndex((item) => item.id === action.rundownItemId);
+      if (index < 0) return false;
+
+      const [removed] = items.splice(index, 1);
+      if (session.selectedOperatorRundownItemId === removed.id) {
+        session.selectedOperatorRundownItemId = items[Math.min(index, items.length - 1)]?.id || items[0]?.id || null;
+      }
+      if (session.lastLoadedPreviewRundownItemId === removed.id) session.lastLoadedPreviewRundownItemId = null;
+      if (session.lastTakenProgramRundownItemId === removed.id) session.lastTakenProgramRundownItemId = null;
+      touch(session);
+      return true;
+    }
+    case 'duplicateRundownItem': {
+      const items = Array.isArray(session.operatorRundownItems) ? session.operatorRundownItems : [];
+      const index = items.findIndex((item) => item.id === action.rundownItemId);
+      if (index < 0) return false;
+      const source = items[index];
+      const graphic = getGraphicById(session, source.sourceGraphicId);
+      const copy = {
+        ...source,
+        id: getUniqueRundownItemId(session, `${source.id}-copy`),
+        label: getDuplicateRundownLabel(session, source.label),
+        missingSource: !graphic
+      };
+
+      items.splice(index + 1, 0, copy);
+      session.selectedOperatorRundownItemId = copy.id;
+      touch(session);
+      return true;
+    }
+    case 'reorderRundownItem': {
+      const items = Array.isArray(session.operatorRundownItems) ? session.operatorRundownItems : [];
+      const itemIndex = items.findIndex((item) => item.id === action.rundownItemId);
+      if (itemIndex < 0) return false;
+      const targetIndex = getReorderTargetIndex(itemIndex, items.length, action.direction);
+      if (targetIndex === null) return false;
+      if (targetIndex === itemIndex) return true;
+
+      const [item] = items.splice(itemIndex, 1);
+      items.splice(targetIndex, 0, item);
+      touch(session);
+      return true;
+    }
+    case 'selectRundownItem': {
+      const item = getRundownItem(session, action.rundownItemId);
+      if (!item) return false;
+      if (session.selectedOperatorRundownItemId === item.id) return true;
+
+      session.selectedOperatorRundownItemId = item.id;
+      touch(session);
+      return true;
+    }
+    case 'loadRundownItemToPreview': {
+      const item = getRundownItem(session, action.rundownItemId);
+      if (!item) return true;
+      const graphic = getGraphicById(session, item.sourceGraphicId);
+      if (!graphic) return true;
+
+      session.operatorPreviewGraphic = createOperatorPreviewSnapshot(graphic, {
+        sourceRundownItemId: item.id,
+        assets: session.assets || []
+      });
+      session.selectedOperatorRundownItemId = item.id;
+      session.lastLoadedPreviewRundownItemId = item.id;
       touch(session);
       return true;
     }
@@ -293,6 +419,38 @@ function getDuplicateGraphicName(session, sourceName) {
     candidate = `${baseName} ${index}`;
   }
   return candidate;
+}
+
+function getUniqueRundownItemId(session, baseId) {
+  const existingIds = new Set((session.operatorRundownItems || []).map((item) => item.id));
+  const safeBase = sanitizeActionId(baseId || 'rundown-item');
+  if (!existingIds.has(safeBase)) return safeBase;
+
+  let index = 2;
+  let candidate = `${safeBase}-${index}`;
+  while (existingIds.has(candidate)) {
+    index += 1;
+    candidate = `${safeBase}-${index}`;
+  }
+  return candidate;
+}
+
+function getDuplicateRundownLabel(session, sourceLabel) {
+  const existingLabels = new Set((session.operatorRundownItems || []).map((item) => item.label));
+  const baseLabel = `${String(sourceLabel || 'Untitled Rundown Item')} Copy`;
+  if (!existingLabels.has(baseLabel)) return baseLabel;
+
+  let index = 2;
+  let candidate = `${baseLabel} ${index}`;
+  while (existingLabels.has(candidate)) {
+    index += 1;
+    candidate = `${baseLabel} ${index}`;
+  }
+  return candidate;
+}
+
+function getRundownItem(session, rundownItemId) {
+  return (session.operatorRundownItems || []).find((item) => item.id === rundownItemId) || null;
 }
 
 function sanitizeActionId(raw) {

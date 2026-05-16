@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { applyGraphicsAction } from '../graphics-actions.js';
 import { getRouteFromUrl, getValidViews, normalizeView } from '../router.js';
-import { createDefaultSession, getGraphicById, repairSessionState } from '../session-model.js';
+import { createDefaultSession, getGraphicById, getRundownItemById, repairSessionState } from '../session-model.js';
 import {
   createGraphicLibraryCreatePayload,
   getGraphicLibraryViewModel,
@@ -376,6 +376,258 @@ test('graphic library delete command cannot create a zero-graphic UI state', () 
 
   assert.equal(session.graphics.length, 1);
   assert.deepEqual(session, before);
+});
+
+test('default session includes a valid Operator rundown state', () => {
+  const session = createDefaultSession('demo');
+
+  assert.equal(session.operatorRundownItems.length, 1);
+  assert.equal(session.operatorRundownItems[0].id, 'rundown-item-lower-third-demo');
+  assert.equal(session.operatorRundownItems[0].sourceGraphicId, 'lower-third-demo');
+  assert.equal(session.operatorRundownItems[0].label, 'Demo Lower Third');
+  assert.equal(session.operatorRundownItems[0].missingSource, false);
+  assert.equal(session.selectedOperatorRundownItemId, 'rundown-item-lower-third-demo');
+  assert.equal(session.lastLoadedPreviewRundownItemId, 'rundown-item-lower-third-demo');
+  assert.equal(session.lastTakenProgramRundownItemId, null);
+});
+
+test('createRundownFromSavedGraphics creates saved graphic references only', () => {
+  const session = createDefaultSession('rundown-create');
+  addSecondGraphic(session);
+  const graphicsBefore = structuredClone(session.graphics);
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(applyGraphicsAction(session, { type: 'createRundownFromSavedGraphics' }), true);
+
+  assert.deepEqual(session.operatorRundownItems.map((item) => item.sourceGraphicId), ['lower-third-demo', 'second-graphic']);
+  assert.deepEqual(session.operatorRundownItems.map((item) => item.label), ['Demo Lower Third', 'Second Graphic']);
+  assert.equal('layers' in session.operatorRundownItems[0], false);
+  assert.equal('graphic' in session.operatorRundownItems[0], false);
+  assert.deepEqual(session.graphics, graphicsBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('addGraphicToRundown adds a valid saved graphic reference and rejects invalid ids', () => {
+  const session = createDefaultSession('rundown-add');
+  addSecondGraphic(session);
+  const graphicsBeforeInvalid = structuredClone(session.graphics);
+  const itemsBeforeInvalid = structuredClone(session.operatorRundownItems);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'missing'
+  }), false);
+  assert.deepEqual(session.graphics, graphicsBeforeInvalid);
+  assert.deepEqual(session.operatorRundownItems, itemsBeforeInvalid);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: {
+      id: 'coach-item',
+      label: 'Coach Lower Third'
+    }
+  }), true);
+
+  const item = getRundownItemById(session, 'coach-item');
+  assert.equal(item.sourceGraphicId, 'second-graphic');
+  assert.equal(item.label, 'Coach Lower Third');
+  assert.equal('layers' in item, false);
+  assert.equal(session.selectedOperatorRundownItemId, 'coach-item');
+  assert.equal(getGraphicById(session, 'second-graphic').name, 'Second Graphic');
+});
+
+test('removeRundownItem removes only the rundown item', () => {
+  const session = createDefaultSession('rundown-remove');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'second-graphic', item: { id: 'remove-me' } });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const graphicsBefore = structuredClone(session.graphics);
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'removeRundownItem',
+    rundownItemId: 'remove-me'
+  }), true);
+
+  assert.equal(getRundownItemById(session, 'remove-me'), null);
+  assert.deepEqual(session.graphics, graphicsBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('duplicateRundownItem duplicates the item reference, not the saved graphic', () => {
+  const session = createDefaultSession('rundown-duplicate');
+  const graphicsBefore = structuredClone(session.graphics);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'duplicateRundownItem',
+    rundownItemId: 'rundown-item-lower-third-demo'
+  }), true);
+
+  assert.equal(session.operatorRundownItems.length, 2);
+  assert.equal(session.operatorRundownItems[1].sourceGraphicId, 'lower-third-demo');
+  assert.equal(session.operatorRundownItems[1].label, 'Demo Lower Third Copy');
+  assert.notEqual(session.operatorRundownItems[1].id, 'rundown-item-lower-third-demo');
+  assert.equal('layers' in session.operatorRundownItems[1], false);
+  assert.deepEqual(session.graphics, graphicsBefore);
+});
+
+test('reorderRundownItem changes rundown order only', () => {
+  const session = createDefaultSession('rundown-reorder');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'second-graphic', item: { id: 'second-item' } });
+  const graphicsBefore = structuredClone(session.graphics);
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderRundownItem',
+    rundownItemId: 'second-item',
+    direction: 'back'
+  }), true);
+
+  assert.deepEqual(session.operatorRundownItems.map((item) => item.id), ['second-item', 'rundown-item-lower-third-demo']);
+  assert.deepEqual(session.graphics, graphicsBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('selectRundownItem updates selection only', () => {
+  const session = createDefaultSession('rundown-select');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'second-graphic', item: { id: 'second-item' } });
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const graphicsBefore = structuredClone(session.graphics);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'selectRundownItem',
+    rundownItemId: 'rundown-item-lower-third-demo'
+  }), true);
+
+  assert.equal(session.selectedOperatorRundownItemId, 'rundown-item-lower-third-demo');
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(session.graphics, graphicsBefore);
+});
+
+test('loadRundownItemToPreview loads referenced saved graphic as an isolated snapshot', () => {
+  const session = createDefaultSession('rundown-load');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Rundown Preview',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  addTestImage(session, {
+    graphicId: 'second-graphic',
+    layer: { id: 'second-image-layer' }
+  });
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'second-graphic', item: { id: 'second-item' } });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const programBefore = structuredClone(session.programGraphic);
+  const graphicsBefore = structuredClone(session.graphics);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadRundownItemToPreview',
+    rundownItemId: 'second-item'
+  }), true);
+
+  const savedLayer = getGraphicById(session, 'second-graphic').layers[0];
+  const previewLayer = session.operatorPreviewGraphic.graphic.layers[0];
+  assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'second-graphic');
+  assert.equal(session.operatorPreviewGraphic.sourceRundownItemId, 'second-item');
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'Rundown Preview');
+  assert.notEqual(previewLayer, savedLayer);
+  assert.equal(session.operatorPreviewGraphic.assets['asset-logo'].fileName, 'logo.png');
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(session.graphics, graphicsBefore);
+
+  getGraphicById(session, 'second-graphic').layers[0].text = 'Changed Source';
+  session.assets[0].fileName = 'changed.png';
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'Rundown Preview');
+  assert.equal(session.operatorPreviewGraphic.assets['asset-logo'].fileName, 'logo.png');
+  assert.equal(session.lastLoadedPreviewRundownItemId, 'second-item');
+});
+
+test('loadRundownItemToPreview safely no-ops for invalid or missing source items', () => {
+  const invalidSession = createDefaultSession('rundown-invalid-load');
+  applyGraphicsAction(invalidSession, { type: 'takePreview' });
+  const invalidBefore = structuredClone(invalidSession);
+
+  assert.equal(applyGraphicsAction(invalidSession, {
+    type: 'loadRundownItemToPreview',
+    rundownItemId: 'missing-item'
+  }), true);
+  assert.deepEqual(invalidSession, invalidBefore);
+
+  const missingSourceSession = createDefaultSession('rundown-missing-source');
+  addSecondGraphic(missingSourceSession);
+  applyGraphicsAction(missingSourceSession, { type: 'addGraphicToRundown', graphicId: 'second-graphic', item: { id: 'missing-source-item' } });
+  applyGraphicsAction(missingSourceSession, { type: 'deleteGraphic', graphicId: 'second-graphic' });
+  const missingBefore = structuredClone(missingSourceSession);
+
+  assert.equal(getRundownItemById(missingSourceSession, 'missing-source-item').sourceGraphicId, 'second-graphic');
+  assert.equal(getGraphicById(missingSourceSession, 'second-graphic'), null);
+  assert.equal(applyGraphicsAction(missingSourceSession, {
+    type: 'loadRundownItemToPreview',
+    rundownItemId: 'missing-source-item'
+  }), true);
+  assert.deepEqual(missingSourceSession, missingBefore);
+});
+
+test('deleting a saved graphic referenced by rundown does not clear Preview or Program', () => {
+  const session = createDefaultSession('rundown-delete-source');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'second-graphic', item: { id: 'second-item' } });
+  applyGraphicsAction(session, { type: 'loadRundownItemToPreview', rundownItemId: 'second-item' });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(applyGraphicsAction(session, { type: 'deleteGraphic', graphicId: 'second-graphic' }), true);
+
+  assert.equal(getRundownItemById(session, 'second-item').sourceGraphicId, 'second-graphic');
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('Output remains Program-only after rundown actions', () => {
+  const session = createDefaultSession('rundown-output');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const outputBefore = structuredClone(getOutputRenderState(session));
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Rundown Preview Only',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'second-graphic', item: { id: 'second-item' } });
+
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'second-item' });
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+
+  applyGraphicsAction(session, { type: 'loadRundownItemToPreview', rundownItemId: 'second-item' });
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'Rundown Preview Only');
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
 });
 
 test('operator graphic bin view model and markup render saved graphics', () => {
