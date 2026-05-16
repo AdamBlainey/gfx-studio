@@ -110,6 +110,7 @@ function createOperatorActions(session) {
     loadGraphicToPreview: (graphicId) => applyGraphicsAction(session, { type: 'loadGraphicToPreview', graphicId }),
     selectRundownItem: (rundownItemId) => applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId }),
     loadRundownItemToPreview: (rundownItemId) => applyGraphicsAction(session, { type: 'loadRundownItemToPreview', rundownItemId }),
+    readNextRundownItemToPreview: () => applyGraphicsAction(session, { type: 'readNextRundownItemToPreview' }),
     takePreview: () => applyGraphicsAction(session, { type: 'takePreview' }),
     clearPreviewGraphic: () => applyGraphicsAction(session, { type: 'clearPreviewGraphic' }),
     clearProgramGraphic: () => applyGraphicsAction(session, { type: 'clearProgramGraphic' })
@@ -635,6 +636,113 @@ test('Output remains Program-only after rundown actions', () => {
   assert.deepEqual(getOutputRenderState(session), outputBefore);
 });
 
+test('readNextRundownItemToPreview selects next item and loads Preview only', () => {
+  const session = createDefaultSession('read-next');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Read Next Preview',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  addTestImage(session, {
+    graphicId: 'second-graphic',
+    asset: { id: 'asset-read-next', fileName: 'read-next.png' },
+    layer: { id: 'image-layer-read-next', assetId: 'asset-read-next' }
+  });
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'second-graphic', item: { id: 'second-item' } });
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'rundown-item-lower-third-demo' });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const programBefore = structuredClone(session.programGraphic);
+  const graphicsBefore = structuredClone(session.graphics);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  assert.equal(applyGraphicsAction(session, { type: 'readNextRundownItemToPreview' }), true);
+
+  const savedLayer = getGraphicById(session, 'second-graphic').layers[0];
+  const previewLayer = session.operatorPreviewGraphic.graphic.layers[0];
+  assert.equal(session.selectedOperatorRundownItemId, 'second-item');
+  assert.equal(session.lastLoadedPreviewRundownItemId, 'second-item');
+  assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'second-graphic');
+  assert.equal(session.operatorPreviewGraphic.sourceRundownItemId, 'second-item');
+  assert.equal(previewLayer.text, 'Read Next Preview');
+  assert.notEqual(previewLayer, savedLayer);
+  assert.equal(session.operatorPreviewGraphic.assets['asset-read-next'].fileName, 'read-next.png');
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(session.graphics, graphicsBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('readNextRundownItemToPreview starts from first valid item when nothing is selected', () => {
+  const session = createDefaultSession('read-next-no-selection');
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  session.selectedOperatorRundownItemId = null;
+
+  assert.equal(applyGraphicsAction(session, { type: 'readNextRundownItemToPreview' }), true);
+
+  assert.equal(session.selectedOperatorRundownItemId, 'rundown-item-lower-third-demo');
+  assert.equal(session.operatorPreviewGraphic.sourceRundownItemId, 'rundown-item-lower-third-demo');
+  assert.notDeepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('readNextRundownItemToPreview no-ops at end of rundown', () => {
+  const session = createDefaultSession('read-next-end');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const before = structuredClone(session);
+
+  assert.equal(applyGraphicsAction(session, { type: 'readNextRundownItemToPreview' }), true);
+
+  assert.deepEqual(session, before);
+});
+
+test('readNextRundownItemToPreview no-ops when next source is missing', () => {
+  const session = createDefaultSession('read-next-missing');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'second-graphic', item: { id: 'missing-source-item' } });
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'rundown-item-lower-third-demo' });
+  applyGraphicsAction(session, { type: 'deleteGraphic', graphicId: 'second-graphic' });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const before = structuredClone(session);
+
+  assert.equal(applyGraphicsAction(session, { type: 'readNextRundownItemToPreview' }), true);
+
+  assert.deepEqual(session, before);
+});
+
+test('Enter after Read Next takes the loaded Preview to Program', () => {
+  const session = createDefaultSession('read-next-take');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Read Next Program',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'second-graphic', item: { id: 'second-item' } });
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'rundown-item-lower-third-demo' });
+
+  applyGraphicsAction(session, { type: 'readNextRundownItemToPreview' });
+  assert.equal(handleOperatorKeyboardShortcut(createKeyboardEvent('Enter'), session, createOperatorActions(session)), true);
+
+  assert.equal(session.programGraphic.sourceGraphicId, 'second-graphic');
+  assert.equal(session.programGraphic.sourceRundownItemId, 'second-item');
+  assert.equal(getOutputRenderState(session).graphic.layers[0].text, 'Read Next Program');
+});
+
 test('operator rundown rows render from operatorRundownItems in order and mark states', () => {
   const session = createDefaultSession('demo');
   addSecondGraphic(session);
@@ -775,6 +883,39 @@ test('operator rundown row Load no-ops safely for missing source', () => {
   assert.deepEqual(session, before);
 });
 
+test('operator Read Next button performs the model action safely', () => {
+  const session = createDefaultSession('read-next-button');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Read Next Button',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'rundown-item-lower-third-demo' });
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(handleOperatorRundownCommand({
+    type: 'readNext'
+  }, session, createOperatorActions(session)), true);
+
+  assert.equal(session.selectedOperatorRundownItemId, 'second-rundown');
+  assert.equal(session.operatorPreviewGraphic.sourceRundownItemId, 'second-rundown');
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'Read Next Button');
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
 test('Take and Output remain Program-only after loading from rundown', () => {
   const session = createDefaultSession('rundown-take-output');
   addSecondGraphic(session, {
@@ -849,6 +990,8 @@ test('operator graphic bin view model and markup render saved graphics', () => {
   assert.match(markup, /value="lower-third-demo"/);
   assert.match(markup, /value="second-graphic" selected/);
   assert.match(markup, /Load to Preview/);
+  assert.match(markup, /data-read-next-preview/);
+  assert.match(markup, /Read Next/);
 });
 
 test('operator shortcut help renders current safe shortcuts', () => {

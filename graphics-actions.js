@@ -126,6 +126,10 @@ export function createGraphicsActions(store) {
 
     loadRundownItemToPreview(rundownItemId) {
       return store.dispatchAction({ type: 'loadRundownItemToPreview', rundownItemId });
+    },
+
+    readNextRundownItemToPreview() {
+      return store.dispatchAction({ type: 'readNextRundownItemToPreview' });
     }
   };
 }
@@ -318,6 +322,21 @@ export function applyGraphicsAction(session, action) {
       touch(session);
       return true;
     }
+    case 'readNextRundownItemToPreview': {
+      const item = getReadNextRundownItem(session);
+      if (!item) return true;
+      const graphic = getGraphicById(session, item.sourceGraphicId);
+      if (!graphic) return true;
+
+      session.operatorPreviewGraphic = createOperatorPreviewSnapshot(graphic, {
+        sourceRundownItemId: item.id,
+        assets: session.assets || []
+      });
+      session.selectedOperatorRundownItemId = item.id;
+      session.lastLoadedPreviewRundownItemId = item.id;
+      touch(session);
+      return true;
+    }
     case 'updateLayerProperties': {
       const graphic = session.graphics.find((item) => item.id === action.graphicId);
       if (!graphic) return false;
@@ -451,6 +470,21 @@ function getDuplicateRundownLabel(session, sourceLabel) {
 
 function getRundownItem(session, rundownItemId) {
   return (session.operatorRundownItems || []).find((item) => item.id === rundownItemId) || null;
+}
+
+function getReadNextRundownItem(session) {
+  const items = Array.isArray(session.operatorRundownItems) ? session.operatorRundownItems : [];
+  if (!items.length) return null;
+
+  const selectedIndex = items.findIndex((item) => item.id === session.selectedOperatorRundownItemId);
+  if (selectedIndex < 0) {
+    return items.find((item) => getGraphicById(session, item.sourceGraphicId)) || null;
+  }
+
+  const nextItem = items[selectedIndex + 1] || null;
+  if (!nextItem) return null;
+  if (!getGraphicById(session, nextItem.sourceGraphicId)) return null;
+  return nextItem;
 }
 
 function sanitizeActionId(raw) {

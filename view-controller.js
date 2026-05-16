@@ -652,6 +652,7 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
     </div>
     <div class="operator-load-actions">
       <button class="tool-btn primary" type="button" data-load-selected-preview${model.canLoad ? '' : ' disabled'}>Load to Preview</button>
+      <button class="tool-btn" type="button" data-read-next-preview>Read Next</button>
     </div>
     ${renderOperatorRundownMarkup(session)}
     <div class="operator-fast-action-list" role="list" aria-label="Operator fast action graphics">
@@ -679,6 +680,10 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
 }
 
 export function handleOperatorRundownCommand(command, session, actions) {
+  if (command.type === 'readNext') {
+    return actions.readNextRundownItemToPreview();
+  }
+
   const item = (session?.operatorRundownItems || []).find((rundownItem) => rundownItem.id === command.rundownItemId);
   if (!item) return false;
 
@@ -829,6 +834,7 @@ function renderGraphicBin(root, session, actions, options = {}) {
 
   const select = root.querySelector('[data-operator-graphic-select]');
   const loadButton = root.querySelector('[data-load-selected-preview]');
+  const readNextButton = root.querySelector('[data-read-next-preview]');
   const rowSelectButtons = root.querySelectorAll('[data-operator-select-row]');
   const rowLoadButtons = root.querySelectorAll('[data-load-row-preview]');
   const rundownSelectButtons = root.querySelectorAll('[data-select-rundown-item]');
@@ -842,6 +848,10 @@ function renderGraphicBin(root, session, actions, options = {}) {
     const graphicId = select?.value || options.selectedGraphicId;
     options.onSelect?.(graphicId);
     handleOperatorGraphicBinCommand({ type: 'load', graphicId }, session, actions);
+  });
+  readNextButton?.addEventListener('click', () => {
+    const didRead = handleOperatorRundownCommand({ type: 'readNext' }, session, actions);
+    if (didRead) options.rerender?.();
   });
   rowSelectButtons.forEach((button) => {
     button.addEventListener('click', () => {
