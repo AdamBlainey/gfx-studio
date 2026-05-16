@@ -446,6 +446,121 @@ body.view-operator {
   width: 100%;
 }
 
+.operator-rundown {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.operator-rundown-heading {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.operator-rundown-list {
+  display: grid;
+  gap: 6px;
+}
+
+.operator-rundown-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.operator-rundown-select {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #11131a;
+  color: var(--text);
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.operator-rundown-number {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.operator-rundown-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.operator-rundown-label,
+.operator-rundown-source {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.operator-rundown-source {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.operator-rundown-row.is-selected .operator-rundown-select {
+  border-color: rgba(76, 141, 255, 0.65);
+  background: rgba(76, 141, 255, 0.18);
+}
+
+.operator-rundown-row.is-preview .operator-rundown-select {
+  box-shadow: inset 3px 0 0 rgba(40, 199, 111, 0.85);
+}
+
+.operator-rundown-row.is-program .operator-rundown-select {
+  box-shadow: inset 3px 0 0 rgba(255, 199, 76, 0.9);
+}
+
+.operator-rundown-row.is-preview.is-program .operator-rundown-select {
+  box-shadow:
+    inset 3px 0 0 rgba(40, 199, 111, 0.85),
+    inset 6px 0 0 rgba(255, 199, 76, 0.9);
+}
+
+.operator-rundown-row.is-missing .operator-rundown-select {
+  border-color: rgba(255, 95, 86, 0.55);
+}
+
+.operator-rundown-state {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 20px;
+}
+
+.operator-rundown-badge {
+  border: 1px solid rgba(255, 199, 76, 0.55);
+  border-radius: 999px;
+  color: #ffd98a;
+  font-size: 10px;
+  padding: 2px 6px;
+  text-transform: uppercase;
+}
+
+.operator-rundown-badge--missing {
+  border-color: rgba(255, 95, 86, 0.55);
+  color: #ffaaa4;
+}
+
 .operator-fast-action-list {
   display: grid;
   gap: 6px;

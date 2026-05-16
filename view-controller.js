@@ -563,6 +563,81 @@ export function getOperatorGraphicBinViewModel(session, selectedGraphicId = null
   };
 }
 
+export function getOperatorRundownViewModel(session) {
+  const items = Array.isArray(session?.operatorRundownItems) ? session.operatorRundownItems : [];
+
+  return {
+    items: items.map((item, index) => {
+      const sourceGraphic = getGraphicById(session, item.sourceGraphicId);
+      const selected = item.id === session?.selectedOperatorRundownItemId;
+      const previewLoaded = item.id === session?.lastLoadedPreviewRundownItemId
+        || item.id === session?.operatorPreviewGraphic?.sourceRundownItemId;
+      const programTaken = item.id === session?.lastTakenProgramRundownItemId
+        || item.id === session?.programGraphic?.sourceRundownItemId;
+
+      return {
+        id: item.id,
+        number: index + 1,
+        label: item.label || sourceGraphic?.name || 'Untitled Rundown Item',
+        sourceGraphicId: item.sourceGraphicId || '',
+        sourceGraphicName: sourceGraphic?.name || 'Missing source',
+        missingSource: !sourceGraphic,
+        selected,
+        previewLoaded,
+        programTaken
+      };
+    })
+  };
+}
+
+export function renderOperatorRundownMarkup(session) {
+  const model = getOperatorRundownViewModel(session);
+
+  if (!model.items.length) {
+    return `
+      <div class="operator-rundown" data-operator-rundown>
+        <div class="operator-rundown-heading">Rundown</div>
+        <div class="empty-note">No rundown items available.</div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="operator-rundown" data-operator-rundown>
+      <div class="operator-rundown-heading">Rundown</div>
+      <div class="operator-rundown-list" role="list" aria-label="Operator rundown">
+        ${model.items.map((item) => `
+          <div
+            class="operator-rundown-row${item.selected ? ' is-selected' : ''}${item.previewLoaded ? ' is-preview' : ''}${item.programTaken ? ' is-program' : ''}${item.missingSource ? ' is-missing' : ''}"
+            role="listitem"
+            data-rundown-item-row="${escapeAttribute(item.id)}"
+          >
+            <button
+              class="operator-rundown-select"
+              type="button"
+              data-select-rundown-item="${escapeAttribute(item.id)}"
+              aria-pressed="${item.selected ? 'true' : 'false'}"
+            >
+              <span class="operator-rundown-number">${escapeHtml(String(item.number))}</span>
+              <span class="operator-rundown-copy">
+                <span class="operator-rundown-label">${escapeHtml(item.label)}</span>
+                <span class="operator-rundown-source">${escapeHtml(item.missingSource ? 'Source unavailable' : item.sourceGraphicName)}</span>
+              </span>
+              <span class="operator-rundown-state">
+                ${item.selected ? '<span class="operator-fast-action-indicator">Selected</span>' : ''}
+                ${item.previewLoaded ? '<span class="operator-fast-action-badge">Preview</span>' : ''}
+                ${item.programTaken ? '<span class="operator-rundown-badge operator-rundown-badge--program">Program</span>' : ''}
+                ${item.missingSource ? '<span class="operator-rundown-badge operator-rundown-badge--missing">Missing</span>' : ''}
+              </span>
+            </button>
+            <button class="tool-btn" type="button" data-load-rundown-preview="${escapeAttribute(item.id)}"${item.missingSource ? ' disabled' : ''}>Load</button>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
 export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null) {
   const model = getOperatorGraphicBinViewModel(session, selectedGraphicId);
 
@@ -582,6 +657,7 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
     <div class="operator-load-actions">
       <button class="tool-btn primary" type="button" data-load-selected-preview${model.canLoad ? '' : ' disabled'}>Load to Preview</button>
     </div>
+    ${renderOperatorRundownMarkup(session)}
     <div class="operator-fast-action-list" role="list" aria-label="Operator fast action graphics">
       ${model.graphics.map((graphic) => `
         <div class="operator-fast-action-row${graphic.selected ? ' is-selected' : ''}${graphic.loaded ? ' is-loaded' : ''}" role="listitem" data-operator-graphic-row="${escapeAttribute(graphic.id)}">
@@ -604,6 +680,19 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
     </div>
     ${renderOperatorShortcutHelpMarkup()}
   `;
+}
+
+export function handleOperatorRundownCommand(command, session, actions) {
+  const item = (session?.operatorRundownItems || []).find((rundownItem) => rundownItem.id === command.rundownItemId);
+  if (!item) return false;
+
+  if (command.type === 'select') {
+    return actions.selectRundownItem(command.rundownItemId);
+  }
+
+  if (command.type !== 'load') return false;
+  if (!getGraphicById(session, item.sourceGraphicId)) return false;
+  return actions.loadRundownItemToPreview(command.rundownItemId);
 }
 
 export function renderOperatorShortcutHelpMarkup() {
@@ -743,6 +832,8 @@ function renderGraphicBin(root, session, actions, options = {}) {
   const loadButton = root.querySelector('[data-load-selected-preview]');
   const rowSelectButtons = root.querySelectorAll('[data-operator-select-row]');
   const rowLoadButtons = root.querySelectorAll('[data-load-row-preview]');
+  const rundownSelectButtons = root.querySelectorAll('[data-select-rundown-item]');
+  const rundownLoadButtons = root.querySelectorAll('[data-load-rundown-preview]');
 
   select?.addEventListener('change', () => {
     options.onSelect?.(select.value);
@@ -771,6 +862,20 @@ function renderGraphicBin(root, session, actions, options = {}) {
       if (didSelect) {
         handleOperatorGraphicBinCommand({ type: 'load', graphicId }, session, actions);
       }
+    });
+  });
+  rundownSelectButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      const rundownItemId = button.dataset.selectRundownItem;
+      const didSelect = handleOperatorRundownCommand({ type: 'select', rundownItemId }, session, actions);
+      if (didSelect) options.rerender?.();
+    });
+  });
+  rundownLoadButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      const rundownItemId = button.dataset.loadRundownPreview;
+      const didLoad = handleOperatorRundownCommand({ type: 'load', rundownItemId }, session, actions);
+      if (didLoad) options.rerender?.();
     });
   });
 }
