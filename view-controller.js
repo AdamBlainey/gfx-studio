@@ -460,10 +460,6 @@ function createOperatorController({ root, route, store, actions }) {
   refs.resetButton.addEventListener('click', () => store.resetSession());
   window.addEventListener('keydown', (event) => {
     handleOperatorKeyboardShortcut(event, latestSession, actions, {
-      getSelectedGraphicId: () => selectedOperatorGraphicId,
-      setSelectedGraphicId: (graphicId) => {
-        selectedOperatorGraphicId = graphicId;
-      },
       rerender: () => controller.render(latestSession)
     });
   });
@@ -697,7 +693,7 @@ export function handleOperatorRundownCommand(command, session, actions) {
 
 export function renderOperatorShortcutHelpMarkup() {
   const shortcuts = [
-    ['1-9', 'Select row'],
+    ['1-9', 'Select rundown row'],
     ['Arrow Up / Down', 'Move selection'],
     ['L', 'Load to Preview'],
     ['Enter', 'Take to Program'],
@@ -743,19 +739,19 @@ export function isKeyboardShortcutSuppressed(event) {
   return false;
 }
 
-export function getNextOperatorGraphicId(session, selectedGraphicId, direction) {
-  const graphics = Array.isArray(session?.graphics) ? session.graphics : [];
-  if (!graphics.length) return '';
+export function getNextOperatorRundownItemId(session, selectedRundownItemId, direction) {
+  const items = Array.isArray(session?.operatorRundownItems) ? session.operatorRundownItems : [];
+  if (!items.length) return '';
 
-  const currentIndex = graphics.findIndex((graphic) => graphic.id === selectedGraphicId);
-  if (currentIndex < 0) return graphics[0].id;
+  const currentIndex = items.findIndex((item) => item.id === selectedRundownItemId);
+  if (currentIndex < 0) return items[0].id;
 
   const offset = direction === 'up' ? -1 : 1;
-  const nextIndex = (currentIndex + offset + graphics.length) % graphics.length;
-  return graphics[nextIndex].id;
+  const nextIndex = (currentIndex + offset + items.length) % items.length;
+  return items[nextIndex].id;
 }
 
-export function getOperatorGraphicIdForNumberKey(session, event) {
+export function getOperatorRundownItemIdForNumberKey(session, event) {
   const key = event?.key || '';
   const code = event?.code || '';
   const keyMatch = /^[1-9]$/.test(key) ? key : '';
@@ -763,8 +759,8 @@ export function getOperatorGraphicIdForNumberKey(session, event) {
   const number = Number(keyMatch || codeMatch);
   if (!number) return '';
 
-  const graphics = Array.isArray(session?.graphics) ? session.graphics : [];
-  return graphics[number - 1]?.id || '';
+  const items = Array.isArray(session?.operatorRundownItems) ? session.operatorRundownItems : [];
+  return items[number - 1]?.id || '';
 }
 
 export function handleOperatorKeyboardShortcut(event, session, actions, options = {}) {
@@ -773,33 +769,36 @@ export function handleOperatorKeyboardShortcut(event, session, actions, options 
   const key = event?.key || '';
   const hasCommandModifier = !!(event?.altKey || event?.ctrlKey || event?.metaKey);
   const prevent = () => event?.preventDefault?.();
-  const selectedGraphicId = options.getSelectedGraphicId?.()
-    || getOperatorGraphicBinViewModel(session).selectedGraphicId;
+  const selectedRundownItemId = options.getSelectedRundownItemId?.()
+    || session?.selectedOperatorRundownItemId
+    || session?.operatorRundownItems?.[0]?.id
+    || '';
 
   if (!hasCommandModifier && !event?.shiftKey) {
-    const numberGraphicId = getOperatorGraphicIdForNumberKey(session, event);
-    if ((/^[0-9]$/.test(key) || /^Digit[0-9]$/.test(event?.code || '')) && !numberGraphicId) return false;
-    if (numberGraphicId) {
+    const numberRundownItemId = getOperatorRundownItemIdForNumberKey(session, event);
+    if ((/^[0-9]$/.test(key) || /^Digit[0-9]$/.test(event?.code || '')) && !numberRundownItemId) return false;
+    if (numberRundownItemId) {
       prevent();
-      options.setSelectedGraphicId?.(numberGraphicId);
+      actions.selectRundownItem(numberRundownItemId);
       options.rerender?.();
       return true;
     }
   }
 
   if (!hasCommandModifier && (key === 'ArrowDown' || key === 'ArrowUp')) {
-    const nextGraphicId = getNextOperatorGraphicId(session, selectedGraphicId, key === 'ArrowUp' ? 'up' : 'down');
-    if (!nextGraphicId) return false;
+    const nextRundownItemId = getNextOperatorRundownItemId(session, selectedRundownItemId, key === 'ArrowUp' ? 'up' : 'down');
+    if (!nextRundownItemId) return false;
     prevent();
-    options.setSelectedGraphicId?.(nextGraphicId);
+    actions.selectRundownItem(nextRundownItemId);
     options.rerender?.();
     return true;
   }
 
   if (!hasCommandModifier && key.toLowerCase() === 'l') {
-    if (!selectedGraphicId) return false;
+    const selectedItem = (session?.operatorRundownItems || []).find((item) => item.id === selectedRundownItemId);
+    if (!selectedItem || !getGraphicById(session, selectedItem.sourceGraphicId)) return false;
     prevent();
-    actions.loadGraphicToPreview(selectedGraphicId);
+    actions.loadRundownItemToPreview(selectedRundownItemId);
     return true;
   }
 

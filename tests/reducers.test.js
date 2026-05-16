@@ -12,8 +12,8 @@ import {
   getOutputRenderState,
   getPreviewSnapshotStatus,
   getProgramSnapshotStatus,
-  getOperatorGraphicIdForNumberKey,
-  getNextOperatorGraphicId,
+  getOperatorRundownItemIdForNumberKey,
+  getNextOperatorRundownItemId,
   handleGraphicLibraryCommand,
   handleOperatorKeyboardShortcut,
   handleOperatorGraphicBinCommand,
@@ -857,7 +857,7 @@ test('operator shortcut help renders current safe shortcuts', () => {
   const binMarkup = renderOperatorGraphicBinMarkup(session);
 
   assert.match(helpMarkup, /data-operator-shortcut-help/);
-  assert.match(helpMarkup, /1-9[\s\S]*Select row/);
+  assert.match(helpMarkup, /1-9[\s\S]*Select rundown row/);
   assert.match(helpMarkup, /Arrow Up \/ Down[\s\S]*Move selection/);
   assert.match(helpMarkup, />L<[\s\S]*Load to Preview/);
   assert.match(helpMarkup, /Enter[\s\S]*Take to Program/);
@@ -1170,82 +1170,87 @@ test('Designer active graphic selection does not auto-load Operator Preview', ()
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
 });
 
-test('Operator ArrowDown and ArrowUp cycle selected saved graphics', () => {
+test('Operator ArrowDown and ArrowUp cycle selected rundown rows', () => {
   const session = createDefaultSession('demo');
   addSecondGraphic(session);
-  let selectedGraphicId = 'lower-third-demo';
-  let renderCount = 0;
-
-  const downEvent = createKeyboardEvent('ArrowDown');
-  assert.equal(handleOperatorKeyboardShortcut(downEvent, session, createOperatorActions(session), {
-    getSelectedGraphicId: () => selectedGraphicId,
-    setSelectedGraphicId: (graphicId) => {
-      selectedGraphicId = graphicId;
-    },
-    rerender: () => {
-      renderCount += 1;
-    }
-  }), true);
-  assert.equal(selectedGraphicId, 'second-graphic');
-  assert.equal(downEvent.defaultPrevented, true);
-
-  const upEvent = createKeyboardEvent('ArrowUp');
-  assert.equal(handleOperatorKeyboardShortcut(upEvent, session, createOperatorActions(session), {
-    getSelectedGraphicId: () => selectedGraphicId,
-    setSelectedGraphicId: (graphicId) => {
-      selectedGraphicId = graphicId;
-    },
-    rerender: () => {
-      renderCount += 1;
-    }
-  }), true);
-  assert.equal(selectedGraphicId, 'lower-third-demo');
-  assert.equal(upEvent.defaultPrevented, true);
-  assert.equal(renderCount, 2);
-});
-
-test('Operator graphic keyboard selection wraps at list boundaries', () => {
-  const session = createDefaultSession('demo');
-  addSecondGraphic(session);
-
-  assert.equal(getNextOperatorGraphicId(session, 'lower-third-demo', 'up'), 'second-graphic');
-  assert.equal(getNextOperatorGraphicId(session, 'second-graphic', 'down'), 'lower-third-demo');
-});
-
-test('Operator number keys 1 and 2 select matching fast-action rows only', () => {
-  const session = createDefaultSession('number-keys');
-  addSecondGraphic(session);
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'rundown-item-lower-third-demo' });
   applyGraphicsAction(session, { type: 'takePreview' });
   const previewBefore = structuredClone(session.operatorPreviewGraphic);
   const programBefore = structuredClone(session.programGraphic);
   const graphicsBefore = structuredClone(session.graphics);
-  let selectedGraphicId = 'lower-third-demo';
+  let renderCount = 0;
+
+  const downEvent = createKeyboardEvent('ArrowDown');
+  assert.equal(handleOperatorKeyboardShortcut(downEvent, session, createOperatorActions(session), {
+    rerender: () => {
+      renderCount += 1;
+    }
+  }), true);
+  assert.equal(session.selectedOperatorRundownItemId, 'second-rundown');
+  assert.equal(downEvent.defaultPrevented, true);
+
+  const upEvent = createKeyboardEvent('ArrowUp');
+  assert.equal(handleOperatorKeyboardShortcut(upEvent, session, createOperatorActions(session), {
+    rerender: () => {
+      renderCount += 1;
+    }
+  }), true);
+  assert.equal(session.selectedOperatorRundownItemId, 'rundown-item-lower-third-demo');
+  assert.equal(upEvent.defaultPrevented, true);
+  assert.equal(renderCount, 2);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(session.graphics, graphicsBefore);
+});
+
+test('Operator rundown keyboard selection wraps at list boundaries', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+
+  assert.equal(getNextOperatorRundownItemId(session, 'rundown-item-lower-third-demo', 'up'), 'second-rundown');
+  assert.equal(getNextOperatorRundownItemId(session, 'second-rundown', 'down'), 'rundown-item-lower-third-demo');
+});
+
+test('Operator number keys 1 and 2 select matching rundown rows only', () => {
+  const session = createDefaultSession('number-keys');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const graphicsBefore = structuredClone(session.graphics);
   let renderCount = 0;
 
   const twoEvent = createKeyboardEvent('2', { code: 'Digit2' });
   assert.equal(handleOperatorKeyboardShortcut(twoEvent, session, createOperatorActions(session), {
-    getSelectedGraphicId: () => selectedGraphicId,
-    setSelectedGraphicId: (graphicId) => {
-      selectedGraphicId = graphicId;
-    },
     rerender: () => {
       renderCount += 1;
     }
   }), true);
-  assert.equal(selectedGraphicId, 'second-graphic');
+  assert.equal(session.selectedOperatorRundownItemId, 'second-rundown');
   assert.equal(twoEvent.defaultPrevented, true);
 
   const oneEvent = createKeyboardEvent('1', { code: 'Digit1' });
   assert.equal(handleOperatorKeyboardShortcut(oneEvent, session, createOperatorActions(session), {
-    getSelectedGraphicId: () => selectedGraphicId,
-    setSelectedGraphicId: (graphicId) => {
-      selectedGraphicId = graphicId;
-    },
     rerender: () => {
       renderCount += 1;
     }
   }), true);
-  assert.equal(selectedGraphicId, 'lower-third-demo');
+  assert.equal(session.selectedOperatorRundownItemId, 'rundown-item-lower-third-demo');
   assert.equal(oneEvent.defaultPrevented, true);
   assert.equal(renderCount, 2);
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
@@ -1256,63 +1261,45 @@ test('Operator number keys 1 and 2 select matching fast-action rows only', () =>
 test('Operator number key 9 selects the ninth row when present', () => {
   const session = createDefaultSession('number-nine');
   addNumberedGraphics(session, 9);
-  let selectedGraphicId = 'lower-third-demo';
+  applyGraphicsAction(session, { type: 'createRundownFromSavedGraphics' });
 
-  assert.equal(getOperatorGraphicIdForNumberKey(session, createKeyboardEvent('9', { code: 'Digit9' })), 'graphic-9');
-  assert.equal(handleOperatorKeyboardShortcut(createKeyboardEvent('9', { code: 'Digit9' }), session, createOperatorActions(session), {
-    getSelectedGraphicId: () => selectedGraphicId,
-    setSelectedGraphicId: (graphicId) => {
-      selectedGraphicId = graphicId;
-    }
-  }), true);
+  assert.equal(getOperatorRundownItemIdForNumberKey(session, createKeyboardEvent('9', { code: 'Digit9' })), 'rundown-item-graphic-9');
+  assert.equal(handleOperatorKeyboardShortcut(createKeyboardEvent('9', { code: 'Digit9' }), session, createOperatorActions(session)), true);
 
-  assert.equal(selectedGraphicId, 'graphic-9');
+  assert.equal(session.selectedOperatorRundownItemId, 'rundown-item-graphic-9');
 });
 
 test('Operator number keys beyond available rows and 0 safely no-op', () => {
   const session = createDefaultSession('number-noop');
   addSecondGraphic(session);
   const before = structuredClone(session);
-  let selectedGraphicId = 'lower-third-demo';
 
   const threeEvent = createKeyboardEvent('3', { code: 'Digit3' });
-  assert.equal(handleOperatorKeyboardShortcut(threeEvent, session, createOperatorActions(session), {
-    getSelectedGraphicId: () => selectedGraphicId,
-    setSelectedGraphicId: (graphicId) => {
-      selectedGraphicId = graphicId;
-    }
-  }), false);
+  assert.equal(handleOperatorKeyboardShortcut(threeEvent, session, createOperatorActions(session)), false);
   assert.equal(threeEvent.defaultPrevented, false);
 
   const zeroEvent = createKeyboardEvent('0', { code: 'Digit0' });
-  assert.equal(handleOperatorKeyboardShortcut(zeroEvent, session, createOperatorActions(session), {
-    getSelectedGraphicId: () => selectedGraphicId,
-    setSelectedGraphicId: (graphicId) => {
-      selectedGraphicId = graphicId;
-    }
-  }), false);
+  assert.equal(handleOperatorKeyboardShortcut(zeroEvent, session, createOperatorActions(session)), false);
   assert.equal(zeroEvent.defaultPrevented, false);
-  assert.equal(selectedGraphicId, 'lower-third-demo');
+  assert.equal(session.selectedOperatorRundownItemId, 'rundown-item-lower-third-demo');
   assert.deepEqual(session, before);
 });
 
 test('Operator number key selection updates selected row state', () => {
   const session = createDefaultSession('number-row-state');
   addSecondGraphic(session);
-  let selectedGraphicId = 'lower-third-demo';
-
-  handleOperatorKeyboardShortcut(createKeyboardEvent('2', { code: 'Digit2' }), session, createOperatorActions(session), {
-    getSelectedGraphicId: () => selectedGraphicId,
-    setSelectedGraphicId: (graphicId) => {
-      selectedGraphicId = graphicId;
-    }
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
   });
 
-  const model = getOperatorGraphicBinViewModel(session, selectedGraphicId);
-  const markup = renderOperatorGraphicBinMarkup(session, selectedGraphicId);
-  assert.equal(model.selectedGraphicId, 'second-graphic');
-  assert.equal(model.graphics.find((graphic) => graphic.id === 'second-graphic').selected, true);
-  assert.match(markup, /data-operator-select-row="second-graphic"[\s\S]*aria-pressed="true"/);
+  handleOperatorKeyboardShortcut(createKeyboardEvent('2', { code: 'Digit2' }), session, createOperatorActions(session));
+
+  const model = getOperatorRundownViewModel(session);
+  const markup = renderOperatorRundownMarkup(session);
+  assert.equal(model.items.find((item) => item.id === 'second-rundown').selected, true);
+  assert.match(markup, /data-select-rundown-item="second-rundown"[\s\S]*aria-pressed="true"/);
 });
 
 test('Operator L and Enter still work after number key row selection', () => {
@@ -1330,24 +1317,21 @@ test('Operator L and Enter still work after number key row selection', () => {
       color: '#ffffff'
     }]
   });
-  let selectedGraphicId = 'lower-third-demo';
-
-  handleOperatorKeyboardShortcut(createKeyboardEvent('2', { code: 'Digit2' }), session, createOperatorActions(session), {
-    getSelectedGraphicId: () => selectedGraphicId,
-    setSelectedGraphicId: (graphicId) => {
-      selectedGraphicId = graphicId;
-    }
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
   });
-  assert.equal(handleOperatorKeyboardShortcut(createKeyboardEvent('l'), session, createOperatorActions(session), {
-    getSelectedGraphicId: () => selectedGraphicId
-  }), true);
+
+  handleOperatorKeyboardShortcut(createKeyboardEvent('2', { code: 'Digit2' }), session, createOperatorActions(session));
+  assert.equal(handleOperatorKeyboardShortcut(createKeyboardEvent('l'), session, createOperatorActions(session)), true);
   assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'second-graphic');
+  assert.equal(session.operatorPreviewGraphic.sourceRundownItemId, 'second-rundown');
   assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'Number Selected');
 
-  assert.equal(handleOperatorKeyboardShortcut(createKeyboardEvent('Enter'), session, createOperatorActions(session), {
-    getSelectedGraphicId: () => selectedGraphicId
-  }), true);
+  assert.equal(handleOperatorKeyboardShortcut(createKeyboardEvent('Enter'), session, createOperatorActions(session)), true);
   assert.equal(session.programGraphic.sourceGraphicId, 'second-graphic');
+  assert.equal(session.programGraphic.sourceRundownItemId, 'second-rundown');
   assert.equal(session.programGraphic.graphic.layers[0].text, 'Number Selected');
 });
 
@@ -1355,7 +1339,6 @@ test('Operator number key shortcuts are suppressed while typing or editing', () 
   const session = createDefaultSession('number-suppressed');
   addSecondGraphic(session);
   const before = structuredClone(session);
-  let selectedGraphicId = 'lower-third-demo';
 
   [
     { tagName: 'input' },
@@ -1365,16 +1348,11 @@ test('Operator number key shortcuts are suppressed while typing or editing', () 
     { tagName: 'span', closest: (selector) => selector === '[contenteditable="true"]' ? {} : null }
   ].forEach((target) => {
     const event = createKeyboardEvent('2', { code: 'Digit2', target });
-    assert.equal(handleOperatorKeyboardShortcut(event, session, createOperatorActions(session), {
-      getSelectedGraphicId: () => selectedGraphicId,
-      setSelectedGraphicId: (graphicId) => {
-        selectedGraphicId = graphicId;
-      }
-    }), false);
+    assert.equal(handleOperatorKeyboardShortcut(event, session, createOperatorActions(session)), false);
     assert.equal(event.defaultPrevented, false);
   });
 
-  assert.equal(selectedGraphicId, 'lower-third-demo');
+  assert.equal(session.selectedOperatorRundownItemId, 'rundown-item-lower-third-demo');
   assert.deepEqual(session, before);
 });
 
@@ -1396,21 +1374,20 @@ test('Operator number key selection keeps Designer active graphic separate and O
   applyGraphicsAction(session, { type: 'setActiveDesignGraphic', graphicId: 'lower-third-demo' });
   applyGraphicsAction(session, { type: 'takePreview' });
   const outputBefore = structuredClone(getOutputRenderState(session));
-  let selectedGraphicId = 'lower-third-demo';
-
-  handleOperatorKeyboardShortcut(createKeyboardEvent('2', { code: 'Digit2' }), session, createOperatorActions(session), {
-    getSelectedGraphicId: () => selectedGraphicId,
-    setSelectedGraphicId: (graphicId) => {
-      selectedGraphicId = graphicId;
-    }
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
   });
 
-  assert.equal(selectedGraphicId, 'second-graphic');
+  handleOperatorKeyboardShortcut(createKeyboardEvent('2', { code: 'Digit2' }), session, createOperatorActions(session));
+
+  assert.equal(session.selectedOperatorRundownItemId, 'second-rundown');
   assert.equal(session.activeDesignGraphicId, 'lower-third-demo');
   assert.deepEqual(getOutputRenderState(session), outputBefore);
 });
 
-test('Operator L shortcut loads selected graphic to Preview as a deep copy', () => {
+test('Operator L shortcut loads selected rundown item to Preview as a deep copy', () => {
   const session = createDefaultSession('demo');
   addSecondGraphic(session, {
     layers: [{
@@ -1425,18 +1402,47 @@ test('Operator L shortcut loads selected graphic to Preview as a deep copy', () 
       color: '#ffffff'
     }]
   });
+  addTestImage(session, {
+    graphicId: 'second-graphic',
+    asset: { id: 'asset-keyboard-logo', fileName: 'keyboard-logo.png' },
+    layer: { id: 'image-layer-keyboard-logo', assetId: 'asset-keyboard-logo' }
+  });
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'second-rundown' });
   const event = createKeyboardEvent('l');
 
-  assert.equal(handleOperatorKeyboardShortcut(event, session, createOperatorActions(session), {
-    getSelectedGraphicId: () => 'second-graphic'
-  }), true);
+  assert.equal(handleOperatorKeyboardShortcut(event, session, createOperatorActions(session)), true);
 
   const savedLayer = getGraphicById(session, 'second-graphic').layers[0];
   const previewLayer = session.operatorPreviewGraphic.graphic.layers[0];
   assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'second-graphic');
+  assert.equal(session.operatorPreviewGraphic.sourceRundownItemId, 'second-rundown');
   assert.equal(previewLayer.text, 'Keyboard Load');
   assert.notEqual(previewLayer, savedLayer);
+  assert.equal(session.operatorPreviewGraphic.assets['asset-keyboard-logo'].fileName, 'keyboard-logo.png');
   assert.equal(event.defaultPrevented, true);
+});
+
+test('Operator L shortcut safely no-ops for missing rundown source', () => {
+  const session = createDefaultSession('missing-keyboard-load');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'missing-source-item' }
+  });
+  applyGraphicsAction(session, { type: 'deleteGraphic', graphicId: 'second-graphic' });
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'missing-source-item' });
+  const before = structuredClone(session);
+  const event = createKeyboardEvent('l');
+
+  assert.equal(handleOperatorKeyboardShortcut(event, session, createOperatorActions(session)), false);
+  assert.equal(event.defaultPrevented, false);
+  assert.deepEqual(session, before);
 });
 
 test('Operator Enter shortcut takes Preview to Program and preserves Program snapshot isolation', () => {
@@ -1554,9 +1560,13 @@ test('Output remains Program-only after keyboard load and clear actions', () => 
       color: '#ffffff'
     }]
   });
-  handleOperatorKeyboardShortcut(createKeyboardEvent('l'), session, createOperatorActions(session), {
-    getSelectedGraphicId: () => 'second-graphic'
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
   });
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'second-rundown' });
+  handleOperatorKeyboardShortcut(createKeyboardEvent('l'), session, createOperatorActions(session));
   assert.deepEqual(getOutputRenderState(session), outputBefore);
 
   handleOperatorKeyboardShortcut(createKeyboardEvent('Escape'), session, createOperatorActions(session));
