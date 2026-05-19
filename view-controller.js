@@ -634,6 +634,35 @@ export function renderOperatorRundownMarkup(session) {
   `;
 }
 
+export function renderOperatorRundownManagementMarkup(session, selectedGraphicId = null) {
+  const graphics = Array.isArray(session?.graphics) ? session.graphics : [];
+  const selectedGraphic = getGraphicById(session, selectedGraphicId) || graphics[0] || null;
+  const selectedRundownItem = (session?.operatorRundownItems || [])
+    .find((item) => item.id === session?.selectedOperatorRundownItemId);
+  const hasSelectedRundownItem = !!selectedRundownItem;
+
+  return `
+    <div class="operator-rundown-management" data-operator-rundown-management>
+      <div class="operator-rundown-heading">Rundown Management</div>
+      <div class="field">
+        <label for="operatorRundownAddSelect">Add Saved Graphic</label>
+        <select id="operatorRundownAddSelect" data-rundown-add-graphic-select${graphics.length ? '' : ' disabled'}>
+          ${graphics.map((graphic) => `
+            <option value="${escapeAttribute(graphic.id)}"${graphic.id === selectedGraphic?.id ? ' selected' : ''}>${escapeHtml(graphic.name || 'Untitled Graphic')}</option>
+          `).join('')}
+        </select>
+      </div>
+      <div class="operator-rundown-management-actions">
+        <button class="tool-btn" type="button" data-add-rundown-graphic${selectedGraphic ? '' : ' disabled'}>Add to Rundown</button>
+        <button class="tool-btn" type="button" data-duplicate-rundown-item${hasSelectedRundownItem ? '' : ' disabled'}>Duplicate</button>
+        <button class="tool-btn" type="button" data-remove-rundown-item${hasSelectedRundownItem ? '' : ' disabled'}>Remove</button>
+        <button class="tool-btn" type="button" data-move-rundown-item="backward"${hasSelectedRundownItem ? '' : ' disabled'}>Move Up</button>
+        <button class="tool-btn" type="button" data-move-rundown-item="forward"${hasSelectedRundownItem ? '' : ' disabled'}>Move Down</button>
+      </div>
+    </div>
+  `;
+}
+
 export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null) {
   const model = getOperatorGraphicBinViewModel(session, selectedGraphicId);
 
@@ -655,6 +684,7 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
       <button class="tool-btn" type="button" data-read-next-preview>Read Next</button>
     </div>
     ${renderOperatorRundownMarkup(session)}
+    ${renderOperatorRundownManagementMarkup(session, selectedGraphicId)}
     <div class="operator-fast-action-list" role="list" aria-label="Operator fast action graphics">
       ${model.graphics.map((graphic) => `
         <div class="operator-fast-action-row${graphic.selected ? ' is-selected' : ''}${graphic.loaded ? ' is-loaded' : ''}" role="listitem" data-operator-graphic-row="${escapeAttribute(graphic.id)}">
@@ -682,6 +712,29 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
 export function handleOperatorRundownCommand(command, session, actions) {
   if (command.type === 'readNext') {
     return actions.readNextRundownItemToPreview();
+  }
+
+  if (command.type === 'add') {
+    if (!getGraphicById(session, command.graphicId)) return false;
+    return actions.addGraphicToRundown(command.graphicId);
+  }
+
+  if (command.type === 'remove') {
+    const item = (session?.operatorRundownItems || []).find((rundownItem) => rundownItem.id === command.rundownItemId);
+    if (!item) return false;
+    return actions.removeRundownItem(command.rundownItemId);
+  }
+
+  if (command.type === 'duplicate') {
+    const item = (session?.operatorRundownItems || []).find((rundownItem) => rundownItem.id === command.rundownItemId);
+    if (!item) return false;
+    return actions.duplicateRundownItem(command.rundownItemId);
+  }
+
+  if (command.type === 'reorder') {
+    const item = (session?.operatorRundownItems || []).find((rundownItem) => rundownItem.id === command.rundownItemId);
+    if (!item) return false;
+    return actions.reorderRundownItem(command.rundownItemId, command.direction);
   }
 
   const item = (session?.operatorRundownItems || []).find((rundownItem) => rundownItem.id === command.rundownItemId);
@@ -840,8 +893,13 @@ function renderGraphicBin(root, session, actions, options = {}) {
   root.innerHTML = renderOperatorGraphicBinMarkup(session, options.selectedGraphicId);
 
   const select = root.querySelector('[data-operator-graphic-select]');
+  const addSelect = root.querySelector('[data-rundown-add-graphic-select]');
   const loadButton = root.querySelector('[data-load-selected-preview]');
   const readNextButton = root.querySelector('[data-read-next-preview]');
+  const addRundownButton = root.querySelector('[data-add-rundown-graphic]');
+  const removeRundownButton = root.querySelector('[data-remove-rundown-item]');
+  const duplicateRundownButton = root.querySelector('[data-duplicate-rundown-item]');
+  const moveRundownButtons = root.querySelectorAll('[data-move-rundown-item]');
   const rowSelectButtons = root.querySelectorAll('[data-operator-select-row]');
   const rowLoadButtons = root.querySelectorAll('[data-load-row-preview]');
   const rundownSelectButtons = root.querySelectorAll('[data-select-rundown-item]');
@@ -859,6 +917,36 @@ function renderGraphicBin(root, session, actions, options = {}) {
   readNextButton?.addEventListener('click', () => {
     const didRead = handleOperatorRundownCommand({ type: 'readNext' }, session, actions);
     if (didRead) options.rerender?.();
+  });
+  addRundownButton?.addEventListener('click', () => {
+    const graphicId = addSelect?.value || select?.value || options.selectedGraphicId;
+    options.onSelect?.(graphicId);
+    const didAdd = handleOperatorRundownCommand({ type: 'add', graphicId }, session, actions);
+    if (didAdd) options.rerender?.();
+  });
+  removeRundownButton?.addEventListener('click', () => {
+    const didRemove = handleOperatorRundownCommand({
+      type: 'remove',
+      rundownItemId: session.selectedOperatorRundownItemId
+    }, session, actions);
+    if (didRemove) options.rerender?.();
+  });
+  duplicateRundownButton?.addEventListener('click', () => {
+    const didDuplicate = handleOperatorRundownCommand({
+      type: 'duplicate',
+      rundownItemId: session.selectedOperatorRundownItemId
+    }, session, actions);
+    if (didDuplicate) options.rerender?.();
+  });
+  moveRundownButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      const didMove = handleOperatorRundownCommand({
+        type: 'reorder',
+        rundownItemId: session.selectedOperatorRundownItemId,
+        direction: button.dataset.moveRundownItem
+      }, session, actions);
+      if (didMove) options.rerender?.();
+    });
   });
   rowSelectButtons.forEach((button) => {
     button.addEventListener('click', () => {

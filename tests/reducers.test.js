@@ -20,6 +20,7 @@ import {
   handleOperatorRundownCommand,
   isKeyboardShortcutSuppressed,
   renderOperatorGraphicBinMarkup,
+  renderOperatorRundownManagementMarkup,
   renderOperatorRundownMarkup,
   renderOperatorShortcutHelpMarkup,
   renderGraphicLibraryMarkup
@@ -108,6 +109,10 @@ function createLibraryActions(session) {
 function createOperatorActions(session) {
   return {
     loadGraphicToPreview: (graphicId) => applyGraphicsAction(session, { type: 'loadGraphicToPreview', graphicId }),
+    addGraphicToRundown: (graphicId, item) => applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId, item }),
+    removeRundownItem: (rundownItemId) => applyGraphicsAction(session, { type: 'removeRundownItem', rundownItemId }),
+    duplicateRundownItem: (rundownItemId) => applyGraphicsAction(session, { type: 'duplicateRundownItem', rundownItemId }),
+    reorderRundownItem: (rundownItemId, direction) => applyGraphicsAction(session, { type: 'reorderRundownItem', rundownItemId, direction }),
     selectRundownItem: (rundownItemId) => applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId }),
     loadRundownItemToPreview: (rundownItemId) => applyGraphicsAction(session, { type: 'loadRundownItemToPreview', rundownItemId }),
     readNextRundownItemToPreview: () => applyGraphicsAction(session, { type: 'readNextRundownItemToPreview' }),
@@ -881,6 +886,187 @@ test('operator rundown row Load no-ops safely for missing source', () => {
   }, session, createOperatorActions(session)), false);
 
   assert.deepEqual(session, before);
+});
+
+test('operator rundown management controls render', () => {
+  const session = createDefaultSession('rundown-management-render');
+  addSecondGraphic(session);
+  const managementMarkup = renderOperatorRundownManagementMarkup(session, 'second-graphic');
+  const binMarkup = renderOperatorGraphicBinMarkup(session, 'second-graphic');
+
+  assert.match(managementMarkup, /data-operator-rundown-management/);
+  assert.match(managementMarkup, /Rundown Management/);
+  assert.match(managementMarkup, /data-rundown-add-graphic-select/);
+  assert.match(managementMarkup, /value="second-graphic" selected/);
+  assert.match(managementMarkup, /data-add-rundown-graphic/);
+  assert.match(managementMarkup, /data-remove-rundown-item/);
+  assert.match(managementMarkup, /data-duplicate-rundown-item/);
+  assert.match(managementMarkup, /data-move-rundown-item="backward"/);
+  assert.match(managementMarkup, /data-move-rundown-item="forward"/);
+  assert.match(binMarkup, /data-operator-rundown-management/);
+});
+
+test('operator Add to Rundown adds a saved graphic reference only', () => {
+  const session = createDefaultSession('rundown-management-add');
+  addSecondGraphic(session);
+  const graphicsBefore = structuredClone(session.graphics);
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  assert.equal(handleOperatorRundownCommand({
+    type: 'add',
+    graphicId: 'second-graphic'
+  }, session, createOperatorActions(session)), true);
+
+  const item = session.operatorRundownItems.at(-1);
+  assert.equal(item.sourceGraphicId, 'second-graphic');
+  assert.equal(item.label, 'Second Graphic');
+  assert.equal('layers' in item, false);
+  assert.equal('graphic' in item, false);
+  assert.equal(session.selectedOperatorRundownItemId, item.id);
+  assert.deepEqual(session.graphics, graphicsBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+
+  const beforeInvalid = structuredClone(session);
+  assert.equal(handleOperatorRundownCommand({
+    type: 'add',
+    graphicId: 'missing-graphic'
+  }, session, createOperatorActions(session)), false);
+  assert.deepEqual(session, beforeInvalid);
+});
+
+test('operator Remove selected rundown item repairs selection without touching live surfaces', () => {
+  const session = createDefaultSession('rundown-management-remove');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'remove-me' }
+  });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const graphicsBefore = structuredClone(session.graphics);
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(handleOperatorRundownCommand({
+    type: 'remove',
+    rundownItemId: 'remove-me'
+  }, session, createOperatorActions(session)), true);
+
+  assert.equal(getRundownItemById(session, 'remove-me'), null);
+  assert.equal(session.selectedOperatorRundownItemId, 'rundown-item-lower-third-demo');
+  assert.deepEqual(session.graphics, graphicsBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('operator Duplicate selected rundown item duplicates the reference only', () => {
+  const session = createDefaultSession('rundown-management-duplicate');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const graphicsBefore = structuredClone(session.graphics);
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(handleOperatorRundownCommand({
+    type: 'duplicate',
+    rundownItemId: 'rundown-item-lower-third-demo'
+  }, session, createOperatorActions(session)), true);
+
+  const duplicate = session.operatorRundownItems[1];
+  assert.notEqual(duplicate.id, 'rundown-item-lower-third-demo');
+  assert.equal(duplicate.sourceGraphicId, 'lower-third-demo');
+  assert.equal(duplicate.label, 'Demo Lower Third Copy');
+  assert.equal('layers' in duplicate, false);
+  assert.equal('graphic' in duplicate, false);
+  assert.equal(session.selectedOperatorRundownItemId, duplicate.id);
+  assert.deepEqual(session.graphics, graphicsBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('operator Move Up and Move Down reorder selected rundown item only', () => {
+  const session = createDefaultSession('rundown-management-reorder');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'second-rundown' });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const graphicsBefore = structuredClone(session.graphics);
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(handleOperatorRundownCommand({
+    type: 'reorder',
+    rundownItemId: 'second-rundown',
+    direction: 'backward'
+  }, session, createOperatorActions(session)), true);
+
+  assert.deepEqual(session.operatorRundownItems.map((item) => item.id), ['second-rundown', 'rundown-item-lower-third-demo']);
+  assert.equal(session.selectedOperatorRundownItemId, 'second-rundown');
+  assert.deepEqual(session.graphics, graphicsBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+
+  assert.equal(handleOperatorRundownCommand({
+    type: 'reorder',
+    rundownItemId: 'second-rundown',
+    direction: 'forward'
+  }, session, createOperatorActions(session)), true);
+
+  assert.deepEqual(session.operatorRundownItems.map((item) => item.id), ['rundown-item-lower-third-demo', 'second-rundown']);
+  assert.deepEqual(session.graphics, graphicsBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('Read Next and keyboard selection still follow reordered rundown order', () => {
+  const session = createDefaultSession('rundown-management-keyboard-after-reorder');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Reordered Second',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+  applyGraphicsAction(session, {
+    type: 'reorderRundownItem',
+    rundownItemId: 'second-rundown',
+    direction: 'backward'
+  });
+  const event = createKeyboardEvent('1', { code: 'Digit1' });
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+
+  assert.equal(handleOperatorKeyboardShortcut(event, session, createOperatorActions(session)), true);
+  assert.equal(session.selectedOperatorRundownItemId, 'second-rundown');
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+
+  assert.equal(handleOperatorKeyboardShortcut(createKeyboardEvent('ArrowDown'), session, createOperatorActions(session)), true);
+  assert.equal(session.selectedOperatorRundownItemId, 'rundown-item-lower-third-demo');
+
+  assert.equal(handleOperatorKeyboardShortcut(createKeyboardEvent('ArrowUp'), session, createOperatorActions(session)), true);
+  assert.equal(session.selectedOperatorRundownItemId, 'second-rundown');
+
+  assert.equal(handleOperatorRundownCommand({ type: 'readNext' }, session, createOperatorActions(session)), true);
+  assert.equal(session.selectedOperatorRundownItemId, 'rundown-item-lower-third-demo');
+  assert.equal(session.operatorPreviewGraphic.sourceRundownItemId, 'rundown-item-lower-third-demo');
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'GFX Studio');
 });
 
 test('operator Read Next button performs the model action safely', () => {

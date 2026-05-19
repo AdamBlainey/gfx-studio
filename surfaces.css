@@ -561,6 +561,23 @@ body.view-operator {
   color: #ffaaa4;
 }
 
+.operator-rundown-management {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.operator-rundown-management-actions {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.operator-rundown-management-actions .tool-btn:first-child {
+  grid-column: 1 / -1;
+}
+
 .operator-fast-action-list {
   display: grid;
   gap: 6px;
