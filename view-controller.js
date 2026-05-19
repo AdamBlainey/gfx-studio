@@ -586,6 +586,37 @@ export function getOperatorRundownViewModel(session) {
   };
 }
 
+export function getOperatorRundownManagementViewModel(session, selectedGraphicId = null) {
+  const graphics = Array.isArray(session?.graphics) ? session.graphics : [];
+  const items = Array.isArray(session?.operatorRundownItems) ? session.operatorRundownItems : [];
+  const selectedGraphic = getGraphicById(session, selectedGraphicId) || graphics[0] || null;
+  const selectedIndex = items.findIndex((item) => item.id === session?.selectedOperatorRundownItemId);
+  const selectedItem = selectedIndex >= 0 ? items[selectedIndex] : null;
+  const nextItem = selectedIndex < 0
+    ? items.find((item) => getGraphicById(session, item.sourceGraphicId)) || null
+    : items[selectedIndex + 1] || null;
+  const nextSource = nextItem ? getGraphicById(session, nextItem.sourceGraphicId) : null;
+  const canReadNext = !!nextItem && !!nextSource;
+
+  let helperText = '';
+  if (!selectedItem && items.length) helperText = 'Select a row to manage.';
+  else if (selectedItem && !nextItem) helperText = 'End of rundown.';
+  else if (nextItem && !nextSource) helperText = 'Next source missing.';
+
+  return {
+    graphics,
+    selectedGraphicId: selectedGraphic?.id || '',
+    selectedRundownItemId: selectedItem?.id || '',
+    canAdd: !!selectedGraphic,
+    canRemove: !!selectedItem,
+    canDuplicate: !!selectedItem,
+    canMoveUp: selectedIndex > 0,
+    canMoveDown: selectedIndex >= 0 && selectedIndex < items.length - 1,
+    canReadNext,
+    helperText
+  };
+}
+
 export function renderOperatorRundownMarkup(session) {
   const model = getOperatorRundownViewModel(session);
 
@@ -635,36 +666,34 @@ export function renderOperatorRundownMarkup(session) {
 }
 
 export function renderOperatorRundownManagementMarkup(session, selectedGraphicId = null) {
-  const graphics = Array.isArray(session?.graphics) ? session.graphics : [];
-  const selectedGraphic = getGraphicById(session, selectedGraphicId) || graphics[0] || null;
-  const selectedRundownItem = (session?.operatorRundownItems || [])
-    .find((item) => item.id === session?.selectedOperatorRundownItemId);
-  const hasSelectedRundownItem = !!selectedRundownItem;
+  const model = getOperatorRundownManagementViewModel(session, selectedGraphicId);
 
   return `
     <div class="operator-rundown-management" data-operator-rundown-management>
       <div class="operator-rundown-heading">Rundown Management</div>
       <div class="field">
         <label for="operatorRundownAddSelect">Add Saved Graphic</label>
-        <select id="operatorRundownAddSelect" data-rundown-add-graphic-select${graphics.length ? '' : ' disabled'}>
-          ${graphics.map((graphic) => `
-            <option value="${escapeAttribute(graphic.id)}"${graphic.id === selectedGraphic?.id ? ' selected' : ''}>${escapeHtml(graphic.name || 'Untitled Graphic')}</option>
+        <select id="operatorRundownAddSelect" data-rundown-add-graphic-select${model.graphics.length ? '' : ' disabled'}>
+          ${model.graphics.map((graphic) => `
+            <option value="${escapeAttribute(graphic.id)}"${graphic.id === model.selectedGraphicId ? ' selected' : ''}>${escapeHtml(graphic.name || 'Untitled Graphic')}</option>
           `).join('')}
         </select>
       </div>
       <div class="operator-rundown-management-actions">
-        <button class="tool-btn" type="button" data-add-rundown-graphic${selectedGraphic ? '' : ' disabled'}>Add to Rundown</button>
-        <button class="tool-btn" type="button" data-duplicate-rundown-item${hasSelectedRundownItem ? '' : ' disabled'}>Duplicate</button>
-        <button class="tool-btn" type="button" data-remove-rundown-item${hasSelectedRundownItem ? '' : ' disabled'}>Remove</button>
-        <button class="tool-btn" type="button" data-move-rundown-item="backward"${hasSelectedRundownItem ? '' : ' disabled'}>Move Up</button>
-        <button class="tool-btn" type="button" data-move-rundown-item="forward"${hasSelectedRundownItem ? '' : ' disabled'}>Move Down</button>
+        <button class="tool-btn" type="button" data-add-rundown-graphic${model.canAdd ? '' : ' disabled'}>Add to Rundown</button>
+        <button class="tool-btn" type="button" data-duplicate-rundown-item${model.canDuplicate ? '' : ' disabled'}>Duplicate</button>
+        <button class="tool-btn" type="button" data-remove-rundown-item${model.canRemove ? '' : ' disabled'}>Remove</button>
+        <button class="tool-btn" type="button" data-move-rundown-item="backward"${model.canMoveUp ? '' : ' disabled'}>Move Up</button>
+        <button class="tool-btn" type="button" data-move-rundown-item="forward"${model.canMoveDown ? '' : ' disabled'}>Move Down</button>
       </div>
+      ${model.helperText ? `<div class="operator-rundown-helper" data-rundown-helper>${escapeHtml(model.helperText)}</div>` : ''}
     </div>
   `;
 }
 
 export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null) {
   const model = getOperatorGraphicBinViewModel(session, selectedGraphicId);
+  const managementModel = getOperatorRundownManagementViewModel(session, selectedGraphicId);
 
   if (!model.graphics.length) {
     return '<div class="empty-note">No saved graphics available.</div>';
@@ -681,7 +710,7 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
     </div>
     <div class="operator-load-actions">
       <button class="tool-btn primary" type="button" data-load-selected-preview${model.canLoad ? '' : ' disabled'}>Load to Preview</button>
-      <button class="tool-btn" type="button" data-read-next-preview>Read Next</button>
+      <button class="tool-btn" type="button" data-read-next-preview${managementModel.canReadNext ? '' : ' disabled'}>Read Next</button>
     </div>
     ${renderOperatorRundownMarkup(session)}
     ${renderOperatorRundownManagementMarkup(session, selectedGraphicId)}
@@ -711,6 +740,7 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
 
 export function handleOperatorRundownCommand(command, session, actions) {
   if (command.type === 'readNext') {
+    if (!getOperatorRundownManagementViewModel(session).canReadNext) return false;
     return actions.readNextRundownItemToPreview();
   }
 
@@ -732,8 +762,12 @@ export function handleOperatorRundownCommand(command, session, actions) {
   }
 
   if (command.type === 'reorder') {
-    const item = (session?.operatorRundownItems || []).find((rundownItem) => rundownItem.id === command.rundownItemId);
+    const items = session?.operatorRundownItems || [];
+    const index = items.findIndex((rundownItem) => rundownItem.id === command.rundownItemId);
+    const item = items[index];
     if (!item) return false;
+    if (command.direction === 'backward' && index <= 0) return false;
+    if (command.direction === 'forward' && index >= items.length - 1) return false;
     return actions.reorderRundownItem(command.rundownItemId, command.direction);
   }
 

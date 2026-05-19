@@ -8,6 +8,7 @@ import {
   createGraphicLibraryCreatePayload,
   getGraphicLibraryViewModel,
   getOperatorGraphicBinViewModel,
+  getOperatorRundownManagementViewModel,
   getOperatorRundownViewModel,
   getOutputRenderState,
   getPreviewSnapshotStatus,
@@ -893,7 +894,12 @@ test('operator rundown management controls render', () => {
   addSecondGraphic(session);
   const managementMarkup = renderOperatorRundownManagementMarkup(session, 'second-graphic');
   const binMarkup = renderOperatorGraphicBinMarkup(session, 'second-graphic');
+  const model = getOperatorRundownManagementViewModel(session, 'second-graphic');
 
+  assert.equal(model.canRemove, true);
+  assert.equal(model.canDuplicate, true);
+  assert.equal(model.canMoveUp, false);
+  assert.equal(model.canMoveDown, false);
   assert.match(managementMarkup, /data-operator-rundown-management/);
   assert.match(managementMarkup, /Rundown Management/);
   assert.match(managementMarkup, /data-rundown-add-graphic-select/);
@@ -901,9 +907,109 @@ test('operator rundown management controls render', () => {
   assert.match(managementMarkup, /data-add-rundown-graphic/);
   assert.match(managementMarkup, /data-remove-rundown-item/);
   assert.match(managementMarkup, /data-duplicate-rundown-item/);
-  assert.match(managementMarkup, /data-move-rundown-item="backward"/);
-  assert.match(managementMarkup, /data-move-rundown-item="forward"/);
+  assert.match(managementMarkup, /data-move-rundown-item="backward" disabled/);
+  assert.match(managementMarkup, /data-move-rundown-item="forward" disabled/);
+  assert.match(managementMarkup, /End of rundown/);
+  assert.match(binMarkup, /data-read-next-preview disabled/);
   assert.match(binMarkup, /data-operator-rundown-management/);
+});
+
+test('operator rundown management disables controls without a valid selection', () => {
+  const session = createDefaultSession('rundown-management-no-selection');
+  session.selectedOperatorRundownItemId = 'missing-selection';
+  const before = structuredClone(session);
+  const model = getOperatorRundownManagementViewModel(session);
+  const markup = renderOperatorRundownManagementMarkup(session);
+
+  assert.equal(model.canRemove, false);
+  assert.equal(model.canDuplicate, false);
+  assert.equal(model.canMoveUp, false);
+  assert.equal(model.canMoveDown, false);
+  assert.match(markup, /data-duplicate-rundown-item disabled/);
+  assert.match(markup, /data-remove-rundown-item disabled/);
+  assert.match(markup, /data-move-rundown-item="backward" disabled/);
+  assert.match(markup, /data-move-rundown-item="forward" disabled/);
+  assert.match(markup, /Select a row to manage/);
+
+  assert.equal(handleOperatorRundownCommand({
+    type: 'remove',
+    rundownItemId: 'missing-selection'
+  }, session, createOperatorActions(session)), false);
+  assert.equal(handleOperatorRundownCommand({
+    type: 'duplicate',
+    rundownItemId: 'missing-selection'
+  }, session, createOperatorActions(session)), false);
+  assert.equal(handleOperatorRundownCommand({
+    type: 'reorder',
+    rundownItemId: 'missing-selection',
+    direction: 'backward'
+  }, session, createOperatorActions(session)), false);
+  assert.deepEqual(session, before);
+});
+
+test('operator rundown management move controls reflect first middle and last selection', () => {
+  const session = createDefaultSession('rundown-management-move-states');
+  addNumberedGraphics(session, 3);
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'graphic-2', item: { id: 'second-rundown' } });
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'graphic-3', item: { id: 'third-rundown' } });
+
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'rundown-item-lower-third-demo' });
+  assert.equal(getOperatorRundownManagementViewModel(session).canMoveUp, false);
+  assert.equal(getOperatorRundownManagementViewModel(session).canMoveDown, true);
+  assert.match(renderOperatorRundownManagementMarkup(session), /data-move-rundown-item="backward" disabled/);
+  assert.doesNotMatch(renderOperatorRundownManagementMarkup(session), /data-move-rundown-item="forward" disabled/);
+
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'second-rundown' });
+  assert.equal(getOperatorRundownManagementViewModel(session).canMoveUp, true);
+  assert.equal(getOperatorRundownManagementViewModel(session).canMoveDown, true);
+  assert.doesNotMatch(renderOperatorRundownManagementMarkup(session), /data-move-rundown-item="backward" disabled/);
+  assert.doesNotMatch(renderOperatorRundownManagementMarkup(session), /data-move-rundown-item="forward" disabled/);
+
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'third-rundown' });
+  assert.equal(getOperatorRundownManagementViewModel(session).canMoveUp, true);
+  assert.equal(getOperatorRundownManagementViewModel(session).canMoveDown, false);
+  assert.doesNotMatch(renderOperatorRundownManagementMarkup(session), /data-move-rundown-item="backward" disabled/);
+  assert.match(renderOperatorRundownManagementMarkup(session), /data-move-rundown-item="forward" disabled/);
+});
+
+test('operator unavailable rundown controls do not mutate live surfaces or saved graphics', () => {
+  const session = createDefaultSession('rundown-management-unavailable-safety');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const before = structuredClone(session);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  assert.equal(handleOperatorRundownCommand({
+    type: 'reorder',
+    rundownItemId: 'rundown-item-lower-third-demo',
+    direction: 'backward'
+  }, session, createOperatorActions(session)), false);
+  assert.equal(handleOperatorRundownCommand({
+    type: 'readNext'
+  }, session, createOperatorActions(session)), false);
+
+  assert.deepEqual(session, before);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('operator Read Next disabled state reflects end and missing next source', () => {
+  const endSession = createDefaultSession('rundown-management-read-next-end');
+  assert.equal(getOperatorRundownManagementViewModel(endSession).canReadNext, false);
+  assert.match(renderOperatorGraphicBinMarkup(endSession), /data-read-next-preview disabled/);
+  assert.match(renderOperatorRundownManagementMarkup(endSession), /End of rundown/);
+
+  const missingSession = createDefaultSession('rundown-management-read-next-missing');
+  addSecondGraphic(missingSession);
+  applyGraphicsAction(missingSession, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'missing-source-item' }
+  });
+  applyGraphicsAction(missingSession, { type: 'selectRundownItem', rundownItemId: 'rundown-item-lower-third-demo' });
+  applyGraphicsAction(missingSession, { type: 'deleteGraphic', graphicId: 'second-graphic' });
+  assert.equal(getOperatorRundownManagementViewModel(missingSession).canReadNext, false);
+  assert.match(renderOperatorGraphicBinMarkup(missingSession), /data-read-next-preview disabled/);
+  assert.match(renderOperatorRundownManagementMarkup(missingSession), /Next source missing/);
 });
 
 test('operator Add to Rundown adds a saved graphic reference only', () => {

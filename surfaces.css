@@ -578,6 +578,11 @@ body.view-operator {
   grid-column: 1 / -1;
 }
 
+.operator-rundown-helper {
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .operator-fast-action-list {
   display: grid;
   gap: 6px;
