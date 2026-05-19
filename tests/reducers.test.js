@@ -1003,6 +1003,7 @@ test('operator shortcut help renders current safe shortcuts', () => {
   assert.match(helpMarkup, /1-9[\s\S]*Select rundown row/);
   assert.match(helpMarkup, /Arrow Up \/ Down[\s\S]*Move selection/);
   assert.match(helpMarkup, />L<[\s\S]*Load to Preview/);
+  assert.match(helpMarkup, />N<[\s\S]*Read Next to Preview/);
   assert.match(helpMarkup, /Enter[\s\S]*Take to Program/);
   assert.match(helpMarkup, /Esc[\s\S]*Clear Preview/);
   assert.match(helpMarkup, /Shift\+Delete[\s\S]*Clear Program/);
@@ -1588,6 +1589,86 @@ test('Operator L shortcut safely no-ops for missing rundown source', () => {
   assert.deepEqual(session, before);
 });
 
+test('Operator N shortcut reads next rundown item to Preview as a deep copy', () => {
+  const session = createDefaultSession('keyboard-read-next');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Keyboard Read Next',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  addTestImage(session, {
+    graphicId: 'second-graphic',
+    asset: { id: 'asset-keyboard-read-next', fileName: 'keyboard-read-next.png' },
+    layer: { id: 'image-layer-keyboard-read-next', assetId: 'asset-keyboard-read-next' }
+  });
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'rundown-item-lower-third-demo' });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const programBefore = structuredClone(session.programGraphic);
+  const graphicsBefore = structuredClone(session.graphics);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+  const event = createKeyboardEvent('n');
+
+  assert.equal(handleOperatorKeyboardShortcut(event, session, createOperatorActions(session)), true);
+
+  const savedLayer = getGraphicById(session, 'second-graphic').layers[0];
+  const previewLayer = session.operatorPreviewGraphic.graphic.layers[0];
+  assert.equal(session.selectedOperatorRundownItemId, 'second-rundown');
+  assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'second-graphic');
+  assert.equal(session.operatorPreviewGraphic.sourceRundownItemId, 'second-rundown');
+  assert.equal(previewLayer.text, 'Keyboard Read Next');
+  assert.notEqual(previewLayer, savedLayer);
+  assert.equal(session.operatorPreviewGraphic.assets['asset-keyboard-read-next'].fileName, 'keyboard-read-next.png');
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(session.graphics, graphicsBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+  assert.equal(event.defaultPrevented, true);
+});
+
+test('Operator N shortcut no-ops safely at end without clearing Preview', () => {
+  const session = createDefaultSession('keyboard-read-next-end');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const before = structuredClone(session);
+  const event = createKeyboardEvent('n');
+
+  assert.equal(handleOperatorKeyboardShortcut(event, session, createOperatorActions(session)), true);
+
+  assert.deepEqual(session, before);
+  assert.equal(event.defaultPrevented, true);
+});
+
+test('Operator N shortcut no-ops safely for missing next source without clearing Preview', () => {
+  const session = createDefaultSession('keyboard-read-next-missing');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'missing-source-item' }
+  });
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'rundown-item-lower-third-demo' });
+  applyGraphicsAction(session, { type: 'deleteGraphic', graphicId: 'second-graphic' });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const before = structuredClone(session);
+  const event = createKeyboardEvent('n');
+
+  assert.equal(handleOperatorKeyboardShortcut(event, session, createOperatorActions(session)), true);
+
+  assert.deepEqual(session, before);
+  assert.equal(event.defaultPrevented, true);
+});
+
 test('Operator Enter shortcut takes Preview to Program and preserves Program snapshot isolation', () => {
   const session = createDefaultSession('demo');
   const event = createKeyboardEvent('Enter');
@@ -1682,6 +1763,13 @@ test('Operator keyboard shortcuts do not fire while typing or renaming', () => {
     }
   });
   assert.equal(handleOperatorKeyboardShortcut(renameEvent, session, createOperatorActions(session)), false);
+
+  const readNextTypingEvent = createKeyboardEvent('n', {
+    target: {
+      tagName: 'textarea'
+    }
+  });
+  assert.equal(handleOperatorKeyboardShortcut(readNextTypingEvent, session, createOperatorActions(session)), false);
   assert.deepEqual(session, before);
 });
 

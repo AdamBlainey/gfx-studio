@@ -701,6 +701,7 @@ export function renderOperatorShortcutHelpMarkup() {
     ['1-9', 'Select rundown row'],
     ['Arrow Up / Down', 'Move selection'],
     ['L', 'Load to Preview'],
+    ['N', 'Read Next to Preview'],
     ['Enter', 'Take to Program'],
     ['Esc', 'Clear Preview'],
     ['Shift+Delete', 'Clear Program']
@@ -804,6 +805,12 @@ export function handleOperatorKeyboardShortcut(event, session, actions, options 
     if (!selectedItem || !getGraphicById(session, selectedItem.sourceGraphicId)) return false;
     prevent();
     actions.loadRundownItemToPreview(selectedRundownItemId);
+    return true;
+  }
+
+  if (!hasCommandModifier && key.toLowerCase() === 'n') {
+    prevent();
+    actions.readNextRundownItemToPreview();
     return true;
   }
 
