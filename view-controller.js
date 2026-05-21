@@ -230,6 +230,15 @@ function createDesignerController({ root, route, store, actions }) {
     if (!file) return;
     await handleImageUpload(file);
   });
+  refs.deleteLayerButton.addEventListener('click', () => deleteSelectedLayer());
+  window.addEventListener('keydown', (event) => {
+    handleDesignerKeyboardShortcut(event, latestSession, selectedLayerId, actions, {
+      clearSelectedLayer: () => {
+        selectedLayerId = null;
+      },
+      rerender: () => controller.render(latestSession)
+    });
+  });
 
   async function handleImageUpload(file) {
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
@@ -260,6 +269,7 @@ function createDesignerController({ root, route, store, actions }) {
       refs.addTextButton.disabled = !graphic;
       refs.addRectangleButton.disabled = !graphic;
       refs.uploadImageButton.disabled = !graphic;
+      refs.deleteLayerButton.disabled = !canDeleteSelectedLayer(graphic, selectedLayerId);
 
       renderGraphicLibrary(refs.graphicLibrary, session, actions, {
         createId: () => createLayerId('graphic'),
@@ -281,6 +291,18 @@ function createDesignerController({ root, route, store, actions }) {
       }
     }
   };
+
+  function deleteSelectedLayer() {
+    const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
+    if (!canDeleteSelectedLayer(graphic, selectedLayerId)) return false;
+
+    const deleted = actions.deleteLayer(graphic.id, selectedLayerId);
+    if (!deleted) return false;
+
+    selectedLayerId = null;
+    controller.render(latestSession);
+    return true;
+  }
 
   return controller;
 }
@@ -437,6 +459,10 @@ export function handleGraphicLibraryCommand(command, session, actions, options =
     default:
       return false;
   }
+}
+
+export function canDeleteSelectedLayer(graphic, selectedLayerId) {
+  return !!graphic?.layers?.some((layer) => layer.id === selectedLayerId);
 }
 
 function renderGraphicLibrary(root, session, actions, options = {}) {
@@ -965,6 +991,23 @@ export function isKeyboardShortcutSuppressed(event) {
   if (target.isContentEditable) return true;
   if (typeof target.closest === 'function' && target.closest('[contenteditable="true"]')) return true;
   return false;
+}
+
+export function handleDesignerKeyboardShortcut(event, session, selectedLayerId, actions, options = {}) {
+  if (isKeyboardShortcutSuppressed(event)) return false;
+  if (event?.altKey || event?.ctrlKey || event?.metaKey || event?.shiftKey) return false;
+  if (!['Delete', 'Backspace'].includes(event?.key)) return false;
+
+  const graphic = getGraphicById(session, session?.activeDesignGraphicId);
+  if (!canDeleteSelectedLayer(graphic, selectedLayerId)) return false;
+
+  event?.preventDefault?.();
+  const deleted = actions.deleteLayer(graphic.id, selectedLayerId);
+  if (!deleted) return false;
+
+  options.clearSelectedLayer?.();
+  options.rerender?.();
+  return true;
 }
 
 export function getNextOperatorRundownItemId(session, selectedRundownItemId, direction) {

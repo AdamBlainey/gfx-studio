@@ -24,7 +24,10 @@ export function mountDesignerView(root, options = {}) {
               <input class="hidden-file-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-upload-image />
             </div>
             <div class="upload-status" data-upload-status></div>
-            <div class="designer-layer-stack-heading">Layers</div>
+            <div class="designer-layer-stack-header">
+              <div class="designer-layer-stack-heading">Layers</div>
+              <button class="tool-btn warn layer-delete-btn" type="button" data-delete-selected-layer disabled>Delete Layer</button>
+            </div>
             <div class="layer-list" data-layer-list></div>
           </section>
           <section class="panel" data-surface-section="designer-inspector">
@@ -65,6 +68,7 @@ export function mountDesignerView(root, options = {}) {
     uploadImageButton: '[data-upload-image-trigger]',
     uploadImageInput: '[data-upload-image]',
     uploadStatus: '[data-upload-status]',
+    deleteLayerButton: '[data-delete-selected-layer]',
     resetButton: '[data-reset-session]',
     diagnostics: '[data-session-diagnostics]'
   });

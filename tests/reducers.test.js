@@ -13,6 +13,7 @@ import {
   createGraphicLibraryCreatePayload,
   getDesignerStarterPresetViewModel,
   getGraphicLibraryViewModel,
+  handleDesignerKeyboardShortcut,
   getOperatorGraphicBinViewModel,
   getOperatorRundownManagementViewModel,
   getOperatorRundownViewModel,
@@ -196,6 +197,16 @@ function createDesignerInspectorActions(session) {
   };
 }
 
+function createDesignerKeyboardActions(session) {
+  return {
+    deleteLayer: (graphicId, layerId) => applyGraphicsAction(session, {
+      type: 'deleteLayer',
+      graphicId,
+      layerId
+    })
+  };
+}
+
 test('default session includes a demo graphic', () => {
   const session = createDefaultSession('demo');
 
@@ -315,7 +326,16 @@ test('Designer creative tools render as a focused creation group', () => {
   assert.match(root.innerHTML, /data-add-rectangle-layer/);
   assert.match(root.innerHTML, /data-upload-image-trigger/);
   assert.match(root.innerHTML, /designer-layer-stack-heading">Layers/);
+  assert.match(root.innerHTML, /data-delete-selected-layer disabled/);
   assert.match(root.innerHTML, /Adjust the selected layer's content, style, and placement\./);
+});
+
+test('Designer inspector layout uses containment classes for narrow sidebar controls', () => {
+  const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+
+  assert.match(css, /\.surface-sidebar,\s*\.surface-sidebar \*\s*\{[^}]*box-sizing:\s*border-box;/s);
+  assert.match(css, /\.inspector-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/s);
+  assert.match(css, /\.layer-order-controls\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/s);
 });
 
 test('Designer text inspector groups content style bounds and layer order', () => {
@@ -3304,6 +3324,76 @@ test('deleteLayer rejects invalid graphic or layer ids cleanly', () => {
     graphicId: 'lower-third-demo',
     layerId: 'missing'
   }), false);
+  assert.deepEqual(session, before);
+});
+
+test('Designer Delete keyboard shortcut removes selected layer when focus is safe', () => {
+  const session = createDefaultSession('designer-key-delete-layer');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+  let cleared = false;
+  let rerendered = false;
+  const event = createKeyboardEvent('Delete');
+
+  assert.equal(handleDesignerKeyboardShortcut(event, session, 'text-1', createDesignerKeyboardActions(session), {
+    clearSelectedLayer: () => {
+      cleared = true;
+    },
+    rerender: () => {
+      rerendered = true;
+    }
+  }), true);
+
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(cleared, true);
+  assert.equal(rerendered, true);
+  assert.equal(graphic.layers.some((layer) => layer.id === 'text-1'), false);
+  assert.equal(graphic.layers.some((layer) => layer.id === 'text-2'), true);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('Designer Backspace keyboard shortcut removes selected layer when focus is safe', () => {
+  const session = createDefaultSession('designer-key-backspace-layer');
+  const event = createKeyboardEvent('Backspace');
+
+  assert.equal(handleDesignerKeyboardShortcut(event, session, 'text-2', createDesignerKeyboardActions(session)), true);
+
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(getGraphicById(session, 'lower-third-demo').layers.some((layer) => layer.id === 'text-2'), false);
+});
+
+test('Designer layer keyboard deletion is suppressed while typing or editing', () => {
+  const editableTargets = [
+    { tagName: 'input' },
+    { tagName: 'textarea' },
+    { tagName: 'select' },
+    { tagName: 'div', isContentEditable: true },
+    { tagName: 'span', closest: (selector) => selector === '[contenteditable="true"]' ? {} : null }
+  ];
+
+  for (const target of editableTargets) {
+    const session = createDefaultSession('designer-key-suppressed');
+    const before = structuredClone(session);
+    const event = createKeyboardEvent('Delete', { target });
+
+    assert.equal(handleDesignerKeyboardShortcut(event, session, 'text-1', createDesignerKeyboardActions(session)), false);
+    assert.equal(event.defaultPrevented, false);
+    assert.deepEqual(session, before);
+  }
+});
+
+test('Designer layer keyboard deletion no-ops safely without a selected layer', () => {
+  const session = createDefaultSession('designer-key-no-selection');
+  const before = structuredClone(session);
+  const event = createKeyboardEvent('Delete');
+
+  assert.equal(handleDesignerKeyboardShortcut(event, session, null, createDesignerKeyboardActions(session)), false);
+  assert.equal(event.defaultPrevented, false);
   assert.deepEqual(session, before);
 });
 

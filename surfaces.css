@@ -42,6 +42,11 @@ body.view-operator {
   border-right: 1px solid var(--line);
 }
 
+.surface-sidebar,
+.surface-sidebar * {
+  box-sizing: border-box;
+}
+
 .panel {
   padding: 16px;
   border: 1px solid var(--line);
@@ -399,12 +404,26 @@ body.view-operator {
   gap: 8px;
 }
 
-.designer-layer-stack-heading {
+.designer-layer-stack-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin-top: 8px;
+}
+
+.designer-layer-stack-heading {
   color: var(--muted);
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
+}
+
+.layer-delete-btn {
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 11px;
 }
 
 .graphic-browser-help {
@@ -645,6 +664,7 @@ body.view-operator {
 }
 
 .inspector-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-top: 8px;
 }
 
@@ -682,8 +702,14 @@ body.view-operator {
 
 .layer-order-controls {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+.layer-order-controls .tool-btn,
+.layer-danger-controls .tool-btn {
+  min-width: 0;
+  white-space: normal;
 }
 
 .image-asset-summary {
@@ -1058,6 +1084,13 @@ body.view-operator {
   }
 
   .operator-monitors {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .inspector-grid,
+  .layer-order-controls {
     grid-template-columns: 1fr;
   }
 }
