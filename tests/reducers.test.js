@@ -309,6 +309,15 @@ test('graphic library view model and markup render saved graphics', () => {
   assert.equal(model.graphics.length, 2);
   assert.equal(model.activeGraphicId, 'second-graphic');
   assert.equal(model.canDelete, true);
+  assert.equal(model.graphics[0].layerCount, 2);
+  assert.equal(model.graphics[1].layerCount, 0);
+  assert.match(markup, /data-graphic-card-browser/);
+  assert.match(markup, /data-graphic-card="lower-third-demo"/);
+  assert.match(markup, /data-graphic-card="second-graphic"/);
+  assert.match(markup, /class="graphic-card is-active"/);
+  assert.match(markup, /2 layers/);
+  assert.match(markup, /0 layers/);
+  assert.match(markup, />Open</);
   assert.match(markup, /data-graphic-library-select/);
   assert.match(markup, /value="lower-third-demo"/);
   assert.match(markup, /value="second-graphic" selected/);
@@ -369,6 +378,47 @@ test('graphic library select updates Designer editing target', () => {
 
   assert.equal(getGraphicById(session, session.activeDesignGraphicId).id, 'lower-third-demo');
   assert.equal(getGraphicById(session, session.activeDesignGraphicId).layers[0].text, 'GFX Studio');
+});
+
+test('graphic card selection opens a Designer graphic only', () => {
+  const session = createDefaultSession('graphic-card-select');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Designer Card Target',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'rundown-item-lower-third-demo' });
+  applyGraphicsAction(session, { type: 'setActiveDesignGraphic', graphicId: 'lower-third-demo' });
+  const selectedRundownBefore = session.selectedOperatorRundownItemId;
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'select',
+    graphicId: 'second-graphic'
+  }, session, createLibraryActions(session)), true);
+
+  assert.equal(session.activeDesignGraphicId, 'second-graphic');
+  assert.equal(getGraphicById(session, session.activeDesignGraphicId).layers[0].text, 'Designer Card Target');
+  assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
 });
 
 test('graphic library create command adds a saved graphic and makes it active', () => {

@@ -292,7 +292,8 @@ export function getGraphicLibraryViewModel(session) {
     graphics: graphics.map((graphic) => ({
       id: graphic.id,
       name: graphic.name || 'Untitled Graphic',
-      active: graphic.id === activeGraphic?.id
+      active: graphic.id === activeGraphic?.id,
+      layerCount: Array.isArray(graphic.layers) ? graphic.layers.length : 0
     })),
     activeGraphicId: activeGraphic?.id || '',
     activeGraphicName: activeGraphic?.name || '',
@@ -308,6 +309,23 @@ export function renderGraphicLibraryMarkup(session) {
   }
 
   return `
+    <div class="graphic-card-browser" data-graphic-card-browser>
+      ${model.graphics.map((graphic) => `
+        <button
+          class="graphic-card${graphic.active ? ' is-active' : ''}"
+          type="button"
+          data-graphic-card="${escapeAttribute(graphic.id)}"
+          aria-pressed="${graphic.active ? 'true' : 'false'}"
+        >
+          <span class="graphic-card-preview" aria-hidden="true"></span>
+          <span class="graphic-card-body">
+            <span class="graphic-card-name">${escapeHtml(graphic.name)}</span>
+            <span class="graphic-card-meta">${graphic.layerCount} ${graphic.layerCount === 1 ? 'layer' : 'layers'}</span>
+          </span>
+          ${graphic.active ? '<span class="graphic-card-state">Open</span>' : ''}
+        </button>
+      `).join('')}
+    </div>
     <div class="field">
       <label for="graphicLibrarySelect">Active Graphic</label>
       <select id="graphicLibrarySelect" data-graphic-library-select>
@@ -372,6 +390,11 @@ function renderGraphicLibrary(root, session, actions, options = {}) {
 
   const select = root.querySelector('[data-graphic-library-select]');
   const nameInput = root.querySelector('[data-graphic-library-name]');
+  root.querySelectorAll('[data-graphic-card]').forEach((card) => {
+    card.addEventListener('click', () => {
+      handleGraphicLibraryCommand({ type: 'select', graphicId: card.dataset.graphicCard }, session, actions);
+    });
+  });
   select?.addEventListener('change', () => {
     handleGraphicLibraryCommand({ type: 'select', graphicId: select.value }, session, actions);
   });
