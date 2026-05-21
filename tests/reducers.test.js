@@ -318,6 +318,10 @@ test('graphic library view model and markup render saved graphics', () => {
   assert.match(markup, />Create and open</);
   assert.match(markup, /data-graphic-card="lower-third-demo"/);
   assert.match(markup, /data-graphic-card="second-graphic"/);
+  assert.match(markup, /data-graphic-card-action="rename"/);
+  assert.match(markup, /data-graphic-card-action="duplicate"/);
+  assert.match(markup, /data-graphic-card-action="delete"/);
+  assert.match(markup, /data-graphic-id="second-graphic"/);
   assert.match(markup, /class="graphic-card is-active"/);
   assert.match(markup, /2 layers/);
   assert.match(markup, /0 layers/);
@@ -442,6 +446,76 @@ test('graphic card selection opens a Designer graphic only', () => {
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
   assert.deepEqual(session.programGraphic, programBefore);
   assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('graphic card actions update saved graphics only', () => {
+  const session = createDefaultSession('graphic-card-actions');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Designer Card Action Target',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'rundown-item-lower-third-demo' });
+  applyGraphicsAction(session, { type: 'setActiveDesignGraphic', graphicId: 'lower-third-demo' });
+  const selectedRundownBefore = session.selectedOperatorRundownItemId;
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'rename',
+    graphicId: 'second-graphic',
+    name: 'Renamed From Card'
+  }, session, createLibraryActions(session)), true);
+  assert.equal(getGraphicById(session, 'second-graphic').name, 'Renamed From Card');
+
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'duplicate',
+    graphicId: 'second-graphic'
+  }, session, createLibraryActions(session)), true);
+  assert.equal(session.activeDesignGraphicId, 'second-graphic-copy');
+  assert.equal(getGraphicById(session, 'second-graphic-copy').name, 'Renamed From Card Copy');
+
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'delete',
+    graphicId: 'second-graphic'
+  }, session, createLibraryActions(session), {
+    confirmDelete: () => true
+  }), true);
+  assert.equal(getGraphicById(session, 'second-graphic'), null);
+  assert.equal(getGraphicById(session, 'second-graphic-copy').layers[0].text, 'Designer Card Action Target');
+  assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('graphic card delete cannot create a zero-graphic state', () => {
+  const session = createDefaultSession('graphic-card-delete-last');
+  const before = structuredClone(session);
+
+  assert.match(renderGraphicLibraryMarkup(session), /data-graphic-card-action="delete" data-graphic-id="lower-third-demo" disabled/);
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'delete',
+    graphicId: 'lower-third-demo'
+  }, session, createLibraryActions(session), {
+    confirmDelete: () => true
+  }), false);
+  assert.deepEqual(session, before);
 });
 
 test('graphic library create command adds a saved graphic and makes it active', () => {

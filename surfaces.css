@@ -400,16 +400,27 @@ body.view-operator {
 
 .graphic-card {
   width: 100%;
-  display: grid;
-  grid-template-columns: 52px 1fr auto;
-  align-items: center;
-  gap: 10px;
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #171a22;
+}
+
+.graphic-card,
+.graphic-card-open {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  align-items: center;
+  gap: 10px;
   color: var(--text);
   text-align: left;
+}
+
+.graphic-card-open {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: pointer;
 }
 
@@ -426,6 +437,41 @@ body.view-operator {
 .graphic-card.is-active {
   box-shadow: inset 3px 0 0 #7dd3fc;
   background: #102032;
+}
+
+.graphic-card-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 8px;
+}
+
+.graphic-card-action {
+  min-height: 26px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #11131a;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.graphic-card-action:hover:not(:disabled) {
+  border-color: #7dd3fc;
+  color: var(--text);
+}
+
+.graphic-card-action--danger:hover:not(:disabled) {
+  border-color: #fca5a5;
+  color: #fecaca;
+}
+
+.graphic-card-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .graphic-card-preview {

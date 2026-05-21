@@ -323,19 +323,26 @@ export function renderGraphicLibraryMarkup(session) {
         </span>
       </button>
       ${model.graphics.map((graphic) => `
-        <button
-          class="graphic-card${graphic.active ? ' is-active' : ''}"
-          type="button"
-          data-graphic-card="${escapeAttribute(graphic.id)}"
-          aria-pressed="${graphic.active ? 'true' : 'false'}"
-        >
-          <span class="graphic-card-preview" aria-hidden="true"></span>
-          <span class="graphic-card-body">
-            <span class="graphic-card-name">${escapeHtml(graphic.name)}</span>
-            <span class="graphic-card-meta">${graphic.layerCount} ${graphic.layerCount === 1 ? 'layer' : 'layers'}</span>
-          </span>
-          <span class="graphic-card-state">${graphic.active ? 'Open' : 'Edit'}</span>
-        </button>
+        <div class="graphic-card${graphic.active ? ' is-active' : ''}" data-graphic-card-shell="${escapeAttribute(graphic.id)}">
+          <button
+            class="graphic-card-open"
+            type="button"
+            data-graphic-card="${escapeAttribute(graphic.id)}"
+            aria-pressed="${graphic.active ? 'true' : 'false'}"
+          >
+            <span class="graphic-card-preview" aria-hidden="true"></span>
+            <span class="graphic-card-body">
+              <span class="graphic-card-name">${escapeHtml(graphic.name)}</span>
+              <span class="graphic-card-meta">${graphic.layerCount} ${graphic.layerCount === 1 ? 'layer' : 'layers'}</span>
+            </span>
+            <span class="graphic-card-state">${graphic.active ? 'Open' : 'Edit'}</span>
+          </button>
+          <div class="graphic-card-actions" aria-label="${escapeAttribute(graphic.name)} actions">
+            <button class="graphic-card-action" type="button" data-graphic-card-action="rename" data-graphic-id="${escapeAttribute(graphic.id)}">Rename</button>
+            <button class="graphic-card-action" type="button" data-graphic-card-action="duplicate" data-graphic-id="${escapeAttribute(graphic.id)}">Duplicate</button>
+            <button class="graphic-card-action graphic-card-action--danger" type="button" data-graphic-card-action="delete" data-graphic-id="${escapeAttribute(graphic.id)}"${model.canDelete ? '' : ' disabled'}>Delete</button>
+          </div>
+        </div>
       `).join('')}
     </div>
     <div class="graphic-library-legacy-controls" data-graphic-library-legacy-controls>
@@ -372,6 +379,7 @@ export function createGraphicLibraryCreatePayload(session, id = createTimestampI
 export function handleGraphicLibraryCommand(command, session, actions, options = {}) {
   const model = getGraphicLibraryViewModel(session);
   const activeGraphic = getGraphicById(session, model.activeGraphicId);
+  const targetGraphic = getGraphicById(session, command.graphicId) || activeGraphic;
 
   switch (command.type) {
     case 'select':
@@ -380,19 +388,19 @@ export function handleGraphicLibraryCommand(command, session, actions, options =
     case 'create':
       return actions.createGraphic(createGraphicLibraryCreatePayload(session, command.id || options.createId?.()));
     case 'rename': {
-      if (!activeGraphic) return false;
+      if (!targetGraphic) return false;
       const name = String(command.name || '').trim();
-      if (!name || name === activeGraphic.name) return false;
-      return actions.renameGraphic(activeGraphic.id, name);
+      if (!name || name === targetGraphic.name) return false;
+      return actions.renameGraphic(targetGraphic.id, name);
     }
     case 'duplicate':
-      if (!activeGraphic) return false;
-      return actions.duplicateGraphic(activeGraphic.id);
+      if (!targetGraphic) return false;
+      return actions.duplicateGraphic(targetGraphic.id);
     case 'delete': {
-      if (!activeGraphic || !model.canDelete) return false;
+      if (!targetGraphic || !model.canDelete) return false;
       const confirmDelete = options.confirmDelete || (() => true);
-      if (!confirmDelete(activeGraphic)) return false;
-      return actions.deleteGraphic(activeGraphic.id);
+      if (!confirmDelete(targetGraphic)) return false;
+      return actions.deleteGraphic(targetGraphic.id);
     }
     default:
       return false;
@@ -414,6 +422,20 @@ function renderGraphicLibrary(root, session, actions, options = {}) {
     button.addEventListener('click', () => {
       handleGraphicLibraryCommand({
         type: button.dataset.graphicBrowserAction
+      }, session, actions, options);
+    });
+  });
+  root.querySelectorAll('[data-graphic-card-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const action = button.dataset.graphicCardAction;
+      const graphicId = button.dataset.graphicId;
+      const graphic = getGraphicById(session, graphicId);
+      const promptRename = options.promptRename || ((currentName) => window.prompt('Rename graphic', currentName));
+      const name = action === 'rename' && graphic ? promptRename(graphic.name || 'Untitled Graphic') : undefined;
+      handleGraphicLibraryCommand({
+        type: action,
+        graphicId,
+        name
       }, session, actions, options);
     });
   });
