@@ -1173,7 +1173,7 @@ function renderDesignerLayerList(root, graphic, assets, selectedLayerId, selectL
   });
 }
 
-function renderLayerInspector(root, graphic, layer, assets, actions) {
+export function renderLayerInspector(root, graphic, layer, assets, actions) {
   if (!graphic) {
     root.innerHTML = '<div class="empty-note">No design graphic selected.</div>';
     return;
@@ -1199,50 +1199,63 @@ function renderLayerInspector(root, graphic, layer, assets, actions) {
 
 function renderTextInspector(root, graphic, layer, actions) {
   root.innerHTML = `
-    ${renderLayerOrderControls()}
-    <div class="field">
-      <label for="layerTextInput">Text</label>
-      <input id="layerTextInput" type="text" value="${escapeAttribute(layer.text)}" data-layer-field="text" />
+    <div class="inspector-heading" data-inspector-layer-type="text">
+      <strong>Text Layer</strong>
+      <span>Edit words, type style, color, and bounds.</span>
     </div>
-    <div class="field-grid inspector-grid">
+    <section class="inspector-section" data-inspector-group="text-content">
+      <h3>Content</h3>
       <div class="field">
-        <label for="layerFontFamilyInput">Font</label>
-        <select id="layerFontFamilyInput" data-layer-field="fontFamily">
-          ${renderSelectOptions(FONT_FAMILY_OPTIONS, layer.fontFamily)}
-        </select>
+        <label for="layerTextInput">Text Content</label>
+        <input id="layerTextInput" type="text" value="${escapeAttribute(layer.text)}" data-layer-field="text" />
       </div>
-      <div class="field">
-        <label for="layerFontWeightInput">Weight</label>
-        <select id="layerFontWeightInput" data-layer-field="fontWeight">
-          ${renderSelectOptions(FONT_WEIGHT_OPTIONS, layer.fontWeight || '700')}
-        </select>
+    </section>
+    <section class="inspector-section" data-inspector-group="text-style">
+      <h3>Type and Style</h3>
+      <div class="field-grid inspector-grid">
+        <div class="field">
+          <label for="layerFontFamilyInput">Font Family</label>
+          <select id="layerFontFamilyInput" data-layer-field="fontFamily">
+            ${renderSelectOptions(FONT_FAMILY_OPTIONS, layer.fontFamily)}
+          </select>
+        </div>
+        <div class="field">
+          <label for="layerFontWeightInput">Weight</label>
+          <select id="layerFontWeightInput" data-layer-field="fontWeight">
+            ${renderSelectOptions(FONT_WEIGHT_OPTIONS, layer.fontWeight || '700')}
+          </select>
+        </div>
+        <div class="field">
+          <label for="layerFontStyleInput">Style</label>
+          <select id="layerFontStyleInput" data-layer-field="fontStyle">
+            ${renderSelectOptions(FONT_STYLE_OPTIONS, layer.fontStyle || 'normal')}
+          </select>
+        </div>
+        <div class="field">
+          <label for="layerTextAlignInput">Alignment</label>
+          <select id="layerTextAlignInput" data-layer-field="textAlign">
+            ${renderSelectOptions(TEXT_ALIGN_OPTIONS, layer.textAlign || 'left')}
+          </select>
+        </div>
+        <div class="field">
+          <label for="layerFontSizeInput">Font Size</label>
+          <input id="layerFontSizeInput" type="text" inputmode="numeric" value="${layer.fontSize}" data-layer-field="fontSize" />
+        </div>
+        <div class="field">
+          <label for="layerColorInput">Text Color</label>
+          <input id="layerColorInput" type="color" value="${toColorInputValue(layer.color)}" data-layer-field="color" />
+        </div>
       </div>
+    </section>
+    <section class="inspector-section" data-inspector-group="position-bounds">
+      <h3>Position and Size</h3>
+      <div class="field-grid inspector-grid">
       <div class="field">
-        <label for="layerFontStyleInput">Style</label>
-        <select id="layerFontStyleInput" data-layer-field="fontStyle">
-          ${renderSelectOptions(FONT_STYLE_OPTIONS, layer.fontStyle || 'normal')}
-        </select>
-      </div>
-      <div class="field">
-        <label for="layerTextAlignInput">Align</label>
-        <select id="layerTextAlignInput" data-layer-field="textAlign">
-          ${renderSelectOptions(TEXT_ALIGN_OPTIONS, layer.textAlign || 'left')}
-        </select>
-      </div>
-      <div class="field">
-        <label for="layerFontSizeInput">Font Size</label>
-        <input id="layerFontSizeInput" type="text" inputmode="numeric" value="${layer.fontSize}" data-layer-field="fontSize" />
-      </div>
-      <div class="field">
-        <label for="layerColorInput">Color</label>
-        <input id="layerColorInput" type="color" value="${toColorInputValue(layer.color)}" data-layer-field="color" />
-      </div>
-      <div class="field">
-        <label for="layerXInput">X</label>
+        <label for="layerXInput">X Position</label>
         <input id="layerXInput" type="text" inputmode="numeric" value="${layer.x}" data-layer-field="x" />
       </div>
       <div class="field">
-        <label for="layerYInput">Y</label>
+        <label for="layerYInput">Y Position</label>
         <input id="layerYInput" type="text" inputmode="numeric" value="${layer.y}" data-layer-field="y" />
       </div>
       <div class="field">
@@ -1253,7 +1266,9 @@ function renderTextInspector(root, graphic, layer, actions) {
         <label for="layerHeightInput">Height</label>
         <input id="layerHeightInput" type="text" inputmode="numeric" value="${layer.height}" data-layer-field="height" />
       </div>
-    </div>
+      </div>
+    </section>
+    ${renderLayerOrderControls()}
   `;
 
   bindLayerOrderControls(root, graphic, layer, actions);
@@ -1262,14 +1277,36 @@ function renderTextInspector(root, graphic, layer, actions) {
 
 function renderRectangleInspector(root, graphic, layer, actions) {
   root.innerHTML = `
-    ${renderLayerOrderControls()}
-    <div class="field-grid inspector-grid">
+    <div class="inspector-heading" data-inspector-layer-type="rectangle">
+      <strong>Rectangle Layer</strong>
+      <span>Shape color, opacity, and placement.</span>
+    </div>
+    <section class="inspector-section" data-inspector-group="rectangle-style">
+      <h3>Fill and Appearance</h3>
+      <div class="field-grid inspector-grid">
       <div class="field">
-        <label for="rectXInput">X</label>
+        <label for="rectFillInput">Fill Color</label>
+        <input id="rectFillInput" type="color" value="${toColorInputValue(layer.fill)}" data-layer-field="fill" />
+      </div>
+      <div class="field">
+        <label for="rectOpacityInput">Opacity</label>
+        <input id="rectOpacityInput" type="text" inputmode="decimal" value="${layer.opacity}" data-layer-field="opacity" />
+      </div>
+      <div class="field">
+        <label for="rectBorderRadiusInput">Corner Radius</label>
+        <input id="rectBorderRadiusInput" type="text" inputmode="numeric" value="${layer.borderRadius || 0}" data-layer-field="borderRadius" />
+      </div>
+      </div>
+    </section>
+    <section class="inspector-section" data-inspector-group="position-bounds">
+      <h3>Position and Size</h3>
+      <div class="field-grid inspector-grid">
+      <div class="field">
+        <label for="rectXInput">X Position</label>
         <input id="rectXInput" type="text" inputmode="numeric" value="${layer.x}" data-layer-field="x" />
       </div>
       <div class="field">
-        <label for="rectYInput">Y</label>
+        <label for="rectYInput">Y Position</label>
         <input id="rectYInput" type="text" inputmode="numeric" value="${layer.y}" data-layer-field="y" />
       </div>
       <div class="field">
@@ -1280,19 +1317,9 @@ function renderRectangleInspector(root, graphic, layer, actions) {
         <label for="rectHeightInput">Height</label>
         <input id="rectHeightInput" type="text" inputmode="numeric" value="${layer.height}" data-layer-field="height" />
       </div>
-      <div class="field">
-        <label for="rectFillInput">Fill</label>
-        <input id="rectFillInput" type="color" value="${toColorInputValue(layer.fill)}" data-layer-field="fill" />
       </div>
-      <div class="field">
-        <label for="rectOpacityInput">Opacity</label>
-        <input id="rectOpacityInput" type="text" inputmode="decimal" value="${layer.opacity}" data-layer-field="opacity" />
-      </div>
-      <div class="field">
-        <label for="rectBorderRadiusInput">Radius</label>
-        <input id="rectBorderRadiusInput" type="text" inputmode="numeric" value="${layer.borderRadius || 0}" data-layer-field="borderRadius" />
-      </div>
-    </div>
+    </section>
+    ${renderLayerOrderControls()}
   `;
 
   bindLayerOrderControls(root, graphic, layer, actions);
@@ -1302,18 +1329,41 @@ function renderRectangleInspector(root, graphic, layer, actions) {
 function renderImageInspector(root, graphic, layer, assets, actions) {
   const asset = getAssetById(assets, layer.assetId);
   root.innerHTML = `
-    ${renderLayerOrderControls()}
-    <div class="image-asset-summary">
-      <strong>${escapeHtml(asset?.fileName || 'Missing image asset')}</strong>
-      ${asset ? `<span>${escapeHtml(asset.mimeType)} - ${asset.width}x${asset.height}</span>` : ''}
+    <div class="inspector-heading" data-inspector-layer-type="image">
+      <strong>Image Layer</strong>
+      <span>Fit, opacity, and placement.</span>
     </div>
-    <div class="field-grid inspector-grid">
+    <section class="inspector-section" data-inspector-group="image-source">
+      <h3>Source Image</h3>
+      <div class="image-asset-summary">
+        <strong>${escapeHtml(asset?.fileName || 'Missing image asset')}</strong>
+        ${asset ? `<span>${escapeHtml(asset.mimeType)} - ${asset.width}x${asset.height}</span>` : ''}
+      </div>
+    </section>
+    <section class="inspector-section" data-inspector-group="image-style">
+      <h3>Fit and Appearance</h3>
+      <div class="field-grid inspector-grid">
       <div class="field">
-        <label for="imageXInput">X</label>
+        <label for="imageObjectFitInput">Image Fit</label>
+        <select id="imageObjectFitInput" data-layer-field="objectFit">
+          ${renderSelectOptions(IMAGE_OBJECT_FIT_OPTIONS, layer.objectFit || 'contain')}
+        </select>
+      </div>
+      <div class="field">
+        <label for="imageOpacityInput">Opacity</label>
+        <input id="imageOpacityInput" type="text" inputmode="decimal" value="${layer.opacity}" data-layer-field="opacity" />
+      </div>
+      </div>
+    </section>
+    <section class="inspector-section" data-inspector-group="position-bounds">
+      <h3>Position and Size</h3>
+      <div class="field-grid inspector-grid">
+      <div class="field">
+        <label for="imageXInput">X Position</label>
         <input id="imageXInput" type="text" inputmode="numeric" value="${layer.x}" data-layer-field="x" />
       </div>
       <div class="field">
-        <label for="imageYInput">Y</label>
+        <label for="imageYInput">Y Position</label>
         <input id="imageYInput" type="text" inputmode="numeric" value="${layer.y}" data-layer-field="y" />
       </div>
       <div class="field">
@@ -1324,17 +1374,9 @@ function renderImageInspector(root, graphic, layer, assets, actions) {
         <label for="imageHeightInput">Height</label>
         <input id="imageHeightInput" type="text" inputmode="numeric" value="${layer.height}" data-layer-field="height" />
       </div>
-      <div class="field">
-        <label for="imageOpacityInput">Opacity</label>
-        <input id="imageOpacityInput" type="text" inputmode="decimal" value="${layer.opacity}" data-layer-field="opacity" />
       </div>
-      <div class="field">
-        <label for="imageObjectFitInput">Fit</label>
-        <select id="imageObjectFitInput" data-layer-field="objectFit">
-          ${renderSelectOptions(IMAGE_OBJECT_FIT_OPTIONS, layer.objectFit || 'contain')}
-        </select>
-      </div>
-    </div>
+    </section>
+    ${renderLayerOrderControls()}
   `;
 
   bindLayerOrderControls(root, graphic, layer, actions);
@@ -1343,7 +1385,7 @@ function renderImageInspector(root, graphic, layer, assets, actions) {
 
 function renderLayerOrderControls() {
   return `
-    <section class="inspector-section">
+    <section class="inspector-section" data-inspector-group="layer-order">
       <h3>Layer Order</h3>
       <div class="layer-order-controls">
         <button class="tool-btn" type="button" data-layer-order="back">Send to Back</button>

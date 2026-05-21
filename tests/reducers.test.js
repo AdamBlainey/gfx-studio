@@ -25,6 +25,7 @@ import {
   renderOperatorRundownMarkup,
   renderOperatorShortcutHelpMarkup,
   renderGraphicLibraryMarkup,
+  renderLayerInspector,
   runOperatorRundownCommand
 } from '../view-controller.js';
 import { mountDesignerView, mountOperatorView, mountOutputView } from '../views.js';
@@ -159,6 +160,30 @@ function createMarkupRoot() {
   };
 }
 
+function createInspectorRoot() {
+  return {
+    innerHTML: '',
+    querySelectorAll: () => []
+  };
+}
+
+function createDesignerInspectorActions(session) {
+  return {
+    updateLayerProperties: (graphicId, layerId, properties) => applyGraphicsAction(session, {
+      type: 'updateLayerProperties',
+      graphicId,
+      layerId,
+      properties
+    }),
+    reorderLayer: (graphicId, layerId, direction) => applyGraphicsAction(session, {
+      type: 'reorderLayer',
+      graphicId,
+      layerId,
+      direction
+    })
+  };
+}
+
 test('default session includes a demo graphic', () => {
   const session = createDefaultSession('demo');
 
@@ -265,6 +290,86 @@ test('Designer diagnostics and reset render in a demoted debug section', () => {
   assert.match(root.innerHTML, /data-surface-section="designer-library"/);
   assert.match(root.innerHTML, /data-surface-section="designer-layer-controls"/);
   assert.match(root.innerHTML, /data-surface-section="designer-canvas"/);
+});
+
+test('Designer creative tools render as a focused creation group', () => {
+  const root = createMarkupRoot();
+
+  mountDesignerView(root);
+
+  assert.match(root.innerHTML, /data-designer-creative-tools/);
+  assert.match(root.innerHTML, /Add creative elements to the open graphic\./);
+  assert.match(root.innerHTML, /data-add-text-layer/);
+  assert.match(root.innerHTML, /data-add-rectangle-layer/);
+  assert.match(root.innerHTML, /data-upload-image-trigger/);
+  assert.match(root.innerHTML, /designer-layer-stack-heading">Layers/);
+  assert.match(root.innerHTML, /Adjust the selected layer's content, style, and placement\./);
+});
+
+test('Designer text inspector groups content style bounds and layer order', () => {
+  const session = createDefaultSession('designer-text-inspector');
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const root = createInspectorRoot();
+
+  renderLayerInspector(root, graphic, graphic.layers[0], session.assets, createDesignerInspectorActions(session));
+
+  assert.match(root.innerHTML, /data-inspector-layer-type="text"/);
+  assert.match(root.innerHTML, /Text Layer/);
+  assert.match(root.innerHTML, /data-inspector-group="text-content"/);
+  assert.match(root.innerHTML, /Text Content/);
+  assert.match(root.innerHTML, /data-inspector-group="text-style"/);
+  assert.match(root.innerHTML, /Font Family/);
+  assert.match(root.innerHTML, /Font Size/);
+  assert.match(root.innerHTML, /Text Color/);
+  assert.match(root.innerHTML, /data-inspector-group="position-bounds"/);
+  assert.match(root.innerHTML, /X Position/);
+  assert.match(root.innerHTML, /data-inspector-group="layer-order"/);
+  assert.match(root.innerHTML, /data-layer-order="front"/);
+});
+
+test('Designer rectangle inspector groups appearance bounds and layer order', () => {
+  const session = createDefaultSession('designer-rectangle-inspector');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-inspector' }
+  }), true);
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const layer = graphic.layers.find((item) => item.id === 'rect-inspector');
+  const root = createInspectorRoot();
+
+  renderLayerInspector(root, graphic, layer, session.assets, createDesignerInspectorActions(session));
+
+  assert.match(root.innerHTML, /data-inspector-layer-type="rectangle"/);
+  assert.match(root.innerHTML, /Rectangle Layer/);
+  assert.match(root.innerHTML, /data-inspector-group="rectangle-style"/);
+  assert.match(root.innerHTML, /Fill Color/);
+  assert.match(root.innerHTML, /Opacity/);
+  assert.match(root.innerHTML, /Corner Radius/);
+  assert.match(root.innerHTML, /data-inspector-group="position-bounds"/);
+  assert.match(root.innerHTML, /Width/);
+  assert.match(root.innerHTML, /data-inspector-group="layer-order"/);
+});
+
+test('Designer image inspector groups source fit appearance bounds and layer order', () => {
+  const session = createDefaultSession('designer-image-inspector');
+  assert.equal(addTestImage(session), true);
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const layer = graphic.layers.find((item) => item.id === 'image-layer-logo');
+  const root = createInspectorRoot();
+
+  renderLayerInspector(root, graphic, layer, session.assets, createDesignerInspectorActions(session));
+
+  assert.match(root.innerHTML, /data-inspector-layer-type="image"/);
+  assert.match(root.innerHTML, /Image Layer/);
+  assert.match(root.innerHTML, /data-inspector-group="image-source"/);
+  assert.match(root.innerHTML, /logo\.png/);
+  assert.match(root.innerHTML, /data-inspector-group="image-style"/);
+  assert.match(root.innerHTML, /Image Fit/);
+  assert.match(root.innerHTML, /Opacity/);
+  assert.match(root.innerHTML, /data-inspector-group="position-bounds"/);
+  assert.match(root.innerHTML, /Height/);
+  assert.match(root.innerHTML, /data-inspector-group="layer-order"/);
 });
 
 test('Operator diagnostics and reset render outside core live controls', () => {

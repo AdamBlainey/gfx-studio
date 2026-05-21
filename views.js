@@ -8,25 +8,28 @@ export function mountDesignerView(root, options = {}) {
         <aside class="surface-sidebar">
           <section class="panel" data-surface-section="designer-direction">
             <h2>Designer</h2>
-            <p>Designer surface - Canva-style broadcast graphics creation will begin here.</p>
+            <p>Create and edit saved graphics here. Live Preview and Program stay in Operator.</p>
           </section>
           <section class="panel" data-surface-section="designer-library">
             <h2>Saved Graphics</h2>
             <div class="graphic-library" data-graphic-library></div>
           </section>
           <section class="panel" data-surface-section="designer-layer-controls">
-            <h2>Layers</h2>
-            <div class="panel-actions">
+            <h2>Create</h2>
+            <p class="panel-helper">Add creative elements to the open graphic.</p>
+            <div class="creative-tool-group" data-designer-creative-tools>
               <button class="tool-btn primary" type="button" data-add-text-layer>Add Text</button>
               <button class="tool-btn" type="button" data-add-rectangle-layer>Add Rectangle</button>
               <button class="tool-btn" type="button" data-upload-image-trigger>Upload Image</button>
               <input class="hidden-file-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-upload-image />
             </div>
             <div class="upload-status" data-upload-status></div>
+            <div class="designer-layer-stack-heading">Layers</div>
             <div class="layer-list" data-layer-list></div>
           </section>
           <section class="panel" data-surface-section="designer-inspector">
             <h2>Inspector</h2>
+            <p class="panel-helper">Adjust the selected layer's content, style, and placement.</p>
             <div class="layer-inspector" data-layer-inspector></div>
           </section>
           <details class="panel diagnostics-panel debug-panel" data-surface-section="session-diagnostics">
@@ -41,7 +44,7 @@ export function mountDesignerView(root, options = {}) {
           </details>
         </aside>
         <section class="canvas-workspace" data-surface-section="designer-canvas">
-          <p class="canvas-help">Click a text layer on the canvas to select it, then drag it to reposition.</p>
+          <p class="canvas-help">Click a layer to edit it. Drag or resize on the canvas without changing Preview or Program.</p>
           <div class="stage-preview stage-preview--large">
             <div class="stage-scale-frame">
               <div class="stage-render-root" data-designer-preview></div>
