@@ -1129,8 +1129,16 @@ test('operator Read Next button command path loads Preview like the N shortcut',
   await Promise.resolve();
 
   assert.equal(shortcutSession.selectedOperatorRundownItemId, buttonSession.selectedOperatorRundownItemId);
-  assert.deepEqual(shortcutSession.operatorPreviewGraphic, buttonSession.operatorPreviewGraphic);
-  assert.deepEqual(shortcutSession.programGraphic, buttonSession.programGraphic);
+  const { loadedAt: shortcutLoadedAt, ...shortcutPreview } = shortcutSession.operatorPreviewGraphic;
+  const { loadedAt: buttonLoadedAt, ...buttonPreview } = buttonSession.operatorPreviewGraphic;
+  assert.equal(typeof shortcutLoadedAt, 'string');
+  assert.equal(typeof buttonLoadedAt, 'string');
+  assert.deepEqual(shortcutPreview, buttonPreview);
+  const { takenAt: shortcutTakenAt, ...shortcutProgram } = shortcutSession.programGraphic;
+  const { takenAt: buttonTakenAt, ...buttonProgram } = buttonSession.programGraphic;
+  assert.equal(typeof shortcutTakenAt, 'string');
+  assert.equal(typeof buttonTakenAt, 'string');
+  assert.deepEqual(shortcutProgram, buttonProgram);
 });
 
 test('operator management button command paths await async duplicate and move actions', async () => {
