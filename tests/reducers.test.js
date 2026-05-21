@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import {
+  createDesignerStarterGraphic,
+  getDesignerStarterPresets
+} from '../designer-starter-presets.js';
 import { applyGraphicsAction } from '../graphics-actions.js';
 import { getRouteFromUrl, getValidViews, normalizeView } from '../router.js';
 import { createDefaultSession, getGraphicById, getRundownItemById, repairSessionState } from '../session-model.js';
@@ -4032,6 +4036,133 @@ test('Program snapshot is isolated from rectangle edits after Take', () => {
   assert.equal(savedLayer.x, 500);
   assert.equal(programLayer.fill, '#1d4ed8');
   assert.equal(programLayer.x, 240);
+});
+
+test('Designer starter preset registry exposes the first starter graphics', () => {
+  const presets = getDesignerStarterPresets();
+  const presetIds = presets.map((preset) => preset.id);
+
+  assert.deepEqual(presetIds, ['lower-third', 'title-card', 'sponsor-bug']);
+  assert.equal(presets[0].name, 'Lower Third');
+  assert.equal(presets[1].name, 'Title Card');
+  assert.equal(presets[2].name, 'Sponsor Bug');
+});
+
+test('Designer starter presets create normal editable graphic payloads', () => {
+  for (const presetId of ['lower-third', 'title-card', 'sponsor-bug']) {
+    const graphic = createDesignerStarterGraphic(presetId, { id: `test-${presetId}` });
+    const layerTypes = new Set(graphic.layers.map((layer) => layer.type));
+    const textLayers = graphic.layers.filter((layer) => layer.type === 'text');
+    const rectangleLayers = graphic.layers.filter((layer) => layer.type === 'rectangle');
+
+    assert.equal(graphic.id, `test-${presetId}`);
+    assert.equal(graphic.width, 1920);
+    assert.equal(graphic.height, 1080);
+    assert.equal(graphic.background, 'transparent');
+    assert.equal(layerTypes.has('text'), true);
+    assert.equal(layerTypes.has('rectangle'), true);
+    assert.equal(layerTypes.has('image'), false);
+    assert.equal(textLayers.every((layer) => layer.text && layer.fontSize && layer.color && layer.width && layer.height), true);
+    assert.equal(rectangleLayers.every((layer) => layer.fill && layer.opacity >= 0 && layer.width && layer.height), true);
+  }
+});
+
+test('Designer starter presets generate unique graphic ids when created repeatedly', () => {
+  const first = createDesignerStarterGraphic('lower-third');
+  const second = createDesignerStarterGraphic('lower-third');
+
+  assert.notEqual(first.id, second.id);
+  assert.equal(first.id.startsWith('graphic-preset-lower-third-'), true);
+  assert.equal(second.id.startsWith('graphic-preset-lower-third-'), true);
+});
+
+test('Designer starter preset graphics can be saved and edited with existing actions', () => {
+  const session = createDefaultSession('preset-save');
+  const presetGraphic = createDesignerStarterGraphic('title-card', { id: 'preset-title-card' });
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'createGraphic',
+    graphic: presetGraphic
+  }), true);
+
+  const savedGraphic = getGraphicById(session, 'preset-title-card');
+  const textLayer = savedGraphic.layers.find((layer) => layer.type === 'text');
+  const rectangleLayer = savedGraphic.layers.find((layer) => layer.type === 'rectangle');
+
+  assert.equal(session.activeDesignGraphicId, 'preset-title-card');
+  assert.equal(savedGraphic.name, 'Title Card');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: savedGraphic.id,
+    layerId: textLayer.id,
+    properties: { text: 'Edited Title', color: '#fef3c7' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: savedGraphic.id,
+    layerId: rectangleLayer.id,
+    properties: { fill: '#0f172a', opacity: 0.72 }
+  }), true);
+
+  assert.equal(textLayer.text, 'Edited Title');
+  assert.equal(textLayer.color, '#fef3c7');
+  assert.equal(rectangleLayer.fill, '#0f172a');
+  assert.equal(rectangleLayer.opacity, 0.72);
+});
+
+test('Designer starter preset creation preserves Operator selection and live output', () => {
+  const session = createDefaultSession('preset-isolation');
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  const selectedRundownItemId = session.selectedOperatorRundownItemId;
+  const outputBefore = structuredClone(getOutputRenderState(session));
+  const presetGraphic = createDesignerStarterGraphic('sponsor-bug', { id: 'preset-sponsor-bug' });
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'createGraphic',
+    graphic: presetGraphic
+  }), true);
+
+  assert.equal(session.selectedOperatorRundownItemId, selectedRundownItemId);
+  assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'lower-third-demo');
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('Designer starter preset graphics load and take as isolated snapshots', () => {
+  const session = createDefaultSession('preset-live');
+  const presetGraphic = createDesignerStarterGraphic('lower-third', { id: 'preset-lower-third' });
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'createGraphic',
+    graphic: presetGraphic
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'preset-lower-third'
+  }), true);
+
+  const savedTextLayer = getGraphicById(session, 'preset-lower-third').layers.find((layer) => layer.type === 'text');
+  const previewTextLayer = session.operatorPreviewGraphic.graphic.layers.find((layer) => layer.id === savedTextLayer.id);
+  assert.equal(previewTextLayer.text, savedTextLayer.text);
+  assert.notEqual(previewTextLayer, savedTextLayer);
+
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  const programTextLayer = session.programGraphic.graphic.layers.find((layer) => layer.id === savedTextLayer.id);
+
+  assert.equal(session.programGraphic.sourceGraphicId, 'preset-lower-third');
+  assert.equal(programTextLayer.text, savedTextLayer.text);
+  assert.notEqual(programTextLayer, savedTextLayer);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'preset-lower-third',
+    layerId: savedTextLayer.id,
+    properties: { text: 'Edited After Take' }
+  }), true);
+
+  assert.equal(savedTextLayer.text, 'Edited After Take');
+  assert.notEqual(session.operatorPreviewGraphic.graphic.layers.find((layer) => layer.id === savedTextLayer.id).text, 'Edited After Take');
+  assert.notEqual(session.programGraphic.graphic.layers.find((layer) => layer.id === savedTextLayer.id).text, 'Edited After Take');
+  assert.equal(getOutputRenderState(session).graphic.id, 'preset-lower-third');
 });
 
 test('default session recreation clears Program and restores default graphics', () => {
