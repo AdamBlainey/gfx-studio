@@ -1,4 +1,5 @@
 import { renderGraphic, renderGraphicById } from './graphics-renderer.js';
+import { createDesignerStarterGraphic, getDesignerStarterPresets } from './designer-starter-presets.js';
 import { createDefaultImageLayer, createDefaultRectangleLayer, createDefaultTextLayer, getGraphicById } from './session-model.js';
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountOperatorView, mountOutputView } from './views.js';
@@ -301,8 +302,17 @@ export function getGraphicLibraryViewModel(session) {
   };
 }
 
+export function getDesignerStarterPresetViewModel() {
+  return getDesignerStarterPresets().map((preset) => ({
+    id: preset.id,
+    name: preset.name,
+    description: preset.description
+  }));
+}
+
 export function renderGraphicLibraryMarkup(session) {
   const model = getGraphicLibraryViewModel(session);
+  const starterPresets = getDesignerStarterPresetViewModel();
 
   if (!model.graphics.length) {
     return '<div class="empty-note">No saved graphics.</div>';
@@ -310,6 +320,21 @@ export function renderGraphicLibraryMarkup(session) {
 
   return `
     <p class="graphic-browser-help">Open a graphic to edit it. Live Preview/Program stay unchanged.</p>
+    <div class="designer-starter-presets" data-designer-starter-presets>
+      <div class="designer-starter-heading">Start with a broadcast-ready graphic</div>
+      <div class="designer-starter-grid">
+        ${starterPresets.map((preset) => `
+          <button
+            class="designer-starter-card"
+            type="button"
+            data-designer-starter-preset="${escapeAttribute(preset.id)}"
+          >
+            <span class="designer-starter-name">${escapeHtml(preset.name)}</span>
+            <span class="designer-starter-description">${escapeHtml(preset.description)}</span>
+          </button>
+        `).join('')}
+      </div>
+    </div>
     <div class="graphic-card-browser" data-graphic-card-browser>
       <button
         class="graphic-card graphic-card--new"
@@ -387,6 +412,13 @@ export function handleGraphicLibraryCommand(command, session, actions, options =
       return actions.setActiveDesignGraphic(command.graphicId);
     case 'create':
       return actions.createGraphic(createGraphicLibraryCreatePayload(session, command.id || options.createId?.()));
+    case 'createPreset': {
+      const graphic = createDesignerStarterGraphic(command.presetId, {
+        id: command.id || options.createPresetId?.(command.presetId)
+      });
+      if (!graphic) return false;
+      return actions.createGraphic(graphic);
+    }
     case 'rename': {
       if (!targetGraphic) return false;
       const name = String(command.name || '').trim();
@@ -422,6 +454,14 @@ function renderGraphicLibrary(root, session, actions, options = {}) {
     button.addEventListener('click', () => {
       handleGraphicLibraryCommand({
         type: button.dataset.graphicBrowserAction
+      }, session, actions, options);
+    });
+  });
+  root.querySelectorAll('[data-designer-starter-preset]').forEach((button) => {
+    button.addEventListener('click', () => {
+      handleGraphicLibraryCommand({
+        type: 'createPreset',
+        presetId: button.dataset.designerStarterPreset
       }, session, actions, options);
     });
   });

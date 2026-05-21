@@ -10,6 +10,7 @@ import { getRouteFromUrl, getValidViews, normalizeView } from '../router.js';
 import { createDefaultSession, getGraphicById, getRundownItemById, repairSessionState } from '../session-model.js';
 import {
   createGraphicLibraryCreatePayload,
+  getDesignerStarterPresetViewModel,
   getGraphicLibraryViewModel,
   getOperatorGraphicBinViewModel,
   getOperatorRundownManagementViewModel,
@@ -436,6 +437,11 @@ test('graphic library view model and markup render saved graphics', () => {
   assert.equal(model.graphics[0].layerCount, 2);
   assert.equal(model.graphics[1].layerCount, 0);
   assert.match(markup, /Open a graphic to edit it\. Live Preview\/Program stay unchanged\./);
+  assert.match(markup, /data-designer-starter-presets/);
+  assert.match(markup, />Start with a broadcast-ready graphic</);
+  assert.match(markup, /data-designer-starter-preset="lower-third"/);
+  assert.match(markup, /data-designer-starter-preset="title-card"/);
+  assert.match(markup, /data-designer-starter-preset="sponsor-bug"/);
   assert.match(markup, /data-graphic-card-browser/);
   assert.match(markup, /data-graphic-browser-action="create"/);
   assert.match(markup, />New graphic</);
@@ -476,6 +482,56 @@ test('graphic browser New control uses existing safe create behavior', () => {
   assert.equal(getGraphicById(session, 'browser-new-graphic').name, 'Untitled Graphic 2');
   assert.equal(session.operatorPreviewGraphic, previewBefore);
   assert.equal(session.programGraphic, programBefore);
+});
+
+test('Designer starter preset UI model exposes starter controls', () => {
+  const presets = getDesignerStarterPresetViewModel();
+
+  assert.deepEqual(presets.map((preset) => preset.id), ['lower-third', 'title-card', 'sponsor-bug']);
+  assert.equal(presets.every((preset) => preset.name && preset.description), true);
+});
+
+test('Designer starter preset commands create active saved graphics only', () => {
+  for (const presetId of ['lower-third', 'title-card', 'sponsor-bug']) {
+    const session = createDefaultSession(`starter-ui-${presetId}`);
+    applyGraphicsAction(session, { type: 'takePreview' });
+    const selectedRundownBefore = session.selectedOperatorRundownItemId;
+    const previewBefore = structuredClone(session.operatorPreviewGraphic);
+    const programBefore = structuredClone(session.programGraphic);
+    const outputBefore = structuredClone(getOutputRenderState(session));
+
+    assert.equal(handleGraphicLibraryCommand({
+      type: 'createPreset',
+      presetId,
+      id: `starter-${presetId}`
+    }, session, createLibraryActions(session)), true);
+
+    const createdGraphic = getGraphicById(session, `starter-${presetId}`);
+    const textLayer = createdGraphic.layers.find((layer) => layer.type === 'text');
+    const rectangleLayer = createdGraphic.layers.find((layer) => layer.type === 'rectangle');
+
+    assert.equal(session.activeDesignGraphicId, `starter-${presetId}`);
+    assert.equal(createdGraphic.layers.every((layer) => ['text', 'rectangle'].includes(layer.type)), true);
+    assert.equal(renderGraphicLibraryMarkup(session).includes(`data-graphic-card="starter-${presetId}"`), true);
+    assert.equal(applyGraphicsAction(session, {
+      type: 'updateLayerProperties',
+      graphicId: createdGraphic.id,
+      layerId: textLayer.id,
+      properties: { text: 'Editable Starter' }
+    }), true);
+    assert.equal(applyGraphicsAction(session, {
+      type: 'updateLayerProperties',
+      graphicId: createdGraphic.id,
+      layerId: rectangleLayer.id,
+      properties: { fill: '#164e63' }
+    }), true);
+    assert.equal(textLayer.text, 'Editable Starter');
+    assert.equal(rectangleLayer.fill, '#164e63');
+    assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
+    assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+    assert.deepEqual(session.programGraphic, programBefore);
+    assert.deepEqual(getOutputRenderState(session), outputBefore);
+  }
 });
 
 test('graphic library create payload uses a safe next saved graphic name', () => {
