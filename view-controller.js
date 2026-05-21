@@ -821,6 +821,18 @@ export function handleOperatorGraphicBinCommand(command, session, actions, optio
   return actions.loadGraphicToPreview(command.graphicId);
 }
 
+export async function runOperatorRundownCommand(command, session, actions, options = {}) {
+  const didRun = await handleOperatorRundownCommand(command, session, actions);
+  if (didRun) options.rerender?.();
+  return !!didRun;
+}
+
+export async function runOperatorGraphicBinCommand(command, session, actions, options = {}) {
+  const didRun = await handleOperatorGraphicBinCommand(command, session, actions, options);
+  if (didRun) options.rerender?.();
+  return !!didRun;
+}
+
 export function isKeyboardShortcutSuppressed(event) {
   const target = event?.target;
   if (!target) return false;
@@ -943,43 +955,50 @@ function renderGraphicBin(root, session, actions, options = {}) {
     options.onSelect?.(select.value);
     options.rerender?.();
   });
-  loadButton?.addEventListener('click', () => {
+  loadButton?.addEventListener('click', async () => {
     const graphicId = select?.value || options.selectedGraphicId;
     options.onSelect?.(graphicId);
-    handleOperatorGraphicBinCommand({ type: 'load', graphicId }, session, actions);
+    await runOperatorGraphicBinCommand({ type: 'load', graphicId }, session, actions, {
+      rerender: options.rerender
+    });
   });
-  readNextButton?.addEventListener('click', () => {
-    const didRead = handleOperatorRundownCommand({ type: 'readNext' }, session, actions);
-    if (didRead) options.rerender?.();
+  readNextButton?.addEventListener('click', async () => {
+    await runOperatorRundownCommand({ type: 'readNext' }, session, actions, {
+      rerender: options.rerender
+    });
   });
-  addRundownButton?.addEventListener('click', () => {
+  addRundownButton?.addEventListener('click', async () => {
     const graphicId = addSelect?.value || select?.value || options.selectedGraphicId;
     options.onSelect?.(graphicId);
-    const didAdd = handleOperatorRundownCommand({ type: 'add', graphicId }, session, actions);
-    if (didAdd) options.rerender?.();
+    await runOperatorRundownCommand({ type: 'add', graphicId }, session, actions, {
+      rerender: options.rerender
+    });
   });
-  removeRundownButton?.addEventListener('click', () => {
-    const didRemove = handleOperatorRundownCommand({
+  removeRundownButton?.addEventListener('click', async () => {
+    await runOperatorRundownCommand({
       type: 'remove',
       rundownItemId: session.selectedOperatorRundownItemId
-    }, session, actions);
-    if (didRemove) options.rerender?.();
+    }, session, actions, {
+      rerender: options.rerender
+    });
   });
-  duplicateRundownButton?.addEventListener('click', () => {
-    const didDuplicate = handleOperatorRundownCommand({
+  duplicateRundownButton?.addEventListener('click', async () => {
+    await runOperatorRundownCommand({
       type: 'duplicate',
       rundownItemId: session.selectedOperatorRundownItemId
-    }, session, actions);
-    if (didDuplicate) options.rerender?.();
+    }, session, actions, {
+      rerender: options.rerender
+    });
   });
   moveRundownButtons.forEach((button) => {
-    button.addEventListener('click', () => {
-      const didMove = handleOperatorRundownCommand({
+    button.addEventListener('click', async () => {
+      await runOperatorRundownCommand({
         type: 'reorder',
         rundownItemId: session.selectedOperatorRundownItemId,
         direction: button.dataset.moveRundownItem
-      }, session, actions);
-      if (didMove) options.rerender?.();
+      }, session, actions, {
+        rerender: options.rerender
+      });
     });
   });
   rowSelectButtons.forEach((button) => {
@@ -992,28 +1011,32 @@ function renderGraphicBin(root, session, actions, options = {}) {
     });
   });
   rowLoadButtons.forEach((button) => {
-    button.addEventListener('click', () => {
+    button.addEventListener('click', async () => {
       const graphicId = button.dataset.loadRowPreview;
-      const didSelect = handleOperatorGraphicBinCommand({ type: 'select', graphicId }, session, actions, {
+      const didSelect = await runOperatorGraphicBinCommand({ type: 'select', graphicId }, session, actions, {
         setSelectedGraphicId: options.onSelect
       });
       if (didSelect) {
-        handleOperatorGraphicBinCommand({ type: 'load', graphicId }, session, actions);
+        await runOperatorGraphicBinCommand({ type: 'load', graphicId }, session, actions, {
+          rerender: options.rerender
+        });
       }
     });
   });
   rundownSelectButtons.forEach((button) => {
-    button.addEventListener('click', () => {
+    button.addEventListener('click', async () => {
       const rundownItemId = button.dataset.selectRundownItem;
-      const didSelect = handleOperatorRundownCommand({ type: 'select', rundownItemId }, session, actions);
-      if (didSelect) options.rerender?.();
+      await runOperatorRundownCommand({ type: 'select', rundownItemId }, session, actions, {
+        rerender: options.rerender
+      });
     });
   });
   rundownLoadButtons.forEach((button) => {
-    button.addEventListener('click', () => {
+    button.addEventListener('click', async () => {
       const rundownItemId = button.dataset.loadRundownPreview;
-      const didLoad = handleOperatorRundownCommand({ type: 'load', rundownItemId }, session, actions);
-      if (didLoad) options.rerender?.();
+      await runOperatorRundownCommand({ type: 'load', rundownItemId }, session, actions, {
+        rerender: options.rerender
+      });
     });
   });
 }
