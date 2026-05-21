@@ -622,7 +622,7 @@ export function renderOperatorRundownMarkup(session) {
 
   if (!model.items.length) {
     return `
-      <div class="operator-rundown" data-operator-rundown>
+      <div class="operator-rundown" data-operator-rundown data-surface-section="operator-rundown">
         <div class="operator-rundown-heading">Rundown</div>
         <div class="empty-note">No rundown items available.</div>
       </div>
@@ -630,7 +630,7 @@ export function renderOperatorRundownMarkup(session) {
   }
 
   return `
-    <div class="operator-rundown" data-operator-rundown>
+    <div class="operator-rundown" data-operator-rundown data-surface-section="operator-rundown">
       <div class="operator-rundown-heading">Rundown</div>
       <div class="operator-rundown-list" role="list" aria-label="Operator rundown">
         ${model.items.map((item) => `
@@ -669,7 +669,7 @@ export function renderOperatorRundownManagementMarkup(session, selectedGraphicId
   const model = getOperatorRundownManagementViewModel(session, selectedGraphicId);
 
   return `
-    <div class="operator-rundown-management" data-operator-rundown-management>
+    <div class="operator-rundown-management" data-operator-rundown-management data-surface-section="operator-rundown-management">
       <div class="operator-rundown-heading">Rundown Management</div>
       <div class="field">
         <label for="operatorRundownAddSelect">Add Saved Graphic</label>
@@ -714,7 +714,7 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
     </div>
     ${renderOperatorRundownMarkup(session)}
     ${renderOperatorRundownManagementMarkup(session, selectedGraphicId)}
-    <div class="operator-fast-action-list" role="list" aria-label="Operator fast action graphics">
+    <div class="operator-fast-action-list" role="list" aria-label="Operator fast action graphics" data-surface-section="operator-fast-actions">
       ${model.graphics.map((graphic) => `
         <div class="operator-fast-action-row${graphic.selected ? ' is-selected' : ''}${graphic.loaded ? ' is-loaded' : ''}" role="listitem" data-operator-graphic-row="${escapeAttribute(graphic.id)}">
           <button
@@ -795,7 +795,7 @@ export function renderOperatorShortcutHelpMarkup() {
   ];
 
   return `
-    <div class="operator-shortcut-help" data-operator-shortcut-help>
+    <div class="operator-shortcut-help" data-operator-shortcut-help data-surface-section="operator-shortcuts">
       <div class="operator-shortcut-help-title">Shortcuts</div>
       <div class="operator-shortcut-help-grid">
         ${shortcuts.map(([key, label]) => `

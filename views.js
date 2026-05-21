@@ -6,22 +6,22 @@ export function mountDesignerView(root, options = {}) {
       ${renderTopbar('Designer', viewLinks)}
       <main class="designer-workspace">
         <aside class="surface-sidebar">
-          <section class="panel">
+          <section class="panel" data-surface-section="designer-direction">
             <h2>Designer</h2>
             <p>Designer surface - Canva-style broadcast graphics creation will begin here.</p>
           </section>
-          <section class="panel diagnostics-panel">
+          <section class="panel diagnostics-panel" data-surface-section="session-diagnostics">
             <div class="panel-heading-row">
               <h2>Session Diagnostics</h2>
               <button class="tool-btn secondary" type="button" data-reset-session>Reset Session</button>
             </div>
             <div class="session-diagnostics" data-session-diagnostics></div>
           </section>
-          <section class="panel">
+          <section class="panel" data-surface-section="designer-library">
             <h2>Saved Graphics</h2>
             <div class="graphic-library" data-graphic-library></div>
           </section>
-          <section class="panel">
+          <section class="panel" data-surface-section="designer-layer-controls">
             <h2>Layers</h2>
             <div class="panel-actions">
               <button class="tool-btn primary" type="button" data-add-text-layer>Add Text</button>
@@ -32,12 +32,12 @@ export function mountDesignerView(root, options = {}) {
             <div class="upload-status" data-upload-status></div>
             <div class="layer-list" data-layer-list></div>
           </section>
-          <section class="panel">
+          <section class="panel" data-surface-section="designer-inspector">
             <h2>Inspector</h2>
             <div class="layer-inspector" data-layer-inspector></div>
           </section>
         </aside>
-        <section class="canvas-workspace">
+        <section class="canvas-workspace" data-surface-section="designer-canvas">
           <p class="canvas-help">Click a text layer on the canvas to select it, then drag it to reposition.</p>
           <div class="stage-preview stage-preview--large">
             <div class="stage-scale-frame">
@@ -72,11 +72,11 @@ export function mountOperatorView(root, options = {}) {
       ${renderTopbar('Operator', viewLinks)}
       <main class="operator-workspace">
         <aside class="surface-sidebar">
-          <section class="panel">
+          <section class="panel" data-surface-section="operator-graphic-bin">
             <h2>Graphic Bin</h2>
             <div class="graphic-bin" data-graphic-bin></div>
           </section>
-          <section class="panel">
+          <section class="panel" data-surface-section="operator-live-controls">
             <h2>Live Controls</h2>
             <div class="operator-actions">
               <button class="tool-btn primary" type="button" data-take>Take</button>
@@ -94,7 +94,7 @@ export function mountOperatorView(root, options = {}) {
           <article class="monitor-panel">
             <div class="monitor-label">Preview</div>
             <div class="snapshot-status" data-preview-status></div>
-            <div class="stage-preview">
+            <div class="stage-preview" data-surface-section="operator-preview">
               <div class="stage-scale-frame">
                 <div class="stage-render-root" data-preview-root></div>
               </div>
@@ -103,7 +103,7 @@ export function mountOperatorView(root, options = {}) {
           <article class="monitor-panel">
             <div class="monitor-label">Program</div>
             <div class="snapshot-status" data-program-status></div>
-            <div class="stage-preview">
+            <div class="stage-preview" data-surface-section="operator-program">
               <div class="stage-scale-frame">
                 <div class="stage-render-root" data-program-root></div>
               </div>
@@ -130,7 +130,7 @@ export function mountOperatorView(root, options = {}) {
 
 export function mountOutputView(root) {
   root.innerHTML = `
-    <div class="output-render-root" data-output-root></div>
+    <div class="output-render-root" data-output-root data-surface-section="output-program"></div>
   `;
 
   return collectRefs(root, {
