@@ -603,6 +603,11 @@ body.view-operator {
   gap: 8px;
 }
 
+.operator-primary-panel {
+  border-color: rgba(76, 141, 255, 0.45);
+  box-shadow: inset 3px 0 0 rgba(76, 141, 255, 0.72);
+}
+
 .operator-load-actions {
   display: flex;
   gap: 8px;
@@ -612,11 +617,25 @@ body.view-operator {
   width: 100%;
 }
 
+.operator-rundown-live-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.operator-rundown-live-actions .tool-btn {
+  min-height: 40px;
+}
+
 .operator-rundown {
   border-top: 1px solid var(--line);
   display: grid;
   gap: 8px;
   padding-top: 10px;
+}
+
+.operator-rundown-primary {
+  border-top: 0;
+  padding-top: 0;
 }
 
 .operator-rundown-heading {
@@ -727,11 +746,32 @@ body.view-operator {
   color: #ffaaa4;
 }
 
-.operator-rundown-management {
+.operator-secondary-section {
   border-top: 1px solid var(--line);
+  color: var(--muted);
+  padding-top: 8px;
+}
+
+.operator-secondary-section summary {
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  list-style-position: inside;
+  text-transform: uppercase;
+}
+
+.operator-secondary-section[open] summary {
+  margin-bottom: 8px;
+}
+
+.operator-secondary-body {
   display: grid;
   gap: 8px;
-  padding-top: 10px;
+}
+
+.operator-rundown-management {
+  display: grid;
+  gap: 8px;
 }
 
 .operator-rundown-management-actions {

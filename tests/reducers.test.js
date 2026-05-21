@@ -272,7 +272,7 @@ test('Operator diagnostics and reset render outside core live controls', () => {
 
   mountOperatorView(root);
 
-  assert.match(root.innerHTML, /<section class="panel" data-surface-section="operator-live-controls">/);
+  assert.match(root.innerHTML, /<section class="panel operator-primary-panel" data-surface-section="operator-live-controls">/);
   assert.match(root.innerHTML, /data-take/);
   assert.match(root.innerHTML, /data-clear-preview/);
   assert.match(root.innerHTML, /data-clear-program/);
@@ -285,6 +285,21 @@ test('Operator diagnostics and reset render outside core live controls', () => {
   const debugStart = root.innerHTML.indexOf('data-surface-section="session-diagnostics"');
   const liveControlsMarkup = root.innerHTML.slice(liveControlsStart, debugStart);
   assert.doesNotMatch(liveControlsMarkup, /data-reset-session/);
+});
+
+test('Operator layout promotes Live Controls before the rundown surface', () => {
+  const root = createMarkupRoot();
+
+  mountOperatorView(root);
+
+  const liveControlsStart = root.innerHTML.indexOf('data-surface-section="operator-live-controls"');
+  const graphicBinStart = root.innerHTML.indexOf('data-surface-section="operator-graphic-bin"');
+
+  assert.ok(liveControlsStart > -1);
+  assert.ok(graphicBinStart > -1);
+  assert.ok(liveControlsStart < graphicBinStart);
+  assert.match(root.innerHTML, /operator-primary-panel/);
+  assert.match(root.innerHTML, /Operator Rundown/);
 });
 
 test('Output view remains Program-only chrome-free markup', () => {
@@ -1114,6 +1129,8 @@ test('operator rundown management controls render', () => {
   assert.equal(model.canMoveUp, false);
   assert.equal(model.canMoveDown, false);
   assert.match(managementMarkup, /data-operator-rundown-management/);
+  assert.match(managementMarkup, /operator-secondary-section--management/);
+  assert.match(managementMarkup, /<summary>Edit Rundown<\/summary>/);
   assert.match(managementMarkup, /Rundown Management/);
   assert.match(managementMarkup, /data-rundown-add-graphic-select/);
   assert.match(managementMarkup, /value="second-graphic" selected/);
@@ -1125,6 +1142,29 @@ test('operator rundown management controls render', () => {
   assert.match(managementMarkup, /End of rundown/);
   assert.match(binMarkup, /data-read-next-preview disabled/);
   assert.match(binMarkup, /data-operator-rundown-management/);
+});
+
+test('operator rundown is primary while management and source graphics are demoted', () => {
+  const session = createDefaultSession('operator-layout-hierarchy');
+  addSecondGraphic(session);
+  const markup = renderOperatorGraphicBinMarkup(session, 'second-graphic');
+
+  const rundownStart = markup.indexOf('data-surface-section="operator-rundown"');
+  const readNextStart = markup.indexOf('data-surface-section="operator-rundown-live-actions"');
+  const managementStart = markup.indexOf('data-surface-section="operator-rundown-management"');
+  const sourceStart = markup.indexOf('data-surface-section="operator-fast-actions"');
+  const shortcutStart = markup.indexOf('data-operator-shortcut-help');
+
+  assert.ok(rundownStart > -1);
+  assert.ok(readNextStart > rundownStart);
+  assert.ok(managementStart > readNextStart);
+  assert.ok(sourceStart > managementStart);
+  assert.ok(shortcutStart > sourceStart);
+  assert.match(markup, /operator-rundown-primary/);
+  assert.match(markup, /operator-secondary-section--legacy/);
+  assert.match(markup, /<summary>Source Graphics<\/summary>/);
+  assert.match(markup, /data-operator-select-row="second-graphic"/);
+  assert.match(markup, /data-load-row-preview="second-graphic"/);
 });
 
 test('operator rundown management disables controls without a valid selection', () => {

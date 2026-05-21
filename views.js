@@ -75,17 +75,17 @@ export function mountOperatorView(root, options = {}) {
       ${renderTopbar('Operator', viewLinks)}
       <main class="operator-workspace">
         <aside class="surface-sidebar">
-          <section class="panel" data-surface-section="operator-graphic-bin">
-            <h2>Graphic Bin</h2>
-            <div class="graphic-bin" data-graphic-bin></div>
-          </section>
-          <section class="panel" data-surface-section="operator-live-controls">
+          <section class="panel operator-primary-panel" data-surface-section="operator-live-controls">
             <h2>Live Controls</h2>
             <div class="operator-actions">
               <button class="tool-btn primary" type="button" data-take>Take</button>
               <button class="tool-btn" type="button" data-clear-preview>Clear Preview</button>
               <button class="tool-btn" type="button" data-clear-program>Clear Program</button>
             </div>
+          </section>
+          <section class="panel" data-surface-section="operator-graphic-bin">
+            <h2>Operator Rundown</h2>
+            <div class="graphic-bin" data-graphic-bin></div>
           </section>
           <details class="panel diagnostics-panel debug-panel" data-surface-section="session-diagnostics">
             <summary>Development Debug</summary>

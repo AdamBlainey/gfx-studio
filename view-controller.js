@@ -689,7 +689,7 @@ export function renderOperatorRundownMarkup(session) {
 
   if (!model.items.length) {
     return `
-      <div class="operator-rundown" data-operator-rundown data-surface-section="operator-rundown">
+      <div class="operator-rundown operator-rundown-primary" data-operator-rundown data-surface-section="operator-rundown">
         <div class="operator-rundown-heading">Rundown</div>
         <div class="empty-note">No rundown items available.</div>
       </div>
@@ -697,7 +697,7 @@ export function renderOperatorRundownMarkup(session) {
   }
 
   return `
-    <div class="operator-rundown" data-operator-rundown data-surface-section="operator-rundown">
+    <div class="operator-rundown operator-rundown-primary" data-operator-rundown data-surface-section="operator-rundown">
       <div class="operator-rundown-heading">Rundown</div>
       <div class="operator-rundown-list" role="list" aria-label="Operator rundown">
         ${model.items.map((item) => `
@@ -736,25 +736,28 @@ export function renderOperatorRundownManagementMarkup(session, selectedGraphicId
   const model = getOperatorRundownManagementViewModel(session, selectedGraphicId);
 
   return `
-    <div class="operator-rundown-management" data-operator-rundown-management data-surface-section="operator-rundown-management">
-      <div class="operator-rundown-heading">Rundown Management</div>
-      <div class="field">
-        <label for="operatorRundownAddSelect">Add Saved Graphic</label>
-        <select id="operatorRundownAddSelect" data-rundown-add-graphic-select${model.graphics.length ? '' : ' disabled'}>
-          ${model.graphics.map((graphic) => `
-            <option value="${escapeAttribute(graphic.id)}"${graphic.id === model.selectedGraphicId ? ' selected' : ''}>${escapeHtml(graphic.name || 'Untitled Graphic')}</option>
-          `).join('')}
-        </select>
+    <details class="operator-secondary-section operator-secondary-section--management" data-surface-section="operator-rundown-management">
+      <summary>Edit Rundown</summary>
+      <div class="operator-rundown-management" data-operator-rundown-management>
+        <div class="operator-rundown-heading">Rundown Management</div>
+        <div class="field">
+          <label for="operatorRundownAddSelect">Add Saved Graphic</label>
+          <select id="operatorRundownAddSelect" data-rundown-add-graphic-select${model.graphics.length ? '' : ' disabled'}>
+            ${model.graphics.map((graphic) => `
+              <option value="${escapeAttribute(graphic.id)}"${graphic.id === model.selectedGraphicId ? ' selected' : ''}>${escapeHtml(graphic.name || 'Untitled Graphic')}</option>
+            `).join('')}
+          </select>
+        </div>
+        <div class="operator-rundown-management-actions">
+          <button class="tool-btn" type="button" data-add-rundown-graphic${model.canAdd ? '' : ' disabled'}>Add to Rundown</button>
+          <button class="tool-btn" type="button" data-duplicate-rundown-item${model.canDuplicate ? '' : ' disabled'}>Duplicate</button>
+          <button class="tool-btn" type="button" data-remove-rundown-item${model.canRemove ? '' : ' disabled'}>Remove</button>
+          <button class="tool-btn" type="button" data-move-rundown-item="backward"${model.canMoveUp ? '' : ' disabled'}>Move Up</button>
+          <button class="tool-btn" type="button" data-move-rundown-item="forward"${model.canMoveDown ? '' : ' disabled'}>Move Down</button>
+        </div>
+        ${model.helperText ? `<div class="operator-rundown-helper" data-rundown-helper>${escapeHtml(model.helperText)}</div>` : ''}
       </div>
-      <div class="operator-rundown-management-actions">
-        <button class="tool-btn" type="button" data-add-rundown-graphic${model.canAdd ? '' : ' disabled'}>Add to Rundown</button>
-        <button class="tool-btn" type="button" data-duplicate-rundown-item${model.canDuplicate ? '' : ' disabled'}>Duplicate</button>
-        <button class="tool-btn" type="button" data-remove-rundown-item${model.canRemove ? '' : ' disabled'}>Remove</button>
-        <button class="tool-btn" type="button" data-move-rundown-item="backward"${model.canMoveUp ? '' : ' disabled'}>Move Up</button>
-        <button class="tool-btn" type="button" data-move-rundown-item="forward"${model.canMoveDown ? '' : ' disabled'}>Move Down</button>
-      </div>
-      ${model.helperText ? `<div class="operator-rundown-helper" data-rundown-helper>${escapeHtml(model.helperText)}</div>` : ''}
-    </div>
+    </details>
   `;
 }
 
@@ -767,40 +770,47 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
   }
 
   return `
-    <div class="field">
-      <label for="operatorGraphicSelect">Saved Graphic</label>
-      <select id="operatorGraphicSelect" data-operator-graphic-select>
-        ${model.graphics.map((graphic) => `
-          <option value="${escapeAttribute(graphic.id)}"${graphic.selected ? ' selected' : ''}>${escapeHtml(graphic.name)}${graphic.loaded ? ' (Preview)' : ''}</option>
-        `).join('')}
-      </select>
-    </div>
-    <div class="operator-load-actions">
-      <button class="tool-btn primary" type="button" data-load-selected-preview${model.canLoad ? '' : ' disabled'}>Load to Preview</button>
-      <button class="tool-btn" type="button" data-read-next-preview${managementModel.canReadNext ? '' : ' disabled'}>Read Next</button>
-    </div>
     ${renderOperatorRundownMarkup(session)}
-    ${renderOperatorRundownManagementMarkup(session, selectedGraphicId)}
-    <div class="operator-fast-action-list" role="list" aria-label="Operator fast action graphics" data-surface-section="operator-fast-actions">
-      ${model.graphics.map((graphic) => `
-        <div class="operator-fast-action-row${graphic.selected ? ' is-selected' : ''}${graphic.loaded ? ' is-loaded' : ''}" role="listitem" data-operator-graphic-row="${escapeAttribute(graphic.id)}">
-          <button
-            class="operator-fast-action-select"
-            type="button"
-            data-operator-select-row="${escapeAttribute(graphic.id)}"
-            aria-pressed="${graphic.selected ? 'true' : 'false'}"
-          >
-            <span class="operator-fast-action-hotkey">${escapeHtml(graphic.hotkey)}</span>
-            <span class="operator-fast-action-name">${escapeHtml(graphic.name)}</span>
-            <span class="operator-fast-action-state">
-              ${graphic.selected ? '<span class="operator-fast-action-indicator">Selected</span>' : ''}
-              ${graphic.loaded ? '<span class="operator-fast-action-badge">Preview</span>' : ''}
-            </span>
-          </button>
-          <button class="tool-btn" type="button" data-load-row-preview="${escapeAttribute(graphic.id)}">Load</button>
-        </div>
-      `).join('')}
+    <div class="operator-rundown-live-actions" data-surface-section="operator-rundown-live-actions">
+      <button class="tool-btn primary" type="button" data-read-next-preview${managementModel.canReadNext ? '' : ' disabled'}>Read Next to Preview</button>
     </div>
+    ${renderOperatorRundownManagementMarkup(session, selectedGraphicId)}
+    <details class="operator-secondary-section operator-secondary-section--legacy" data-surface-section="operator-fast-actions">
+      <summary>Source Graphics</summary>
+      <div class="operator-secondary-body">
+        <div class="field">
+          <label for="operatorGraphicSelect">Saved Graphic</label>
+          <select id="operatorGraphicSelect" data-operator-graphic-select>
+            ${model.graphics.map((graphic) => `
+              <option value="${escapeAttribute(graphic.id)}"${graphic.selected ? ' selected' : ''}>${escapeHtml(graphic.name)}${graphic.loaded ? ' (Preview)' : ''}</option>
+            `).join('')}
+          </select>
+        </div>
+        <div class="operator-load-actions">
+          <button class="tool-btn" type="button" data-load-selected-preview${model.canLoad ? '' : ' disabled'}>Load to Preview</button>
+        </div>
+        <div class="operator-fast-action-list" role="list" aria-label="Operator fast action graphics">
+          ${model.graphics.map((graphic) => `
+            <div class="operator-fast-action-row${graphic.selected ? ' is-selected' : ''}${graphic.loaded ? ' is-loaded' : ''}" role="listitem" data-operator-graphic-row="${escapeAttribute(graphic.id)}">
+              <button
+                class="operator-fast-action-select"
+                type="button"
+                data-operator-select-row="${escapeAttribute(graphic.id)}"
+                aria-pressed="${graphic.selected ? 'true' : 'false'}"
+              >
+                <span class="operator-fast-action-hotkey">${escapeHtml(graphic.hotkey)}</span>
+                <span class="operator-fast-action-name">${escapeHtml(graphic.name)}</span>
+                <span class="operator-fast-action-state">
+                  ${graphic.selected ? '<span class="operator-fast-action-indicator">Selected</span>' : ''}
+                  ${graphic.loaded ? '<span class="operator-fast-action-badge">Preview</span>' : ''}
+                </span>
+              </button>
+              <button class="tool-btn" type="button" data-load-row-preview="${escapeAttribute(graphic.id)}">Load</button>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </details>
     ${renderOperatorShortcutHelpMarkup()}
   `;
 }
