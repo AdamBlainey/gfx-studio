@@ -311,13 +311,19 @@ test('graphic library view model and markup render saved graphics', () => {
   assert.equal(model.canDelete, true);
   assert.equal(model.graphics[0].layerCount, 2);
   assert.equal(model.graphics[1].layerCount, 0);
+  assert.match(markup, /Open a graphic to edit it\. Live Preview\/Program stay unchanged\./);
   assert.match(markup, /data-graphic-card-browser/);
+  assert.match(markup, /data-graphic-browser-action="create"/);
+  assert.match(markup, />New graphic</);
+  assert.match(markup, />Create and open</);
   assert.match(markup, /data-graphic-card="lower-third-demo"/);
   assert.match(markup, /data-graphic-card="second-graphic"/);
   assert.match(markup, /class="graphic-card is-active"/);
   assert.match(markup, /2 layers/);
   assert.match(markup, /0 layers/);
   assert.match(markup, />Open</);
+  assert.match(markup, /data-graphic-library-legacy-controls/);
+  assert.match(markup, />Details</);
   assert.match(markup, /data-graphic-library-select/);
   assert.match(markup, /value="lower-third-demo"/);
   assert.match(markup, /value="second-graphic" selected/);
@@ -325,6 +331,23 @@ test('graphic library view model and markup render saved graphics', () => {
   assert.match(markup, /data-graphic-library-action="rename"/);
   assert.match(markup, /data-graphic-library-action="duplicate"/);
   assert.match(markup, /data-graphic-library-action="delete"/);
+});
+
+test('graphic browser New control uses existing safe create behavior', () => {
+  const session = createDefaultSession('graphic-browser-new');
+  const previewBefore = session.operatorPreviewGraphic;
+  const programBefore = session.programGraphic;
+
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'create',
+    id: 'browser-new-graphic'
+  }, session, createLibraryActions(session)), true);
+
+  assert.equal(session.graphics.length, 2);
+  assert.equal(session.activeDesignGraphicId, 'browser-new-graphic');
+  assert.equal(getGraphicById(session, 'browser-new-graphic').name, 'Untitled Graphic 2');
+  assert.equal(session.operatorPreviewGraphic, previewBefore);
+  assert.equal(session.programGraphic, programBefore);
 });
 
 test('graphic library create payload uses a safe next saved graphic name', () => {

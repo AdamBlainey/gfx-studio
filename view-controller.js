@@ -309,7 +309,19 @@ export function renderGraphicLibraryMarkup(session) {
   }
 
   return `
+    <p class="graphic-browser-help">Open a graphic to edit it. Live Preview/Program stay unchanged.</p>
     <div class="graphic-card-browser" data-graphic-card-browser>
+      <button
+        class="graphic-card graphic-card--new"
+        type="button"
+        data-graphic-browser-action="create"
+      >
+        <span class="graphic-card-preview graphic-card-preview--new" aria-hidden="true">+</span>
+        <span class="graphic-card-body">
+          <span class="graphic-card-name">New graphic</span>
+          <span class="graphic-card-meta">Create and open</span>
+        </span>
+      </button>
       ${model.graphics.map((graphic) => `
         <button
           class="graphic-card${graphic.active ? ' is-active' : ''}"
@@ -322,10 +334,12 @@ export function renderGraphicLibraryMarkup(session) {
             <span class="graphic-card-name">${escapeHtml(graphic.name)}</span>
             <span class="graphic-card-meta">${graphic.layerCount} ${graphic.layerCount === 1 ? 'layer' : 'layers'}</span>
           </span>
-          ${graphic.active ? '<span class="graphic-card-state">Open</span>' : ''}
+          <span class="graphic-card-state">${graphic.active ? 'Open' : 'Edit'}</span>
         </button>
       `).join('')}
     </div>
+    <div class="graphic-library-legacy-controls" data-graphic-library-legacy-controls>
+      <div class="graphic-library-legacy-heading">Details</div>
     <div class="field">
       <label for="graphicLibrarySelect">Active Graphic</label>
       <select id="graphicLibrarySelect" data-graphic-library-select>
@@ -343,6 +357,7 @@ export function renderGraphicLibraryMarkup(session) {
       <button class="tool-btn" type="button" data-graphic-library-action="rename">Rename</button>
       <button class="tool-btn" type="button" data-graphic-library-action="duplicate">Duplicate</button>
       <button class="tool-btn warn" type="button" data-graphic-library-action="delete"${model.canDelete ? '' : ' disabled'}>Delete</button>
+    </div>
     </div>
   `;
 }
@@ -393,6 +408,13 @@ function renderGraphicLibrary(root, session, actions, options = {}) {
   root.querySelectorAll('[data-graphic-card]').forEach((card) => {
     card.addEventListener('click', () => {
       handleGraphicLibraryCommand({ type: 'select', graphicId: card.dataset.graphicCard }, session, actions);
+    });
+  });
+  root.querySelectorAll('[data-graphic-browser-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      handleGraphicLibraryCommand({
+        type: button.dataset.graphicBrowserAction
+      }, session, actions, options);
     });
   });
   select?.addEventListener('change', () => {

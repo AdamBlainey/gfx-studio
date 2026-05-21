@@ -386,6 +386,13 @@ body.view-operator {
   min-width: 0;
 }
 
+.graphic-browser-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .graphic-card-browser {
   display: grid;
   gap: 8px;
@@ -406,23 +413,36 @@ body.view-operator {
   cursor: pointer;
 }
 
+.graphic-card--new {
+  border-style: dashed;
+  background: #11151d;
+}
+
 .graphic-card:hover,
 .graphic-card.is-active {
   border-color: #7dd3fc;
 }
 
 .graphic-card.is-active {
+  box-shadow: inset 3px 0 0 #7dd3fc;
   background: #102032;
 }
 
 .graphic-card-preview {
-  display: block;
+  display: grid;
+  place-items: center;
   aspect-ratio: 16 / 9;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 4px;
   background:
     linear-gradient(135deg, rgba(125, 211, 252, 0.24), rgba(184, 199, 255, 0.1)),
     #0b0d12;
+}
+
+.graphic-card-preview--new {
+  color: #7dd3fc;
+  font-size: 20px;
+  font-weight: 700;
 }
 
 .graphic-card-body {
@@ -455,6 +475,20 @@ body.view-operator {
 
 .graphic-card-state {
   color: #7dd3fc;
+}
+
+.graphic-library-legacy-controls {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.graphic-library-legacy-heading {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 
 .layer-list-item {
