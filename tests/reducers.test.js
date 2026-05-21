@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
   createDesignerStarterGraphic,
@@ -168,6 +169,7 @@ function createMarkupRoot() {
 function createInspectorRoot() {
   return {
     innerHTML: '',
+    querySelector: () => null,
     querySelectorAll: () => []
   };
 }
@@ -185,6 +187,11 @@ function createDesignerInspectorActions(session) {
       graphicId,
       layerId,
       direction
+    }),
+    deleteLayer: (graphicId, layerId) => applyGraphicsAction(session, {
+      type: 'deleteLayer',
+      graphicId,
+      layerId
     })
   };
 }
@@ -330,6 +337,9 @@ test('Designer text inspector groups content style bounds and layer order', () =
   assert.match(root.innerHTML, /X Position/);
   assert.match(root.innerHTML, /data-inspector-group="layer-order"/);
   assert.match(root.innerHTML, /data-layer-order="front"/);
+  assert.match(root.innerHTML, /data-inspector-group="layer-actions"/);
+  assert.match(root.innerHTML, /data-delete-layer/);
+  assert.match(root.innerHTML, /Delete Layer/);
 });
 
 test('Designer rectangle inspector groups appearance bounds and layer order', () => {
@@ -354,6 +364,7 @@ test('Designer rectangle inspector groups appearance bounds and layer order', ()
   assert.match(root.innerHTML, /data-inspector-group="position-bounds"/);
   assert.match(root.innerHTML, /Width/);
   assert.match(root.innerHTML, /data-inspector-group="layer-order"/);
+  assert.match(root.innerHTML, /data-delete-layer/);
 });
 
 test('Designer image inspector groups source fit appearance bounds and layer order', () => {
@@ -375,6 +386,18 @@ test('Designer image inspector groups source fit appearance bounds and layer ord
   assert.match(root.innerHTML, /data-inspector-group="position-bounds"/);
   assert.match(root.innerHTML, /Height/);
   assert.match(root.innerHTML, /data-inspector-group="layer-order"/);
+  assert.match(root.innerHTML, /data-delete-layer/);
+});
+
+test('Designer layer inspector renders disabled Delete Layer without a selected layer', () => {
+  const session = createDefaultSession('designer-empty-inspector');
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const root = createInspectorRoot();
+
+  renderLayerInspector(root, graphic, null, session.assets, createDesignerInspectorActions(session));
+
+  assert.match(root.innerHTML, /Select a layer to edit its properties\./);
+  assert.match(root.innerHTML, /data-delete-layer disabled/);
 });
 
 test('Operator diagnostics and reset render outside core live controls', () => {
@@ -560,6 +583,12 @@ test('graphic library select command dispatches setActiveDesignGraphic only', ()
   assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'lower-third-demo');
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
   assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('graphic card open target spans the whole card for reliable browser selection', () => {
+  const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+
+  assert.match(css, /\.graphic-card-open\s*\{[^}]*grid-column:\s*1 \/ -1;/s);
 });
 
 test('graphic library select updates Designer editing target', () => {
@@ -3193,6 +3222,89 @@ test('updateLayerProperties rejects invalid graphic or layer ids cleanly', () =>
     layerId: 'missing',
     properties: { text: 'Nope' }
   }), false);
+});
+
+test('deleteLayer removes selected text layer and preserves other layers', () => {
+  const session = createDefaultSession('delete-text-layer');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'deleteLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1'
+  }), true);
+
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(graphic.layers.length, 1);
+  assert.equal(graphic.layers[0].id, 'text-2');
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('deleteLayer removes selected rectangle layer and allows empty graphics', () => {
+  const session = createDefaultSession('delete-rectangle-layer');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'createGraphic',
+    graphic: {
+      id: 'single-rect-graphic',
+      name: 'Single Rectangle',
+      layers: [{
+        id: 'rect-only',
+        type: 'rectangle',
+        x: 100,
+        y: 100,
+        width: 400,
+        height: 120,
+        fill: '#0f766e',
+        opacity: 0.8
+      }]
+    }
+  }), true);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'deleteLayer',
+    graphicId: 'single-rect-graphic',
+    layerId: 'rect-only'
+  }), true);
+
+  assert.equal(getGraphicById(session, 'single-rect-graphic').layers.length, 0);
+  assert.equal(getGraphicById(session, 'single-rect-graphic').name, 'Single Rectangle');
+});
+
+test('deleteLayer removes selected image layer without deleting its asset', () => {
+  const session = createDefaultSession('delete-image-layer');
+  assert.equal(addTestImage(session), true);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'deleteLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'image-layer-logo'
+  }), true);
+
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(graphic.layers.some((layer) => layer.id === 'image-layer-logo'), false);
+  assert.equal(session.assets.some((asset) => asset.id === 'asset-logo'), true);
+});
+
+test('deleteLayer rejects invalid graphic or layer ids cleanly', () => {
+  const session = createDefaultSession('delete-layer-invalid');
+  const before = structuredClone(session);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'deleteLayer',
+    graphicId: 'missing',
+    layerId: 'text-1'
+  }), false);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'deleteLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'missing'
+  }), false);
+  assert.deepEqual(session, before);
 });
 
 test('addTextLayer adds a text layer with default properties', () => {

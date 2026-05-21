@@ -445,6 +445,12 @@ function renderGraphicLibrary(root, session, actions, options = {}) {
 
   const select = root.querySelector('[data-graphic-library-select]');
   const nameInput = root.querySelector('[data-graphic-library-name]');
+  root.querySelectorAll('[data-graphic-card-shell]').forEach((card) => {
+    card.addEventListener('click', (event) => {
+      if (event.target.closest('[data-graphic-card-action]')) return;
+      handleGraphicLibraryCommand({ type: 'select', graphicId: card.dataset.graphicCardShell }, session, actions);
+    });
+  });
   root.querySelectorAll('[data-graphic-card]').forEach((card) => {
     card.addEventListener('click', () => {
       handleGraphicLibraryCommand({ type: 'select', graphicId: card.dataset.graphicCard }, session, actions);
@@ -1220,7 +1226,10 @@ export function renderLayerInspector(root, graphic, layer, assets, actions) {
   }
 
   if (!graphic || !layer) {
-    root.innerHTML = '<div class="empty-note">Select a layer to edit its properties.</div>';
+    root.innerHTML = `
+      <div class="empty-note">Select a layer to edit its properties.</div>
+      ${renderLayerDeleteControls(true)}
+    `;
     return;
   }
 
@@ -1309,9 +1318,11 @@ function renderTextInspector(root, graphic, layer, actions) {
       </div>
     </section>
     ${renderLayerOrderControls()}
+    ${renderLayerDeleteControls()}
   `;
 
   bindLayerOrderControls(root, graphic, layer, actions);
+  bindLayerDeleteControls(root, graphic, layer, actions);
   bindInspectorInputs(root, graphic, layer, actions);
 }
 
@@ -1360,9 +1371,11 @@ function renderRectangleInspector(root, graphic, layer, actions) {
       </div>
     </section>
     ${renderLayerOrderControls()}
+    ${renderLayerDeleteControls()}
   `;
 
   bindLayerOrderControls(root, graphic, layer, actions);
+  bindLayerDeleteControls(root, graphic, layer, actions);
   bindInspectorInputs(root, graphic, layer, actions);
 }
 
@@ -1417,9 +1430,11 @@ function renderImageInspector(root, graphic, layer, assets, actions) {
       </div>
     </section>
     ${renderLayerOrderControls()}
+    ${renderLayerDeleteControls()}
   `;
 
   bindLayerOrderControls(root, graphic, layer, actions);
+  bindLayerDeleteControls(root, graphic, layer, actions);
   bindInspectorInputs(root, graphic, layer, actions);
 }
 
@@ -1437,11 +1452,28 @@ function renderLayerOrderControls() {
   `;
 }
 
+function renderLayerDeleteControls(disabled = false) {
+  return `
+    <section class="inspector-section inspector-section--danger" data-inspector-group="layer-actions">
+      <h3>Layer Actions</h3>
+      <div class="layer-danger-controls">
+        <button class="tool-btn warn" type="button" data-delete-layer${disabled ? ' disabled' : ''}>Delete Layer</button>
+      </div>
+    </section>
+  `;
+}
+
 function bindLayerOrderControls(root, graphic, layer, actions) {
   root.querySelectorAll('[data-layer-order]').forEach((button) => {
     button.addEventListener('click', () => {
       actions.reorderLayer(graphic.id, layer.id, button.dataset.layerOrder);
     });
+  });
+}
+
+function bindLayerDeleteControls(root, graphic, layer, actions) {
+  root.querySelector('[data-delete-layer]')?.addEventListener('click', () => {
+    actions.deleteLayer?.(graphic.id, layer.id);
   });
 }
 

@@ -100,6 +100,14 @@ export function createGraphicsActions(store) {
       });
     },
 
+    deleteLayer(graphicId, layerId) {
+      return store.dispatchAction({
+        type: 'deleteLayer',
+        graphicId,
+        layerId
+      });
+    },
+
     createRundownFromSavedGraphics() {
       return store.dispatchAction({ type: 'createRundownFromSavedGraphics' });
     },
@@ -397,6 +405,16 @@ export function applyGraphicsAction(session, action) {
 
       const [layer] = graphic.layers.splice(layerIndex, 1);
       graphic.layers.splice(targetIndex, 0, layer);
+      touch(session);
+      return true;
+    }
+    case 'deleteLayer': {
+      const graphic = session.graphics.find((item) => item.id === action.graphicId);
+      if (!graphic) return false;
+      const layerIndex = graphic.layers.findIndex((item) => item.id === action.layerId);
+      if (layerIndex < 0) return false;
+
+      graphic.layers.splice(layerIndex, 1);
       touch(session);
       return true;
     }

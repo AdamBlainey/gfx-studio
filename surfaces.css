@@ -421,11 +421,11 @@ body.view-operator {
 
 .designer-starter-presets {
   display: grid;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid rgba(125, 211, 252, 0.16);
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #11151d;
+  background: #0f1219;
 }
 
 .designer-starter-heading {
@@ -442,8 +442,8 @@ body.view-operator {
 .designer-starter-card {
   display: grid;
   gap: 3px;
-  min-height: 58px;
-  padding: 8px;
+  min-height: 48px;
+  padding: 7px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #171a22;
@@ -454,7 +454,7 @@ body.view-operator {
 
 .designer-starter-card:hover {
   border-color: #7dd3fc;
-  background: #102032;
+  background: #111827;
 }
 
 .designer-starter-name,
@@ -494,6 +494,7 @@ body.view-operator {
 
 .graphic-card-open {
   width: 100%;
+  grid-column: 1 / -1;
   padding: 0;
   border: 0;
   background: transparent;
@@ -548,6 +549,11 @@ body.view-operator {
 .graphic-card-action:disabled {
   cursor: not-allowed;
   opacity: 0.45;
+}
+
+.layer-danger-controls {
+  display: flex;
+  justify-content: flex-start;
 }
 
 .graphic-card-preview {
