@@ -298,7 +298,7 @@ test('Designer creative tools render as a focused creation group', () => {
   mountDesignerView(root);
 
   assert.match(root.innerHTML, /data-designer-creative-tools/);
-  assert.match(root.innerHTML, /Add creative elements to the open graphic\./);
+  assert.match(root.innerHTML, /Add creative elements with editable broadcast-friendly defaults\./);
   assert.match(root.innerHTML, /data-add-text-layer/);
   assert.match(root.innerHTML, /data-add-rectangle-layer/);
   assert.match(root.innerHTML, /data-upload-image-trigger/);
@@ -3147,14 +3147,14 @@ test('addTextLayer adds a text layer with default properties', () => {
   const layer = getGraphicById(session, 'lower-third-demo').layers.at(-1);
   assert.equal(layer.id, 'text-new');
   assert.equal(layer.type, 'text');
-  assert.equal(layer.text, 'New Text');
-  assert.equal(layer.x, 240);
-  assert.equal(layer.y, 240);
-  assert.equal(layer.width, 700);
-  assert.equal(layer.height, 90);
-  assert.equal(layer.fontSize, 56);
+  assert.equal(layer.text, 'Headline');
+  assert.equal(layer.x, 288);
+  assert.equal(layer.y, 808);
+  assert.equal(layer.width, 880);
+  assert.equal(layer.height, 96);
+  assert.equal(layer.fontSize, 64);
   assert.equal(layer.fontFamily, 'Inter, system-ui, sans-serif');
-  assert.equal(layer.fontWeight, '700');
+  assert.equal(layer.fontWeight, '800');
   assert.equal(layer.fontStyle, 'normal');
   assert.equal(layer.textAlign, 'left');
   assert.equal(layer.color, '#ffffff');
@@ -3204,13 +3204,13 @@ test('addRectangleLayer adds a rectangle layer with default properties', () => {
   const layer = getGraphicById(session, 'lower-third-demo').layers.at(-1);
   assert.equal(layer.id, 'rect-new');
   assert.equal(layer.type, 'rectangle');
-  assert.equal(layer.x, 204);
-  assert.equal(layer.y, 784);
-  assert.equal(layer.width, 900);
-  assert.equal(layer.height, 120);
-  assert.equal(layer.fill, '#1d4ed8');
-  assert.equal(layer.opacity, 0.85);
-  assert.equal(layer.borderRadius, 0);
+  assert.equal(layer.x, 240);
+  assert.equal(layer.y, 824);
+  assert.equal(layer.width, 980);
+  assert.equal(layer.height, 132);
+  assert.equal(layer.fill, '#0f766e');
+  assert.equal(layer.opacity, 0.82);
+  assert.equal(layer.borderRadius, 16);
 });
 
 test('addRectangleLayer does not mutate unrelated graphics', () => {
@@ -3743,6 +3743,63 @@ test('take copies Preview image asset bundle into Program snapshot', () => {
   assert.equal(session.programGraphic.assets['asset-logo'].dataUrl, 'data:image/png;base64,abc123');
 });
 
+test('loadGraphicToPreview reflects improved default text and rectangle layers', () => {
+  const session = createDefaultSession('creative-defaults-preview');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addTextLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'text-new' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+
+  const previewText = session.operatorPreviewGraphic.graphic.layers.find((layer) => layer.id === 'text-new');
+  const previewRect = session.operatorPreviewGraphic.graphic.layers.find((layer) => layer.id === 'rect-new');
+  assert.equal(previewText.text, 'Headline');
+  assert.equal(previewText.fontSize, 64);
+  assert.equal(previewText.fontWeight, '800');
+  assert.equal(previewText.width, 880);
+  assert.equal(previewRect.fill, '#0f766e');
+  assert.equal(previewRect.opacity, 0.82);
+  assert.equal(previewRect.borderRadius, 16);
+});
+
+test('take reflects improved default text and rectangle layers in Program snapshot', () => {
+  const session = createDefaultSession('creative-defaults-program');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addTextLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'text-new' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  const programText = session.programGraphic.graphic.layers.find((layer) => layer.id === 'text-new');
+  const programRect = session.programGraphic.graphic.layers.find((layer) => layer.id === 'rect-new');
+  assert.equal(programText.text, 'Headline');
+  assert.equal(programText.color, '#ffffff');
+  assert.equal(programRect.width, 980);
+  assert.equal(programRect.height, 132);
+  assert.equal(programRect.fill, '#0f766e');
+});
+
 test('loadGraphicToPreview reflects reordered saved design', () => {
   const session = createDefaultSession('demo');
 
@@ -3974,7 +4031,7 @@ test('Program snapshot is isolated from rectangle edits after Take', () => {
   assert.equal(savedLayer.fill, '#ff3366');
   assert.equal(savedLayer.x, 500);
   assert.equal(programLayer.fill, '#1d4ed8');
-  assert.equal(programLayer.x, 204);
+  assert.equal(programLayer.x, 240);
 });
 
 test('default session recreation clears Program and restores default graphics', () => {

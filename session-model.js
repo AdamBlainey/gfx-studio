@@ -150,19 +150,19 @@ export function createDefaultGraphic(overrides = {}, index = 0) {
 }
 
 export function createDefaultTextLayer(overrides = {}, index = 0) {
-  const offset = Math.max(0, index) * 40;
+  const offset = Math.min(Math.max(0, index), 4) * 24;
 
   return {
     id: sanitizeId(overrides.id || `text-${Date.now()}`),
     type: 'text',
-    text: String(overrides.text ?? 'New Text'),
-    x: clampNumber(overrides.x, 160 + offset),
-    y: clampNumber(overrides.y, 160 + offset),
-    width: clampPositiveInt(overrides.width, 700),
-    height: clampPositiveInt(overrides.height, 90),
-    fontSize: clampPositiveInt(overrides.fontSize, 56),
+    text: String(overrides.text ?? 'Headline'),
+    x: clampNumber(overrides.x, 240 + offset),
+    y: clampNumber(overrides.y, 760 + offset),
+    width: clampPositiveInt(overrides.width, 880),
+    height: clampPositiveInt(overrides.height, 96),
+    fontSize: clampPositiveInt(overrides.fontSize, 64),
     fontFamily: String(overrides.fontFamily || 'Inter, system-ui, sans-serif'),
-    fontWeight: normalizeFontWeight(overrides.fontWeight, '700'),
+    fontWeight: normalizeFontWeight(overrides.fontWeight, '800'),
     fontStyle: normalizeFontStyle(overrides.fontStyle, 'normal'),
     textAlign: normalizeTextAlign(overrides.textAlign, 'left'),
     color: String(overrides.color || '#ffffff')
@@ -170,18 +170,18 @@ export function createDefaultTextLayer(overrides = {}, index = 0) {
 }
 
 export function createDefaultRectangleLayer(overrides = {}, index = 0) {
-  const offset = Math.max(0, index) * 32;
+  const offset = Math.min(Math.max(0, index), 4) * 20;
 
   return {
     id: sanitizeId(overrides.id || `rect-${Date.now()}`),
     type: 'rectangle',
-    x: clampNumber(overrides.x, 140 + offset),
-    y: clampNumber(overrides.y, 720 + offset),
-    width: clampPositiveInt(overrides.width, 900),
-    height: clampPositiveInt(overrides.height, 120),
-    fill: String(overrides.fill || '#1d4ed8'),
-    opacity: clampUnitNumber(overrides.opacity, 0.85),
-    borderRadius: clampNonNegativeInt(overrides.borderRadius, 0)
+    x: clampNumber(overrides.x, 200 + offset),
+    y: clampNumber(overrides.y, 784 + offset),
+    width: clampPositiveInt(overrides.width, 980),
+    height: clampPositiveInt(overrides.height, 132),
+    fill: String(overrides.fill || '#0f766e'),
+    opacity: clampUnitNumber(overrides.opacity, 0.82),
+    borderRadius: clampNonNegativeInt(overrides.borderRadius, 16)
   };
 }
 

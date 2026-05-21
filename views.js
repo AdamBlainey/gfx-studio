@@ -16,7 +16,7 @@ export function mountDesignerView(root, options = {}) {
           </section>
           <section class="panel" data-surface-section="designer-layer-controls">
             <h2>Create</h2>
-            <p class="panel-helper">Add creative elements to the open graphic.</p>
+            <p class="panel-helper">Add creative elements with editable broadcast-friendly defaults.</p>
             <div class="creative-tool-group" data-designer-creative-tools>
               <button class="tool-btn primary" type="button" data-add-text-layer>Add Text</button>
               <button class="tool-btn" type="button" data-add-rectangle-layer>Add Rectangle</button>
