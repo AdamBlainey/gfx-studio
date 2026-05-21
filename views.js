@@ -10,13 +10,6 @@ export function mountDesignerView(root, options = {}) {
             <h2>Designer</h2>
             <p>Designer surface - Canva-style broadcast graphics creation will begin here.</p>
           </section>
-          <section class="panel diagnostics-panel" data-surface-section="session-diagnostics">
-            <div class="panel-heading-row">
-              <h2>Session Diagnostics</h2>
-              <button class="tool-btn secondary" type="button" data-reset-session>Reset Session</button>
-            </div>
-            <div class="session-diagnostics" data-session-diagnostics></div>
-          </section>
           <section class="panel" data-surface-section="designer-library">
             <h2>Saved Graphics</h2>
             <div class="graphic-library" data-graphic-library></div>
@@ -36,6 +29,16 @@ export function mountDesignerView(root, options = {}) {
             <h2>Inspector</h2>
             <div class="layer-inspector" data-layer-inspector></div>
           </section>
+          <details class="panel diagnostics-panel debug-panel" data-surface-section="session-diagnostics">
+            <summary>Development Debug</summary>
+            <div class="debug-panel-body">
+              <div class="panel-heading-row">
+                <h2>Session Diagnostics</h2>
+                <button class="tool-btn secondary" type="button" data-reset-session>Reset Session</button>
+              </div>
+              <div class="session-diagnostics" data-session-diagnostics></div>
+            </div>
+          </details>
         </aside>
         <section class="canvas-workspace" data-surface-section="designer-canvas">
           <p class="canvas-help">Click a text layer on the canvas to select it, then drag it to reposition.</p>
@@ -82,13 +85,18 @@ export function mountOperatorView(root, options = {}) {
               <button class="tool-btn primary" type="button" data-take>Take</button>
               <button class="tool-btn" type="button" data-clear-preview>Clear Preview</button>
               <button class="tool-btn" type="button" data-clear-program>Clear Program</button>
-              <button class="tool-btn secondary" type="button" data-reset-session>Reset Session</button>
             </div>
           </section>
-          <section class="panel diagnostics-panel">
-            <h2>Session Diagnostics</h2>
-            <div class="session-diagnostics" data-session-diagnostics></div>
-          </section>
+          <details class="panel diagnostics-panel debug-panel" data-surface-section="session-diagnostics">
+            <summary>Development Debug</summary>
+            <div class="debug-panel-body">
+              <div class="panel-heading-row">
+                <h2>Session Diagnostics</h2>
+                <button class="tool-btn secondary" type="button" data-reset-session>Reset Session</button>
+              </div>
+              <div class="session-diagnostics" data-session-diagnostics></div>
+            </div>
+          </details>
         </aside>
         <section class="operator-monitors">
           <article class="monitor-panel">

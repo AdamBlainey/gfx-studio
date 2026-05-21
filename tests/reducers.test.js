@@ -27,6 +27,7 @@ import {
   renderGraphicLibraryMarkup,
   runOperatorRundownCommand
 } from '../view-controller.js';
+import { mountDesignerView, mountOperatorView, mountOutputView } from '../views.js';
 
 function getLayerIds(session, graphicId = 'lower-third-demo') {
   return getGraphicById(session, graphicId).layers.map((layer) => layer.id);
@@ -151,6 +152,13 @@ function createKeyboardEvent(key, overrides = {}) {
   };
 }
 
+function createMarkupRoot() {
+  return {
+    innerHTML: '',
+    querySelector: () => null
+  };
+}
+
 test('default session includes a demo graphic', () => {
   const session = createDefaultSession('demo');
 
@@ -243,6 +251,52 @@ test('route parser detects reset requests', () => {
   assert.equal(route.view, 'operator');
   assert.equal(route.sessionId, 'smoke_001');
   assert.equal(route.reset, true);
+});
+
+test('Designer diagnostics and reset render in a demoted debug section', () => {
+  const root = createMarkupRoot();
+
+  mountDesignerView(root);
+
+  assert.match(root.innerHTML, /<details class="panel diagnostics-panel debug-panel" data-surface-section="session-diagnostics">/);
+  assert.match(root.innerHTML, /<summary>Development Debug<\/summary>/);
+  assert.match(root.innerHTML, /data-session-diagnostics/);
+  assert.match(root.innerHTML, /data-reset-session/);
+  assert.match(root.innerHTML, /data-surface-section="designer-library"/);
+  assert.match(root.innerHTML, /data-surface-section="designer-layer-controls"/);
+  assert.match(root.innerHTML, /data-surface-section="designer-canvas"/);
+});
+
+test('Operator diagnostics and reset render outside core live controls', () => {
+  const root = createMarkupRoot();
+
+  mountOperatorView(root);
+
+  assert.match(root.innerHTML, /<section class="panel" data-surface-section="operator-live-controls">/);
+  assert.match(root.innerHTML, /data-take/);
+  assert.match(root.innerHTML, /data-clear-preview/);
+  assert.match(root.innerHTML, /data-clear-program/);
+  assert.match(root.innerHTML, /<details class="panel diagnostics-panel debug-panel" data-surface-section="session-diagnostics">/);
+  assert.match(root.innerHTML, /<summary>Development Debug<\/summary>/);
+  assert.match(root.innerHTML, /data-session-diagnostics/);
+  assert.match(root.innerHTML, /data-reset-session/);
+
+  const liveControlsStart = root.innerHTML.indexOf('data-surface-section="operator-live-controls"');
+  const debugStart = root.innerHTML.indexOf('data-surface-section="session-diagnostics"');
+  const liveControlsMarkup = root.innerHTML.slice(liveControlsStart, debugStart);
+  assert.doesNotMatch(liveControlsMarkup, /data-reset-session/);
+});
+
+test('Output view remains Program-only chrome-free markup', () => {
+  const root = createMarkupRoot();
+
+  mountOutputView(root);
+
+  assert.match(root.innerHTML, /data-output-root/);
+  assert.match(root.innerHTML, /data-surface-section="output-program"/);
+  assert.doesNotMatch(root.innerHTML, /data-session-diagnostics/);
+  assert.doesNotMatch(root.innerHTML, /data-reset-session/);
+  assert.doesNotMatch(root.innerHTML, /app-topbar/);
 });
 
 test('graphic library view model and markup render saved graphics', () => {

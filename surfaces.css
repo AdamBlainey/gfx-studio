@@ -69,6 +69,21 @@ body.view-operator {
   margin: 0;
 }
 
+.debug-panel {
+  color: var(--muted);
+}
+
+.debug-panel summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.debug-panel-body {
+  margin-top: 12px;
+}
+
 .panel-actions {
   display: flex;
   flex-wrap: wrap;
