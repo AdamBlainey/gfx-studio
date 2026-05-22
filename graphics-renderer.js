@@ -78,7 +78,15 @@ function renderTextLayer(layer, settings) {
   node.classList.toggle('is-editing-text', layer.id === settings.editingTextLayerId);
 
   if (settings.interactive && typeof settings.onLayerPointerDown === 'function') {
-    node.addEventListener('pointerdown', (event) => settings.onLayerPointerDown(event, layer.id));
+    node.addEventListener('pointerdown', (event) => {
+      if (event.detail > 1 && typeof settings.onTextLayerDoubleClick === 'function') {
+        event.preventDefault();
+        event.stopPropagation();
+        settings.onTextLayerDoubleClick(event, layer.id);
+        return;
+      }
+      settings.onLayerPointerDown(event, layer.id);
+    });
   }
   if (settings.interactive && typeof settings.onTextLayerDoubleClick === 'function') {
     node.addEventListener('dblclick', (event) => {

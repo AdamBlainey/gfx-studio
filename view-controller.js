@@ -69,9 +69,12 @@ function createDesignerController({ root, route, store, actions }) {
   let dragState = null;
   let resizeState = null;
   let editingTextLayerId = null;
+  let lastTextLayerPointerDown = null;
+  let isRenderingDesignerCanvas = false;
 
   function selectLayer(layerId) {
     if (editingTextLayerId && editingTextLayerId !== layerId) editingTextLayerId = null;
+    if (lastTextLayerPointerDown?.layerId !== layerId) lastTextLayerPointerDown = null;
     selectedLayerId = layerId;
     controller.render(latestSession);
   }
@@ -83,6 +86,20 @@ function createDesignerController({ root, route, store, actions }) {
     const layer = graphic?.layers.find((item) => item.id === layerId);
     const stage = refs.previewRoot.querySelector('.graphic-stage');
     if (!graphic || !layer || !stage) return;
+
+    if (layer.type === 'text' && isRepeatedTextLayerEditGesture(event, lastTextLayerPointerDown, layerId)) {
+      event.preventDefault();
+      beginTextEditing(event, layerId);
+      return;
+    }
+    lastTextLayerPointerDown = layer.type === 'text'
+      ? {
+          layerId,
+          at: Date.now(),
+          clientX: event.clientX,
+          clientY: event.clientY
+        }
+      : null;
 
     event.preventDefault();
     selectedLayerId = layerId;
@@ -236,6 +253,11 @@ function createDesignerController({ root, route, store, actions }) {
   });
   refs.deleteLayerButton.addEventListener('click', () => deleteSelectedLayer());
   window.addEventListener('keydown', (event) => {
+    if (editingTextLayerId && event.key === 'Escape') {
+      event.preventDefault();
+      endTextEditing();
+      return;
+    }
     handleDesignerKeyboardShortcut(event, latestSession, selectedLayerId, actions, {
       isTextEditing: () => !!editingTextLayerId,
       clearSelectedLayer: () => {
@@ -244,7 +266,7 @@ function createDesignerController({ root, route, store, actions }) {
       },
       rerender: () => controller.render(latestSession)
     });
-  });
+  }, { capture: true });
 
   async function handleImageUpload(file) {
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
@@ -287,17 +309,22 @@ function createDesignerController({ root, route, store, actions }) {
       renderLayerInspector(refs.layerInspector, graphic, selectedLayer, session.assets, actions);
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
       if (graphic) {
-        renderGraphicById(refs.previewRoot, session, session.activeDesignGraphicId, {
-          assets: session.assets,
-          interactive: true,
-          selectedLayerId,
-          editingTextLayerId,
-          onLayerPointerDown: beginLayerDrag,
-          onResizeHandlePointerDown: beginLayerResize,
-          onTextLayerDoubleClick: beginTextEditing,
-          onTextEditInput: updateEditingText,
-          onTextEditExit: endTextEditing
-        });
+        isRenderingDesignerCanvas = true;
+        try {
+          renderGraphicById(refs.previewRoot, session, session.activeDesignGraphicId, {
+            assets: session.assets,
+            interactive: true,
+            selectedLayerId,
+            editingTextLayerId,
+            onLayerPointerDown: beginLayerDrag,
+            onResizeHandlePointerDown: beginLayerResize,
+            onTextLayerDoubleClick: beginTextEditing,
+            onTextEditInput: updateEditingText,
+            onTextEditExit: endTextEditing
+          });
+        } finally {
+          isRenderingDesignerCanvas = false;
+        }
         focusTextEditingOverlay();
       } else {
         renderGraphicOrEmpty(refs.previewRoot, null, 'No design graphic selected.');
@@ -325,6 +352,7 @@ function createDesignerController({ root, route, store, actions }) {
 
     selectedLayerId = layerId;
     editingTextLayerId = layerId;
+    lastTextLayerPointerDown = null;
     controller.render(latestSession);
     return true;
   }
@@ -340,10 +368,15 @@ function createDesignerController({ root, route, store, actions }) {
   }
 
   function endTextEditing(layerId) {
+    if (isRenderingDesignerCanvas) return false;
     if (layerId && layerId !== editingTextLayerId) return false;
-    if (!editingTextLayerId) return false;
+    if (!editingTextLayerId) {
+      refs.previewRoot.querySelectorAll('[data-text-edit-layer]').forEach((editor) => editor.remove());
+      return false;
+    }
 
     editingTextLayerId = null;
+    lastTextLayerPointerDown = null;
     controller.render(latestSession);
     return true;
   }
@@ -1063,6 +1096,15 @@ export function handleDesignerKeyboardShortcut(event, session, selectedLayerId, 
   options.clearSelectedLayer?.();
   options.rerender?.();
   return true;
+}
+
+export function isRepeatedTextLayerEditGesture(event, lastPointerDown, layerId) {
+  if (!lastPointerDown || lastPointerDown.layerId !== layerId) return false;
+
+  const elapsed = Date.now() - lastPointerDown.at;
+  const dx = Math.abs(Number(event?.clientX || 0) - lastPointerDown.clientX);
+  const dy = Math.abs(Number(event?.clientY || 0) - lastPointerDown.clientY);
+  return elapsed <= 500 && dx <= 8 && dy <= 8;
 }
 
 export function getNextOperatorRundownItemId(session, selectedRundownItemId, direction) {

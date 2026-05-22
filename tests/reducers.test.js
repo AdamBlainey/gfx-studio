@@ -26,6 +26,7 @@ import {
   handleOperatorKeyboardShortcut,
   handleOperatorGraphicBinCommand,
   handleOperatorRundownCommand,
+  isRepeatedTextLayerEditGesture,
   isKeyboardShortcutSuppressed,
   renderOperatorGraphicBinMarkup,
   renderOperatorRundownManagementMarkup,
@@ -3418,6 +3419,36 @@ test('Designer layer keyboard deletion is suppressed while canvas text editing i
   assert.equal(cleared, false);
   assert.equal(rerendered, false);
   assert.deepEqual(session, before);
+});
+
+test('Designer text edit gesture tolerates rerendered browser double-click pointer events', () => {
+  const now = Date.now();
+  const lastPointerDown = {
+    layerId: 'text-1',
+    at: now - 120,
+    clientX: 320,
+    clientY: 240
+  };
+
+  assert.equal(isRepeatedTextLayerEditGesture({
+    clientX: 323,
+    clientY: 245
+  }, lastPointerDown, 'text-1'), true);
+  assert.equal(isRepeatedTextLayerEditGesture({
+    clientX: 323,
+    clientY: 245
+  }, lastPointerDown, 'text-2'), false);
+  assert.equal(isRepeatedTextLayerEditGesture({
+    clientX: 350,
+    clientY: 245
+  }, lastPointerDown, 'text-1'), false);
+  assert.equal(isRepeatedTextLayerEditGesture({
+    clientX: 323,
+    clientY: 245
+  }, {
+    ...lastPointerDown,
+    at: now - 700
+  }, 'text-1'), false);
 });
 
 test('Designer layer keyboard deletion no-ops safely without a selected layer', () => {
