@@ -1405,11 +1405,12 @@ function renderDesignerLayerList(root, graphic, assets, selectedLayerId, selectL
     return;
   }
 
-  graphic.layers.forEach((layer) => {
+  getDesignerLayerStackLayers(graphic).forEach((layer) => {
     const button = document.createElement('button');
     button.className = 'layer-list-item';
     button.type = 'button';
     button.draggable = true;
+    button.title = 'Drag to reorder layer';
     button.dataset.layerStackItem = layer.id;
     button.classList.toggle('is-selected', layer.id === selectedLayerId);
     button.innerHTML = `
@@ -1444,7 +1445,9 @@ function renderDesignerLayerList(root, graphic, assets, selectedLayerId, selectL
       if (!event.dataTransfer) return;
       const draggedLayerId = event.dataTransfer.getData('text/plain');
       const placement = getLayerStackDropPlacement(event, button);
-      const reordered = await handleDesignerLayerStackReorder(graphic, draggedLayerId, layer.id, placement, actions);
+      const reordered = await handleDesignerLayerStackReorder(graphic, draggedLayerId, layer.id, placement, actions, {
+        stackOrder: 'front-to-back'
+      });
       button.classList.remove('is-drop-before', 'is-drop-after');
       if (reordered) selectLayer(draggedLayerId);
     });
@@ -1457,11 +1460,27 @@ function getLayerStackDropPlacement(event, target) {
   return event.clientY < rect.top + (rect.height / 2) ? 'before' : 'after';
 }
 
-export function handleDesignerLayerStackReorder(graphic, layerId, targetLayerId, placement, actions) {
+export function getDesignerLayerStackLayers(graphic) {
+  return [...(graphic?.layers || [])].reverse();
+}
+
+function getRenderOrderPlacementFromLayerStackPlacement(placement, stackOrder) {
+  if (stackOrder !== 'front-to-back') return placement;
+  if (placement === 'before') return 'after';
+  if (placement === 'after') return 'before';
+  return placement;
+}
+
+export function handleDesignerLayerStackReorder(graphic, layerId, targetLayerId, placement, actions, options = {}) {
   if (!graphic || !layerId || !targetLayerId || !actions?.reorderLayerRelative) return false;
   if (layerId === targetLayerId) return false;
   if (!['before', 'after'].includes(placement)) return false;
-  return actions.reorderLayerRelative(graphic.id, layerId, targetLayerId, placement);
+  return actions.reorderLayerRelative(
+    graphic.id,
+    layerId,
+    targetLayerId,
+    getRenderOrderPlacementFromLayerStackPlacement(placement, options.stackOrder)
+  );
 }
 
 export function renderLayerInspector(root, graphic, layer, assets, actions) {

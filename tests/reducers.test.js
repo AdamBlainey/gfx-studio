@@ -13,6 +13,7 @@ import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultPi
 import {
   createGraphicLibraryCreatePayload,
   getDesignerStarterPresetViewModel,
+  getDesignerLayerStackLayers,
   getGraphicLibraryViewModel,
   handleDesignerLayerStackReorder,
   handleDesignerKeyboardShortcut,
@@ -4282,33 +4283,77 @@ test('Layer Stack rows expose drag reorder affordances', () => {
   const styles = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
   assert.match(controllerSource, /button\.draggable = true/);
+  assert.match(controllerSource, /button\.title = 'Drag to reorder layer'/);
   assert.match(controllerSource, /dataset\.layerStackItem/);
   assert.match(controllerSource, /class="layer-list-drag-handle"/);
   assert.match(controllerSource, /addEventListener\('dragstart'/);
   assert.match(controllerSource, /addEventListener\('drop'/);
   assert.match(styles, /\.layer-list-drag-handle/);
+  assert.match(styles, /\.layer-list-item\.is-drop-before,/);
   assert.match(styles, /\.layer-list-item\.is-drop-before::before/);
   assert.match(styles, /\.layer-list-item\.is-drop-after::after/);
 });
 
-test('handleDesignerLayerStackReorder moves a layer before another layer', () => {
+test('Designer Layer Stack lists front layers first to match visual stacking', () => {
   const session = createDefaultSession('demo');
+  applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  });
   const graphic = getGraphicById(session, 'lower-third-demo');
-  const selectedLayerId = 'text-2';
+
+  assert.deepEqual(graphic.layers.map((layer) => layer.id), ['text-1', 'text-2', 'rect-new']);
+  assert.deepEqual(getDesignerLayerStackLayers(graphic).map((layer) => layer.id), ['rect-new', 'text-2', 'text-1']);
+});
+
+test('handleDesignerLayerStackReorder maps stack before to render-front order', () => {
+  const session = createDefaultSession('demo');
+  applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  });
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const selectedLayerId = 'text-1';
 
   assert.equal(handleDesignerLayerStackReorder(
     graphic,
     selectedLayerId,
-    'text-1',
+    'rect-new',
     'before',
-    createDesignerInspectorActions(session)
+    createDesignerInspectorActions(session),
+    { stackOrder: 'front-to-back' }
   ), true);
 
-  assert.deepEqual(getLayerIds(session), ['text-2', 'text-1']);
-  assert.equal(selectedLayerId, 'text-2');
+  assert.deepEqual(getLayerIds(session), ['text-2', 'rect-new', 'text-1']);
+  assert.deepEqual(getDesignerLayerStackLayers(graphic).map((layer) => layer.id), ['text-1', 'rect-new', 'text-2']);
+  assert.equal(selectedLayerId, 'text-1');
 });
 
-test('handleDesignerLayerStackReorder moves a layer after another layer', () => {
+test('handleDesignerLayerStackReorder maps stack after to render-back order', () => {
+  const session = createDefaultSession('demo');
+  applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-new' }
+  });
+  const graphic = getGraphicById(session, 'lower-third-demo');
+
+  assert.equal(handleDesignerLayerStackReorder(
+    graphic,
+    'rect-new',
+    'text-1',
+    'after',
+    createDesignerInspectorActions(session),
+    { stackOrder: 'front-to-back' }
+  ), true);
+
+  assert.deepEqual(getLayerIds(session), ['rect-new', 'text-1', 'text-2']);
+  assert.deepEqual(getDesignerLayerStackLayers(graphic).map((layer) => layer.id), ['text-2', 'text-1', 'rect-new']);
+});
+
+test('handleDesignerLayerStackReorder default placement still follows render order', () => {
   const session = createDefaultSession('demo');
   const graphic = getGraphicById(session, 'lower-third-demo');
 

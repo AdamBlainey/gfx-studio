@@ -989,14 +989,21 @@ body.view-operator {
   opacity: 0.68;
 }
 
+.layer-list-item.is-drop-before,
+.layer-list-item.is-drop-after {
+  border-color: rgba(76, 141, 255, 0.7);
+  background: rgba(76, 141, 255, 0.14);
+}
+
 .layer-list-item.is-drop-before::before,
 .layer-list-item.is-drop-after::after {
   position: absolute;
   right: 8px;
   left: 8px;
-  height: 2px;
+  height: 4px;
   border-radius: 999px;
   background: #4c8dff;
+  box-shadow: 0 0 0 1px rgba(76, 141, 255, 0.22);
   content: "";
 }
 
