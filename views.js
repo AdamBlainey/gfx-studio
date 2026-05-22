@@ -47,6 +47,7 @@ export function mountDesignerView(root, options = {}) {
           </details>
         </aside>
         <section class="canvas-workspace" data-surface-section="designer-canvas">
+          <div class="designer-context-toolbar" data-surface-section="designer-context-toolbar" data-designer-context-toolbar></div>
           <p class="canvas-help">Click a layer to edit it. Drag or resize on the canvas without changing Preview or Program.</p>
           <div class="stage-preview stage-preview--large">
             <div class="stage-scale-frame">
@@ -62,6 +63,7 @@ export function mountDesignerView(root, options = {}) {
     graphicLibrary: '[data-graphic-library]',
     layerList: '[data-layer-list]',
     layerInspector: '[data-layer-inspector]',
+    contextToolbar: '[data-designer-context-toolbar]',
     previewRoot: '[data-designer-preview]',
     addTextButton: '[data-add-text-layer]',
     addRectangleButton: '[data-add-rectangle-layer]',

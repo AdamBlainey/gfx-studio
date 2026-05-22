@@ -306,6 +306,7 @@ function createDesignerController({ root, route, store, actions }) {
         confirmDelete: (activeGraphic) => window.confirm(`Delete "${activeGraphic.name}" from saved graphics?`)
       });
       renderDesignerLayerList(refs.layerList, graphic, session.assets, selectedLayerId, selectLayer);
+      renderDesignerContextToolbar(refs.contextToolbar, graphic, selectedLayer, session.assets, actions);
       renderLayerInspector(refs.layerInspector, graphic, selectedLayer, session.assets, actions);
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
       if (graphic) {
@@ -1386,6 +1387,140 @@ export function renderLayerInspector(root, graphic, layer, assets, actions) {
   renderTextInspector(root, graphic, layer, actions);
 }
 
+export function renderDesignerContextToolbar(root, graphic, layer, assets, actions = {}) {
+  if (!root) return;
+
+  root.innerHTML = renderDesignerContextToolbarMarkup(graphic, layer, assets);
+  bindDesignerContextToolbar(root, graphic, layer, actions);
+}
+
+export function renderDesignerContextToolbarMarkup(graphic, layer, assets) {
+  if (!graphic) {
+    return '<div class="context-toolbar-empty" data-context-toolbar-layer-type="empty">No design graphic selected.</div>';
+  }
+
+  if (!layer) {
+    return '<div class="context-toolbar-empty" data-context-toolbar-layer-type="empty">Select a layer to edit.</div>';
+  }
+
+  if (layer.type === 'rectangle') return renderRectangleContextToolbar(layer);
+  if (layer.type === 'image') return renderImageContextToolbar(layer, assets);
+  return renderTextContextToolbar(layer);
+}
+
+function renderTextContextToolbar(layer) {
+  return `
+    <div class="context-toolbar-group" data-context-toolbar-layer-type="text">
+      <span class="context-toolbar-label">Text</span>
+      <div class="context-toolbar-field">
+        <label for="toolbarFontFamilyInput">Font</label>
+        <select id="toolbarFontFamilyInput" data-toolbar-field="fontFamily">
+          ${renderSelectOptions(FONT_FAMILY_OPTIONS, layer.fontFamily)}
+        </select>
+      </div>
+      <div class="context-toolbar-field context-toolbar-field--small">
+        <label for="toolbarFontSizeInput">Size</label>
+        <input id="toolbarFontSizeInput" type="text" inputmode="numeric" value="${layer.fontSize}" data-toolbar-field="fontSize" />
+      </div>
+      <div class="context-toolbar-field">
+        <label for="toolbarFontStyleInput">Style</label>
+        <select id="toolbarFontStyleInput" data-toolbar-field="fontStyle">
+          ${renderSelectOptions(FONT_STYLE_OPTIONS, layer.fontStyle || 'normal')}
+        </select>
+      </div>
+      <div class="context-toolbar-field context-toolbar-field--color">
+        <label for="toolbarTextColorInput">Text Color</label>
+        <input id="toolbarTextColorInput" type="color" value="${toColorInputValue(layer.color)}" data-toolbar-field="color" />
+      </div>
+      <span class="context-toolbar-hint">Double-click text on the canvas to edit words.</span>
+    </div>
+  `;
+}
+
+function renderRectangleContextToolbar(layer) {
+  return `
+    <div class="context-toolbar-group" data-context-toolbar-layer-type="rectangle">
+      <span class="context-toolbar-label">Shape</span>
+      <div class="context-toolbar-field context-toolbar-field--color">
+        <label for="toolbarRectFillInput">Fill</label>
+        <input id="toolbarRectFillInput" type="color" value="${toColorInputValue(layer.fill)}" data-toolbar-field="fill" />
+      </div>
+      <div class="context-toolbar-field context-toolbar-field--small">
+        <label for="toolbarRectOpacityInput">Opacity</label>
+        <input id="toolbarRectOpacityInput" type="text" inputmode="decimal" value="${layer.opacity}" data-toolbar-field="opacity" />
+      </div>
+    </div>
+  `;
+}
+
+function renderImageContextToolbar(layer, assets) {
+  const asset = getAssetById(assets, layer.assetId);
+
+  return `
+    <div class="context-toolbar-group" data-context-toolbar-layer-type="image">
+      <span class="context-toolbar-label">Image</span>
+      <span class="context-toolbar-source">${escapeHtml(asset?.fileName || 'Missing source')}</span>
+      <div class="context-toolbar-field">
+        <label for="toolbarImageFitInput">Fit</label>
+        <select id="toolbarImageFitInput" data-toolbar-field="objectFit">
+          ${renderSelectOptions(IMAGE_OBJECT_FIT_OPTIONS, layer.objectFit || 'contain')}
+        </select>
+      </div>
+      <div class="context-toolbar-field context-toolbar-field--small">
+        <label for="toolbarImageOpacityInput">Opacity</label>
+        <input id="toolbarImageOpacityInput" type="text" inputmode="decimal" value="${layer.opacity}" data-toolbar-field="opacity" />
+      </div>
+    </div>
+  `;
+}
+
+function bindDesignerContextToolbar(root, graphic, layer, actions) {
+  if (!graphic || !layer || typeof root.querySelectorAll !== 'function') return;
+
+  root.querySelectorAll('[data-toolbar-field]').forEach((input) => {
+    if (
+      input.tagName === 'SELECT'
+      || input.dataset.toolbarField === 'color'
+      || input.dataset.toolbarField === 'fill'
+    ) {
+      input.addEventListener('change', () => commitToolbarInput(input, graphic, layer, actions));
+      return;
+    }
+
+    input.addEventListener('blur', () => commitToolbarInput(input, graphic, layer, actions));
+    input.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      commitToolbarInput(input, graphic, layer, actions);
+      input.blur();
+    });
+  });
+}
+
+function commitToolbarInput(input, graphic, layer, actions) {
+  return handleDesignerToolbarFieldChange(graphic, layer, input.dataset.toolbarField, input.value, actions);
+}
+
+export function handleDesignerToolbarFieldChange(graphic, layer, field, rawValue, actions) {
+  if (!graphic || !layer || !field || !actions?.updateLayerProperties) return false;
+  if (!isToolbarFieldAllowedForLayer(layer, field)) return false;
+
+  const value = normalizeLayerFieldValue(field, rawValue);
+  if (value === null) return false;
+  if (String(value) === String(layer[field] ?? '')) return false;
+
+  return actions.updateLayerProperties(graphic.id, layer.id, {
+    [field]: value
+  });
+}
+
+function isToolbarFieldAllowedForLayer(layer, field) {
+  if (layer.type === 'text') return ['fontFamily', 'fontSize', 'fontStyle', 'color'].includes(field);
+  if (layer.type === 'rectangle') return ['fill', 'opacity'].includes(field);
+  if (layer.type === 'image') return ['objectFit', 'opacity'].includes(field);
+  return false;
+}
+
 function renderTextInspector(root, graphic, layer, actions) {
   root.innerHTML = `
     <div class="inspector-heading" data-inspector-layer-type="text">
@@ -1639,7 +1774,7 @@ function bindInspectorInputs(root, graphic, layer, actions) {
 }
 
 function commitLayerInput(input, graphic, layer, actions) {
-  const value = getFieldValue(input);
+  const value = normalizeLayerFieldValue(input.dataset.layerField, input.value);
   if (value === null) return;
   if (String(value) === String(layer[input.dataset.layerField] ?? '')) return;
 
@@ -1648,26 +1783,26 @@ function commitLayerInput(input, graphic, layer, actions) {
   });
 }
 
-function getFieldValue(input) {
+function normalizeLayerFieldValue(field, rawValue) {
   if (
-    input.dataset.layerField === 'text'
-    || input.dataset.layerField === 'color'
-    || input.dataset.layerField === 'fill'
-    || input.dataset.layerField === 'fontFamily'
-    || input.dataset.layerField === 'fontWeight'
-    || input.dataset.layerField === 'fontStyle'
-    || input.dataset.layerField === 'textAlign'
-    || input.dataset.layerField === 'objectFit'
+    field === 'text'
+    || field === 'color'
+    || field === 'fill'
+    || field === 'fontFamily'
+    || field === 'fontWeight'
+    || field === 'fontStyle'
+    || field === 'textAlign'
+    || field === 'objectFit'
   ) {
-    return input.value;
+    return rawValue;
   }
 
-  const value = Number(input.value);
+  const value = Number(rawValue);
   if (!Number.isFinite(value)) return null;
-  if (input.dataset.layerField === 'fontSize' && value <= 0) return null;
-  if ((input.dataset.layerField === 'width' || input.dataset.layerField === 'height') && value <= 0) return null;
-  if (input.dataset.layerField === 'opacity') return Math.min(1, Math.max(0, value));
-  if (input.dataset.layerField === 'borderRadius' && value < 0) return null;
+  if (field === 'fontSize' && value <= 0) return null;
+  if ((field === 'width' || field === 'height') && value <= 0) return null;
+  if (field === 'opacity') return Math.min(1, Math.max(0, value));
+  if (field === 'borderRadius' && value < 0) return null;
   return value;
 }
 

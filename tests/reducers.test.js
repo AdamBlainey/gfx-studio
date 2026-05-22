@@ -14,6 +14,7 @@ import {
   getDesignerStarterPresetViewModel,
   getGraphicLibraryViewModel,
   handleDesignerKeyboardShortcut,
+  handleDesignerToolbarFieldChange,
   getOperatorGraphicBinViewModel,
   getOperatorRundownManagementViewModel,
   getOperatorRundownViewModel,
@@ -33,6 +34,7 @@ import {
   renderOperatorRundownMarkup,
   renderOperatorShortcutHelpMarkup,
   renderGraphicLibraryMarkup,
+  renderDesignerContextToolbarMarkup,
   renderLayerInspector,
   runOperatorRundownCommand
 } from '../view-controller.js';
@@ -321,6 +323,8 @@ test('Designer creative tools render as a focused creation group', () => {
 
   mountDesignerView(root);
 
+  assert.match(root.innerHTML, /data-surface-section="designer-context-toolbar"/);
+  assert.match(root.innerHTML, /data-designer-context-toolbar/);
   assert.match(root.innerHTML, /data-designer-creative-tools/);
   assert.match(root.innerHTML, /Add creative elements with editable broadcast-friendly defaults\./);
   assert.match(root.innerHTML, /data-add-text-layer/);
@@ -341,6 +345,9 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.inspector-grid input,\s*\.inspector-grid select\s*\{[^}]*min-width:\s*0;/s);
   assert.match(css, /\.layer-order-controls\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(112px,\s*1fr\)\);/s);
   assert.match(css, /\.layer-delete-btn\s*\{[^}]*flex:\s*0 0 auto;/s);
+  assert.match(css, /\.designer-context-toolbar\s*\{[^}]*width:\s*min\(1200px,\s*100%\);/s);
+  assert.match(css, /\.context-toolbar-group\s*\{[^}]*flex-wrap:\s*wrap;/s);
+  assert.match(css, /\.context-toolbar-field input,\s*\.context-toolbar-field select\s*\{[^}]*min-width:\s*0;/s);
 });
 
 test('Designer direct text editing overlay has bounded canvas styling', () => {
@@ -450,6 +457,105 @@ test('Designer layer inspector renders disabled Delete Layer without a selected 
 
   assert.match(root.innerHTML, /Select a layer to edit its properties\./);
   assert.match(root.innerHTML, /data-delete-layer disabled/);
+});
+
+test('Designer contextual toolbar renders layer-specific controls', () => {
+  const session = createDefaultSession('designer-context-toolbar');
+  const graphic = getGraphicById(session, 'lower-third-demo');
+
+  assert.match(renderDesignerContextToolbarMarkup(graphic, null, session.assets), /Select a layer to edit\./);
+  assert.match(renderDesignerContextToolbarMarkup(graphic, null, session.assets), /data-context-toolbar-layer-type="empty"/);
+
+  const textMarkup = renderDesignerContextToolbarMarkup(graphic, graphic.layers[0], session.assets);
+  assert.match(textMarkup, /data-context-toolbar-layer-type="text"/);
+  assert.match(textMarkup, /data-toolbar-field="fontFamily"/);
+  assert.match(textMarkup, /data-toolbar-field="fontSize"/);
+  assert.match(textMarkup, /data-toolbar-field="fontStyle"/);
+  assert.match(textMarkup, /data-toolbar-field="color"/);
+  assert.match(textMarkup, /Double-click text on the canvas/);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'toolbar-rect' }
+  }), true);
+  assert.equal(addTestImage(session, {
+    asset: {
+      fileName: 'toolbar-sponsor-logo-with-a-long-name.png'
+    },
+    layer: { id: 'toolbar-image' }
+  }), true);
+
+  const updatedGraphic = getGraphicById(session, 'lower-third-demo');
+  const rectangle = updatedGraphic.layers.find((layer) => layer.id === 'toolbar-rect');
+  const image = updatedGraphic.layers.find((layer) => layer.id === 'toolbar-image');
+  const rectangleMarkup = renderDesignerContextToolbarMarkup(updatedGraphic, rectangle, session.assets);
+  const imageMarkup = renderDesignerContextToolbarMarkup(updatedGraphic, image, session.assets);
+
+  assert.match(rectangleMarkup, /data-context-toolbar-layer-type="rectangle"/);
+  assert.match(rectangleMarkup, /data-toolbar-field="fill"/);
+  assert.match(rectangleMarkup, /data-toolbar-field="opacity"/);
+  assert.match(imageMarkup, /data-context-toolbar-layer-type="image"/);
+  assert.match(imageMarkup, /toolbar-sponsor-logo-with-a-long-name/);
+  assert.match(imageMarkup, /data-toolbar-field="objectFit"/);
+  assert.match(imageMarkup, /data-toolbar-field="opacity"/);
+});
+
+test('Designer contextual toolbar updates layers without mutating live surfaces', () => {
+  const session = createDefaultSession('designer-context-toolbar-updates');
+  assert.equal(addTestImage(session, { layer: { id: 'toolbar-image-edit' } }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'toolbar-rect-edit' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  const selectedRundownBefore = session.selectedOperatorRundownItemId;
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+  const actions = createDesignerInspectorActions(session);
+
+  let graphic = getGraphicById(session, 'lower-third-demo');
+  const text = graphic.layers.find((layer) => layer.type === 'text');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, text, 'fontSize', '72', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  const updatedText = graphic.layers.find((layer) => layer.id === text.id);
+  assert.equal(handleDesignerToolbarFieldChange(graphic, updatedText, 'color', '#ff00aa', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === text.id), 'fontStyle', 'italic', actions), true);
+
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-rect-edit'), 'fill', '#00ffaa', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-rect-edit'), 'opacity', '0.42', actions), true);
+
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-image-edit'), 'objectFit', 'cover', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-image-edit'), 'opacity', '0.33', actions), true);
+
+  graphic = getGraphicById(session, 'lower-third-demo');
+  const finalText = graphic.layers.find((layer) => layer.id === text.id);
+  const finalRectangle = graphic.layers.find((layer) => layer.id === 'toolbar-rect-edit');
+  const finalImage = graphic.layers.find((layer) => layer.id === 'toolbar-image-edit');
+
+  assert.equal(finalText.fontSize, 72);
+  assert.equal(finalText.color, '#ff00aa');
+  assert.equal(finalText.fontStyle, 'italic');
+  assert.equal(finalRectangle.fill, '#00ffaa');
+  assert.equal(finalRectangle.opacity, 0.42);
+  assert.equal(finalImage.objectFit, 'cover');
+  assert.equal(finalImage.opacity, 0.33);
+  assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
 });
 
 test('Operator diagnostics and reset render outside core live controls', () => {
