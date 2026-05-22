@@ -24,6 +24,8 @@ export function mountDesignerView(root, options = {}) {
                 <div class="tool-group-label">Shapes</div>
                 <button class="tool-btn" type="button" data-add-rectangle-layer>Add Rectangle</button>
                 <button class="tool-btn" type="button" data-add-accent-strip-layer>Accent Strip</button>
+                <button class="tool-btn" type="button" data-add-pill-layer>Pill</button>
+                <button class="tool-btn" type="button" data-add-badge-layer>Badge</button>
               </div>
               <input class="hidden-file-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-upload-image />
             </div>
@@ -72,6 +74,8 @@ export function mountDesignerView(root, options = {}) {
     addTextButton: '[data-add-text-layer]',
     addRectangleButton: '[data-add-rectangle-layer]',
     addAccentStripButton: '[data-add-accent-strip-layer]',
+    addPillButton: '[data-add-pill-layer]',
+    addBadgeButton: '[data-add-badge-layer]',
     uploadImageButton: '[data-upload-image-trigger]',
     uploadImageInput: '[data-upload-image]',
     uploadStatus: '[data-upload-status]',

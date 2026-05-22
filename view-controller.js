@@ -1,6 +1,6 @@
 import { renderGraphic, renderGraphicById } from './graphics-renderer.js';
 import { createDesignerStarterGraphic, getDesignerStarterPresets } from './designer-starter-presets.js';
-import { createDefaultAccentStripLayer, createDefaultImageLayer, createDefaultRectangleLayer, createDefaultTextLayer, getGraphicById } from './session-model.js';
+import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultTextLayer, getGraphicById } from './session-model.js';
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountOperatorView, mountOutputView } from './views.js';
 
@@ -264,6 +264,28 @@ function createDesignerController({ root, route, store, actions }) {
     selectedLayerId = layer.id;
     controller.render(latestSession);
   });
+  refs.addPillButton.addEventListener('click', async () => {
+    const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
+    if (!graphic) return;
+
+    const layer = createDefaultPillLayer({ id: createLayerId('pill') }, graphic.layers.length);
+    const added = await actions.addRectangleLayer(graphic.id, layer);
+    if (!added) return;
+
+    selectedLayerId = layer.id;
+    controller.render(latestSession);
+  });
+  refs.addBadgeButton.addEventListener('click', async () => {
+    const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
+    if (!graphic) return;
+
+    const layer = createDefaultBadgeLayer({ id: createLayerId('badge') }, graphic.layers.length);
+    const added = await actions.addRectangleLayer(graphic.id, layer);
+    if (!added) return;
+
+    selectedLayerId = layer.id;
+    controller.render(latestSession);
+  });
   refs.uploadImageButton.addEventListener('click', () => refs.uploadImageInput.click());
   refs.uploadImageInput.addEventListener('change', async () => {
     const [file] = Array.from(refs.uploadImageInput.files || []);
@@ -319,6 +341,8 @@ function createDesignerController({ root, route, store, actions }) {
       refs.addTextButton.disabled = !graphic;
       refs.addRectangleButton.disabled = !graphic;
       refs.addAccentStripButton.disabled = !graphic;
+      refs.addPillButton.disabled = !graphic;
+      refs.addBadgeButton.disabled = !graphic;
       refs.uploadImageButton.disabled = !graphic;
       refs.deleteLayerButton.disabled = !canDeleteSelectedLayer(graphic, selectedLayerId);
 

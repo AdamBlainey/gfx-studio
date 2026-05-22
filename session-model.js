@@ -201,6 +201,38 @@ export function createDefaultAccentStripLayer(overrides = {}, index = 0) {
   }, 0);
 }
 
+export function createDefaultPillLayer(overrides = {}, index = 0) {
+  const offset = Math.min(Math.max(0, index), 4) * 20;
+
+  return createDefaultRectangleLayer({
+    id: overrides.id || `pill-${Date.now()}`,
+    x: 260 + offset,
+    y: 780 + offset,
+    width: 460,
+    height: 78,
+    fill: '#2563eb',
+    opacity: 0.9,
+    borderRadius: 999,
+    ...overrides
+  }, 0);
+}
+
+export function createDefaultBadgeLayer(overrides = {}, index = 0) {
+  const offset = Math.min(Math.max(0, index), 4) * 18;
+
+  return createDefaultRectangleLayer({
+    id: overrides.id || `badge-${Date.now()}`,
+    x: 1480 + offset,
+    y: 132 + offset,
+    width: 156,
+    height: 156,
+    fill: '#f59e0b',
+    opacity: 0.94,
+    borderRadius: 999,
+    ...overrides
+  }, 0);
+}
+
 export function createDefaultImageLayer(overrides = {}, index = 0) {
   const offset = Math.max(0, index) * 32;
 

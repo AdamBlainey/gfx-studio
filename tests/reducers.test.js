@@ -9,7 +9,7 @@ import {
 import { applyGraphicsAction } from '../graphics-actions.js';
 import { getRouteFromUrl, getValidViews, normalizeView } from '../router.js';
 import { isEmptyCanvasPointerTarget } from '../graphics-renderer.js';
-import { createDefaultAccentStripLayer, createDefaultSession, getGraphicById, getRundownItemById, repairSessionState } from '../session-model.js';
+import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultPillLayer, createDefaultSession, getGraphicById, getRundownItemById, repairSessionState } from '../session-model.js';
 import {
   createGraphicLibraryCreatePayload,
   getDesignerStarterPresetViewModel,
@@ -335,6 +335,10 @@ test('Designer creative tools render as a focused creation group', () => {
   assert.match(root.innerHTML, /Add Rectangle/);
   assert.match(root.innerHTML, /data-add-accent-strip-layer/);
   assert.match(root.innerHTML, /Accent Strip/);
+  assert.match(root.innerHTML, /data-add-pill-layer/);
+  assert.match(root.innerHTML, /Pill/);
+  assert.match(root.innerHTML, /data-add-badge-layer/);
+  assert.match(root.innerHTML, /Badge/);
   assert.match(root.innerHTML, /data-upload-image-trigger/);
   assert.match(root.innerHTML, /designer-layer-stack-heading">Layers/);
   assert.match(root.innerHTML, /data-delete-selected-layer disabled/);
@@ -3768,6 +3772,93 @@ test('Designer accent strip shape creates an editable rectangle variant without 
     layerId: 'strip-new'
   }), true);
   assert.equal(getGraphicById(session, 'lower-third-demo').layers.some((item) => item.id === 'strip-new'), false);
+  assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('Designer pill and badge shapes create editable rectangle variants without touching live surfaces', () => {
+  const session = createDefaultSession('designer-pill-badge-shapes');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  const selectedRundownBefore = session.selectedOperatorRundownItemId;
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const pill = createDefaultPillLayer({ id: 'pill-new' }, graphic.layers.length);
+  const badge = createDefaultBadgeLayer({ id: 'badge-new' }, graphic.layers.length + 1);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: pill
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: badge
+  }), true);
+
+  let layers = getGraphicById(session, 'lower-third-demo').layers;
+  let pillLayer = layers.find((item) => item.id === 'pill-new');
+  let badgeLayer = layers.find((item) => item.id === 'badge-new');
+  assert.equal(pillLayer.type, 'rectangle');
+  assert.equal(pillLayer.x, 300);
+  assert.equal(pillLayer.y, 820);
+  assert.equal(pillLayer.width, 460);
+  assert.equal(pillLayer.height, 78);
+  assert.equal(pillLayer.fill, '#2563eb');
+  assert.equal(pillLayer.opacity, 0.9);
+  assert.equal(pillLayer.borderRadius, 999);
+  assert.equal(badgeLayer.type, 'rectangle');
+  assert.equal(badgeLayer.x, 1534);
+  assert.equal(badgeLayer.y, 186);
+  assert.equal(badgeLayer.width, 156);
+  assert.equal(badgeLayer.height, 156);
+  assert.equal(badgeLayer.fill, '#f59e0b');
+  assert.equal(badgeLayer.opacity, 0.94);
+  assert.equal(badgeLayer.borderRadius, 999);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'pill-new',
+    properties: { width: 520, height: 92, fill: '#22c55e', opacity: 0.66 }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'badge-new',
+    properties: { x: 1420, y: 180, width: 132, height: 132, fill: '#ef4444' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'badge-new',
+    direction: 'backward'
+  }), true);
+  assert.equal(getGraphicById(session, 'lower-third-demo').layers.at(-1).id, 'pill-new');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'deleteLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'pill-new'
+  }), true);
+
+  layers = getGraphicById(session, 'lower-third-demo').layers;
+  pillLayer = layers.find((item) => item.id === 'pill-new');
+  badgeLayer = layers.find((item) => item.id === 'badge-new');
+  assert.equal(pillLayer, undefined);
+  assert.equal(badgeLayer.x, 1420);
+  assert.equal(badgeLayer.y, 180);
+  assert.equal(badgeLayer.width, 132);
+  assert.equal(badgeLayer.height, 132);
+  assert.equal(badgeLayer.fill, '#ef4444');
   assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
   assert.deepEqual(session.programGraphic, programBefore);
