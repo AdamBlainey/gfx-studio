@@ -338,6 +338,16 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.layer-order-controls\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/s);
 });
 
+test('Designer direct text editing overlay has bounded canvas styling', () => {
+  const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+
+  assert.match(css, /\.graphic-layer--text\.is-editing-text\s*\{[^}]*cursor:\s*text;/s);
+  assert.match(css, /\.graphic-text-edit-overlay\s*\{[^}]*position:\s*absolute;/s);
+  assert.match(css, /\.graphic-text-edit-overlay\s*\{[^}]*inset:\s*0;/s);
+  assert.match(css, /\.graphic-text-edit-overlay\s*\{[^}]*resize:\s*none;/s);
+  assert.match(css, /\.graphic-text-edit-overlay\s*\{[^}]*overflow:\s*hidden;/s);
+});
+
 test('Designer text inspector groups content style bounds and layer order', () => {
   const session = createDefaultSession('designer-text-inspector');
   const graphic = getGraphicById(session, 'lower-third-demo');
@@ -3385,6 +3395,29 @@ test('Designer layer keyboard deletion is suppressed while typing or editing', (
     assert.equal(event.defaultPrevented, false);
     assert.deepEqual(session, before);
   }
+});
+
+test('Designer layer keyboard deletion is suppressed while canvas text editing is active', () => {
+  const session = createDefaultSession('designer-key-text-editing');
+  const before = structuredClone(session);
+  const event = createKeyboardEvent('Delete');
+  let cleared = false;
+  let rerendered = false;
+
+  assert.equal(handleDesignerKeyboardShortcut(event, session, 'text-1', createDesignerKeyboardActions(session), {
+    isTextEditing: () => true,
+    clearSelectedLayer: () => {
+      cleared = true;
+    },
+    rerender: () => {
+      rerendered = true;
+    }
+  }), false);
+
+  assert.equal(event.defaultPrevented, false);
+  assert.equal(cleared, false);
+  assert.equal(rerendered, false);
+  assert.deepEqual(session, before);
 });
 
 test('Designer layer keyboard deletion no-ops safely without a selected layer', () => {

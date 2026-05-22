@@ -68,14 +68,17 @@ function createDesignerController({ root, route, store, actions }) {
   let latestSession = store.getState();
   let dragState = null;
   let resizeState = null;
+  let editingTextLayerId = null;
 
   function selectLayer(layerId) {
+    if (editingTextLayerId && editingTextLayerId !== layerId) editingTextLayerId = null;
     selectedLayerId = layerId;
     controller.render(latestSession);
   }
 
   function beginLayerDrag(event, layerId) {
     if (resizeState) return;
+    if (editingTextLayerId === layerId) return;
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
     const layer = graphic?.layers.find((item) => item.id === layerId);
     const stage = refs.previewRoot.querySelector('.graphic-stage');
@@ -103,6 +106,7 @@ function createDesignerController({ root, route, store, actions }) {
   }
 
   function beginLayerResize(event, layerId, handle) {
+    if (editingTextLayerId) return;
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
     const layer = graphic?.layers.find((item) => item.id === layerId);
     const stage = refs.previewRoot.querySelector('.graphic-stage');
@@ -233,8 +237,10 @@ function createDesignerController({ root, route, store, actions }) {
   refs.deleteLayerButton.addEventListener('click', () => deleteSelectedLayer());
   window.addEventListener('keydown', (event) => {
     handleDesignerKeyboardShortcut(event, latestSession, selectedLayerId, actions, {
+      isTextEditing: () => !!editingTextLayerId,
       clearSelectedLayer: () => {
         selectedLayerId = null;
+        editingTextLayerId = null;
       },
       rerender: () => controller.render(latestSession)
     });
@@ -266,6 +272,8 @@ function createDesignerController({ root, route, store, actions }) {
       const graphic = getGraphicById(session, session.activeDesignGraphicId);
       const selectedLayer = graphic?.layers.find((layer) => layer.id === selectedLayerId) || null;
       if (selectedLayerId && !selectedLayer) selectedLayerId = null;
+      const editingLayer = graphic?.layers.find((layer) => layer.id === editingTextLayerId && layer.type === 'text') || null;
+      if (editingTextLayerId && !editingLayer) editingTextLayerId = null;
       refs.addTextButton.disabled = !graphic;
       refs.addRectangleButton.disabled = !graphic;
       refs.uploadImageButton.disabled = !graphic;
@@ -283,9 +291,14 @@ function createDesignerController({ root, route, store, actions }) {
           assets: session.assets,
           interactive: true,
           selectedLayerId,
+          editingTextLayerId,
           onLayerPointerDown: beginLayerDrag,
-          onResizeHandlePointerDown: beginLayerResize
+          onResizeHandlePointerDown: beginLayerResize,
+          onTextLayerDoubleClick: beginTextEditing,
+          onTextEditInput: updateEditingText,
+          onTextEditExit: endTextEditing
         });
+        focusTextEditingOverlay();
       } else {
         renderGraphicOrEmpty(refs.previewRoot, null, 'No design graphic selected.');
       }
@@ -300,8 +313,49 @@ function createDesignerController({ root, route, store, actions }) {
     if (!deleted) return false;
 
     selectedLayerId = null;
+    editingTextLayerId = null;
     controller.render(latestSession);
     return true;
+  }
+
+  function beginTextEditing(event, layerId) {
+    const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
+    const layer = graphic?.layers.find((item) => item.id === layerId);
+    if (!graphic || layer?.type !== 'text') return false;
+
+    selectedLayerId = layerId;
+    editingTextLayerId = layerId;
+    controller.render(latestSession);
+    return true;
+  }
+
+  function updateEditingText(layerId, text) {
+    const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
+    if (!graphic || layerId !== editingTextLayerId) return false;
+
+    const updated = actions.updateLayerProperties(graphic.id, layerId, { text });
+    const inspectorInput = refs.layerInspector.querySelector('[data-layer-field="text"]');
+    if (inspectorInput) inspectorInput.value = text;
+    return updated;
+  }
+
+  function endTextEditing(layerId) {
+    if (layerId && layerId !== editingTextLayerId) return false;
+    if (!editingTextLayerId) return false;
+
+    editingTextLayerId = null;
+    controller.render(latestSession);
+    return true;
+  }
+
+  function focusTextEditingOverlay() {
+    if (!editingTextLayerId) return;
+    window.requestAnimationFrame(() => {
+      const editor = refs.previewRoot.querySelector(`[data-text-edit-layer="${editingTextLayerId}"]`);
+      if (!editor || document.activeElement === editor) return;
+      editor.focus();
+      editor.setSelectionRange?.(editor.value.length, editor.value.length);
+    });
   }
 
   return controller;
@@ -995,6 +1049,7 @@ export function isKeyboardShortcutSuppressed(event) {
 
 export function handleDesignerKeyboardShortcut(event, session, selectedLayerId, actions, options = {}) {
   if (isKeyboardShortcutSuppressed(event)) return false;
+  if (options.isTextEditing?.()) return false;
   if (event?.altKey || event?.ctrlKey || event?.metaKey || event?.shiftKey) return false;
   if (!['Delete', 'Backspace'].includes(event?.key)) return false;
 

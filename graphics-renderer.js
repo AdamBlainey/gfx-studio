@@ -9,6 +9,10 @@ export function renderGraphic(root, graphic, options = {}) {
     assets: null,
     onLayerPointerDown: null,
     onResizeHandlePointerDown: null,
+    editingTextLayerId: null,
+    onTextLayerDoubleClick: null,
+    onTextEditInput: null,
+    onTextEditExit: null,
     ...options
   };
 
@@ -71,14 +75,61 @@ function renderTextLayer(layer, settings) {
 
   node.classList.toggle('is-interactive', settings.interactive);
   node.classList.toggle('is-selected', layer.id === settings.selectedLayerId);
+  node.classList.toggle('is-editing-text', layer.id === settings.editingTextLayerId);
 
   if (settings.interactive && typeof settings.onLayerPointerDown === 'function') {
     node.addEventListener('pointerdown', (event) => settings.onLayerPointerDown(event, layer.id));
   }
+  if (settings.interactive && typeof settings.onTextLayerDoubleClick === 'function') {
+    node.addEventListener('dblclick', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      settings.onTextLayerDoubleClick(event, layer.id);
+    });
+  }
 
-  appendResizeHandles(node, layer, settings);
+  if (layer.id === settings.editingTextLayerId) {
+    node.appendChild(renderTextEditingOverlay(layer, settings));
+  } else {
+    appendResizeHandles(node, layer, settings);
+  }
 
   return node;
+}
+
+function renderTextEditingOverlay(layer, settings) {
+  const textarea = document.createElement('textarea');
+  textarea.className = 'graphic-text-edit-overlay';
+  textarea.dataset.textEditLayer = layer.id;
+  textarea.value = layer.text || '';
+  textarea.setAttribute('aria-label', 'Edit text layer');
+  textarea.spellcheck = false;
+  textarea.style.fontSize = `${layer.fontSize}px`;
+  textarea.style.fontFamily = layer.fontFamily;
+  textarea.style.fontWeight = layer.fontWeight || '700';
+  textarea.style.fontStyle = layer.fontStyle || 'normal';
+  textarea.style.textAlign = layer.textAlign || 'left';
+  textarea.style.color = layer.color;
+  textarea.addEventListener('pointerdown', (event) => {
+    event.stopPropagation();
+  });
+  textarea.addEventListener('dblclick', (event) => {
+    event.stopPropagation();
+  });
+  textarea.addEventListener('input', () => {
+    settings.onTextEditInput?.(layer.id, textarea.value);
+  });
+  textarea.addEventListener('keydown', (event) => {
+    event.stopPropagation();
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    settings.onTextEditExit?.();
+  });
+  textarea.addEventListener('blur', () => {
+    settings.onTextEditExit?.();
+  });
+
+  return textarea;
 }
 
 function renderRectangleLayer(layer, settings) {
