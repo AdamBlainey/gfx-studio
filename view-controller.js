@@ -1,6 +1,6 @@
 import { renderGraphic, renderGraphicById } from './graphics-renderer.js';
 import { createDesignerStarterGraphic, getDesignerStarterPresets } from './designer-starter-presets.js';
-import { createDefaultImageLayer, createDefaultRectangleLayer, createDefaultTextLayer, getGraphicById } from './session-model.js';
+import { createDefaultAccentStripLayer, createDefaultImageLayer, createDefaultRectangleLayer, createDefaultTextLayer, getGraphicById } from './session-model.js';
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountOperatorView, mountOutputView } from './views.js';
 
@@ -253,6 +253,17 @@ function createDesignerController({ root, route, store, actions }) {
     selectedLayerId = layer.id;
     controller.render(latestSession);
   });
+  refs.addAccentStripButton.addEventListener('click', async () => {
+    const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
+    if (!graphic) return;
+
+    const layer = createDefaultAccentStripLayer({ id: createLayerId('strip') }, graphic.layers.length);
+    const added = await actions.addRectangleLayer(graphic.id, layer);
+    if (!added) return;
+
+    selectedLayerId = layer.id;
+    controller.render(latestSession);
+  });
   refs.uploadImageButton.addEventListener('click', () => refs.uploadImageInput.click());
   refs.uploadImageInput.addEventListener('change', async () => {
     const [file] = Array.from(refs.uploadImageInput.files || []);
@@ -307,6 +318,7 @@ function createDesignerController({ root, route, store, actions }) {
       if (editingTextLayerId && !editingLayer) editingTextLayerId = null;
       refs.addTextButton.disabled = !graphic;
       refs.addRectangleButton.disabled = !graphic;
+      refs.addAccentStripButton.disabled = !graphic;
       refs.uploadImageButton.disabled = !graphic;
       refs.deleteLayerButton.disabled = !canDeleteSelectedLayer(graphic, selectedLayerId);
 

@@ -19,8 +19,12 @@ export function mountDesignerView(root, options = {}) {
             <p class="panel-helper">Add creative elements with editable broadcast-friendly defaults.</p>
             <div class="creative-tool-group" data-designer-creative-tools>
               <button class="tool-btn primary" type="button" data-add-text-layer>Add Text</button>
-              <button class="tool-btn" type="button" data-add-rectangle-layer>Add Rectangle</button>
               <button class="tool-btn" type="button" data-upload-image-trigger>Upload Image</button>
+              <div class="shape-tool-group" data-designer-shape-tools>
+                <div class="tool-group-label">Shapes</div>
+                <button class="tool-btn" type="button" data-add-rectangle-layer>Add Rectangle</button>
+                <button class="tool-btn" type="button" data-add-accent-strip-layer>Accent Strip</button>
+              </div>
               <input class="hidden-file-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-upload-image />
             </div>
             <div class="upload-status" data-upload-status></div>
@@ -67,6 +71,7 @@ export function mountDesignerView(root, options = {}) {
     previewRoot: '[data-designer-preview]',
     addTextButton: '[data-add-text-layer]',
     addRectangleButton: '[data-add-rectangle-layer]',
+    addAccentStripButton: '[data-add-accent-strip-layer]',
     uploadImageButton: '[data-upload-image-trigger]',
     uploadImageInput: '[data-upload-image]',
     uploadStatus: '[data-upload-status]',

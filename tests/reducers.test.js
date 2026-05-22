@@ -9,7 +9,7 @@ import {
 import { applyGraphicsAction } from '../graphics-actions.js';
 import { getRouteFromUrl, getValidViews, normalizeView } from '../router.js';
 import { isEmptyCanvasPointerTarget } from '../graphics-renderer.js';
-import { createDefaultSession, getGraphicById, getRundownItemById, repairSessionState } from '../session-model.js';
+import { createDefaultAccentStripLayer, createDefaultSession, getGraphicById, getRundownItemById, repairSessionState } from '../session-model.js';
 import {
   createGraphicLibraryCreatePayload,
   getDesignerStarterPresetViewModel,
@@ -329,7 +329,12 @@ test('Designer creative tools render as a focused creation group', () => {
   assert.match(root.innerHTML, /data-designer-creative-tools/);
   assert.match(root.innerHTML, /Add creative elements with editable broadcast-friendly defaults\./);
   assert.match(root.innerHTML, /data-add-text-layer/);
+  assert.match(root.innerHTML, /data-designer-shape-tools/);
+  assert.match(root.innerHTML, /Shapes/);
   assert.match(root.innerHTML, /data-add-rectangle-layer/);
+  assert.match(root.innerHTML, /Add Rectangle/);
+  assert.match(root.innerHTML, /data-add-accent-strip-layer/);
+  assert.match(root.innerHTML, /Accent Strip/);
   assert.match(root.innerHTML, /data-upload-image-trigger/);
   assert.match(root.innerHTML, /designer-layer-stack-heading">Layers/);
   assert.match(root.innerHTML, /data-delete-selected-layer disabled/);
@@ -3702,6 +3707,71 @@ test('addRectangleLayer adds a rectangle layer with default properties', () => {
   assert.equal(layer.fill, '#0f766e');
   assert.equal(layer.opacity, 0.82);
   assert.equal(layer.borderRadius, 16);
+});
+
+test('Designer accent strip shape creates an editable rectangle variant without touching live surfaces', () => {
+  const session = createDefaultSession('designer-accent-strip-shape');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  const selectedRundownBefore = session.selectedOperatorRundownItemId;
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+  const strip = createDefaultAccentStripLayer({ id: 'strip-new' }, getGraphicById(session, 'lower-third-demo').layers.length);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: strip
+  }), true);
+
+  let layer = getGraphicById(session, 'lower-third-demo').layers.at(-1);
+  assert.equal(layer.id, 'strip-new');
+  assert.equal(layer.type, 'rectangle');
+  assert.equal(layer.x, 296);
+  assert.equal(layer.y, 744);
+  assert.equal(layer.width, 760);
+  assert.equal(layer.height, 32);
+  assert.equal(layer.fill, '#14b8a6');
+  assert.equal(layer.opacity, 0.92);
+  assert.equal(layer.borderRadius, 999);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'strip-new',
+    properties: { x: 340, y: 720, width: 640, height: 24, fill: '#ff3366', opacity: 0.7 }
+  }), true);
+  layer = getGraphicById(session, 'lower-third-demo').layers.find((item) => item.id === 'strip-new');
+  assert.equal(layer.x, 340);
+  assert.equal(layer.y, 720);
+  assert.equal(layer.width, 640);
+  assert.equal(layer.height, 24);
+  assert.equal(layer.fill, '#ff3366');
+  assert.equal(layer.opacity, 0.7);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'strip-new',
+    direction: 'backward'
+  }), true);
+  assert.notEqual(getGraphicById(session, 'lower-third-demo').layers.at(-1).id, 'strip-new');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'deleteLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'strip-new'
+  }), true);
+  assert.equal(getGraphicById(session, 'lower-third-demo').layers.some((item) => item.id === 'strip-new'), false);
+  assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
 });
 
 test('addRectangleLayer does not mutate unrelated graphics', () => {

@@ -185,6 +185,22 @@ export function createDefaultRectangleLayer(overrides = {}, index = 0) {
   };
 }
 
+export function createDefaultAccentStripLayer(overrides = {}, index = 0) {
+  const offset = Math.min(Math.max(0, index), 4) * 18;
+
+  return createDefaultRectangleLayer({
+    id: overrides.id || `strip-${Date.now()}`,
+    x: 260 + offset,
+    y: 708 + offset,
+    width: 760,
+    height: 32,
+    fill: '#14b8a6',
+    opacity: 0.92,
+    borderRadius: 999,
+    ...overrides
+  }, 0);
+}
+
 export function createDefaultImageLayer(overrides = {}, index = 0) {
   const offset = Math.max(0, index) * 32;
 
