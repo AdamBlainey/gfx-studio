@@ -18,14 +18,32 @@ export function mountDesignerView(root, options = {}) {
             <h2>Create</h2>
             <p class="panel-helper">Add creative elements with editable broadcast-friendly defaults.</p>
             <div class="creative-tool-group" data-designer-creative-tools>
-              <button class="tool-btn primary" type="button" data-add-text-layer>Add Text</button>
-              <button class="tool-btn" type="button" data-upload-image-trigger>Upload Image</button>
+              <button class="tool-btn creative-tool-btn primary" type="button" data-add-text-layer>
+                <span class="creative-tool-mark creative-tool-mark--text" aria-hidden="true">T</span>
+                <span>Add Text</span>
+              </button>
+              <button class="tool-btn creative-tool-btn" type="button" data-upload-image-trigger>
+                <span class="creative-tool-mark creative-tool-mark--image" aria-hidden="true"></span>
+                <span>Upload Image</span>
+              </button>
               <div class="shape-tool-group" data-designer-shape-tools>
                 <div class="tool-group-label">Shapes</div>
-                <button class="tool-btn" type="button" data-add-rectangle-layer>Add Rectangle</button>
-                <button class="tool-btn" type="button" data-add-accent-strip-layer>Accent Strip</button>
-                <button class="tool-btn" type="button" data-add-pill-layer>Pill</button>
-                <button class="tool-btn" type="button" data-add-badge-layer>Badge</button>
+                <button class="tool-btn creative-tool-btn" type="button" data-add-rectangle-layer>
+                  <span class="creative-tool-mark creative-tool-mark--rectangle" aria-hidden="true"></span>
+                  <span>Add Rectangle</span>
+                </button>
+                <button class="tool-btn creative-tool-btn" type="button" data-add-accent-strip-layer>
+                  <span class="creative-tool-mark creative-tool-mark--strip" aria-hidden="true"></span>
+                  <span>Accent Strip</span>
+                </button>
+                <button class="tool-btn creative-tool-btn" type="button" data-add-pill-layer>
+                  <span class="creative-tool-mark creative-tool-mark--pill" aria-hidden="true"></span>
+                  <span>Pill</span>
+                </button>
+                <button class="tool-btn creative-tool-btn" type="button" data-add-badge-layer>
+                  <span class="creative-tool-mark creative-tool-mark--badge" aria-hidden="true"></span>
+                  <span>Badge</span>
+                </button>
               </div>
               <input class="hidden-file-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-upload-image />
             </div>
@@ -54,7 +72,6 @@ export function mountDesignerView(root, options = {}) {
         </aside>
         <section class="canvas-workspace" data-surface-section="designer-canvas">
           <div class="designer-context-toolbar" data-surface-section="designer-context-toolbar" data-designer-context-toolbar></div>
-          <p class="canvas-help">Click a layer to edit it. Drag or resize on the canvas without changing Preview or Program.</p>
           <div class="stage-preview stage-preview--large">
             <div class="stage-scale-frame">
               <div class="stage-render-root" data-designer-preview></div>

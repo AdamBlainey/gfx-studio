@@ -633,6 +633,74 @@ body.view-operator {
   gap: 8px;
 }
 
+.creative-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.creative-tool-mark {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 18px;
+  flex: 0 0 auto;
+  border: 1px solid rgba(255,255,255,0.38);
+  background: rgba(255,255,255,0.12);
+}
+
+.creative-tool-mark--text {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.creative-tool-mark--image {
+  border-radius: 4px;
+}
+
+.creative-tool-mark--image::before {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 10px;
+  height: 6px;
+  border-radius: 2px 2px 1px 1px;
+  background: rgba(255,255,255,0.64);
+  content: "";
+  transform: skewX(-18deg);
+}
+
+.creative-tool-mark--rectangle {
+  border-radius: 4px;
+  background: #0f766e;
+}
+
+.creative-tool-mark--strip {
+  height: 6px;
+  border-radius: 999px;
+  background: #14b8a6;
+}
+
+.creative-tool-mark--pill {
+  border-radius: 999px;
+  background: #2563eb;
+}
+
+.creative-tool-mark--badge {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #f59e0b;
+}
+
 .shape-tool-group {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -320,6 +320,15 @@ test('Designer diagnostics and reset render in a demoted debug section', () => {
   assert.match(root.innerHTML, /data-surface-section="designer-canvas"/);
 });
 
+test('Designer canvas helper tip is not rendered', () => {
+  const root = createMarkupRoot();
+
+  mountDesignerView(root);
+
+  assert.doesNotMatch(root.innerHTML, /Click a layer to edit it\. Drag or resize on the canvas without changing Preview or Program\./);
+  assert.doesNotMatch(root.innerHTML, /canvas-help/);
+});
+
 test('Designer creative tools render as a focused creation group', () => {
   const root = createMarkupRoot();
 
@@ -330,17 +339,23 @@ test('Designer creative tools render as a focused creation group', () => {
   assert.match(root.innerHTML, /data-designer-creative-tools/);
   assert.match(root.innerHTML, /Add creative elements with editable broadcast-friendly defaults\./);
   assert.match(root.innerHTML, /data-add-text-layer/);
+  assert.match(root.innerHTML, /creative-tool-mark--text/);
   assert.match(root.innerHTML, /data-designer-shape-tools/);
   assert.match(root.innerHTML, /Shapes/);
   assert.match(root.innerHTML, /data-add-rectangle-layer/);
   assert.match(root.innerHTML, /Add Rectangle/);
+  assert.match(root.innerHTML, /creative-tool-mark--rectangle/);
   assert.match(root.innerHTML, /data-add-accent-strip-layer/);
   assert.match(root.innerHTML, /Accent Strip/);
+  assert.match(root.innerHTML, /creative-tool-mark--strip/);
   assert.match(root.innerHTML, /data-add-pill-layer/);
   assert.match(root.innerHTML, /Pill/);
+  assert.match(root.innerHTML, /creative-tool-mark--pill/);
   assert.match(root.innerHTML, /data-add-badge-layer/);
   assert.match(root.innerHTML, /Badge/);
+  assert.match(root.innerHTML, /creative-tool-mark--badge/);
   assert.match(root.innerHTML, /data-upload-image-trigger/);
+  assert.match(root.innerHTML, /creative-tool-mark--image/);
   assert.match(root.innerHTML, /designer-layer-stack-heading">Layers/);
   assert.match(root.innerHTML, /data-delete-selected-layer disabled/);
   assert.match(root.innerHTML, /Adjust the selected layer's content, style, and placement\./);
