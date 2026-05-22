@@ -1406,11 +1406,21 @@ export function renderDesignerContextToolbar(root, graphic, layer, assets, actio
 
 export function renderDesignerContextToolbarMarkup(graphic, layer, assets) {
   if (!graphic) {
-    return '<div class="context-toolbar-empty" data-context-toolbar-layer-type="empty">No design graphic selected.</div>';
+    return `
+      <div class="context-toolbar-empty" data-context-toolbar-layer-type="empty">
+        <span class="context-toolbar-label">Canvas</span>
+        <span>No design graphic selected.</span>
+      </div>
+    `;
   }
 
   if (!layer) {
-    return '<div class="context-toolbar-empty" data-context-toolbar-layer-type="empty">Select a layer to edit.</div>';
+    return `
+      <div class="context-toolbar-empty" data-context-toolbar-layer-type="empty">
+        <span class="context-toolbar-label">Canvas</span>
+        <span>Select a layer to edit.</span>
+      </div>
+    `;
   }
 
   if (layer.type === 'rectangle') return renderRectangleContextToolbar(layer);
@@ -1421,26 +1431,35 @@ export function renderDesignerContextToolbarMarkup(graphic, layer, assets) {
 function renderTextContextToolbar(layer) {
   return `
     <div class="context-toolbar-group" data-context-toolbar-layer-type="text">
-      <span class="context-toolbar-label">Text</span>
-      <div class="context-toolbar-field">
-        <label for="toolbarFontFamilyInput">Font</label>
-        <select id="toolbarFontFamilyInput" data-toolbar-field="fontFamily">
-          ${renderSelectOptions(FONT_FAMILY_OPTIONS, layer.fontFamily)}
-        </select>
+      <div class="context-toolbar-state">
+        <span class="context-toolbar-label">Text Layer</span>
+        <span class="context-toolbar-layer-name">${escapeHtml(layer.text || 'Editable text')}</span>
       </div>
-      <div class="context-toolbar-field context-toolbar-field--small">
-        <label for="toolbarFontSizeInput">Size</label>
-        <input id="toolbarFontSizeInput" type="text" inputmode="numeric" value="${layer.fontSize}" data-toolbar-field="fontSize" />
+      <div class="context-toolbar-control-group" data-toolbar-control-group="text-type">
+        <div class="context-toolbar-field">
+          <label for="toolbarFontFamilyInput">Font</label>
+          <select id="toolbarFontFamilyInput" data-toolbar-field="fontFamily">
+            ${renderSelectOptions(FONT_FAMILY_OPTIONS, layer.fontFamily)}
+          </select>
+        </div>
+        <div class="context-toolbar-field context-toolbar-field--small">
+          <label for="toolbarFontSizeInput">Size</label>
+          <input id="toolbarFontSizeInput" type="text" inputmode="numeric" value="${layer.fontSize}" data-toolbar-field="fontSize" />
+        </div>
+        <div class="context-toolbar-field">
+          <label for="toolbarFontStyleInput">Style</label>
+          <select id="toolbarFontStyleInput" data-toolbar-field="fontStyle">
+            ${renderSelectOptions(FONT_STYLE_OPTIONS, layer.fontStyle || 'normal')}
+          </select>
+        </div>
       </div>
-      <div class="context-toolbar-field">
-        <label for="toolbarFontStyleInput">Style</label>
-        <select id="toolbarFontStyleInput" data-toolbar-field="fontStyle">
-          ${renderSelectOptions(FONT_STYLE_OPTIONS, layer.fontStyle || 'normal')}
-        </select>
-      </div>
-      <div class="context-toolbar-field context-toolbar-field--color">
-        <label for="toolbarTextColorInput">Text Color</label>
-        <input id="toolbarTextColorInput" type="color" value="${toColorInputValue(layer.color)}" data-toolbar-field="color" />
+      <div class="context-toolbar-control-group" data-toolbar-control-group="text-color">
+        ${renderToolbarColorField({
+          id: 'toolbarTextColorInput',
+          label: 'Text Color',
+          value: layer.color,
+          field: 'color'
+        })}
       </div>
       <span class="context-toolbar-hint">Double-click text on the canvas to edit words.</span>
     </div>
@@ -1450,14 +1469,21 @@ function renderTextContextToolbar(layer) {
 function renderRectangleContextToolbar(layer) {
   return `
     <div class="context-toolbar-group" data-context-toolbar-layer-type="rectangle">
-      <span class="context-toolbar-label">Shape</span>
-      <div class="context-toolbar-field context-toolbar-field--color">
-        <label for="toolbarRectFillInput">Fill</label>
-        <input id="toolbarRectFillInput" type="color" value="${toColorInputValue(layer.fill)}" data-toolbar-field="fill" />
+      <div class="context-toolbar-state">
+        <span class="context-toolbar-label">Shape Layer</span>
+        <span class="context-toolbar-layer-name">Rectangle</span>
       </div>
-      <div class="context-toolbar-field context-toolbar-field--small">
-        <label for="toolbarRectOpacityInput">Opacity</label>
-        <input id="toolbarRectOpacityInput" type="text" inputmode="decimal" value="${layer.opacity}" data-toolbar-field="opacity" />
+      <div class="context-toolbar-control-group" data-toolbar-control-group="shape-appearance">
+        ${renderToolbarColorField({
+          id: 'toolbarRectFillInput',
+          label: 'Fill',
+          value: layer.fill,
+          field: 'fill'
+        })}
+        <div class="context-toolbar-field context-toolbar-field--small">
+          <label for="toolbarRectOpacityInput">Opacity</label>
+          <input id="toolbarRectOpacityInput" type="text" inputmode="decimal" value="${layer.opacity}" data-toolbar-field="opacity" />
+        </div>
       </div>
     </div>
   `;
@@ -1468,18 +1494,36 @@ function renderImageContextToolbar(layer, assets) {
 
   return `
     <div class="context-toolbar-group" data-context-toolbar-layer-type="image">
-      <span class="context-toolbar-label">Image</span>
-      <span class="context-toolbar-source">${escapeHtml(asset?.fileName || 'Missing source')}</span>
-      <div class="context-toolbar-field">
-        <label for="toolbarImageFitInput">Fit</label>
-        <select id="toolbarImageFitInput" data-toolbar-field="objectFit">
-          ${renderSelectOptions(IMAGE_OBJECT_FIT_OPTIONS, layer.objectFit || 'contain')}
-        </select>
+      <div class="context-toolbar-state">
+        <span class="context-toolbar-label">Image Layer</span>
+        <span class="context-toolbar-layer-name">${escapeHtml(asset?.fileName || 'Missing source')}</span>
       </div>
-      <div class="context-toolbar-field context-toolbar-field--small">
-        <label for="toolbarImageOpacityInput">Opacity</label>
-        <input id="toolbarImageOpacityInput" type="text" inputmode="decimal" value="${layer.opacity}" data-toolbar-field="opacity" />
+      <div class="context-toolbar-control-group" data-toolbar-control-group="image-appearance">
+        <div class="context-toolbar-field">
+          <label for="toolbarImageFitInput">Fit</label>
+          <select id="toolbarImageFitInput" data-toolbar-field="objectFit">
+            ${renderSelectOptions(IMAGE_OBJECT_FIT_OPTIONS, layer.objectFit || 'contain')}
+          </select>
+        </div>
+        <div class="context-toolbar-field context-toolbar-field--small">
+          <label for="toolbarImageOpacityInput">Opacity</label>
+          <input id="toolbarImageOpacityInput" type="text" inputmode="decimal" value="${layer.opacity}" data-toolbar-field="opacity" />
+        </div>
       </div>
+    </div>
+  `;
+}
+
+function renderToolbarColorField({ id, label, value, field }) {
+  const colorValue = toColorInputValue(value);
+
+  return `
+    <div class="context-toolbar-field context-toolbar-field--color">
+      <label for="${id}">${label}</label>
+      <span class="context-toolbar-color-control">
+        <span class="context-toolbar-color-swatch" style="background: ${colorValue};" aria-hidden="true"></span>
+        <input id="${id}" type="color" value="${colorValue}" data-toolbar-field="${field}" aria-label="${label}" />
+      </span>
     </div>
   `;
 }

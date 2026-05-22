@@ -348,7 +348,10 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.layer-delete-btn\s*\{[^}]*flex:\s*0 0 auto;/s);
   assert.match(css, /\.designer-context-toolbar\s*\{[^}]*width:\s*min\(1200px,\s*100%\);/s);
   assert.match(css, /\.context-toolbar-group\s*\{[^}]*flex-wrap:\s*wrap;/s);
+  assert.match(css, /\.context-toolbar-control-group\s*\{[^}]*flex-wrap:\s*wrap;/s);
   assert.match(css, /\.context-toolbar-field input,\s*\.context-toolbar-field select\s*\{[^}]*min-width:\s*0;/s);
+  assert.match(css, /\.context-toolbar-color-control\s*\{[^}]*position:\s*relative;/s);
+  assert.match(css, /\.context-toolbar-color-swatch\s*\{[^}]*border-radius:\s*999px;/s);
 });
 
 test('Designer direct text editing overlay has bounded canvas styling', () => {
@@ -481,13 +484,19 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
 
   assert.match(renderDesignerContextToolbarMarkup(graphic, null, session.assets), /Select a layer to edit\./);
   assert.match(renderDesignerContextToolbarMarkup(graphic, null, session.assets), /data-context-toolbar-layer-type="empty"/);
+  assert.match(renderDesignerContextToolbarMarkup(graphic, null, session.assets), /<span class="context-toolbar-label">Canvas<\/span>/);
 
   const textMarkup = renderDesignerContextToolbarMarkup(graphic, graphic.layers[0], session.assets);
   assert.match(textMarkup, /data-context-toolbar-layer-type="text"/);
+  assert.match(textMarkup, /Text Layer/);
+  assert.match(textMarkup, /data-toolbar-control-group="text-type"/);
+  assert.match(textMarkup, /data-toolbar-control-group="text-color"/);
   assert.match(textMarkup, /data-toolbar-field="fontFamily"/);
   assert.match(textMarkup, /data-toolbar-field="fontSize"/);
   assert.match(textMarkup, /data-toolbar-field="fontStyle"/);
   assert.match(textMarkup, /data-toolbar-field="color"/);
+  assert.match(textMarkup, /context-toolbar-color-control/);
+  assert.match(textMarkup, /context-toolbar-color-swatch/);
   assert.match(textMarkup, /Double-click text on the canvas/);
 
   assert.equal(applyGraphicsAction(session, {
@@ -509,9 +518,14 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
   const imageMarkup = renderDesignerContextToolbarMarkup(updatedGraphic, image, session.assets);
 
   assert.match(rectangleMarkup, /data-context-toolbar-layer-type="rectangle"/);
+  assert.match(rectangleMarkup, /Shape Layer/);
+  assert.match(rectangleMarkup, /data-toolbar-control-group="shape-appearance"/);
   assert.match(rectangleMarkup, /data-toolbar-field="fill"/);
   assert.match(rectangleMarkup, /data-toolbar-field="opacity"/);
+  assert.match(rectangleMarkup, /context-toolbar-color-swatch/);
   assert.match(imageMarkup, /data-context-toolbar-layer-type="image"/);
+  assert.match(imageMarkup, /Image Layer/);
+  assert.match(imageMarkup, /data-toolbar-control-group="image-appearance"/);
   assert.match(imageMarkup, /toolbar-sponsor-logo-with-a-long-name/);
   assert.match(imageMarkup, /data-toolbar-field="objectFit"/);
   assert.match(imageMarkup, /data-toolbar-field="opacity"/);
