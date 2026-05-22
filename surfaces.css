@@ -961,6 +961,10 @@ body.view-operator {
 }
 
 .layer-list-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: 100%;
   min-height: 40px;
   border: 1px solid var(--line);
@@ -972,11 +976,50 @@ body.view-operator {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: grab;
 }
 
 .layer-list-item.is-selected {
   border-color: rgba(76, 141, 255, 0.55);
   background: rgba(76, 141, 255, 0.18);
+}
+
+.layer-list-item.is-dragging {
+  cursor: grabbing;
+  opacity: 0.68;
+}
+
+.layer-list-item.is-drop-before::before,
+.layer-list-item.is-drop-after::after {
+  position: absolute;
+  right: 8px;
+  left: 8px;
+  height: 2px;
+  border-radius: 999px;
+  background: #4c8dff;
+  content: "";
+}
+
+.layer-list-item.is-drop-before::before {
+  top: -2px;
+}
+
+.layer-list-item.is-drop-after::after {
+  bottom: -2px;
+}
+
+.layer-list-drag-handle {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.layer-list-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .empty-note {

@@ -100,6 +100,16 @@ export function createGraphicsActions(store) {
       });
     },
 
+    reorderLayerRelative(graphicId, layerId, targetLayerId, placement) {
+      return store.dispatchAction({
+        type: 'reorderLayerRelative',
+        graphicId,
+        layerId,
+        targetLayerId,
+        placement
+      });
+    },
+
     deleteLayer(graphicId, layerId) {
       return store.dispatchAction({
         type: 'deleteLayer',
@@ -408,6 +418,22 @@ export function applyGraphicsAction(session, action) {
       touch(session);
       return true;
     }
+    case 'reorderLayerRelative': {
+      const graphic = session.graphics.find((item) => item.id === action.graphicId);
+      if (!graphic) return false;
+      const layerIndex = graphic.layers.findIndex((item) => item.id === action.layerId);
+      const targetIndex = graphic.layers.findIndex((item) => item.id === action.targetLayerId);
+      if (layerIndex < 0 || targetIndex < 0) return false;
+      const nextIndex = getRelativeReorderTargetIndex(layerIndex, targetIndex, action.placement);
+      if (nextIndex === null) return false;
+      if (nextIndex === layerIndex) return true;
+
+      const [layer] = graphic.layers.splice(layerIndex, 1);
+      const adjustedTargetIndex = layerIndex < nextIndex ? nextIndex - 1 : nextIndex;
+      graphic.layers.splice(adjustedTargetIndex, 0, layer);
+      touch(session);
+      return true;
+    }
     case 'deleteLayer': {
       const graphic = session.graphics.find((item) => item.id === action.graphicId);
       if (!graphic) return false;
@@ -557,6 +583,12 @@ function sanitizeLayerProperties(properties) {
   }
 
   return patch;
+}
+
+function getRelativeReorderTargetIndex(layerIndex, targetIndex, placement) {
+  if (placement === 'before') return targetIndex;
+  if (placement === 'after') return targetIndex + 1;
+  return null;
 }
 
 function getReorderTargetIndex(index, length, direction) {

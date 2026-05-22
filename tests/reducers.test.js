@@ -14,6 +14,7 @@ import {
   createGraphicLibraryCreatePayload,
   getDesignerStarterPresetViewModel,
   getGraphicLibraryViewModel,
+  handleDesignerLayerStackReorder,
   handleDesignerKeyboardShortcut,
   handleDesignerToolbarSwatchSelection,
   handleDesignerToolbarFieldChange,
@@ -193,6 +194,13 @@ function createDesignerInspectorActions(session) {
       graphicId,
       layerId,
       direction
+    }),
+    reorderLayerRelative: (graphicId, layerId, targetLayerId, placement) => applyGraphicsAction(session, {
+      type: 'reorderLayerRelative',
+      graphicId,
+      layerId,
+      targetLayerId,
+      placement
     }),
     deleteLayer: (graphicId, layerId) => applyGraphicsAction(session, {
       type: 'deleteLayer',
@@ -4267,6 +4275,145 @@ test('reorderLayer saved design does not mutate existing Operator Preview snapsh
 
   assert.deepEqual(getLayerIds(session), ['rect-new', 'text-1', 'text-2']);
   assert.deepEqual(session.operatorPreviewGraphic.graphic.layers.map((layer) => layer.id), ['text-1', 'text-2']);
+});
+
+test('Layer Stack rows expose drag reorder affordances', () => {
+  const controllerSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+  const styles = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+
+  assert.match(controllerSource, /button\.draggable = true/);
+  assert.match(controllerSource, /dataset\.layerStackItem/);
+  assert.match(controllerSource, /class="layer-list-drag-handle"/);
+  assert.match(controllerSource, /addEventListener\('dragstart'/);
+  assert.match(controllerSource, /addEventListener\('drop'/);
+  assert.match(styles, /\.layer-list-drag-handle/);
+  assert.match(styles, /\.layer-list-item\.is-drop-before::before/);
+  assert.match(styles, /\.layer-list-item\.is-drop-after::after/);
+});
+
+test('handleDesignerLayerStackReorder moves a layer before another layer', () => {
+  const session = createDefaultSession('demo');
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const selectedLayerId = 'text-2';
+
+  assert.equal(handleDesignerLayerStackReorder(
+    graphic,
+    selectedLayerId,
+    'text-1',
+    'before',
+    createDesignerInspectorActions(session)
+  ), true);
+
+  assert.deepEqual(getLayerIds(session), ['text-2', 'text-1']);
+  assert.equal(selectedLayerId, 'text-2');
+});
+
+test('handleDesignerLayerStackReorder moves a layer after another layer', () => {
+  const session = createDefaultSession('demo');
+  const graphic = getGraphicById(session, 'lower-third-demo');
+
+  assert.equal(handleDesignerLayerStackReorder(
+    graphic,
+    'text-1',
+    'text-2',
+    'after',
+    createDesignerInspectorActions(session)
+  ), true);
+
+  assert.deepEqual(getLayerIds(session), ['text-2', 'text-1']);
+});
+
+test('reorderLayerRelative preserves layer object data', () => {
+  const session = createDefaultSession('demo');
+  const layerBefore = structuredClone(getGraphicById(session, 'lower-third-demo').layers[0]);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayerRelative',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    targetLayerId: 'text-2',
+    placement: 'after'
+  }), true);
+
+  assert.deepEqual(getGraphicById(session, 'lower-third-demo').layers[1], layerBefore);
+});
+
+test('reorderLayerRelative does not mutate unrelated graphics', () => {
+  const session = createDefaultSession('demo');
+  const secondGraphic = {
+    ...structuredClone(session.graphics[0]),
+    id: 'second-graphic',
+    name: 'Second Graphic'
+  };
+  session.graphics.push(secondGraphic);
+  const secondBefore = structuredClone(secondGraphic);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayerRelative',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    targetLayerId: 'text-2',
+    placement: 'after'
+  }), true);
+
+  assert.deepEqual(getGraphicById(session, 'second-graphic'), secondBefore);
+});
+
+test('reorderLayerRelative does not mutate Operator selection Preview Program or Output', () => {
+  const session = createDefaultSession('demo');
+  const operatorSelectionBefore = session.selectedOperatorRundownItemId;
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.operatorProgramGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayerRelative',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    targetLayerId: 'text-2',
+    placement: 'after'
+  }), true);
+
+  assert.equal(session.selectedOperatorRundownItemId, operatorSelectionBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.operatorProgramGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('reorderLayerRelative rejects invalid inputs cleanly', () => {
+  const session = createDefaultSession('demo');
+  const before = structuredClone(session);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayerRelative',
+    graphicId: 'missing',
+    layerId: 'text-1',
+    targetLayerId: 'text-2',
+    placement: 'after'
+  }), false);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayerRelative',
+    graphicId: 'lower-third-demo',
+    layerId: 'missing',
+    targetLayerId: 'text-2',
+    placement: 'after'
+  }), false);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayerRelative',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    targetLayerId: 'missing',
+    placement: 'after'
+  }), false);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayerRelative',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    targetLayerId: 'text-2',
+    placement: 'middle'
+  }), false);
+
+  assert.deepEqual(session, before);
 });
 
 test('font edits do not mutate existing Operator Preview snapshot', () => {
