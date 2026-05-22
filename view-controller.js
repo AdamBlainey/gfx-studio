@@ -1528,9 +1528,9 @@ function renderImageInspector(root, graphic, layer, assets, actions) {
     </div>
     <section class="inspector-section" data-inspector-group="image-source">
       <h3>Source Image</h3>
-      <div class="image-asset-summary">
-        <strong>${escapeHtml(asset?.fileName || 'Missing image asset')}</strong>
-        ${asset ? `<span>${escapeHtml(asset.mimeType)} - ${asset.width}x${asset.height}</span>` : ''}
+      <div class="image-asset-summary" data-image-asset-summary>
+        <strong class="image-asset-name">${escapeHtml(asset?.fileName || 'Missing image asset')}</strong>
+        ${asset ? `<span class="image-asset-meta">${escapeHtml(asset.mimeType)} - ${asset.width}x${asset.height}</span>` : ''}
       </div>
     </section>
     <section class="inspector-section" data-inspector-group="image-style">

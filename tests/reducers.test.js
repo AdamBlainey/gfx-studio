@@ -334,9 +334,13 @@ test('Designer creative tools render as a focused creation group', () => {
 test('Designer inspector layout uses containment classes for narrow sidebar controls', () => {
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
+  assert.match(css, /\.surface-sidebar\s*\{[^}]*min-width:\s*0;/s);
   assert.match(css, /\.surface-sidebar,\s*\.surface-sidebar \*\s*\{[^}]*box-sizing:\s*border-box;/s);
+  assert.match(css, /\.panel\s*\{[^}]*min-width:\s*0;/s);
   assert.match(css, /\.inspector-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/s);
-  assert.match(css, /\.layer-order-controls\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/s);
+  assert.match(css, /\.inspector-grid input,\s*\.inspector-grid select\s*\{[^}]*min-width:\s*0;/s);
+  assert.match(css, /\.layer-order-controls\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(112px,\s*1fr\)\);/s);
+  assert.match(css, /\.layer-delete-btn\s*\{[^}]*flex:\s*0 0 auto;/s);
 });
 
 test('Designer direct text editing overlay has bounded canvas styling', () => {
@@ -400,7 +404,11 @@ test('Designer rectangle inspector groups appearance bounds and layer order', ()
 
 test('Designer image inspector groups source fit appearance bounds and layer order', () => {
   const session = createDefaultSession('designer-image-inspector');
-  assert.equal(addTestImage(session), true);
+  assert.equal(addTestImage(session, {
+    asset: {
+      fileName: 'sponsor-logo-with-a-very-long-file-name-that-should-not-overflow-the-designer-inspector-panel.png'
+    }
+  }), true);
   const graphic = getGraphicById(session, 'lower-third-demo');
   const layer = graphic.layers.find((item) => item.id === 'image-layer-logo');
   const root = createInspectorRoot();
@@ -410,7 +418,10 @@ test('Designer image inspector groups source fit appearance bounds and layer ord
   assert.match(root.innerHTML, /data-inspector-layer-type="image"/);
   assert.match(root.innerHTML, /Image Layer/);
   assert.match(root.innerHTML, /data-inspector-group="image-source"/);
-  assert.match(root.innerHTML, /logo\.png/);
+  assert.match(root.innerHTML, /data-image-asset-summary/);
+  assert.match(root.innerHTML, /class="image-asset-name"/);
+  assert.match(root.innerHTML, /class="image-asset-meta"/);
+  assert.match(root.innerHTML, /sponsor-logo-with-a-very-long-file-name/);
   assert.match(root.innerHTML, /data-inspector-group="image-style"/);
   assert.match(root.innerHTML, /Image Fit/);
   assert.match(root.innerHTML, /Opacity/);
@@ -418,6 +429,16 @@ test('Designer image inspector groups source fit appearance bounds and layer ord
   assert.match(root.innerHTML, /Height/);
   assert.match(root.innerHTML, /data-inspector-group="layer-order"/);
   assert.match(root.innerHTML, /data-delete-layer/);
+});
+
+test('Designer image inspector source summary uses overflow-safe styling', () => {
+  const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+
+  assert.match(css, /\.image-asset-summary\s*\{[^}]*min-width:\s*0;/s);
+  assert.match(css, /\.image-asset-summary\s*\{[^}]*overflow:\s*hidden;/s);
+  assert.match(css, /\.image-asset-name,\s*\.image-asset-meta\s*\{[^}]*text-overflow:\s*ellipsis;/s);
+  assert.match(css, /\.image-asset-name\s*\{[^}]*overflow-wrap:\s*anywhere;/s);
+  assert.match(css, /\.image-asset-meta\s*\{[^}]*white-space:\s*nowrap;/s);
 });
 
 test('Designer layer inspector renders disabled Delete Layer without a selected layer', () => {
