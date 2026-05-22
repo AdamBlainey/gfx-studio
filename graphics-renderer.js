@@ -9,6 +9,7 @@ export function renderGraphic(root, graphic, options = {}) {
     assets: null,
     onLayerPointerDown: null,
     onResizeHandlePointerDown: null,
+    onCanvasPointerDown: null,
     editingTextLayerId: null,
     onTextLayerDoubleClick: null,
     onTextEditInput: null,
@@ -43,6 +44,13 @@ export function renderGraphic(root, graphic, options = {}) {
       stage.appendChild(renderImageLayer(layer, settings));
     }
   });
+
+  if (settings.interactive && typeof settings.onCanvasPointerDown === 'function') {
+    viewport.addEventListener('pointerdown', (event) => {
+      if (!isEmptyCanvasPointerTarget(event.target)) return;
+      settings.onCanvasPointerDown(event);
+    });
+  }
 
   viewport.appendChild(stage);
   root.appendChild(viewport);
@@ -220,6 +228,13 @@ function appendResizeHandles(node, layer, settings) {
     }
     node.appendChild(button);
   });
+}
+
+export function isEmptyCanvasPointerTarget(target) {
+  return Boolean(
+    target?.classList?.contains('stage-viewport')
+    || target?.classList?.contains('graphic-stage')
+  );
 }
 
 function getAssetById(assets, assetId) {

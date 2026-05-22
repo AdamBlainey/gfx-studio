@@ -79,6 +79,15 @@ function createDesignerController({ root, route, store, actions }) {
     controller.render(latestSession);
   }
 
+  function clearDesignerLayerSelection() {
+    if (!selectedLayerId && !editingTextLayerId && !lastTextLayerPointerDown) return false;
+    selectedLayerId = null;
+    editingTextLayerId = null;
+    lastTextLayerPointerDown = null;
+    controller.render(latestSession);
+    return true;
+  }
+
   function beginLayerDrag(event, layerId) {
     if (resizeState) return;
     if (editingTextLayerId === layerId) return;
@@ -319,6 +328,7 @@ function createDesignerController({ root, route, store, actions }) {
             editingTextLayerId,
             onLayerPointerDown: beginLayerDrag,
             onResizeHandlePointerDown: beginLayerResize,
+            onCanvasPointerDown: clearDesignerLayerSelection,
             onTextLayerDoubleClick: beginTextEditing,
             onTextEditInput: updateEditingText,
             onTextEditExit: endTextEditing

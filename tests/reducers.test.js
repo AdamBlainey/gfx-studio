@@ -8,6 +8,7 @@ import {
 } from '../designer-starter-presets.js';
 import { applyGraphicsAction } from '../graphics-actions.js';
 import { getRouteFromUrl, getValidViews, normalizeView } from '../router.js';
+import { isEmptyCanvasPointerTarget } from '../graphics-renderer.js';
 import { createDefaultSession, getGraphicById, getRundownItemById, repairSessionState } from '../session-model.js';
 import {
   createGraphicLibraryCreatePayload,
@@ -358,6 +359,21 @@ test('Designer direct text editing overlay has bounded canvas styling', () => {
   assert.match(css, /\.graphic-text-edit-overlay\s*\{[^}]*inset:\s*0;/s);
   assert.match(css, /\.graphic-text-edit-overlay\s*\{[^}]*resize:\s*none;/s);
   assert.match(css, /\.graphic-text-edit-overlay\s*\{[^}]*overflow:\s*hidden;/s);
+});
+
+test('Designer empty canvas target detection ignores layers handles and text editors', () => {
+  const targetWithClass = (className) => ({
+    classList: {
+      contains: (candidate) => className.split(' ').includes(candidate)
+    }
+  });
+
+  assert.equal(isEmptyCanvasPointerTarget(targetWithClass('stage-viewport')), true);
+  assert.equal(isEmptyCanvasPointerTarget(targetWithClass('graphic-stage')), true);
+  assert.equal(isEmptyCanvasPointerTarget(targetWithClass('graphic-layer graphic-layer--text')), false);
+  assert.equal(isEmptyCanvasPointerTarget(targetWithClass('resize-handle resize-handle--top-left')), false);
+  assert.equal(isEmptyCanvasPointerTarget(targetWithClass('graphic-text-edit-overlay')), false);
+  assert.equal(isEmptyCanvasPointerTarget(null), false);
 });
 
 test('Designer text inspector groups content style bounds and layer order', () => {
