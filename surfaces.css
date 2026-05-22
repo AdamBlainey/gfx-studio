@@ -141,12 +141,21 @@ body.view-operator {
 .designer-context-toolbar {
   width: min(1200px, 100%);
   min-width: 0;
+  min-height: 86px;
   margin: 0 0 12px;
+  display: flex;
+}
+
+.designer-context-toolbar,
+.designer-context-toolbar * {
+  box-sizing: border-box;
 }
 
 .context-toolbar-empty,
 .context-toolbar-group {
+  width: 100%;
   min-width: 0;
+  min-height: 86px;
   padding: 9px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -287,6 +296,14 @@ body.view-operator {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .designer-context-toolbar,
+  .context-toolbar-empty,
+  .context-toolbar-group {
+    min-height: 152px;
+  }
 }
 
 .operator-monitors {

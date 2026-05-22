@@ -347,6 +347,11 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.layer-order-controls\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(112px,\s*1fr\)\);/s);
   assert.match(css, /\.layer-delete-btn\s*\{[^}]*flex:\s*0 0 auto;/s);
   assert.match(css, /\.designer-context-toolbar\s*\{[^}]*width:\s*min\(1200px,\s*100%\);/s);
+  assert.match(css, /\.designer-context-toolbar\s*\{[^}]*min-height:\s*86px;/s);
+  assert.match(css, /\.designer-context-toolbar\s*\{[^}]*display:\s*flex;/s);
+  assert.match(css, /\.designer-context-toolbar,\s*\.designer-context-toolbar \*\s*\{[^}]*box-sizing:\s*border-box;/s);
+  assert.match(css, /\.context-toolbar-empty,\s*\.context-toolbar-group\s*\{[^}]*min-height:\s*86px;/s);
+  assert.match(css, /@media \(max-width:\s*900px\)\s*\{[^}]*\.designer-context-toolbar,\s*\.context-toolbar-empty,\s*\.context-toolbar-group\s*\{[^}]*min-height:\s*152px;/s);
   assert.match(css, /\.context-toolbar-group\s*\{[^}]*flex-wrap:\s*wrap;/s);
   assert.match(css, /\.context-toolbar-control-group\s*\{[^}]*flex-wrap:\s*wrap;/s);
   assert.match(css, /\.context-toolbar-field input,\s*\.context-toolbar-field select\s*\{[^}]*min-width:\s*0;/s);
@@ -484,6 +489,8 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
 
   assert.match(renderDesignerContextToolbarMarkup(graphic, null, session.assets), /Select a layer to edit\./);
   assert.match(renderDesignerContextToolbarMarkup(graphic, null, session.assets), /data-context-toolbar-layer-type="empty"/);
+  assert.match(renderDesignerContextToolbarMarkup(null, null, session.assets), /data-context-toolbar-layer-type="empty"/);
+  assert.match(renderDesignerContextToolbarMarkup(null, null, session.assets), /No design graphic selected\./);
   assert.match(renderDesignerContextToolbarMarkup(graphic, null, session.assets), /<span class="context-toolbar-label">Canvas<\/span>/);
 
   const textMarkup = renderDesignerContextToolbarMarkup(graphic, graphic.layers[0], session.assets);
