@@ -1461,7 +1461,6 @@ function renderTextContextToolbar(layer) {
           field: 'color'
         })}
       </div>
-      <span class="context-toolbar-hint">Double-click text on the canvas to edit words.</span>
     </div>
   `;
 }

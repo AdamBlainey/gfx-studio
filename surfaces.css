@@ -180,9 +180,10 @@ body.view-operator {
 
 .context-toolbar-state {
   display: grid;
+  flex: 0 1 150px;
   gap: 2px;
-  min-width: 138px;
-  max-width: 240px;
+  min-width: 112px;
+  max-width: 180px;
   padding-right: 10px;
   border-right: 1px solid var(--line);
 }
@@ -206,11 +207,12 @@ body.view-operator {
 
 .context-toolbar-control-group {
   display: flex;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   align-items: end;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  padding: 6px 8px;
+  padding: 5px 6px;
   border: 1px solid rgba(255,255,255,0.06);
   border-radius: 8px;
   background: rgba(255,255,255,0.035);
@@ -218,16 +220,22 @@ body.view-operator {
 
 .context-toolbar-field {
   display: grid;
+  flex: 0 1 112px;
   gap: 4px;
-  min-width: 128px;
+  width: 112px;
+  min-width: 112px;
 }
 
 .context-toolbar-field--small {
-  min-width: 86px;
+  flex-basis: 68px;
+  width: 68px;
+  min-width: 68px;
 }
 
 .context-toolbar-field--color {
-  min-width: 96px;
+  flex-basis: 72px;
+  width: 72px;
+  min-width: 72px;
 }
 
 .context-toolbar-field label {
@@ -239,6 +247,7 @@ body.view-operator {
 
 .context-toolbar-field input,
 .context-toolbar-field select {
+  width: 100%;
   min-width: 0;
   max-width: 100%;
 }
@@ -283,7 +292,6 @@ body.view-operator {
   border-radius: 999px;
 }
 
-.context-toolbar-hint,
 .context-toolbar-source {
   align-self: center;
   min-width: 0;
@@ -302,7 +310,7 @@ body.view-operator {
   .designer-context-toolbar,
   .context-toolbar-empty,
   .context-toolbar-group {
-    min-height: 152px;
+    min-height: 126px;
   }
 }
 

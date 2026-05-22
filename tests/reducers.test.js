@@ -351,7 +351,7 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.designer-context-toolbar\s*\{[^}]*display:\s*flex;/s);
   assert.match(css, /\.designer-context-toolbar,\s*\.designer-context-toolbar \*\s*\{[^}]*box-sizing:\s*border-box;/s);
   assert.match(css, /\.context-toolbar-empty,\s*\.context-toolbar-group\s*\{[^}]*min-height:\s*86px;/s);
-  assert.match(css, /@media \(max-width:\s*900px\)\s*\{[^}]*\.designer-context-toolbar,\s*\.context-toolbar-empty,\s*\.context-toolbar-group\s*\{[^}]*min-height:\s*152px;/s);
+  assert.match(css, /@media \(max-width:\s*900px\)\s*\{[^}]*\.designer-context-toolbar,\s*\.context-toolbar-empty,\s*\.context-toolbar-group\s*\{[^}]*min-height:\s*126px;/s);
   assert.match(css, /\.context-toolbar-group\s*\{[^}]*flex-wrap:\s*wrap;/s);
   assert.match(css, /\.context-toolbar-control-group\s*\{[^}]*flex-wrap:\s*wrap;/s);
   assert.match(css, /\.context-toolbar-field input,\s*\.context-toolbar-field select\s*\{[^}]*min-width:\s*0;/s);
@@ -504,7 +504,8 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
   assert.match(textMarkup, /data-toolbar-field="color"/);
   assert.match(textMarkup, /context-toolbar-color-control/);
   assert.match(textMarkup, /context-toolbar-color-swatch/);
-  assert.match(textMarkup, /Double-click text on the canvas/);
+  assert.doesNotMatch(textMarkup, /Double-click text on the canvas/);
+  assert.doesNotMatch(textMarkup, /context-toolbar-hint/);
 
   assert.equal(applyGraphicsAction(session, {
     type: 'addRectangleLayer',
