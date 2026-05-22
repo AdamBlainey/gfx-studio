@@ -39,6 +39,16 @@ const IMAGE_OBJECT_FIT_OPTIONS = [
   ['fill', 'Fill']
 ];
 
+const TOOLBAR_COLOR_SWATCHES = [
+  ['#ffffff', 'White'],
+  ['#000000', 'Black'],
+  ['#334155', 'Slate'],
+  ['#14b8a6', 'Teal'],
+  ['#2563eb', 'Blue'],
+  ['#f59e0b', 'Gold'],
+  ['#ef4444', 'Red']
+];
+
 const MAX_IMAGE_FILE_SIZE = 5 * 1024 * 1024;
 const SUPPORTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const SUPPORTED_IMAGE_EXTENSION_TYPES = {
@@ -1496,6 +1506,7 @@ function renderTextContextToolbar(layer) {
           value: layer.color,
           field: 'color'
         })}
+        ${renderToolbarColorSwatches('color')}
       </div>
     </div>
   `;
@@ -1515,6 +1526,7 @@ function renderRectangleContextToolbar(layer) {
           value: layer.fill,
           field: 'fill'
         })}
+        ${renderToolbarColorSwatches('fill')}
         <div class="context-toolbar-field context-toolbar-field--small">
           <label for="toolbarRectOpacityInput">Opacity</label>
           <input id="toolbarRectOpacityInput" type="text" inputmode="decimal" value="${layer.opacity}" data-toolbar-field="opacity" />
@@ -1563,6 +1575,24 @@ function renderToolbarColorField({ id, label, value, field }) {
   `;
 }
 
+function renderToolbarColorSwatches(field) {
+  return `
+    <div class="context-toolbar-swatches" role="group" aria-label="Color presets">
+      ${TOOLBAR_COLOR_SWATCHES.map(([value, label]) => `
+        <button
+          class="context-toolbar-swatch-btn"
+          type="button"
+          data-toolbar-swatch="${field}"
+          data-toolbar-swatch-value="${value}"
+          style="background: ${value};"
+          aria-label="${label}"
+          title="${label}"
+        ></button>
+      `).join('')}
+    </div>
+  `;
+}
+
 function bindDesignerContextToolbar(root, graphic, layer, actions) {
   if (!graphic || !layer || typeof root.querySelectorAll !== 'function') return;
 
@@ -1584,6 +1614,18 @@ function bindDesignerContextToolbar(root, graphic, layer, actions) {
       input.blur();
     });
   });
+
+  root.querySelectorAll('[data-toolbar-swatch]').forEach((button) => {
+    button.addEventListener('click', () => {
+      handleDesignerToolbarSwatchSelection(
+        graphic,
+        layer,
+        button.dataset.toolbarSwatch,
+        button.dataset.toolbarSwatchValue,
+        actions
+      );
+    });
+  });
 }
 
 function commitToolbarInput(input, graphic, layer, actions) {
@@ -1601,6 +1643,10 @@ export function handleDesignerToolbarFieldChange(graphic, layer, field, rawValue
   return actions.updateLayerProperties(graphic.id, layer.id, {
     [field]: value
   });
+}
+
+export function handleDesignerToolbarSwatchSelection(graphic, layer, field, value, actions) {
+  return handleDesignerToolbarFieldChange(graphic, layer, field, value, actions);
 }
 
 function isToolbarFieldAllowedForLayer(layer, field) {

@@ -15,6 +15,7 @@ import {
   getDesignerStarterPresetViewModel,
   getGraphicLibraryViewModel,
   handleDesignerKeyboardShortcut,
+  handleDesignerToolbarSwatchSelection,
   handleDesignerToolbarFieldChange,
   getOperatorGraphicBinViewModel,
   getOperatorRundownManagementViewModel,
@@ -513,6 +514,10 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
   assert.match(textMarkup, /data-toolbar-field="color"/);
   assert.match(textMarkup, /context-toolbar-color-control/);
   assert.match(textMarkup, /context-toolbar-color-swatch/);
+  assert.match(textMarkup, /data-toolbar-swatch="color"/);
+  assert.match(textMarkup, /data-toolbar-swatch-value="#ffffff"/);
+  assert.match(textMarkup, /data-toolbar-swatch-value="#14b8a6"/);
+  assert.match(textMarkup, /data-toolbar-swatch-value="#f59e0b"/);
   assert.doesNotMatch(textMarkup, /Double-click text on the canvas/);
   assert.doesNotMatch(textMarkup, /context-toolbar-hint/);
 
@@ -540,6 +545,9 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
   assert.match(rectangleMarkup, /data-toolbar-field="fill"/);
   assert.match(rectangleMarkup, /data-toolbar-field="opacity"/);
   assert.match(rectangleMarkup, /context-toolbar-color-swatch/);
+  assert.match(rectangleMarkup, /data-toolbar-swatch="fill"/);
+  assert.match(rectangleMarkup, /data-toolbar-swatch-value="#2563eb"/);
+  assert.match(rectangleMarkup, /data-toolbar-swatch-value="#ef4444"/);
   assert.match(imageMarkup, /data-context-toolbar-layer-type="image"/);
   assert.match(imageMarkup, /Image Layer/);
   assert.match(imageMarkup, /data-toolbar-control-group="image-appearance"/);
@@ -599,6 +607,41 @@ test('Designer contextual toolbar updates layers without mutating live surfaces'
   assert.equal(finalRectangle.opacity, 0.42);
   assert.equal(finalImage.objectFit, 'cover');
   assert.equal(finalImage.opacity, 0.33);
+  assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('Designer toolbar color swatches update text and shape colors without mutating live surfaces', () => {
+  const session = createDefaultSession('designer-toolbar-color-swatches');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'swatch-rect' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  const selectedRundownBefore = session.selectedOperatorRundownItemId;
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+  const actions = createDesignerInspectorActions(session);
+
+  let graphic = getGraphicById(session, 'lower-third-demo');
+  const text = graphic.layers.find((layer) => layer.type === 'text');
+  const rectangle = graphic.layers.find((layer) => layer.id === 'swatch-rect');
+  assert.equal(handleDesignerToolbarSwatchSelection(graphic, text, 'color', '#f59e0b', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarSwatchSelection(graphic, graphic.layers.find((layer) => layer.id === rectangle.id), 'fill', '#ef4444', actions), true);
+
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(graphic.layers.find((layer) => layer.id === text.id).color, '#f59e0b');
+  assert.equal(graphic.layers.find((layer) => layer.id === rectangle.id).fill, '#ef4444');
   assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
   assert.deepEqual(session.programGraphic, programBefore);

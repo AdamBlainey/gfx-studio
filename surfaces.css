@@ -292,6 +292,31 @@ body.view-operator {
   border-radius: 999px;
 }
 
+.context-toolbar-swatches {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-self: end;
+  gap: 4px;
+  width: 88px;
+  min-width: 0;
+}
+
+.context-toolbar-swatch-btn {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 1px solid rgba(255,255,255,0.38);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.context-toolbar-swatch-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
 .context-toolbar-source {
   align-self: center;
   min-width: 0;
