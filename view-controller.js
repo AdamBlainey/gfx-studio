@@ -562,12 +562,14 @@ export function renderDesignerBrandCardMarkup(session) {
       </div>
       <div class="brand-element-grid" data-brand-elements>
         ${model.elements.map((element) => `
-          <label class="brand-element-control" data-brand-element="${escapeAttribute(element.id)}">
+          <label
+            class="brand-element-control"
+            data-brand-element="${escapeAttribute(element.id)}"
+            aria-label="${escapeAttribute(element.colorLabel)}"
+            title="${escapeAttribute(element.colorLabel)}"
+          >
             <span class="${escapeAttribute(element.markClass)} brand-element-mark" aria-hidden="true">${element.id === 'text' ? 'T' : ''}</span>
-            <span class="brand-element-copy">
-              <span class="brand-element-name">${escapeHtml(element.label)}</span>
-              <span class="brand-element-swatch" style="background: ${escapeAttribute(element.color)};" aria-hidden="true"></span>
-            </span>
+            <span class="brand-element-swatch" style="background: ${escapeAttribute(element.color)};" aria-hidden="true"></span>
             <input
               type="color"
               value="${escapeAttribute(element.color)}"

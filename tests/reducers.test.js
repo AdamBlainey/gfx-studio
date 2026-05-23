@@ -438,6 +438,13 @@ test('Designer Brand card markup renders typography and element defaults', () =>
   assert.match(markup, /data-brand-element-color="accentStrip"/);
   assert.match(markup, /data-brand-element-color="pill"/);
   assert.match(markup, /data-brand-element-color="badge"/);
+  assert.match(markup, /aria-label="Text color"/);
+  assert.match(markup, /title="Rectangle fill"/);
+  assert.doesNotMatch(markup, /brand-element-name/);
+  assert.doesNotMatch(markup, />Rectangle<\/span>/);
+  assert.doesNotMatch(markup, />Accent Strip<\/span>/);
+  assert.doesNotMatch(markup, />Pill<\/span>/);
+  assert.doesNotMatch(markup, />Badge<\/span>/);
   assert.match(markup, /creative-tool-mark--text/);
   assert.match(markup, /creative-tool-mark--rectangle/);
   assert.match(markup, /creative-tool-mark--strip/);
