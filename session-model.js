@@ -14,6 +14,7 @@ export function createDefaultSession(sessionId = 'demo') {
     },
     graphics: [demoGraphic],
     assets: [],
+    brandSettings: getDefaultBrandSettings(),
     activeDesignGraphicId: 'lower-third-demo',
     operatorRundownItems: [demoRundownItem],
     selectedOperatorRundownItemId: demoRundownItem.id,
@@ -102,6 +103,7 @@ export function repairSessionState(raw, sessionId = 'demo') {
     },
     graphics: safeGraphics,
     assets,
+    brandSettings: repairBrandSettings(rawSession.brandSettings || raw.brandSettings),
     activeDesignGraphicId,
     operatorRundownItems,
     selectedOperatorRundownItemId,
@@ -110,6 +112,56 @@ export function repairSessionState(raw, sessionId = 'demo') {
     operatorPreviewGraphic,
     programGraphic
   };
+}
+
+export function getDefaultBrandSettings() {
+  return {
+    typography: {
+      fontFamily: 'Inter, system-ui, sans-serif',
+      fontWeight: '800',
+      fontStyle: 'normal'
+    },
+    colors: {
+      white: '#ffffff',
+      black: '#000000',
+      custom1: '#14b8a6',
+      custom2: '#f59e0b'
+    }
+  };
+}
+
+export function repairBrandSettings(raw = {}) {
+  const defaults = getDefaultBrandSettings();
+  const typography = raw?.typography || {};
+  const colors = raw?.colors || {};
+
+  return {
+    typography: {
+      fontFamily: normalizeFontFamily(typography.fontFamily, defaults.typography.fontFamily),
+      fontWeight: normalizeFontWeight(typography.fontWeight, defaults.typography.fontWeight),
+      fontStyle: normalizeFontStyle(typography.fontStyle, defaults.typography.fontStyle)
+    },
+    colors: {
+      white: defaults.colors.white,
+      black: defaults.colors.black,
+      custom1: normalizeHexColor(colors.custom1, defaults.colors.custom1),
+      custom2: normalizeHexColor(colors.custom2, defaults.colors.custom2)
+    }
+  };
+}
+
+export function getBrandTextDefaults(brandSettings) {
+  const brand = repairBrandSettings(brandSettings);
+  return {
+    fontFamily: brand.typography.fontFamily,
+    fontWeight: brand.typography.fontWeight,
+    fontStyle: brand.typography.fontStyle
+  };
+}
+
+export function getBrandColor(brandSettings, colorKey) {
+  const brand = repairBrandSettings(brandSettings);
+  return brand.colors[colorKey] || null;
 }
 
 export function getGraphicById(session, graphicId) {
@@ -400,7 +452,7 @@ function normalizeLayer(layer, fallback) {
     width: clampPositiveInt(layer.width, fallback?.width || 100),
     height: clampPositiveInt(layer.height, fallback?.height || 40),
     fontSize: clampPositiveInt(layer.fontSize, fallback?.fontSize || 32),
-    fontFamily: String(layer.fontFamily || fallback?.fontFamily || 'Inter, system-ui, sans-serif'),
+    fontFamily: normalizeFontFamily(layer.fontFamily, fallback?.fontFamily || 'Inter, system-ui, sans-serif'),
     fontWeight: normalizeFontWeight(layer.fontWeight, fallback?.fontWeight || '700'),
     fontStyle: normalizeFontStyle(layer.fontStyle, fallback?.fontStyle || 'normal'),
     textAlign: normalizeTextAlign(layer.textAlign, fallback?.textAlign || 'left'),
@@ -595,6 +647,25 @@ function normalizeFontWeight(value, fallback = '400') {
 
 function normalizeFontStyle(value, fallback = 'normal') {
   return value === 'italic' ? 'italic' : fallback;
+}
+
+function normalizeFontFamily(value, fallback = 'Inter, system-ui, sans-serif') {
+  const family = String(value || fallback);
+  const allowedFamilies = [
+    'Inter, system-ui, sans-serif',
+    'Arial, Helvetica, sans-serif',
+    'Georgia, serif',
+    'Times New Roman, Times, serif',
+    'Courier New, monospace',
+    'Verdana, Geneva, sans-serif',
+    'Impact, Haettenschweiler, Arial Narrow Bold, sans-serif'
+  ];
+  return allowedFamilies.includes(family) ? family : fallback;
+}
+
+function normalizeHexColor(value, fallback = '#ffffff') {
+  const color = String(value || fallback).trim().toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(color) ? color : fallback;
 }
 
 function normalizeTextAlign(value, fallback = 'left') {

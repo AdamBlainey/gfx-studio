@@ -1,6 +1,6 @@
 import { renderGraphic, renderGraphicById } from './graphics-renderer.js';
 import { createDesignerStarterGraphic, getDesignerStarterPresets } from './designer-starter-presets.js';
-import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultTextLayer, getGraphicById } from './session-model.js';
+import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultTextLayer, getBrandTextDefaults, getGraphicById } from './session-model.js';
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountOperatorView, mountOutputView } from './views.js';
 
@@ -231,7 +231,10 @@ function createDesignerController({ root, route, store, actions }) {
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
     if (!graphic) return;
 
-    const layer = createDefaultTextLayer({ id: createLayerId() }, graphic.layers.length);
+    const layer = createDefaultTextLayer({
+      id: createLayerId(),
+      ...getBrandTextDefaults(latestSession.brandSettings)
+    }, graphic.layers.length);
     const added = await actions.addTextLayer(graphic.id, layer);
     if (!added) return;
 

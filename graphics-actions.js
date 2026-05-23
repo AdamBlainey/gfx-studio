@@ -8,7 +8,10 @@ import {
   createOperatorPreviewSnapshot,
   createProgramSnapshot,
   createRundownItem,
-  getGraphicById
+  getBrandColor,
+  getBrandTextDefaults,
+  getGraphicById,
+  repairBrandSettings
 } from './session-model.js';
 
 export function createGraphicsActions(store) {
@@ -71,6 +74,30 @@ export function createGraphicsActions(store) {
         type: 'addTextLayer',
         graphicId,
         layer
+      });
+    },
+
+    updateBrandTypography(properties) {
+      return store.dispatchAction({
+        type: 'updateBrandTypography',
+        properties
+      });
+    },
+
+    updateBrandCustomColor(colorKey, color) {
+      return store.dispatchAction({
+        type: 'updateBrandCustomColor',
+        colorKey,
+        color
+      });
+    },
+
+    applyBrandColorToSelectedLayer(graphicId, layerId, colorKey) {
+      return store.dispatchAction({
+        type: 'applyBrandColorToSelectedLayer',
+        graphicId,
+        layerId,
+        colorKey
       });
     },
 
@@ -372,7 +399,57 @@ export function applyGraphicsAction(session, action) {
       const graphic = session.graphics.find((item) => item.id === action.graphicId);
       if (!graphic) return false;
 
-      graphic.layers.push(createDefaultTextLayer(action.layer, graphic.layers.length));
+      graphic.layers.push(createDefaultTextLayer({
+        ...getBrandTextDefaults(session.brandSettings),
+        ...action.layer
+      }, graphic.layers.length));
+      touch(session);
+      return true;
+    }
+    case 'updateBrandTypography': {
+      const nextBrand = {
+        ...(session.brandSettings || {}),
+        typography: {
+          ...(session.brandSettings?.typography || {}),
+          ...(action.properties || {})
+        }
+      };
+      session.brandSettings = repairBrandSettings(nextBrand);
+      touch(session);
+      return true;
+    }
+    case 'updateBrandCustomColor': {
+      if (!['custom1', 'custom2'].includes(action.colorKey)) return false;
+      const color = normalizeBrandColor(action.color);
+      if (!color) return false;
+      session.brandSettings = repairBrandSettings({
+        ...(session.brandSettings || {}),
+        colors: {
+          ...(session.brandSettings?.colors || {}),
+          [action.colorKey]: color
+        }
+      });
+      touch(session);
+      return true;
+    }
+    case 'applyBrandColorToSelectedLayer': {
+      const color = getBrandColor(session.brandSettings, action.colorKey);
+      if (!color) return false;
+      const graphic = session.graphics.find((item) => item.id === action.graphicId);
+      if (!graphic) return false;
+      const layer = graphic.layers.find((item) => item.id === action.layerId);
+      if (!layer) return false;
+      if (layer.type === 'image') return true;
+
+      if (layer.type === 'rectangle') {
+        if (layer.fill === color) return true;
+        layer.fill = color;
+        touch(session);
+        return true;
+      }
+
+      if (layer.color === color) return true;
+      layer.color = color;
       touch(session);
       return true;
     }
@@ -583,6 +660,11 @@ function sanitizeLayerProperties(properties) {
   }
 
   return patch;
+}
+
+function normalizeBrandColor(value) {
+  const color = String(value || '').trim().toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(color) ? color : null;
 }
 
 function getRelativeReorderTargetIndex(layerIndex, targetIndex, placement) {

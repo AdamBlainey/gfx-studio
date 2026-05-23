@@ -9,7 +9,7 @@ import {
 import { applyGraphicsAction } from '../graphics-actions.js';
 import { getRouteFromUrl, getValidViews, normalizeView } from '../router.js';
 import { isEmptyCanvasPointerTarget } from '../graphics-renderer.js';
-import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultPillLayer, createDefaultSession, getGraphicById, getRundownItemById, repairSessionState } from '../session-model.js';
+import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultPillLayer, createDefaultSession, getDefaultBrandSettings, getGraphicById, getRundownItemById, repairBrandSettings, repairSessionState } from '../session-model.js';
 import {
   createGraphicLibraryCreatePayload,
   getDesignerStarterPresetViewModel,
@@ -237,6 +237,44 @@ test('default session includes a demo graphic', () => {
   assert.deepEqual(session.operatorPreviewGraphic.assets, {});
   assert.equal(session.operatorPreviewGraphic.playback.state, 'preview');
   assert.equal(session.programGraphic, null);
+});
+
+test('default session includes Designer brand settings', () => {
+  const session = createDefaultSession('brand-defaults');
+  const defaultBrand = getDefaultBrandSettings();
+
+  assert.deepEqual(session.brandSettings, defaultBrand);
+  assert.equal(session.brandSettings.typography.fontFamily, 'Inter, system-ui, sans-serif');
+  assert.equal(session.brandSettings.typography.fontWeight, '800');
+  assert.equal(session.brandSettings.typography.fontStyle, 'normal');
+  assert.equal(session.brandSettings.colors.white, '#ffffff');
+  assert.equal(session.brandSettings.colors.black, '#000000');
+  assert.equal(session.brandSettings.colors.custom1, '#14b8a6');
+  assert.equal(session.brandSettings.colors.custom2, '#f59e0b');
+});
+
+test('repairBrandSettings preserves fixed colors and normalizes custom settings', () => {
+  const repaired = repairBrandSettings({
+    typography: {
+      fontFamily: 'Georgia, serif',
+      fontWeight: '600',
+      fontStyle: 'italic'
+    },
+    colors: {
+      white: '#ff0000',
+      black: '#00ff00',
+      custom1: '#ABCDEF',
+      custom2: 'not-a-color'
+    }
+  });
+
+  assert.equal(repaired.typography.fontFamily, 'Georgia, serif');
+  assert.equal(repaired.typography.fontWeight, '600');
+  assert.equal(repaired.typography.fontStyle, 'italic');
+  assert.equal(repaired.colors.white, '#ffffff');
+  assert.equal(repaired.colors.black, '#000000');
+  assert.equal(repaired.colors.custom1, '#abcdef');
+  assert.equal(repaired.colors.custom2, '#f59e0b');
 });
 
 test('default Operator Preview snapshot is isolated from saved graphic', () => {
@@ -3719,6 +3757,139 @@ test('addTextLayer adds a text layer with default properties', () => {
   assert.equal(layer.color, '#ffffff');
 });
 
+test('updating brand typography affects new text layer defaults only', () => {
+  const session = createDefaultSession('brand-typography');
+  const existingTextBefore = structuredClone(getGraphicById(session, 'lower-third-demo').layers[0]);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandTypography',
+    properties: {
+      fontFamily: 'Georgia, serif',
+      fontWeight: '500',
+      fontStyle: 'italic'
+    }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addTextLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'brand-text-new' }
+  }), true);
+
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const existingText = graphic.layers.find((layer) => layer.id === existingTextBefore.id);
+  const newText = graphic.layers.find((layer) => layer.id === 'brand-text-new');
+  assert.deepEqual(existingText, existingTextBefore);
+  assert.equal(newText.fontFamily, 'Georgia, serif');
+  assert.equal(newText.fontWeight, '500');
+  assert.equal(newText.fontStyle, 'italic');
+});
+
+test('brand custom color updates preserve fixed white and black colors', () => {
+  const session = createDefaultSession('brand-colors');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandCustomColor',
+    colorKey: 'custom1',
+    color: '#3366ff'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandCustomColor',
+    colorKey: 'white',
+    color: '#ff0000'
+  }), false);
+
+  assert.equal(session.brandSettings.colors.white, '#ffffff');
+  assert.equal(session.brandSettings.colors.black, '#000000');
+  assert.equal(session.brandSettings.colors.custom1, '#3366ff');
+});
+
+test('applying brand colors updates text and shape layers safely', () => {
+  const session = createDefaultSession('brand-apply-colors');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'brand-rect' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandCustomColor',
+    colorKey: 'custom2',
+    color: '#ef4444'
+  }), true);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'applyBrandColorToSelectedLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    colorKey: 'black'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'applyBrandColorToSelectedLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'brand-rect',
+    colorKey: 'custom2'
+  }), true);
+
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(graphic.layers.find((layer) => layer.id === 'text-1').color, '#000000');
+  assert.equal(graphic.layers.find((layer) => layer.id === 'brand-rect').fill, '#ef4444');
+});
+
+test('applying brand color ignores images and missing selections safely', () => {
+  const session = createDefaultSession('brand-image-noop');
+  assert.equal(addTestImage(session), true);
+  const beforeImageNoop = structuredClone(session);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'applyBrandColorToSelectedLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'image-layer-logo',
+    colorKey: 'custom1'
+  }), true);
+  assert.deepEqual(session, beforeImageNoop);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'applyBrandColorToSelectedLayer',
+    graphicId: 'lower-third-demo',
+    layerId: null,
+    colorKey: 'custom1'
+  }), false);
+  assert.deepEqual(session, beforeImageNoop);
+});
+
+test('brand actions do not mutate Operator selection Preview Program or Output', () => {
+  const session = createDefaultSession('brand-isolation');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const operatorSelectionBefore = session.selectedOperatorRundownItemId;
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandTypography',
+    properties: {
+      fontFamily: 'Courier New, monospace',
+      fontWeight: '400',
+      fontStyle: 'normal'
+    }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandCustomColor',
+    colorKey: 'custom1',
+    color: '#22c55e'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'applyBrandColorToSelectedLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    colorKey: 'custom1'
+  }), true);
+
+  assert.equal(session.selectedOperatorRundownItemId, operatorSelectionBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
 test('addTextLayer does not mutate unrelated graphics', () => {
   const session = createDefaultSession('demo');
   const secondGraphic = {
@@ -5103,6 +5274,16 @@ test('repairSessionState adds safe defaults to legacy text font fields', () => {
   assert.equal(layer.fontWeight, '700');
   assert.equal(layer.fontStyle, 'normal');
   assert.equal(layer.textAlign, 'left');
+});
+
+test('repairSessionState adds Designer brand settings to legacy sessions', () => {
+  const raw = createDefaultSession('legacy-brand');
+  delete raw.brandSettings;
+  raw.operatorPreviewGraphic = null;
+
+  const repaired = repairSessionState(raw, 'legacy-brand');
+
+  assert.deepEqual(repaired.brandSettings, getDefaultBrandSettings());
 });
 
 test('repairSessionState preserves valid image assets and image layers', () => {
