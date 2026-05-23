@@ -28,6 +28,16 @@ const FONT_WEIGHT_OPTIONS = [
   ['900', 'Black']
 ];
 
+const FONT_SIZE_OPTIONS = [
+  ['34', '34'],
+  ['42', '42'],
+  ['56', '56'],
+  ['64', '64'],
+  ['72', '72'],
+  ['84', '84'],
+  ['96', '96']
+];
+
 const BRAND_ELEMENT_OPTIONS = [
   ['text', 'Text', 'Text color', 'color', 'creative-tool-mark creative-tool-mark--text'],
   ['rectangle', 'Rectangle', 'Rectangle fill', 'fill', 'creative-tool-mark creative-tool-mark--rectangle'],
@@ -501,6 +511,7 @@ export function getDesignerBrandViewModel(session) {
   return {
     typography: {
       fontFamily: textDefaults.fontFamily,
+      fontSize: textDefaults.fontSize,
       fontWeight: textDefaults.fontWeight,
       fontStyle: textDefaults.fontStyle
     },
@@ -528,6 +539,12 @@ export function renderDesignerBrandCardMarkup(session) {
           <label for="brandFontFamilyInput">Font</label>
           <select id="brandFontFamilyInput" data-brand-typography-field="fontFamily">
             ${renderSelectOptions(FONT_FAMILY_OPTIONS, model.typography.fontFamily)}
+          </select>
+        </div>
+        <div class="brand-field">
+          <label for="brandFontSizeInput">Size</label>
+          <select id="brandFontSizeInput" data-brand-typography-field="fontSize">
+            ${renderSelectOptions(FONT_SIZE_OPTIONS, String(model.typography.fontSize))}
           </select>
         </div>
         <div class="brand-field">
@@ -568,7 +585,7 @@ export function handleDesignerBrandCommand(command, actions) {
   if (!command || typeof command !== 'object') return false;
 
   if (command.type === 'updateTypography') {
-    if (!['fontFamily', 'fontWeight', 'fontStyle'].includes(command.field)) return false;
+    if (!['fontFamily', 'fontSize', 'fontWeight', 'fontStyle'].includes(command.field)) return false;
     return actions.updateBrandTypography?.({ [command.field]: command.value }) || false;
   }
 

@@ -262,6 +262,7 @@ test('default session includes Designer brand settings', () => {
 
   assert.deepEqual(session.brandSettings, defaultBrand);
   assert.equal(session.brandSettings.typography.fontFamily, 'Inter, system-ui, sans-serif');
+  assert.equal(session.brandSettings.typography.fontSize, 64);
   assert.equal(session.brandSettings.typography.fontWeight, '800');
   assert.equal(session.brandSettings.typography.fontStyle, 'normal');
   assert.equal(session.brandSettings.elementDefaults.text.color, '#ffffff');
@@ -279,6 +280,7 @@ test('repairBrandSettings preserves fixed colors and normalizes element defaults
   const repaired = repairBrandSettings({
     typography: {
       fontFamily: 'Georgia, serif',
+      fontSize: -12,
       fontWeight: '600',
       fontStyle: 'italic'
     },
@@ -298,6 +300,7 @@ test('repairBrandSettings preserves fixed colors and normalizes element defaults
   });
 
   assert.equal(repaired.typography.fontFamily, 'Georgia, serif');
+  assert.equal(repaired.typography.fontSize, 64);
   assert.equal(repaired.typography.fontWeight, '600');
   assert.equal(repaired.typography.fontStyle, 'italic');
   assert.equal(repaired.colors.white, '#ffffff');
@@ -421,11 +424,13 @@ test('Designer Brand card markup renders typography and element defaults', () =>
   const markup = renderDesignerBrandCardMarkup(session);
 
   assert.equal(model.typography.fontFamily, 'Inter, system-ui, sans-serif');
+  assert.equal(model.typography.fontSize, 64);
   assert.equal(model.typography.fontWeight, '800');
   assert.equal(model.typography.fontStyle, 'normal');
   assert.deepEqual(model.elements.map((element) => element.id), ['text', 'rectangle', 'accentStrip', 'pill', 'badge']);
   assert.match(markup, /data-brand-card/);
   assert.match(markup, /data-brand-typography-field="fontFamily"/);
+  assert.match(markup, /data-brand-typography-field="fontSize"/);
   assert.match(markup, /data-brand-typography-field="fontWeight"/);
   assert.match(markup, /data-brand-typography-field="fontStyle"/);
   assert.match(markup, /data-brand-element-color="text"/);
@@ -3837,6 +3842,7 @@ test('updating brand typography and text color affects new text layer defaults o
     type: 'updateBrandTypography',
     properties: {
       fontFamily: 'Georgia, serif',
+      fontSize: 84,
       fontWeight: '500',
       fontStyle: 'italic'
     }
@@ -3857,9 +3863,30 @@ test('updating brand typography and text color affects new text layer defaults o
   const newText = graphic.layers.find((layer) => layer.id === 'brand-text-new');
   assert.deepEqual(existingText, existingTextBefore);
   assert.equal(newText.fontFamily, 'Georgia, serif');
+  assert.equal(newText.fontSize, 84);
   assert.equal(newText.fontWeight, '500');
   assert.equal(newText.fontStyle, 'italic');
   assert.equal(newText.color, '#3366ff');
+});
+
+test('invalid Brand font sizes are repaired safely', () => {
+  const session = createDefaultSession('brand-font-size-repair');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandTypography',
+    properties: {
+      fontSize: 0
+    }
+  }), true);
+  assert.equal(session.brandSettings.typography.fontSize, 64);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandTypography',
+    properties: {
+      fontSize: '72'
+    }
+  }), true);
+  assert.equal(session.brandSettings.typography.fontSize, 72);
 });
 
 test('Designer Brand UI commands update future layer defaults without mutating existing layers or live surfaces', () => {
@@ -3876,6 +3903,11 @@ test('Designer Brand UI commands update future layer defaults without mutating e
     type: 'updateTypography',
     field: 'fontFamily',
     value: 'Georgia, serif'
+  }, actions), true);
+  assert.equal(handleDesignerBrandCommand({
+    type: 'updateTypography',
+    field: 'fontSize',
+    value: '88'
   }, actions), true);
   assert.equal(handleDesignerBrandCommand({
     type: 'updateTypography',
@@ -3942,6 +3974,7 @@ test('Designer Brand UI commands update future layer defaults without mutating e
   const pill = layers.find((layer) => layer.id === 'brand-ui-pill');
   const badge = layers.find((layer) => layer.id === 'brand-ui-badge');
   assert.equal(text.fontFamily, 'Georgia, serif');
+  assert.equal(text.fontSize, 88);
   assert.equal(text.fontWeight, '700');
   assert.equal(text.fontStyle, 'italic');
   assert.equal(text.color, '#111111');

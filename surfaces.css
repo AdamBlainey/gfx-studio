@@ -644,6 +644,7 @@ body.view-operator {
   text-transform: uppercase;
 }
 
+.brand-field input,
 .brand-field select {
   width: 100%;
   min-width: 0;

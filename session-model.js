@@ -118,6 +118,7 @@ export function getDefaultBrandSettings() {
   return {
     typography: {
       fontFamily: 'Inter, system-ui, sans-serif',
+      fontSize: 64,
       fontWeight: '800',
       fontStyle: 'normal'
     },
@@ -156,6 +157,7 @@ export function repairBrandSettings(raw = {}) {
   return {
     typography: {
       fontFamily: normalizeFontFamily(typography.fontFamily, defaults.typography.fontFamily),
+      fontSize: clampPositiveInt(typography.fontSize, defaults.typography.fontSize),
       fontWeight: normalizeFontWeight(typography.fontWeight, defaults.typography.fontWeight),
       fontStyle: normalizeFontStyle(typography.fontStyle, defaults.typography.fontStyle)
     },
@@ -198,6 +200,7 @@ export function getBrandTextDefaults(brandSettings) {
   const brand = repairBrandSettings(brandSettings);
   return {
     fontFamily: brand.typography.fontFamily,
+    fontSize: brand.typography.fontSize,
     fontWeight: brand.typography.fontWeight,
     fontStyle: brand.typography.fontStyle,
     color: brand.elementDefaults.text.color
