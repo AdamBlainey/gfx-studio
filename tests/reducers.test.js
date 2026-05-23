@@ -139,6 +139,12 @@ function createBrandActions(session) {
       type: 'updateBrandElementDefault',
       elementType,
       color
+    }),
+    applyBrandColorToSelectedLayer: (graphicId, layerId, colorKey) => applyGraphicsAction(session, {
+      type: 'applyBrandColorToSelectedLayer',
+      graphicId,
+      layerId,
+      colorKey
     })
   };
 }
@@ -440,6 +446,12 @@ test('Designer Brand card markup renders typography and element defaults', () =>
   assert.match(markup, /data-brand-element-color="accentStrip"/);
   assert.match(markup, /data-brand-element-color="pill"/);
   assert.match(markup, /data-brand-element-color="badge"/);
+  assert.match(markup, /data-brand-element-apply="text"/);
+  assert.match(markup, /data-brand-element-apply="rectangle"/);
+  assert.match(markup, /data-brand-element-apply="accentStrip"/);
+  assert.match(markup, /data-brand-element-apply="pill"/);
+  assert.match(markup, /data-brand-element-apply="badge"/);
+  assert.match(markup, /aria-label="Apply Text color to selected layer"/);
   assert.match(markup, /aria-label="Text color"/);
   assert.match(markup, /title="Rectangle fill"/);
   assert.doesNotMatch(markup, /brand-element-name/);
@@ -3996,6 +4008,28 @@ test('Designer Brand UI commands update future layer defaults without mutating e
   assert.equal(badge.borderRadius, 999);
 });
 
+test('Designer Brand UI apply command updates selected compatible layer only', () => {
+  const session = createDefaultSession('brand-ui-apply-command');
+  const actions = createBrandActions(session);
+  assert.equal(handleDesignerBrandCommand({
+    type: 'updateElementColor',
+    elementType: 'text',
+    color: '#111111'
+  }, actions), true);
+  const brandBeforeApply = structuredClone(session.brandSettings);
+
+  assert.equal(handleDesignerBrandCommand({
+    type: 'applyElementColor',
+    elementType: 'text',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1'
+  }, actions), true);
+
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(graphic.layers.find((layer) => layer.id === 'text-1').color, '#111111');
+  assert.deepEqual(session.brandSettings, brandBeforeApply);
+});
+
 test('brand element defaults affect new shape layers only', () => {
   const session = createDefaultSession('brand-element-defaults');
   const existingLayersBefore = structuredClone(getGraphicById(session, 'lower-third-demo').layers);
@@ -4072,12 +4106,27 @@ test('brand element defaults affect new shape layers only', () => {
   assert.equal(badge.width, badge.height);
 });
 
-test('applying brand colors updates text and shape layers safely', () => {
+test('applying brand colors updates compatible selected text and shape layers safely', () => {
   const session = createDefaultSession('brand-apply-colors');
   assert.equal(applyGraphicsAction(session, {
     type: 'addRectangleLayer',
     graphicId: 'lower-third-demo',
     layer: { id: 'brand-rect' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: createDefaultAccentStripLayer({ id: 'brand-strip' })
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: createDefaultPillLayer({ id: 'brand-pill' })
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: createDefaultBadgeLayer({ id: 'brand-badge' })
   }), true);
   assert.equal(applyGraphicsAction(session, {
     type: 'updateBrandElementDefault',
@@ -4086,9 +4135,25 @@ test('applying brand colors updates text and shape layers safely', () => {
   }), true);
   assert.equal(applyGraphicsAction(session, {
     type: 'updateBrandElementDefault',
-    elementType: 'badge',
+    elementType: 'rectangle',
+    color: '#3366ff'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandElementDefault',
+    elementType: 'accentStrip',
     color: '#ef4444'
   }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandElementDefault',
+    elementType: 'pill',
+    color: '#22c55e'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandElementDefault',
+    elementType: 'badge',
+    color: '#a855f7'
+  }), true);
+  const brandBeforeApply = structuredClone(session.brandSettings);
 
   assert.equal(applyGraphicsAction(session, {
     type: 'applyBrandColorToSelectedLayer',
@@ -4100,12 +4165,66 @@ test('applying brand colors updates text and shape layers safely', () => {
     type: 'applyBrandColorToSelectedLayer',
     graphicId: 'lower-third-demo',
     layerId: 'brand-rect',
+    colorKey: 'rectangle'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'applyBrandColorToSelectedLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'brand-strip',
+    colorKey: 'accentStrip'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'applyBrandColorToSelectedLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'brand-pill',
+    colorKey: 'pill'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'applyBrandColorToSelectedLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'brand-badge',
     colorKey: 'badge'
   }), true);
 
   const graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(graphic.layers.find((layer) => layer.id === 'text-1').color, '#000000');
-  assert.equal(graphic.layers.find((layer) => layer.id === 'brand-rect').fill, '#ef4444');
+  assert.equal(graphic.layers.find((layer) => layer.id === 'brand-rect').fill, '#3366ff');
+  assert.equal(graphic.layers.find((layer) => layer.id === 'brand-strip').fill, '#ef4444');
+  assert.equal(graphic.layers.find((layer) => layer.id === 'brand-pill').fill, '#22c55e');
+  assert.equal(graphic.layers.find((layer) => layer.id === 'brand-badge').fill, '#a855f7');
+  assert.deepEqual(session.brandSettings, brandBeforeApply);
+});
+
+test('applying mismatched brand colors no-ops without mutating layers or defaults', () => {
+  const session = createDefaultSession('brand-mismatched-apply');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'brand-rect' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandElementDefault',
+    elementType: 'badge',
+    color: '#ef4444'
+  }), true);
+  const graphicBefore = structuredClone(getGraphicById(session, 'lower-third-demo'));
+  const brandBefore = structuredClone(session.brandSettings);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'applyBrandColorToSelectedLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'brand-rect',
+    colorKey: 'badge'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'applyBrandColorToSelectedLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    colorKey: 'rectangle'
+  }), true);
+
+  assert.deepEqual(getGraphicById(session, 'lower-third-demo'), graphicBefore);
+  assert.deepEqual(session.brandSettings, brandBefore);
 });
 
 test('applying brand color ignores images and missing selections safely', () => {

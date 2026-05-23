@@ -469,6 +469,7 @@ export function applyGraphicsAction(session, action) {
       const layer = graphic.layers.find((item) => item.id === action.layerId);
       if (!layer) return false;
       if (layer.type === 'image') return true;
+      if (!isBrandElementCompatibleWithLayer(action.colorKey, layer)) return true;
 
       if (layer.type === 'rectangle') {
         if (layer.fill === color) return true;
@@ -697,6 +698,23 @@ function sanitizeLayerProperties(properties) {
 function normalizeBrandColor(value) {
   const color = String(value || '').trim().toLowerCase();
   return /^#[0-9a-f]{6}$/.test(color) ? color : null;
+}
+
+function isBrandElementCompatibleWithLayer(elementType, layer) {
+  if (elementType === 'text') return layer?.type === 'text';
+  if (!['rectangle', 'accentStrip', 'pill', 'badge'].includes(elementType)) return false;
+  if (layer?.type !== 'rectangle') return false;
+  return getBrandLayerElementType(layer) === elementType;
+}
+
+function getBrandLayerElementType(layer) {
+  const width = Number(layer?.width) || 0;
+  const height = Number(layer?.height) || 0;
+  const borderRadius = Number(layer?.borderRadius) || 0;
+  if (borderRadius >= 999 && Math.abs(width - height) <= 4) return 'badge';
+  if (borderRadius >= 999 && height <= 44) return 'accentStrip';
+  if (borderRadius >= 999) return 'pill';
+  return 'rectangle';
 }
 
 function getRelativeReorderTargetIndex(layerIndex, targetIndex, placement) {

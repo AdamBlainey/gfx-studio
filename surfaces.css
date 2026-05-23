@@ -658,9 +658,9 @@ body.view-operator {
 
 .brand-element-control {
   display: grid;
-  grid-template-columns: 24px 1fr 30px;
+  grid-template-columns: 24px minmax(14px, 1fr) 30px 34px;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
   padding: 6px;
   border: 1px solid var(--line);
@@ -687,6 +687,26 @@ body.view-operator {
   height: 28px;
   padding: 2px;
   border-radius: 8px;
+}
+
+.brand-element-apply {
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0f1219;
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.brand-element-apply:hover,
+.brand-element-apply:focus-visible {
+  border-color: #7dd3fc;
+  background: #111827;
 }
 
 .panel-helper {

@@ -384,7 +384,10 @@ function createDesignerController({ root, route, store, actions }) {
       refs.uploadImageButton.disabled = !graphic;
       refs.deleteLayerButton.disabled = !canDeleteSelectedLayer(graphic, selectedLayerId);
 
-      renderDesignerBrandCard(refs.brandCard, session, actions);
+      renderDesignerBrandCard(refs.brandCard, session, actions, {
+        graphicId: graphic?.id,
+        selectedLayerId
+      });
       renderGraphicLibrary(refs.graphicLibrary, session, actions, {
         createId: () => createLayerId('graphic'),
         confirmDelete: (activeGraphic) => window.confirm(`Delete "${activeGraphic.name}" from saved graphics?`)
@@ -562,7 +565,7 @@ export function renderDesignerBrandCardMarkup(session) {
       </div>
       <div class="brand-element-grid" data-brand-elements>
         ${model.elements.map((element) => `
-          <label
+          <div
             class="brand-element-control"
             data-brand-element="${escapeAttribute(element.id)}"
             aria-label="${escapeAttribute(element.colorLabel)}"
@@ -576,7 +579,14 @@ export function renderDesignerBrandCardMarkup(session) {
               aria-label="${escapeAttribute(element.colorLabel)}"
               data-brand-element-color="${escapeAttribute(element.id)}"
             />
-          </label>
+            <button
+              class="brand-element-apply"
+              type="button"
+              data-brand-element-apply="${escapeAttribute(element.id)}"
+              aria-label="Apply ${escapeAttribute(element.colorLabel)} to selected layer"
+              title="Apply ${escapeAttribute(element.colorLabel)} to selected layer"
+            >Use</button>
+          </div>
         `).join('')}
       </div>
     </div>
@@ -594,6 +604,11 @@ export function handleDesignerBrandCommand(command, actions) {
   if (command.type === 'updateElementColor') {
     if (!BRAND_ELEMENT_OPTIONS.some(([id]) => id === command.elementType)) return false;
     return actions.updateBrandElementDefault?.(command.elementType, command.color) || false;
+  }
+
+  if (command.type === 'applyElementColor') {
+    if (!BRAND_ELEMENT_OPTIONS.some(([id]) => id === command.elementType)) return false;
+    return actions.applyBrandColorToSelectedLayer?.(command.graphicId, command.layerId, command.elementType) || false;
   }
 
   return false;
@@ -776,7 +791,7 @@ function renderGraphicLibrary(root, session, actions, options = {}) {
   });
 }
 
-function renderDesignerBrandCard(root, session, actions) {
+function renderDesignerBrandCard(root, session, actions, options = {}) {
   if (!root) return;
   root.innerHTML = renderDesignerBrandCardMarkup(session);
 
@@ -796,6 +811,17 @@ function renderDesignerBrandCard(root, session, actions) {
         type: 'updateElementColor',
         elementType: input.dataset.brandElementColor,
         color: input.value
+      }, actions);
+    });
+  });
+
+  root.querySelectorAll('[data-brand-element-apply]').forEach((button) => {
+    button.addEventListener('click', () => {
+      handleDesignerBrandCommand({
+        type: 'applyElementColor',
+        elementType: button.dataset.brandElementApply,
+        graphicId: options.graphicId,
+        layerId: options.selectedLayerId
       }, actions);
     });
   });
