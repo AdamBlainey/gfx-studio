@@ -295,25 +295,12 @@ body.view-operator {
   flex: 0 1 auto;
   flex-wrap: wrap;
   align-items: end;
-  gap: 6px;
+  gap: 7px;
   min-width: 0;
-  padding: 5px 6px;
+  padding: 6px 7px;
   border: 1px solid rgba(255,255,255,0.06);
   border-radius: 8px;
   background: rgba(255,255,255,0.035);
-}
-
-.context-toolbar-control-group-label {
-  align-self: center;
-  padding: 5px 8px;
-  border: 1px solid rgba(255,255,255,0.08);
-  border-radius: 999px;
-  background: rgba(125,211,252,0.08);
-  color: #bae6fd;
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0;
-  text-transform: uppercase;
 }
 
 .context-toolbar-field {

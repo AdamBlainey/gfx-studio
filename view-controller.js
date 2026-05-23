@@ -1799,7 +1799,6 @@ function renderTextContextToolbar(layer) {
         </span>
       </div>
       <div class="context-toolbar-control-group" data-toolbar-control-group="text-type">
-        <span class="context-toolbar-control-group-label">Typography</span>
         <div class="context-toolbar-field">
           <label for="toolbarFontFamilyInput">Font</label>
           <select id="toolbarFontFamilyInput" data-toolbar-field="fontFamily">
@@ -1818,7 +1817,6 @@ function renderTextContextToolbar(layer) {
         </div>
       </div>
       <div class="context-toolbar-control-group" data-toolbar-control-group="text-color">
-        <span class="context-toolbar-control-group-label">Color</span>
         ${renderToolbarColorField({
           id: 'toolbarTextColorInput',
           label: 'Text Color',
@@ -1828,7 +1826,6 @@ function renderTextContextToolbar(layer) {
         ${renderToolbarColorSwatches('color')}
       </div>
       <div class="context-toolbar-control-group" data-toolbar-control-group="text-stroke">
-        <span class="context-toolbar-control-group-label">Border</span>
         ${renderToolbarColorField({
           id: 'toolbarTextStrokeColorInput',
           label: 'Stroke',
@@ -1858,7 +1855,6 @@ function renderRectangleContextToolbar(layer) {
         </span>
       </div>
       <div class="context-toolbar-control-group" data-toolbar-control-group="shape-appearance">
-        <span class="context-toolbar-control-group-label">Appearance</span>
         ${renderToolbarColorField({
           id: 'toolbarRectFillInput',
           label: 'Fill',
@@ -1872,7 +1868,6 @@ function renderRectangleContextToolbar(layer) {
         </div>
       </div>
       <div class="context-toolbar-control-group" data-toolbar-control-group="shape-stroke">
-        <span class="context-toolbar-control-group-label">Border</span>
         ${renderToolbarColorField({
           id: 'toolbarRectStrokeColorInput',
           label: 'Stroke',
@@ -1902,7 +1897,6 @@ function renderImageContextToolbar(layer, assets) {
         </span>
       </div>
       <div class="context-toolbar-control-group" data-toolbar-control-group="image-appearance">
-        <span class="context-toolbar-control-group-label">Image</span>
         <div class="context-toolbar-field">
           <label for="toolbarImageFitInput">Fit</label>
           <select id="toolbarImageFitInput" data-toolbar-field="objectFit">
