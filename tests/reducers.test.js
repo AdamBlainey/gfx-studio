@@ -541,11 +541,11 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.doesNotMatch(css, /\.layer-delete-btn/);
   assert.match(css, /\.layer-list-delete\s*\{/);
   assert.match(css, /\.designer-context-toolbar\s*\{[^}]*width:\s*min\(1200px,\s*100%\);/s);
-  assert.match(css, /\.designer-context-toolbar\s*\{[^}]*min-height:\s*86px;/s);
+  assert.match(css, /\.designer-context-toolbar\s*\{[^}]*min-height:\s*156px;/s);
   assert.match(css, /\.designer-context-toolbar\s*\{[^}]*display:\s*flex;/s);
   assert.match(css, /\.designer-context-toolbar,\s*\.designer-context-toolbar \*\s*\{[^}]*box-sizing:\s*border-box;/s);
-  assert.match(css, /\.context-toolbar-empty,\s*\.context-toolbar-group\s*\{[^}]*min-height:\s*86px;/s);
-  assert.match(css, /@media \(max-width:\s*900px\)\s*\{[^}]*\.designer-context-toolbar,\s*\.context-toolbar-empty,\s*\.context-toolbar-group\s*\{[^}]*min-height:\s*126px;/s);
+  assert.match(css, /\.context-toolbar-empty,\s*\.context-toolbar-group\s*\{[^}]*min-height:\s*156px;/s);
+  assert.match(css, /@media \(max-width:\s*900px\)\s*\{[^}]*\.designer-context-toolbar,\s*\.context-toolbar-empty,\s*\.context-toolbar-group\s*\{[^}]*min-height:\s*196px;/s);
   assert.match(css, /\.context-toolbar-group\s*\{[^}]*flex-wrap:\s*wrap;/s);
   assert.match(css, /\.context-toolbar-control-group\s*\{[^}]*flex-wrap:\s*wrap;/s);
   assert.match(css, /\.context-toolbar-field input,\s*\.context-toolbar-field select\s*\{[^}]*min-width:\s*0;/s);
@@ -696,13 +696,18 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
   assert.match(textMarkup, /Typography/);
   assert.match(textMarkup, /data-toolbar-control-group="text-color"/);
   assert.match(textMarkup, /Color/);
+  assert.match(textMarkup, /data-toolbar-control-group="text-stroke"/);
+  assert.match(textMarkup, /Border/);
   assert.match(textMarkup, /data-toolbar-field="fontFamily"/);
   assert.match(textMarkup, /data-toolbar-field="fontSize"/);
   assert.match(textMarkup, /data-toolbar-field="fontStyle"/);
   assert.match(textMarkup, /data-toolbar-field="color"/);
+  assert.match(textMarkup, /data-toolbar-field="strokeColor"/);
+  assert.match(textMarkup, /data-toolbar-field="strokeWidth"/);
   assert.match(textMarkup, /context-toolbar-color-control/);
   assert.match(textMarkup, /context-toolbar-color-swatch/);
   assert.match(textMarkup, /data-toolbar-swatch="color"/);
+  assert.match(textMarkup, /data-toolbar-swatch="strokeColor"/);
   assert.match(textMarkup, /data-toolbar-swatch-value="#ffffff"/);
   assert.match(textMarkup, /data-toolbar-swatch-value="#14b8a6"/);
   assert.match(textMarkup, /data-toolbar-swatch-value="#f59e0b"/);
@@ -753,6 +758,14 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
   assert.match(imageMarkup, /data-toolbar-field="opacity"/);
 });
 
+test('text renderer includes text stroke styling hooks', () => {
+  const rendererSource = readFileSync(new URL('../graphics-renderer.js', import.meta.url), 'utf8');
+
+  assert.match(rendererSource, /content\.style\.webkitTextStroke/);
+  assert.match(rendererSource, /content\.style\.textStroke/);
+  assert.match(rendererSource, /textarea\.style\.webkitTextStroke/);
+});
+
 test('Designer contextual toolbar updates layers without mutating live surfaces', () => {
   const session = createDefaultSession('designer-context-toolbar-updates');
   assert.equal(addTestImage(session, { layer: { id: 'toolbar-image-edit' } }), true);
@@ -781,6 +794,12 @@ test('Designer contextual toolbar updates layers without mutating live surfaces'
   assert.equal(handleDesignerToolbarFieldChange(graphic, updatedText, 'color', '#ff00aa', actions), true);
   graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === text.id), 'fontStyle', 'italic', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === text.id), 'strokeColor', '#111827', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === text.id), 'strokeWidth', '5', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === text.id), 'strokeWidth', '0', actions), true);
 
   graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-rect-edit'), 'fill', '#00ffaa', actions), true);
@@ -805,6 +824,8 @@ test('Designer contextual toolbar updates layers without mutating live surfaces'
   assert.equal(finalText.fontSize, 72);
   assert.equal(finalText.color, '#ff00aa');
   assert.equal(finalText.fontStyle, 'italic');
+  assert.equal(finalText.strokeColor, '#111827');
+  assert.equal(finalText.strokeWidth, 0);
   assert.equal(finalRectangle.fill, '#00ffaa');
   assert.equal(finalRectangle.opacity, 0.42);
   assert.equal(finalRectangle.strokeColor, '#111827');
@@ -841,12 +862,15 @@ test('Designer toolbar color swatches update text and shape colors without mutat
   const rectangle = graphic.layers.find((layer) => layer.id === 'swatch-rect');
   assert.equal(handleDesignerToolbarSwatchSelection(graphic, text, 'color', '#f59e0b', actions), true);
   graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarSwatchSelection(graphic, graphic.layers.find((layer) => layer.id === text.id), 'strokeColor', '#111827', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(handleDesignerToolbarSwatchSelection(graphic, graphic.layers.find((layer) => layer.id === rectangle.id), 'fill', '#ef4444', actions), true);
   graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(handleDesignerToolbarSwatchSelection(graphic, graphic.layers.find((layer) => layer.id === rectangle.id), 'strokeColor', '#2563eb', actions), true);
 
   graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(graphic.layers.find((layer) => layer.id === text.id).color, '#f59e0b');
+  assert.equal(graphic.layers.find((layer) => layer.id === text.id).strokeColor, '#111827');
   assert.equal(graphic.layers.find((layer) => layer.id === rectangle.id).fill, '#ef4444');
   assert.equal(graphic.layers.find((layer) => layer.id === rectangle.id).strokeColor, '#2563eb');
   assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
@@ -931,7 +955,9 @@ test('graphic library view model and markup render saved graphics', () => {
   assert.match(markup, /class="graphic-card is-active"/);
   assert.match(markup, /2 layers/);
   assert.match(markup, /0 layers/);
-  assert.match(markup, />Open</);
+  assert.doesNotMatch(markup, /graphic-card-state/);
+  assert.doesNotMatch(markup, />Open</);
+  assert.doesNotMatch(markup, />Edit</);
   assert.doesNotMatch(markup, /data-graphic-library-legacy-controls/);
   assert.doesNotMatch(markup, />Details</);
   assert.doesNotMatch(markup, /data-graphic-library-select/);
@@ -3542,10 +3568,19 @@ test('updateLayerProperties changes text', () => {
     type: 'updateLayerProperties',
     graphicId: 'lower-third-demo',
     layerId: 'text-1',
+    properties: { strokeColor: '#111827', strokeWidth: 3 }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
     properties: { text: 'GFX Studio LIVE' }
   }), true);
 
-  assert.equal(getGraphicById(session, 'lower-third-demo').layers[0].text, 'GFX Studio LIVE');
+  const layer = getGraphicById(session, 'lower-third-demo').layers[0];
+  assert.equal(layer.text, 'GFX Studio LIVE');
+  assert.equal(layer.strokeColor, '#111827');
+  assert.equal(layer.strokeWidth, 3);
 });
 
 test('updateLayerProperties changes font size and color', () => {
@@ -3555,12 +3590,22 @@ test('updateLayerProperties changes font size and color', () => {
     type: 'updateLayerProperties',
     graphicId: 'lower-third-demo',
     layerId: 'text-1',
-    properties: { fontSize: 72, color: '#ff3366' }
+    properties: { fontSize: 72, color: '#ff3366', strokeColor: '#111827', strokeWidth: 4 }
   }), true);
 
   const layer = getGraphicById(session, 'lower-third-demo').layers[0];
   assert.equal(layer.fontSize, 72);
   assert.equal(layer.color, '#ff3366');
+  assert.equal(layer.strokeColor, '#111827');
+  assert.equal(layer.strokeWidth, 4);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { strokeWidth: 0 }
+  }), true);
+  assert.equal(layer.strokeWidth, 0);
 });
 
 test('updateLayerProperties changes text font family and style controls', () => {
@@ -4004,6 +4049,8 @@ test('addTextLayer adds a text layer with default properties', () => {
   assert.equal(layer.fontStyle, 'normal');
   assert.equal(layer.textAlign, 'left');
   assert.equal(layer.color, '#ffffff');
+  assert.equal(layer.strokeColor, '#000000');
+  assert.equal(layer.strokeWidth, 0);
 });
 
 test('updating brand typography and text color affects new text layer defaults only', () => {
@@ -5887,6 +5934,8 @@ test('repairSessionState adds safe defaults to legacy text font fields', () => {
   delete raw.graphics[0].layers[0].fontWeight;
   delete raw.graphics[0].layers[0].fontStyle;
   delete raw.graphics[0].layers[0].textAlign;
+  delete raw.graphics[0].layers[0].strokeColor;
+  delete raw.graphics[0].layers[0].strokeWidth;
   raw.operatorPreviewGraphic = null;
 
   const repaired = repairSessionState(raw, 'legacy-fonts');
@@ -5895,6 +5944,8 @@ test('repairSessionState adds safe defaults to legacy text font fields', () => {
   assert.equal(layer.fontWeight, '700');
   assert.equal(layer.fontStyle, 'normal');
   assert.equal(layer.textAlign, 'left');
+  assert.equal(layer.strokeColor, '#000000');
+  assert.equal(layer.strokeWidth, 0);
 });
 
 test('repairSessionState adds Designer brand settings to legacy sessions', () => {

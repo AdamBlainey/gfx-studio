@@ -277,7 +277,9 @@ export function createDefaultTextLayer(overrides = {}, index = 0) {
     fontWeight: normalizeFontWeight(overrides.fontWeight, '800'),
     fontStyle: normalizeFontStyle(overrides.fontStyle, 'normal'),
     textAlign: normalizeTextAlign(overrides.textAlign, 'left'),
-    color: String(overrides.color || '#ffffff')
+    color: String(overrides.color || '#ffffff'),
+    strokeColor: normalizeHexColor(overrides.strokeColor, '#000000'),
+    strokeWidth: clampNonNegativeInt(overrides.strokeWidth, 0)
   };
 }
 
@@ -518,7 +520,9 @@ function normalizeLayer(layer, fallback) {
     fontWeight: normalizeFontWeight(layer.fontWeight, fallback?.fontWeight || '700'),
     fontStyle: normalizeFontStyle(layer.fontStyle, fallback?.fontStyle || 'normal'),
     textAlign: normalizeTextAlign(layer.textAlign, fallback?.textAlign || 'left'),
-    color: String(layer.color || fallback?.color || '#ffffff')
+    color: String(layer.color || fallback?.color || '#ffffff'),
+    strokeColor: normalizeHexColor(layer.strokeColor, fallback?.strokeColor || '#000000'),
+    strokeWidth: clampNonNegativeInt(layer.strokeWidth, fallback?.strokeWidth || 0)
   };
 }
 

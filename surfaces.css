@@ -141,7 +141,7 @@ body.view-operator {
 .designer-context-toolbar {
   width: min(1200px, 100%);
   min-width: 0;
-  min-height: 86px;
+  min-height: 156px;
   margin: 0 0 12px;
   display: flex;
 }
@@ -155,7 +155,7 @@ body.view-operator {
 .context-toolbar-group {
   width: 100%;
   min-width: 0;
-  min-height: 86px;
+  min-height: 156px;
   padding: 9px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -458,7 +458,7 @@ body.view-operator {
   .designer-context-toolbar,
   .context-toolbar-empty,
   .context-toolbar-group {
-    min-height: 126px;
+    min-height: 196px;
   }
 }
 

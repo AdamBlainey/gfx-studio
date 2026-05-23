@@ -79,6 +79,8 @@ function renderTextLayer(layer, settings) {
   content.style.fontStyle = layer.fontStyle || 'normal';
   content.style.textAlign = layer.textAlign || 'left';
   content.style.color = layer.color;
+  content.style.webkitTextStroke = `${Math.max(0, Number(layer.strokeWidth) || 0)}px ${layer.strokeColor || '#000000'}`;
+  content.style.textStroke = `${Math.max(0, Number(layer.strokeWidth) || 0)}px ${layer.strokeColor || '#000000'}`;
   node.appendChild(content);
 
   node.classList.toggle('is-interactive', settings.interactive);
@@ -126,6 +128,8 @@ function renderTextEditingOverlay(layer, settings) {
   textarea.style.fontStyle = layer.fontStyle || 'normal';
   textarea.style.textAlign = layer.textAlign || 'left';
   textarea.style.color = layer.color;
+  textarea.style.webkitTextStroke = `${Math.max(0, Number(layer.strokeWidth) || 0)}px ${layer.strokeColor || '#000000'}`;
+  textarea.style.textStroke = `${Math.max(0, Number(layer.strokeWidth) || 0)}px ${layer.strokeColor || '#000000'}`;
   textarea.addEventListener('pointerdown', (event) => {
     event.stopPropagation();
   });

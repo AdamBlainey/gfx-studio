@@ -649,7 +649,6 @@ export function renderGraphicLibraryMarkup(session) {
               <span class="graphic-card-name">${escapeHtml(graphic.name)}</span>
               <span class="graphic-card-meta">${graphic.layerCount} ${graphic.layerCount === 1 ? 'layer' : 'layers'}</span>
             </span>
-            <span class="graphic-card-state">${graphic.active ? 'Open' : 'Edit'}</span>
           </button>
           <div class="graphic-card-actions" aria-label="${escapeAttribute(graphic.name)} actions">
             <button class="graphic-card-action" type="button" data-graphic-card-action="rename" data-graphic-id="${escapeAttribute(graphic.id)}">Rename</button>
@@ -1828,6 +1827,20 @@ function renderTextContextToolbar(layer) {
         })}
         ${renderToolbarColorSwatches('color')}
       </div>
+      <div class="context-toolbar-control-group" data-toolbar-control-group="text-stroke">
+        <span class="context-toolbar-control-group-label">Border</span>
+        ${renderToolbarColorField({
+          id: 'toolbarTextStrokeColorInput',
+          label: 'Stroke',
+          value: layer.strokeColor,
+          field: 'strokeColor'
+        })}
+        ${renderToolbarColorSwatches('strokeColor')}
+        <div class="context-toolbar-field context-toolbar-field--small">
+          <label for="toolbarTextStrokeWidthInput">Width</label>
+          <input id="toolbarTextStrokeWidthInput" type="text" inputmode="numeric" value="${layer.strokeWidth ?? 0}" data-toolbar-field="strokeWidth" />
+        </div>
+      </div>
     </div>
   `;
 }
@@ -1995,7 +2008,7 @@ export function handleDesignerToolbarSwatchSelection(graphic, layer, field, valu
 }
 
 function isToolbarFieldAllowedForLayer(layer, field) {
-  if (layer.type === 'text') return ['fontFamily', 'fontSize', 'fontStyle', 'color'].includes(field);
+  if (layer.type === 'text') return ['fontFamily', 'fontSize', 'fontStyle', 'color', 'strokeColor', 'strokeWidth'].includes(field);
   if (layer.type === 'rectangle') return ['fill', 'opacity', 'strokeColor', 'strokeWidth'].includes(field);
   if (layer.type === 'image') return ['objectFit', 'opacity'].includes(field);
   return false;
