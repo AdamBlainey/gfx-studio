@@ -15,11 +15,11 @@ export function mountDesignerView(root, options = {}) {
             <div class="designer-brand-card" data-designer-brand-card></div>
           </section>
           <section class="panel" data-surface-section="designer-library">
-            <h2>Saved Graphics</h2>
+            <h2>Graphics</h2>
             <div class="graphic-library" data-graphic-library></div>
           </section>
           <section class="panel" data-surface-section="designer-layer-controls">
-            <h2>Create</h2>
+            <h2>Design</h2>
             <div class="creative-tool-group" data-designer-creative-tools>
               <button class="tool-btn creative-tool-btn primary" type="button" data-add-text-layer>
                 <span class="creative-tool-mark creative-tool-mark--text" aria-hidden="true">T</span>

@@ -413,7 +413,7 @@ test('Designer diagnostics and reset render in a demoted debug section', () => {
   assert.doesNotMatch(root.innerHTML, /Live Preview and Program stay in Operator\./);
 });
 
-test('Designer Brand card renders above Saved Graphics', () => {
+test('Designer Brand card renders above Graphics', () => {
   const root = createMarkupRoot();
 
   mountDesignerView(root);
@@ -424,6 +424,10 @@ test('Designer Brand card renders above Saved Graphics', () => {
   assert.notEqual(libraryStart, -1);
   assert.equal(brandStart < libraryStart, true);
   assert.match(root.innerHTML, /data-designer-brand-card/);
+  assert.match(root.innerHTML, /<h2>Graphics<\/h2>/);
+  assert.doesNotMatch(root.innerHTML, /<h2>Saved Graphics<\/h2>/);
+  assert.match(root.innerHTML, /<h2>Design<\/h2>/);
+  assert.doesNotMatch(root.innerHTML, /<h2>Create<\/h2>/);
 });
 
 test('Designer Brand card markup renders typography and element defaults', () => {
@@ -441,6 +445,7 @@ test('Designer Brand card markup renders typography and element defaults', () =>
   assert.match(markup, /data-brand-typography-field="fontSize"/);
   assert.match(markup, /data-brand-typography-field="fontWeight"/);
   assert.match(markup, /data-brand-typography-field="fontStyle"/);
+  assert.match(markup, /class="brand-section-label">Colors<\/div>/);
   assert.match(markup, /data-brand-element-color="text"/);
   assert.match(markup, /data-brand-element-color="rectangle"/);
   assert.match(markup, /data-brand-element-color="accentStrip"/);
@@ -452,9 +457,13 @@ test('Designer Brand card markup renders typography and element defaults', () =>
   assert.match(markup, /data-brand-element-apply="pill"/);
   assert.match(markup, /data-brand-element-apply="badge"/);
   assert.match(markup, /aria-label="Apply Text color to selected layer"/);
+  assert.match(markup, /title="Apply Rectangle fill to selected layer"/);
+  assert.match(markup, /brand-element-apply-icon/);
+  assert.doesNotMatch(markup, />Use<\/button>/);
   assert.match(markup, /aria-label="Text color"/);
   assert.match(markup, /title="Rectangle fill"/);
   assert.doesNotMatch(markup, /brand-element-name/);
+  assert.doesNotMatch(markup, /brand-element-swatch/);
   assert.doesNotMatch(markup, />Rectangle<\/span>/);
   assert.doesNotMatch(markup, />Accent Strip<\/span>/);
   assert.doesNotMatch(markup, />Pill<\/span>/);

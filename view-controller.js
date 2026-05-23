@@ -563,6 +563,7 @@ export function renderDesignerBrandCardMarkup(session) {
           </select>
         </div>
       </div>
+      <div class="brand-section-label">Colors</div>
       <div class="brand-element-grid" data-brand-elements>
         ${model.elements.map((element) => `
           <div
@@ -572,7 +573,6 @@ export function renderDesignerBrandCardMarkup(session) {
             title="${escapeAttribute(element.colorLabel)}"
           >
             <span class="${escapeAttribute(element.markClass)} brand-element-mark" aria-hidden="true">${element.id === 'text' ? 'T' : ''}</span>
-            <span class="brand-element-swatch" style="background: ${escapeAttribute(element.color)};" aria-hidden="true"></span>
             <input
               type="color"
               value="${escapeAttribute(element.color)}"
@@ -585,7 +585,9 @@ export function renderDesignerBrandCardMarkup(session) {
               data-brand-element-apply="${escapeAttribute(element.id)}"
               aria-label="Apply ${escapeAttribute(element.colorLabel)} to selected layer"
               title="Apply ${escapeAttribute(element.colorLabel)} to selected layer"
-            >Use</button>
+            >
+              <span class="brand-element-apply-icon" aria-hidden="true"></span>
+            </button>
           </div>
         `).join('')}
       </div>
