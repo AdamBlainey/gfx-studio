@@ -1532,16 +1532,20 @@ function renderDesignerLayerList(root, graphic, assets, selectedLayerId, selectL
   }
 
   getDesignerLayerStackLayers(graphic).forEach((layer) => {
+    const row = getLayerRowViewModel(layer, assets);
     const button = document.createElement('button');
     button.className = 'layer-list-item';
     button.type = 'button';
     button.draggable = true;
-    button.title = 'Drag to reorder layer';
+    button.title = row.title;
+    button.setAttribute('aria-label', row.title);
     button.dataset.layerStackItem = layer.id;
+    button.dataset.layerVisualType = row.visualType;
     button.classList.toggle('is-selected', layer.id === selectedLayerId);
     button.innerHTML = `
       <span class="layer-list-drag-handle" aria-hidden="true">::</span>
-      <span class="layer-list-label">${escapeHtml(getLayerLabel(layer, assets))}</span>
+      <span class="layer-list-icon layer-list-icon--${escapeAttribute(row.visualType)}" aria-hidden="true">${row.iconText}</span>
+      <span class="layer-list-label">${escapeHtml(row.label)}</span>
     `;
     button.addEventListener('click', () => selectLayer(layer.id));
     button.addEventListener('dragstart', (event) => {
@@ -1588,6 +1592,45 @@ function getLayerStackDropPlacement(event, target) {
 
 export function getDesignerLayerStackLayers(graphic) {
   return [...(graphic?.layers || [])].reverse();
+}
+
+export function getLayerRowViewModel(layer, assets) {
+  const visualType = getLayerVisualType(layer);
+  const label = getLayerLabel(layer, assets, visualType);
+  const typeName = getLayerVisualTypeName(visualType);
+
+  return {
+    visualType,
+    label,
+    title: `${typeName} layer: ${label}. Drag to reorder layer.`,
+    iconText: visualType === 'text' ? 'T' : ''
+  };
+}
+
+export function getLayerVisualType(layer) {
+  if (layer?.type === 'text') return 'text';
+  if (layer?.type === 'image') return 'image';
+  if (layer?.type === 'rectangle') {
+    const width = Number(layer.width) || 0;
+    const height = Number(layer.height) || 0;
+    const radius = Number(layer.borderRadius) || 0;
+    if (radius >= 999 && Math.abs(width - height) <= 4) return 'badge';
+    if (radius >= 999 && height <= 44) return 'accent-strip';
+    if (radius >= 999) return 'pill';
+    return 'rectangle';
+  }
+  return 'layer';
+}
+
+function getLayerVisualTypeName(visualType) {
+  return {
+    text: 'Text',
+    image: 'Image',
+    rectangle: 'Rectangle',
+    'accent-strip': 'Accent Strip',
+    pill: 'Pill',
+    badge: 'Badge'
+  }[visualType] || 'Layer';
 }
 
 function getRenderOrderPlacementFromLayerStackPlacement(placement, stackOrder) {
@@ -2004,13 +2047,18 @@ function normalizeLayerFieldValue(field, rawValue) {
   return value;
 }
 
-function getLayerLabel(layer, assets) {
-  if (layer.type === 'rectangle') return `rectangle: ${layer.width}x${layer.height}`;
+function getLayerLabel(layer, assets, visualType = getLayerVisualType(layer)) {
+  if (layer.type === 'rectangle') {
+    const typeName = getLayerVisualTypeName(visualType);
+    if (visualType === 'rectangle') return `${typeName} ${layer.width}x${layer.height}`;
+    return typeName;
+  }
   if (layer.type === 'image') {
     const asset = getAssetById(assets, layer.assetId);
-    return `image: ${asset?.fileName || layer.assetId}`;
+    return asset?.fileName || layer.assetId || 'Image';
   }
-  return `${layer.type}: ${layer.text || layer.id}`;
+  if (layer.type === 'text') return layer.text || layer.id || 'Text';
+  return layer.id || 'Layer';
 }
 
 function createLayerId(prefix = 'text') {

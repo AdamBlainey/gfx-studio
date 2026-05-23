@@ -15,6 +15,8 @@ import {
   getDesignerBrandViewModel,
   getDesignerStarterPresetViewModel,
   getDesignerLayerStackLayers,
+  getLayerRowViewModel,
+  getLayerVisualType,
   getGraphicLibraryViewModel,
   handleDesignerLayerStackReorder,
   handleDesignerKeyboardShortcut,
@@ -4718,15 +4720,63 @@ test('Layer Stack rows expose drag reorder affordances', () => {
   const styles = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
   assert.match(controllerSource, /button\.draggable = true/);
-  assert.match(controllerSource, /button\.title = 'Drag to reorder layer'/);
+  assert.match(controllerSource, /button\.title = row\.title/);
+  assert.match(controllerSource, /setAttribute\('aria-label', row\.title\)/);
   assert.match(controllerSource, /dataset\.layerStackItem/);
+  assert.match(controllerSource, /dataset\.layerVisualType = row\.visualType/);
   assert.match(controllerSource, /class="layer-list-drag-handle"/);
+  assert.match(controllerSource, /class="layer-list-icon layer-list-icon--/);
   assert.match(controllerSource, /addEventListener\('dragstart'/);
   assert.match(controllerSource, /addEventListener\('drop'/);
   assert.match(styles, /\.layer-list-drag-handle/);
+  assert.match(styles, /\.layer-list-icon/);
+  assert.match(styles, /\.layer-list-icon--text/);
+  assert.match(styles, /\.layer-list-icon--image/);
+  assert.match(styles, /\.layer-list-icon--rectangle/);
+  assert.match(styles, /\.layer-list-icon--accent-strip/);
+  assert.match(styles, /\.layer-list-icon--pill/);
+  assert.match(styles, /\.layer-list-icon--badge/);
   assert.match(styles, /\.layer-list-item\.is-drop-before,/);
   assert.match(styles, /\.layer-list-item\.is-drop-before::before/);
   assert.match(styles, /\.layer-list-item\.is-drop-after::after/);
+});
+
+test('Layer Stack row view model uses visual icons without technical prefixes', () => {
+  const session = createDefaultSession('layer-row-icons');
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const layers = [
+    { id: 'text-row', type: 'text', text: 'Player Name', width: 300, height: 80 },
+    { id: 'image-row', type: 'image', assetId: 'asset-logo', width: 320, height: 180 },
+    { id: 'rect-row', type: 'rectangle', width: 400, height: 140, borderRadius: 0 },
+    createDefaultAccentStripLayer({ id: 'strip-row' }),
+    createDefaultPillLayer({ id: 'pill-row' }),
+    createDefaultBadgeLayer({ id: 'badge-row' })
+  ];
+  const assets = [createTestImageAsset({ id: 'asset-logo', fileName: 'logo-wide.png' })];
+
+  layers.forEach((layer) => graphic.layers.push(layer));
+
+  assert.equal(getLayerVisualType(layers[0]), 'text');
+  assert.equal(getLayerVisualType(layers[1]), 'image');
+  assert.equal(getLayerVisualType(layers[2]), 'rectangle');
+  assert.equal(getLayerVisualType(layers[3]), 'accent-strip');
+  assert.equal(getLayerVisualType(layers[4]), 'pill');
+  assert.equal(getLayerVisualType(layers[5]), 'badge');
+
+  const models = layers.map((layer) => getLayerRowViewModel(layer, assets));
+  assert.deepEqual(models.map((model) => model.visualType), ['text', 'image', 'rectangle', 'accent-strip', 'pill', 'badge']);
+  assert.equal(models[0].iconText, 'T');
+  assert.equal(models[0].label, 'Player Name');
+  assert.equal(models[1].label, 'logo-wide.png');
+  assert.equal(models[2].label, 'Rectangle 400x140');
+  assert.equal(models[3].label, 'Accent Strip');
+  assert.equal(models[4].label, 'Pill');
+  assert.equal(models[5].label, 'Badge');
+  models.forEach((model) => {
+    assert.doesNotMatch(model.label, /^(text|image|rectangle):/);
+    assert.match(model.title, /layer:/);
+    assert.match(model.title, /Drag to reorder layer\./);
+  });
 });
 
 test('Designer Layer Stack lists front layers first to match visual stacking', () => {
