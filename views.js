@@ -51,11 +51,18 @@ export function mountDesignerView(root, options = {}) {
               <input class="hidden-file-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-upload-image />
             </div>
             <div class="upload-status" data-upload-status></div>
+          </section>
+          <section class="panel" data-surface-section="designer-layers">
+            <h2>Layers</h2>
             <div class="designer-layer-stack-header">
               <div class="designer-layer-stack-heading">Layers</div>
               <button class="tool-btn warn layer-delete-btn" type="button" data-delete-selected-layer disabled>Delete Layer</button>
             </div>
             <div class="layer-list" data-layer-list></div>
+          </section>
+          <section class="panel" data-surface-section="designer-elements">
+            <h2>Elements</h2>
+            <div class="designer-elements" data-designer-elements></div>
           </section>
           <section class="panel" data-surface-section="designer-inspector">
             <h2>Inspector</h2>
@@ -87,6 +94,7 @@ export function mountDesignerView(root, options = {}) {
   return collectRefs(root, {
     brandCard: '[data-designer-brand-card]',
     graphicLibrary: '[data-graphic-library]',
+    designerElements: '[data-designer-elements]',
     layerList: '[data-layer-list]',
     layerInspector: '[data-layer-inspector]',
     contextToolbar: '[data-designer-context-toolbar]',

@@ -42,6 +42,7 @@ import {
   renderOperatorRundownMarkup,
   renderOperatorShortcutHelpMarkup,
   renderGraphicLibraryMarkup,
+  renderDesignerElementsMarkup,
   renderDesignerBrandCardMarkup,
   renderDesignerContextToolbarMarkup,
   renderLayerInspector,
@@ -409,25 +410,34 @@ test('Designer diagnostics and reset render in a demoted debug section', () => {
   assert.match(root.innerHTML, /data-reset-session/);
   assert.match(root.innerHTML, /data-surface-section="designer-library"/);
   assert.match(root.innerHTML, /data-surface-section="designer-layer-controls"/);
+  assert.match(root.innerHTML, /data-surface-section="designer-layers"/);
+  assert.match(root.innerHTML, /data-surface-section="designer-elements"/);
   assert.match(root.innerHTML, /data-surface-section="designer-canvas"/);
   assert.doesNotMatch(root.innerHTML, /Live Preview and Program stay in Operator\./);
 });
 
-test('Designer Brand card renders above Graphics', () => {
+test('Designer left rail renders Brand Graphics Design Layers Elements Inspector in order', () => {
   const root = createMarkupRoot();
 
   mountDesignerView(root);
 
-  const brandStart = root.innerHTML.indexOf('data-surface-section="designer-brand"');
-  const libraryStart = root.innerHTML.indexOf('data-surface-section="designer-library"');
-  assert.notEqual(brandStart, -1);
-  assert.notEqual(libraryStart, -1);
-  assert.equal(brandStart < libraryStart, true);
+  const sections = [
+    'designer-brand',
+    'designer-library',
+    'designer-layer-controls',
+    'designer-layers',
+    'designer-elements',
+    'designer-inspector'
+  ];
+  const positions = sections.map((section) => root.innerHTML.indexOf(`data-surface-section="${section}"`));
+  assert.equal(positions.every((position) => position !== -1), true);
+  assert.deepEqual([...positions].sort((a, b) => a - b), positions);
   assert.match(root.innerHTML, /data-designer-brand-card/);
   assert.match(root.innerHTML, /<h2>Graphics<\/h2>/);
   assert.doesNotMatch(root.innerHTML, /<h2>Saved Graphics<\/h2>/);
   assert.match(root.innerHTML, /<h2>Design<\/h2>/);
   assert.doesNotMatch(root.innerHTML, /<h2>Create<\/h2>/);
+  assert.match(root.innerHTML, /<h2>Elements<\/h2>/);
 });
 
 test('Designer Brand card markup renders typography and element defaults', () => {
@@ -885,11 +895,9 @@ test('graphic library view model and markup render saved graphics', () => {
   assert.equal(model.graphics[0].layerCount, 2);
   assert.equal(model.graphics[1].layerCount, 0);
   assert.doesNotMatch(markup, /Open a graphic to edit it\. Live Preview\/Program stay unchanged\./);
-  assert.match(markup, /data-designer-starter-presets/);
-  assert.match(markup, />Start with a broadcast-ready graphic</);
-  assert.match(markup, /data-designer-starter-preset="lower-third"/);
-  assert.match(markup, /data-designer-starter-preset="title-card"/);
-  assert.match(markup, /data-designer-starter-preset="sponsor-bug"/);
+  assert.doesNotMatch(markup, /data-designer-starter-presets/);
+  assert.doesNotMatch(markup, /data-designer-starter-preset=/);
+  assert.doesNotMatch(markup, />Start with a broadcast-ready graphic</);
   assert.match(markup, /data-graphic-card-browser/);
   assert.match(markup, /data-graphic-browser-action="create"/);
   assert.match(markup, />New graphic</);
@@ -908,6 +916,19 @@ test('graphic library view model and markup render saved graphics', () => {
   assert.doesNotMatch(markup, />Details</);
   assert.doesNotMatch(markup, /data-graphic-library-select/);
   assert.doesNotMatch(markup, /data-graphic-library-action=/);
+});
+
+test('Designer Elements markup renders starter graphics outside Graphics', () => {
+  const markup = renderDesignerElementsMarkup();
+
+  assert.match(markup, /data-designer-starter-presets/);
+  assert.match(markup, />Starter graphics</);
+  assert.match(markup, /data-designer-starter-preset="lower-third"/);
+  assert.match(markup, /data-designer-starter-preset="title-card"/);
+  assert.match(markup, /data-designer-starter-preset="sponsor-bug"/);
+  assert.match(markup, />Lower Third</);
+  assert.match(markup, />Title Card</);
+  assert.match(markup, />Sponsor Bug</);
 });
 
 test('graphic browser New control uses existing safe create behavior', () => {

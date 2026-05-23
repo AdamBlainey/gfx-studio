@@ -392,6 +392,9 @@ function createDesignerController({ root, route, store, actions }) {
         createId: () => createLayerId('graphic'),
         confirmDelete: (activeGraphic) => window.confirm(`Delete "${activeGraphic.name}" from saved graphics?`)
       });
+      renderDesignerElements(refs.designerElements, session, actions, {
+        createPresetId: (presetId) => createLayerId(`graphic-preset-${presetId}`)
+      });
       renderDesignerLayerList(refs.layerList, graphic, session.assets, selectedLayerId, selectLayer, actions);
       renderDesignerContextToolbar(refs.contextToolbar, graphic, selectedLayer, session.assets, actions);
       renderLayerInspector(refs.layerInspector, graphic, selectedLayer, session.assets, actions);
@@ -618,28 +621,12 @@ export function handleDesignerBrandCommand(command, actions) {
 
 export function renderGraphicLibraryMarkup(session) {
   const model = getGraphicLibraryViewModel(session);
-  const starterPresets = getDesignerStarterPresetViewModel();
 
   if (!model.graphics.length) {
     return '<div class="empty-note">No saved graphics.</div>';
   }
 
   return `
-    <div class="designer-starter-presets" data-designer-starter-presets>
-      <div class="designer-starter-heading">Start with a broadcast-ready graphic</div>
-      <div class="designer-starter-grid">
-        ${starterPresets.map((preset) => `
-          <button
-            class="designer-starter-card"
-            type="button"
-            data-designer-starter-preset="${escapeAttribute(preset.id)}"
-          >
-            <span class="designer-starter-name">${escapeHtml(preset.name)}</span>
-            <span class="designer-starter-description">${escapeHtml(preset.description)}</span>
-          </button>
-        `).join('')}
-      </div>
-    </div>
     <div class="graphic-card-browser" data-graphic-card-browser>
       <button
         class="graphic-card graphic-card--new"
@@ -674,6 +661,28 @@ export function renderGraphicLibraryMarkup(session) {
           </div>
         </div>
       `).join('')}
+    </div>
+  `;
+}
+
+export function renderDesignerElementsMarkup() {
+  const starterPresets = getDesignerStarterPresetViewModel();
+
+  return `
+    <div class="designer-starter-presets designer-starter-presets--elements" data-designer-starter-presets>
+      <div class="designer-starter-heading">Starter graphics</div>
+      <div class="designer-starter-grid">
+        ${starterPresets.map((preset) => `
+          <button
+            class="designer-starter-card"
+            type="button"
+            data-designer-starter-preset="${escapeAttribute(preset.id)}"
+          >
+            <span class="designer-starter-name">${escapeHtml(preset.name)}</span>
+            <span class="designer-starter-description">${escapeHtml(preset.description)}</span>
+          </button>
+        `).join('')}
+      </div>
     </div>
   `;
 }
@@ -751,14 +760,6 @@ function renderGraphicLibrary(root, session, actions, options = {}) {
       }, session, actions, options);
     });
   });
-  root.querySelectorAll('[data-designer-starter-preset]').forEach((button) => {
-    button.addEventListener('click', () => {
-      handleGraphicLibraryCommand({
-        type: 'createPreset',
-        presetId: button.dataset.designerStarterPreset
-      }, session, actions, options);
-    });
-  });
   root.querySelectorAll('[data-graphic-card-action]').forEach((button) => {
     button.addEventListener('click', () => {
       const action = button.dataset.graphicCardAction;
@@ -788,6 +789,20 @@ function renderGraphicLibrary(root, session, actions, options = {}) {
       handleGraphicLibraryCommand({
         type: button.dataset.graphicLibraryAction,
         name: nameInput?.value
+      }, session, actions, options);
+    });
+  });
+}
+
+function renderDesignerElements(root, session, actions, options = {}) {
+  if (!root) return;
+  root.innerHTML = renderDesignerElementsMarkup();
+
+  root.querySelectorAll('[data-designer-starter-preset]').forEach((button) => {
+    button.addEventListener('click', () => {
+      handleGraphicLibraryCommand({
+        type: 'createPreset',
+        presetId: button.dataset.designerStarterPreset
       }, session, actions, options);
     });
   });
