@@ -9,6 +9,7 @@ import {
   createProgramSnapshot,
   createRundownItem,
   getBrandColor,
+  getBrandElementDefaults,
   getBrandTextDefaults,
   getGraphicById,
   repairBrandSettings
@@ -88,6 +89,14 @@ export function createGraphicsActions(store) {
       return store.dispatchAction({
         type: 'updateBrandCustomColor',
         colorKey,
+        color
+      });
+    },
+
+    updateBrandElementDefault(elementType, color) {
+      return store.dispatchAction({
+        type: 'updateBrandElementDefault',
+        elementType,
         color
       });
     },
@@ -432,6 +441,26 @@ export function applyGraphicsAction(session, action) {
       touch(session);
       return true;
     }
+    case 'updateBrandElementDefault': {
+      if (!['text', 'rectangle', 'accentStrip', 'pill', 'badge'].includes(action.elementType)) return false;
+      const color = normalizeBrandColor(action.color);
+      if (!color) return false;
+      const currentBrand = repairBrandSettings(session.brandSettings);
+      const currentElementDefaults = currentBrand.elementDefaults[action.elementType] || {};
+      const property = action.elementType === 'text' ? 'color' : 'fill';
+      session.brandSettings = repairBrandSettings({
+        ...currentBrand,
+        elementDefaults: {
+          ...currentBrand.elementDefaults,
+          [action.elementType]: {
+            ...currentElementDefaults,
+            [property]: color
+          }
+        }
+      });
+      touch(session);
+      return true;
+    }
     case 'applyBrandColorToSelectedLayer': {
       const color = getBrandColor(session.brandSettings, action.colorKey);
       if (!color) return false;
@@ -457,7 +486,10 @@ export function applyGraphicsAction(session, action) {
       const graphic = session.graphics.find((item) => item.id === action.graphicId);
       if (!graphic) return false;
 
-      graphic.layers.push(createDefaultRectangleLayer(action.layer, graphic.layers.length));
+      graphic.layers.push(createDefaultRectangleLayer({
+        ...getBrandElementDefaults(session.brandSettings, 'rectangle'),
+        ...action.layer
+      }, graphic.layers.length));
       touch(session);
       return true;
     }

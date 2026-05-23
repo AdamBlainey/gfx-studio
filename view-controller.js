@@ -1,6 +1,6 @@
 import { renderGraphic, renderGraphicById } from './graphics-renderer.js';
 import { createDesignerStarterGraphic, getDesignerStarterPresets } from './designer-starter-presets.js';
-import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultTextLayer, getBrandTextDefaults, getGraphicById } from './session-model.js';
+import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultTextLayer, getBrandElementDefaults, getBrandTextDefaults, getGraphicById } from './session-model.js';
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountOperatorView, mountOutputView } from './views.js';
 
@@ -245,7 +245,10 @@ function createDesignerController({ root, route, store, actions }) {
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
     if (!graphic) return;
 
-    const layer = createDefaultRectangleLayer({ id: createLayerId('rect') }, graphic.layers.length);
+    const layer = createDefaultRectangleLayer({
+      id: createLayerId('rect'),
+      ...getBrandElementDefaults(latestSession.brandSettings, 'rectangle')
+    }, graphic.layers.length);
     const added = await actions.addRectangleLayer(graphic.id, layer);
     if (!added) return;
 
@@ -256,7 +259,10 @@ function createDesignerController({ root, route, store, actions }) {
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
     if (!graphic) return;
 
-    const layer = createDefaultAccentStripLayer({ id: createLayerId('strip') }, graphic.layers.length);
+    const layer = createDefaultAccentStripLayer({
+      id: createLayerId('strip'),
+      ...getBrandElementDefaults(latestSession.brandSettings, 'accentStrip')
+    }, graphic.layers.length);
     const added = await actions.addRectangleLayer(graphic.id, layer);
     if (!added) return;
 
@@ -267,7 +273,10 @@ function createDesignerController({ root, route, store, actions }) {
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
     if (!graphic) return;
 
-    const layer = createDefaultPillLayer({ id: createLayerId('pill') }, graphic.layers.length);
+    const layer = createDefaultPillLayer({
+      id: createLayerId('pill'),
+      ...getBrandElementDefaults(latestSession.brandSettings, 'pill')
+    }, graphic.layers.length);
     const added = await actions.addRectangleLayer(graphic.id, layer);
     if (!added) return;
 
@@ -278,7 +287,10 @@ function createDesignerController({ root, route, store, actions }) {
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
     if (!graphic) return;
 
-    const layer = createDefaultBadgeLayer({ id: createLayerId('badge') }, graphic.layers.length);
+    const layer = createDefaultBadgeLayer({
+      id: createLayerId('badge'),
+      ...getBrandElementDefaults(latestSession.brandSettings, 'badge')
+    }, graphic.layers.length);
     const added = await actions.addRectangleLayer(graphic.id, layer);
     if (!added) return;
 

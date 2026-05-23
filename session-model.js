@@ -121,6 +121,23 @@ export function getDefaultBrandSettings() {
       fontWeight: '800',
       fontStyle: 'normal'
     },
+    elementDefaults: {
+      text: {
+        color: '#ffffff'
+      },
+      rectangle: {
+        fill: '#0f766e'
+      },
+      accentStrip: {
+        fill: '#14b8a6'
+      },
+      pill: {
+        fill: '#2563eb'
+      },
+      badge: {
+        fill: '#f59e0b'
+      }
+    },
     colors: {
       white: '#ffffff',
       black: '#000000',
@@ -134,12 +151,39 @@ export function repairBrandSettings(raw = {}) {
   const defaults = getDefaultBrandSettings();
   const typography = raw?.typography || {};
   const colors = raw?.colors || {};
+  const elementDefaults = raw?.elementDefaults || {};
 
   return {
     typography: {
       fontFamily: normalizeFontFamily(typography.fontFamily, defaults.typography.fontFamily),
       fontWeight: normalizeFontWeight(typography.fontWeight, defaults.typography.fontWeight),
       fontStyle: normalizeFontStyle(typography.fontStyle, defaults.typography.fontStyle)
+    },
+    elementDefaults: {
+      text: {
+        color: normalizeHexColor(
+          elementDefaults.text?.color,
+          normalizeHexColor(colors.white, defaults.elementDefaults.text.color)
+        )
+      },
+      rectangle: {
+        fill: normalizeHexColor(elementDefaults.rectangle?.fill, defaults.elementDefaults.rectangle.fill)
+      },
+      accentStrip: {
+        fill: normalizeHexColor(
+          elementDefaults.accentStrip?.fill,
+          normalizeHexColor(colors.custom1, defaults.elementDefaults.accentStrip.fill)
+        )
+      },
+      pill: {
+        fill: normalizeHexColor(elementDefaults.pill?.fill, defaults.elementDefaults.pill.fill)
+      },
+      badge: {
+        fill: normalizeHexColor(
+          elementDefaults.badge?.fill,
+          normalizeHexColor(colors.custom2, defaults.elementDefaults.badge.fill)
+        )
+      }
     },
     colors: {
       white: defaults.colors.white,
@@ -155,13 +199,26 @@ export function getBrandTextDefaults(brandSettings) {
   return {
     fontFamily: brand.typography.fontFamily,
     fontWeight: brand.typography.fontWeight,
-    fontStyle: brand.typography.fontStyle
+    fontStyle: brand.typography.fontStyle,
+    color: brand.elementDefaults.text.color
   };
 }
 
 export function getBrandColor(brandSettings, colorKey) {
   const brand = repairBrandSettings(brandSettings);
-  return brand.colors[colorKey] || null;
+  return getBrandElementColor(brand, colorKey) || brand.colors[colorKey] || null;
+}
+
+export function getBrandElementDefaults(brandSettings, elementType) {
+  const brand = repairBrandSettings(brandSettings);
+  const defaults = brand.elementDefaults[elementType];
+  return defaults ? { ...defaults } : {};
+}
+
+export function getBrandElementColor(brandSettings, elementType) {
+  const brand = repairBrandSettings(brandSettings);
+  const defaults = brand.elementDefaults[elementType];
+  return defaults?.color || defaults?.fill || null;
 }
 
 export function getGraphicById(session, graphicId) {
@@ -233,7 +290,7 @@ export function createDefaultRectangleLayer(overrides = {}, index = 0) {
     height: clampPositiveInt(overrides.height, 132),
     fill: String(overrides.fill || '#0f766e'),
     opacity: clampUnitNumber(overrides.opacity, 0.82),
-    borderRadius: clampNonNegativeInt(overrides.borderRadius, 16)
+    borderRadius: clampNonNegativeInt(overrides.borderRadius, 0)
   };
 }
 

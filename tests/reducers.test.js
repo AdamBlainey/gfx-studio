@@ -247,13 +247,18 @@ test('default session includes Designer brand settings', () => {
   assert.equal(session.brandSettings.typography.fontFamily, 'Inter, system-ui, sans-serif');
   assert.equal(session.brandSettings.typography.fontWeight, '800');
   assert.equal(session.brandSettings.typography.fontStyle, 'normal');
+  assert.equal(session.brandSettings.elementDefaults.text.color, '#ffffff');
+  assert.equal(session.brandSettings.elementDefaults.rectangle.fill, '#0f766e');
+  assert.equal(session.brandSettings.elementDefaults.accentStrip.fill, '#14b8a6');
+  assert.equal(session.brandSettings.elementDefaults.pill.fill, '#2563eb');
+  assert.equal(session.brandSettings.elementDefaults.badge.fill, '#f59e0b');
   assert.equal(session.brandSettings.colors.white, '#ffffff');
   assert.equal(session.brandSettings.colors.black, '#000000');
   assert.equal(session.brandSettings.colors.custom1, '#14b8a6');
   assert.equal(session.brandSettings.colors.custom2, '#f59e0b');
 });
 
-test('repairBrandSettings preserves fixed colors and normalizes custom settings', () => {
+test('repairBrandSettings preserves fixed colors and normalizes element defaults', () => {
   const repaired = repairBrandSettings({
     typography: {
       fontFamily: 'Georgia, serif',
@@ -265,6 +270,13 @@ test('repairBrandSettings preserves fixed colors and normalizes custom settings'
       black: '#00ff00',
       custom1: '#ABCDEF',
       custom2: 'not-a-color'
+    },
+    elementDefaults: {
+      text: { color: '#111111' },
+      rectangle: { fill: '#222222' },
+      accentStrip: { fill: '#333333' },
+      pill: { fill: 'invalid-pill' },
+      badge: { fill: '#555555' }
     }
   });
 
@@ -275,6 +287,11 @@ test('repairBrandSettings preserves fixed colors and normalizes custom settings'
   assert.equal(repaired.colors.black, '#000000');
   assert.equal(repaired.colors.custom1, '#abcdef');
   assert.equal(repaired.colors.custom2, '#f59e0b');
+  assert.equal(repaired.elementDefaults.text.color, '#111111');
+  assert.equal(repaired.elementDefaults.rectangle.fill, '#222222');
+  assert.equal(repaired.elementDefaults.accentStrip.fill, '#333333');
+  assert.equal(repaired.elementDefaults.pill.fill, '#2563eb');
+  assert.equal(repaired.elementDefaults.badge.fill, '#555555');
 });
 
 test('default Operator Preview snapshot is isolated from saved graphic', () => {
@@ -3757,7 +3774,7 @@ test('addTextLayer adds a text layer with default properties', () => {
   assert.equal(layer.color, '#ffffff');
 });
 
-test('updating brand typography affects new text layer defaults only', () => {
+test('updating brand typography and text color affects new text layer defaults only', () => {
   const session = createDefaultSession('brand-typography');
   const existingTextBefore = structuredClone(getGraphicById(session, 'lower-third-demo').layers[0]);
 
@@ -3768,6 +3785,11 @@ test('updating brand typography affects new text layer defaults only', () => {
       fontWeight: '500',
       fontStyle: 'italic'
     }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandElementDefault',
+    elementType: 'text',
+    color: '#3366ff'
   }), true);
   assert.equal(applyGraphicsAction(session, {
     type: 'addTextLayer',
@@ -3782,25 +3804,83 @@ test('updating brand typography affects new text layer defaults only', () => {
   assert.equal(newText.fontFamily, 'Georgia, serif');
   assert.equal(newText.fontWeight, '500');
   assert.equal(newText.fontStyle, 'italic');
+  assert.equal(newText.color, '#3366ff');
 });
 
-test('brand custom color updates preserve fixed white and black colors', () => {
-  const session = createDefaultSession('brand-colors');
+test('brand element defaults affect new shape layers only', () => {
+  const session = createDefaultSession('brand-element-defaults');
+  const existingLayersBefore = structuredClone(getGraphicById(session, 'lower-third-demo').layers);
 
   assert.equal(applyGraphicsAction(session, {
-    type: 'updateBrandCustomColor',
-    colorKey: 'custom1',
+    type: 'updateBrandElementDefault',
+    elementType: 'rectangle',
     color: '#3366ff'
   }), true);
   assert.equal(applyGraphicsAction(session, {
-    type: 'updateBrandCustomColor',
-    colorKey: 'white',
+    type: 'updateBrandElementDefault',
+    elementType: 'accentStrip',
+    color: '#ef4444'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandElementDefault',
+    elementType: 'pill',
+    color: '#22c55e'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandElementDefault',
+    elementType: 'badge',
+    color: '#a855f7'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandElementDefault',
+    elementType: 'image',
     color: '#ff0000'
   }), false);
 
-  assert.equal(session.brandSettings.colors.white, '#ffffff');
-  assert.equal(session.brandSettings.colors.black, '#000000');
-  assert.equal(session.brandSettings.colors.custom1, '#3366ff');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'brand-rect-new' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: createDefaultAccentStripLayer({
+      id: 'brand-strip-new',
+      fill: session.brandSettings.elementDefaults.accentStrip.fill
+    }, getGraphicById(session, 'lower-third-demo').layers.length)
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: createDefaultPillLayer({
+      id: 'brand-pill-new',
+      fill: session.brandSettings.elementDefaults.pill.fill
+    }, getGraphicById(session, 'lower-third-demo').layers.length)
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: createDefaultBadgeLayer({
+      id: 'brand-badge-new',
+      fill: session.brandSettings.elementDefaults.badge.fill
+    }, getGraphicById(session, 'lower-third-demo').layers.length)
+  }), true);
+
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  assert.deepEqual(graphic.layers.slice(0, existingLayersBefore.length), existingLayersBefore);
+  const rect = graphic.layers.find((layer) => layer.id === 'brand-rect-new');
+  const strip = graphic.layers.find((layer) => layer.id === 'brand-strip-new');
+  const pill = graphic.layers.find((layer) => layer.id === 'brand-pill-new');
+  const badge = graphic.layers.find((layer) => layer.id === 'brand-badge-new');
+  assert.equal(rect.fill, '#3366ff');
+  assert.equal(rect.borderRadius, 0);
+  assert.equal(strip.fill, '#ef4444');
+  assert.equal(pill.fill, '#22c55e');
+  assert.equal(pill.borderRadius, 999);
+  assert.equal(badge.fill, '#a855f7');
+  assert.equal(badge.borderRadius, 999);
+  assert.equal(badge.width, badge.height);
 });
 
 test('applying brand colors updates text and shape layers safely', () => {
@@ -3811,8 +3891,13 @@ test('applying brand colors updates text and shape layers safely', () => {
     layer: { id: 'brand-rect' }
   }), true);
   assert.equal(applyGraphicsAction(session, {
-    type: 'updateBrandCustomColor',
-    colorKey: 'custom2',
+    type: 'updateBrandElementDefault',
+    elementType: 'text',
+    color: '#000000'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandElementDefault',
+    elementType: 'badge',
     color: '#ef4444'
   }), true);
 
@@ -3820,13 +3905,13 @@ test('applying brand colors updates text and shape layers safely', () => {
     type: 'applyBrandColorToSelectedLayer',
     graphicId: 'lower-third-demo',
     layerId: 'text-1',
-    colorKey: 'black'
+    colorKey: 'text'
   }), true);
   assert.equal(applyGraphicsAction(session, {
     type: 'applyBrandColorToSelectedLayer',
     graphicId: 'lower-third-demo',
     layerId: 'brand-rect',
-    colorKey: 'custom2'
+    colorKey: 'badge'
   }), true);
 
   const graphic = getGraphicById(session, 'lower-third-demo');
@@ -3843,7 +3928,7 @@ test('applying brand color ignores images and missing selections safely', () => 
     type: 'applyBrandColorToSelectedLayer',
     graphicId: 'lower-third-demo',
     layerId: 'image-layer-logo',
-    colorKey: 'custom1'
+    colorKey: 'accentStrip'
   }), true);
   assert.deepEqual(session, beforeImageNoop);
 
@@ -3851,7 +3936,7 @@ test('applying brand color ignores images and missing selections safely', () => 
     type: 'applyBrandColorToSelectedLayer',
     graphicId: 'lower-third-demo',
     layerId: null,
-    colorKey: 'custom1'
+    colorKey: 'accentStrip'
   }), false);
   assert.deepEqual(session, beforeImageNoop);
 });
@@ -3873,15 +3958,15 @@ test('brand actions do not mutate Operator selection Preview Program or Output',
     }
   }), true);
   assert.equal(applyGraphicsAction(session, {
-    type: 'updateBrandCustomColor',
-    colorKey: 'custom1',
+    type: 'updateBrandElementDefault',
+    elementType: 'accentStrip',
     color: '#22c55e'
   }), true);
   assert.equal(applyGraphicsAction(session, {
     type: 'applyBrandColorToSelectedLayer',
     graphicId: 'lower-third-demo',
     layerId: 'text-1',
-    colorKey: 'custom1'
+    colorKey: 'accentStrip'
   }), true);
 
   assert.equal(session.selectedOperatorRundownItemId, operatorSelectionBefore);
@@ -3940,7 +4025,7 @@ test('addRectangleLayer adds a rectangle layer with default properties', () => {
   assert.equal(layer.height, 132);
   assert.equal(layer.fill, '#0f766e');
   assert.equal(layer.opacity, 0.82);
-  assert.equal(layer.borderRadius, 16);
+  assert.equal(layer.borderRadius, 0);
 });
 
 test('Designer accent strip shape creates an editable rectangle variant without touching live surfaces', () => {
@@ -4834,7 +4919,7 @@ test('loadGraphicToPreview reflects improved default text and rectangle layers',
   assert.equal(previewText.width, 880);
   assert.equal(previewRect.fill, '#0f766e');
   assert.equal(previewRect.opacity, 0.82);
-  assert.equal(previewRect.borderRadius, 16);
+  assert.equal(previewRect.borderRadius, 0);
 });
 
 test('take reflects improved default text and rectangle layers in Program snapshot', () => {
