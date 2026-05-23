@@ -331,7 +331,6 @@ function createDesignerController({ root, route, store, actions }) {
     if (!file) return;
     await handleImageUpload(file);
   });
-  refs.deleteLayerButton.addEventListener('click', () => deleteSelectedLayer());
   window.addEventListener('keydown', (event) => {
     if (editingTextLayerId && event.key === 'Escape') {
       event.preventDefault();
@@ -382,8 +381,6 @@ function createDesignerController({ root, route, store, actions }) {
       refs.addPillButton.disabled = !graphic;
       refs.addBadgeButton.disabled = !graphic;
       refs.uploadImageButton.disabled = !graphic;
-      refs.deleteLayerButton.disabled = !canDeleteSelectedLayer(graphic, selectedLayerId);
-
       renderDesignerBrandCard(refs.brandCard, session, actions, {
         graphicId: graphic?.id,
         selectedLayerId
@@ -395,7 +392,9 @@ function createDesignerController({ root, route, store, actions }) {
       renderDesignerElements(refs.designerElements, session, actions, {
         createPresetId: (presetId) => createLayerId(`graphic-preset-${presetId}`)
       });
-      renderDesignerLayerList(refs.layerList, graphic, session.assets, selectedLayerId, selectLayer, actions);
+      renderDesignerLayerList(refs.layerList, graphic, session.assets, selectedLayerId, selectLayer, actions, {
+        onDeleteLayer: deleteLayer
+      });
       renderDesignerContextToolbar(refs.contextToolbar, graphic, selectedLayer, session.assets, actions);
       renderLayerInspector(refs.layerInspector, graphic, selectedLayer, session.assets, actions);
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
@@ -424,17 +423,15 @@ function createDesignerController({ root, route, store, actions }) {
     }
   };
 
-  function deleteSelectedLayer() {
+  function deleteLayer(layerId) {
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
-    if (!canDeleteSelectedLayer(graphic, selectedLayerId)) return false;
-
-    const deleted = actions.deleteLayer(graphic.id, selectedLayerId);
-    if (!deleted) return false;
-
-    selectedLayerId = null;
-    editingTextLayerId = null;
-    controller.render(latestSession);
-    return true;
+    return handleDesignerLayerRowDelete(graphic, layerId, actions, {
+      onDeleted: (deletedLayerId) => {
+        if (selectedLayerId === deletedLayerId) selectedLayerId = null;
+        if (editingTextLayerId === deletedLayerId) editingTextLayerId = null;
+        controller.render(latestSession);
+      }
+    });
   }
 
   function beginTextEditing(event, layerId) {
@@ -734,6 +731,16 @@ export function handleGraphicLibraryCommand(command, session, actions, options =
 
 export function canDeleteSelectedLayer(graphic, selectedLayerId) {
   return !!graphic?.layers?.some((layer) => layer.id === selectedLayerId);
+}
+
+export function handleDesignerLayerRowDelete(graphic, layerId, actions, options = {}) {
+  if (!canDeleteSelectedLayer(graphic, layerId)) return false;
+
+  const deleted = actions.deleteLayer?.(graphic.id, layerId);
+  if (!deleted) return false;
+
+  options.onDeleted?.(layerId);
+  return true;
 }
 
 function renderGraphicLibrary(root, session, actions, options = {}) {
@@ -1561,7 +1568,7 @@ function getSnapshotLabel(snapshot) {
   return `${snapshot.sourceGraphicId || 'unknown'} snapshot`;
 }
 
-function renderDesignerLayerList(root, graphic, assets, selectedLayerId, selectLayer, actions = {}) {
+function renderDesignerLayerList(root, graphic, assets, selectedLayerId, selectLayer, actions = {}, options = {}) {
   root.innerHTML = '';
 
   if (!graphic) {
@@ -1576,55 +1583,81 @@ function renderDesignerLayerList(root, graphic, assets, selectedLayerId, selectL
 
   getDesignerLayerStackLayers(graphic).forEach((layer) => {
     const row = getLayerRowViewModel(layer, assets);
-    const button = document.createElement('button');
-    button.className = 'layer-list-item';
-    button.type = 'button';
-    button.draggable = true;
-    button.title = row.title;
-    button.setAttribute('aria-label', row.title);
-    button.dataset.layerStackItem = layer.id;
-    button.dataset.layerVisualType = row.visualType;
-    button.classList.toggle('is-selected', layer.id === selectedLayerId);
-    button.innerHTML = `
-      <span class="layer-list-drag-handle" aria-hidden="true">::</span>
-      <span class="layer-list-icon layer-list-icon--${escapeAttribute(row.visualType)}" aria-hidden="true">${row.iconText}</span>
-      <span class="layer-list-label">${escapeHtml(row.label)}</span>
+    const item = document.createElement('div');
+    item.className = 'layer-list-item';
+    item.draggable = true;
+    item.title = row.title;
+    item.dataset.layerStackItem = layer.id;
+    item.dataset.layerVisualType = row.visualType;
+    item.classList.toggle('is-selected', layer.id === selectedLayerId);
+    item.innerHTML = `
+      <button
+        class="layer-list-select"
+        type="button"
+        aria-label="${escapeAttribute(row.title)}"
+        data-layer-row-select="${escapeAttribute(layer.id)}"
+      >
+        <span class="layer-list-drag-handle" aria-hidden="true">::</span>
+        <span class="layer-list-icon layer-list-icon--${escapeAttribute(row.visualType)}" aria-hidden="true">${row.iconText}</span>
+        <span class="layer-list-label">${escapeHtml(row.label)}</span>
+      </button>
+      <button
+        class="layer-list-delete"
+        type="button"
+        title="Delete layer"
+        aria-label="Delete layer"
+        draggable="false"
+        data-layer-row-delete="${escapeAttribute(layer.id)}"
+      >
+        <span class="layer-list-delete-icon" aria-hidden="true"></span>
+      </button>
     `;
-    button.addEventListener('click', () => selectLayer(layer.id));
-    button.addEventListener('dragstart', (event) => {
+    item.addEventListener('click', (event) => {
+      if (event.target.closest('[data-layer-row-delete]')) return;
+      selectLayer(layer.id);
+    });
+    item.querySelector('[data-layer-row-delete]')?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      options.onDeleteLayer?.(layer.id);
+    });
+    item.addEventListener('dragstart', (event) => {
+      if (event.target.closest('[data-layer-row-delete]')) {
+        event.preventDefault();
+        return;
+      }
       if (!event.dataTransfer) return;
       event.dataTransfer.effectAllowed = 'move';
       event.dataTransfer.setData('text/plain', layer.id);
-      button.classList.add('is-dragging');
+      item.classList.add('is-dragging');
     });
-    button.addEventListener('dragend', () => {
-      button.classList.remove('is-dragging');
+    item.addEventListener('dragend', () => {
+      item.classList.remove('is-dragging');
       root.querySelectorAll('.layer-list-item').forEach((item) => {
         item.classList.remove('is-drop-before', 'is-drop-after');
       });
     });
-    button.addEventListener('dragover', (event) => {
+    item.addEventListener('dragover', (event) => {
       event.preventDefault();
       if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-      const placement = getLayerStackDropPlacement(event, button);
-      button.classList.toggle('is-drop-before', placement === 'before');
-      button.classList.toggle('is-drop-after', placement === 'after');
+      const placement = getLayerStackDropPlacement(event, item);
+      item.classList.toggle('is-drop-before', placement === 'before');
+      item.classList.toggle('is-drop-after', placement === 'after');
     });
-    button.addEventListener('dragleave', () => {
-      button.classList.remove('is-drop-before', 'is-drop-after');
+    item.addEventListener('dragleave', () => {
+      item.classList.remove('is-drop-before', 'is-drop-after');
     });
-    button.addEventListener('drop', async (event) => {
+    item.addEventListener('drop', async (event) => {
       event.preventDefault();
       if (!event.dataTransfer) return;
       const draggedLayerId = event.dataTransfer.getData('text/plain');
-      const placement = getLayerStackDropPlacement(event, button);
+      const placement = getLayerStackDropPlacement(event, item);
       const reordered = await handleDesignerLayerStackReorder(graphic, draggedLayerId, layer.id, placement, actions, {
         stackOrder: 'front-to-back'
       });
-      button.classList.remove('is-drop-before', 'is-drop-after');
+      item.classList.remove('is-drop-before', 'is-drop-after');
       if (reordered) selectLayer(draggedLayerId);
     });
-    root.appendChild(button);
+    root.appendChild(item);
   });
 }
 

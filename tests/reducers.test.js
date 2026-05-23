@@ -18,6 +18,7 @@ import {
   getLayerRowViewModel,
   getLayerVisualType,
   getGraphicLibraryViewModel,
+  handleDesignerLayerRowDelete,
   handleDesignerLayerStackReorder,
   handleDesignerKeyboardShortcut,
   handleDesignerBrandCommand,
@@ -508,10 +509,12 @@ test('Designer creative tools render as a focused creation group', () => {
   assert.match(root.innerHTML, /data-designer-shape-tools/);
   assert.match(root.innerHTML, /Shapes/);
   assert.match(root.innerHTML, /data-add-rectangle-layer/);
-  assert.match(root.innerHTML, /Add Rectangle/);
+  assert.match(root.innerHTML, />Rectangle<\/span>/);
+  assert.doesNotMatch(root.innerHTML, /Add Rectangle/);
   assert.match(root.innerHTML, /creative-tool-mark--rectangle/);
   assert.match(root.innerHTML, /data-add-accent-strip-layer/);
-  assert.match(root.innerHTML, /Accent Strip/);
+  assert.match(root.innerHTML, />Strip<\/span>/);
+  assert.doesNotMatch(root.innerHTML, />Accent Strip<\/span>/);
   assert.match(root.innerHTML, /creative-tool-mark--strip/);
   assert.match(root.innerHTML, /data-add-pill-layer/);
   assert.match(root.innerHTML, /Pill/);
@@ -522,7 +525,8 @@ test('Designer creative tools render as a focused creation group', () => {
   assert.match(root.innerHTML, /data-upload-image-trigger/);
   assert.match(root.innerHTML, /creative-tool-mark--image/);
   assert.match(root.innerHTML, /designer-layer-stack-heading">Layers/);
-  assert.match(root.innerHTML, /data-delete-selected-layer disabled/);
+  assert.doesNotMatch(root.innerHTML, /data-delete-selected-layer/);
+  assert.doesNotMatch(root.innerHTML, /Delete Layer/);
   assert.doesNotMatch(root.innerHTML, /Adjust the selected layer's content, style, and placement\./);
 });
 
@@ -534,7 +538,8 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.panel\s*\{[^}]*min-width:\s*0;/s);
   assert.match(css, /\.inspector-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/s);
   assert.match(css, /\.inspector-grid input,\s*\.inspector-grid select\s*\{[^}]*min-width:\s*0;/s);
-  assert.match(css, /\.layer-delete-btn\s*\{[^}]*flex:\s*0 0 auto;/s);
+  assert.doesNotMatch(css, /\.layer-delete-btn/);
+  assert.match(css, /\.layer-list-delete\s*\{/);
   assert.match(css, /\.designer-context-toolbar\s*\{[^}]*width:\s*min\(1200px,\s*100%\);/s);
   assert.match(css, /\.designer-context-toolbar\s*\{[^}]*min-height:\s*86px;/s);
   assert.match(css, /\.designer-context-toolbar\s*\{[^}]*display:\s*flex;/s);
@@ -3748,6 +3753,96 @@ test('deleteLayer rejects invalid graphic or layer ids cleanly', () => {
   assert.deepEqual(session, before);
 });
 
+test('Designer layer row delete removes the target layer without touching live surfaces', () => {
+  const session = createDefaultSession('row-delete-text');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const selectedOperatorBefore = session.selectedOperatorRundownItemId;
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+  const graphic = getGraphicById(session, 'lower-third-demo');
+
+  assert.equal(handleDesignerLayerRowDelete(
+    graphic,
+    'text-1',
+    createDesignerInspectorActions(session)
+  ), true);
+
+  assert.equal(graphic.layers.some((layer) => layer.id === 'text-1'), false);
+  assert.equal(graphic.layers.some((layer) => layer.id === 'text-2'), true);
+  assert.equal(session.selectedOperatorRundownItemId, selectedOperatorBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('Designer layer row delete removes shape and image layers and can leave an empty graphic', () => {
+  const session = createDefaultSession('row-delete-shape-image');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'createGraphic',
+    graphic: {
+      id: 'single-layer-graphic',
+      name: 'Single Layer',
+      layers: [{
+        id: 'rect-only',
+        type: 'rectangle',
+        x: 100,
+        y: 100,
+        width: 400,
+        height: 120,
+        fill: '#0f766e',
+        opacity: 0.8
+      }]
+    }
+  }), true);
+  assert.equal(addTestImage(session, { graphicId: 'single-layer-graphic' }), true);
+  const graphic = getGraphicById(session, 'single-layer-graphic');
+
+  assert.equal(handleDesignerLayerRowDelete(
+    graphic,
+    'rect-only',
+    createDesignerInspectorActions(session)
+  ), true);
+  assert.equal(graphic.layers.some((layer) => layer.id === 'rect-only'), false);
+  assert.equal(graphic.layers.some((layer) => layer.id === 'image-layer-logo'), true);
+
+  assert.equal(handleDesignerLayerRowDelete(
+    graphic,
+    'image-layer-logo',
+    createDesignerInspectorActions(session)
+  ), true);
+  assert.equal(graphic.layers.length, 0);
+  assert.equal(getGraphicById(session, 'single-layer-graphic').name, 'Single Layer');
+  assert.equal(session.assets.some((asset) => asset.id === 'asset-logo'), true);
+});
+
+test('Designer layer row delete no-ops safely for missing layers and unrelated graphics', () => {
+  const session = createDefaultSession('row-delete-safe-noop');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Second Graphic Text',
+      x: 10,
+      y: 10,
+      width: 400,
+      height: 80,
+      fontSize: 40,
+      color: '#ffffff'
+    }]
+  });
+  const lowerThirdBefore = structuredClone(getGraphicById(session, 'lower-third-demo').layers);
+  const secondGraphic = getGraphicById(session, 'second-graphic');
+
+  assert.equal(handleDesignerLayerRowDelete(
+    secondGraphic,
+    'text-1',
+    createDesignerInspectorActions(session)
+  ), false);
+  assert.deepEqual(getGraphicById(session, 'lower-third-demo').layers, lowerThirdBefore);
+  assert.equal(secondGraphic.layers.some((layer) => layer.id === 'second-text'), true);
+});
+
 test('Designer Delete keyboard shortcut removes selected layer when focus is safe', () => {
   const session = createDefaultSession('designer-key-delete-layer');
   applyGraphicsAction(session, { type: 'takePreview' });
@@ -4879,17 +4974,24 @@ test('Layer Stack rows expose drag reorder affordances', () => {
   const controllerSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
   const styles = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
-  assert.match(controllerSource, /button\.draggable = true/);
-  assert.match(controllerSource, /button\.title = row\.title/);
-  assert.match(controllerSource, /setAttribute\('aria-label', row\.title\)/);
+  assert.match(controllerSource, /item\.draggable = true/);
+  assert.match(controllerSource, /item\.title = row\.title/);
   assert.match(controllerSource, /dataset\.layerStackItem/);
   assert.match(controllerSource, /dataset\.layerVisualType = row\.visualType/);
+  assert.match(controllerSource, /class="layer-list-select"/);
   assert.match(controllerSource, /class="layer-list-drag-handle"/);
   assert.match(controllerSource, /class="layer-list-icon layer-list-icon--/);
+  assert.match(controllerSource, /class="layer-list-delete"/);
+  assert.match(controllerSource, /aria-label="Delete layer"/);
+  assert.match(controllerSource, /data-layer-row-delete=/);
+  assert.match(controllerSource, /event\.stopPropagation\(\)/);
   assert.match(controllerSource, /addEventListener\('dragstart'/);
   assert.match(controllerSource, /addEventListener\('drop'/);
+  assert.match(styles, /\.layer-list-select/);
   assert.match(styles, /\.layer-list-drag-handle/);
   assert.match(styles, /\.layer-list-icon/);
+  assert.match(styles, /\.layer-list-delete/);
+  assert.match(styles, /\.layer-list-delete-icon/);
   assert.match(styles, /\.layer-list-icon--text/);
   assert.match(styles, /\.layer-list-icon--image/);
   assert.match(styles, /\.layer-list-icon--rectangle/);

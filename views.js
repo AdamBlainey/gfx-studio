@@ -33,11 +33,11 @@ export function mountDesignerView(root, options = {}) {
                 <div class="tool-group-label">Shapes</div>
                 <button class="tool-btn creative-tool-btn" type="button" data-add-rectangle-layer>
                   <span class="creative-tool-mark creative-tool-mark--rectangle" aria-hidden="true"></span>
-                  <span>Add Rectangle</span>
+                  <span>Rectangle</span>
                 </button>
                 <button class="tool-btn creative-tool-btn" type="button" data-add-accent-strip-layer>
                   <span class="creative-tool-mark creative-tool-mark--strip" aria-hidden="true"></span>
-                  <span>Accent Strip</span>
+                  <span>Strip</span>
                 </button>
                 <button class="tool-btn creative-tool-btn" type="button" data-add-pill-layer>
                   <span class="creative-tool-mark creative-tool-mark--pill" aria-hidden="true"></span>
@@ -56,7 +56,6 @@ export function mountDesignerView(root, options = {}) {
             <h2>Layers</h2>
             <div class="designer-layer-stack-header">
               <div class="designer-layer-stack-heading">Layers</div>
-              <button class="tool-btn warn layer-delete-btn" type="button" data-delete-selected-layer disabled>Delete Layer</button>
             </div>
             <div class="layer-list" data-layer-list></div>
           </section>
@@ -107,7 +106,6 @@ export function mountDesignerView(root, options = {}) {
     uploadImageButton: '[data-upload-image-trigger]',
     uploadImageInput: '[data-upload-image]',
     uploadStatus: '[data-upload-status]',
-    deleteLayerButton: '[data-delete-selected-layer]',
     resetButton: '[data-reset-session]',
     diagnostics: '[data-session-diagnostics]'
   });
