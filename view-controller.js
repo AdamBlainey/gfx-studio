@@ -1713,8 +1713,11 @@ export function renderDesignerContextToolbarMarkup(graphic, layer, assets) {
   if (!graphic) {
     return `
       <div class="context-toolbar-empty" data-context-toolbar-layer-type="empty">
-        <span class="context-toolbar-label">Canvas</span>
-        <span>No design graphic selected.</span>
+        <span class="context-toolbar-state-icon context-toolbar-state-icon--canvas" aria-hidden="true"></span>
+        <span class="context-toolbar-empty-copy">
+          <span class="context-toolbar-label">Canvas</span>
+          <span>No design graphic selected.</span>
+        </span>
       </div>
     `;
   }
@@ -1722,8 +1725,11 @@ export function renderDesignerContextToolbarMarkup(graphic, layer, assets) {
   if (!layer) {
     return `
       <div class="context-toolbar-empty" data-context-toolbar-layer-type="empty">
-        <span class="context-toolbar-label">Canvas</span>
-        <span>Select a layer to edit.</span>
+        <span class="context-toolbar-state-icon context-toolbar-state-icon--canvas" aria-hidden="true"></span>
+        <span class="context-toolbar-empty-copy">
+          <span class="context-toolbar-label">Canvas</span>
+          <span>Select a layer to edit.</span>
+        </span>
       </div>
     `;
   }
@@ -1737,10 +1743,14 @@ function renderTextContextToolbar(layer) {
   return `
     <div class="context-toolbar-group" data-context-toolbar-layer-type="text">
       <div class="context-toolbar-state">
-        <span class="context-toolbar-label">Text Layer</span>
-        <span class="context-toolbar-layer-name">${escapeHtml(layer.text || 'Editable text')}</span>
+        <span class="context-toolbar-state-icon context-toolbar-state-icon--text" aria-hidden="true">T</span>
+        <span class="context-toolbar-state-copy">
+          <span class="context-toolbar-label">Text Layer</span>
+          <span class="context-toolbar-layer-name">${escapeHtml(layer.text || 'Editable text')}</span>
+        </span>
       </div>
       <div class="context-toolbar-control-group" data-toolbar-control-group="text-type">
+        <span class="context-toolbar-control-group-label">Typography</span>
         <div class="context-toolbar-field">
           <label for="toolbarFontFamilyInput">Font</label>
           <select id="toolbarFontFamilyInput" data-toolbar-field="fontFamily">
@@ -1759,6 +1769,7 @@ function renderTextContextToolbar(layer) {
         </div>
       </div>
       <div class="context-toolbar-control-group" data-toolbar-control-group="text-color">
+        <span class="context-toolbar-control-group-label">Color</span>
         ${renderToolbarColorField({
           id: 'toolbarTextColorInput',
           label: 'Text Color',
@@ -1772,13 +1783,19 @@ function renderTextContextToolbar(layer) {
 }
 
 function renderRectangleContextToolbar(layer) {
+  const shapeName = getLayerVisualTypeName(getLayerVisualType(layer));
+
   return `
     <div class="context-toolbar-group" data-context-toolbar-layer-type="rectangle">
       <div class="context-toolbar-state">
-        <span class="context-toolbar-label">Shape Layer</span>
-        <span class="context-toolbar-layer-name">Rectangle</span>
+        <span class="context-toolbar-state-icon context-toolbar-state-icon--${escapeAttribute(getLayerVisualType(layer))}" aria-hidden="true"></span>
+        <span class="context-toolbar-state-copy">
+          <span class="context-toolbar-label">Shape Layer</span>
+          <span class="context-toolbar-layer-name">${escapeHtml(shapeName)}</span>
+        </span>
       </div>
       <div class="context-toolbar-control-group" data-toolbar-control-group="shape-appearance">
+        <span class="context-toolbar-control-group-label">Appearance</span>
         ${renderToolbarColorField({
           id: 'toolbarRectFillInput',
           label: 'Fill',
@@ -1801,10 +1818,14 @@ function renderImageContextToolbar(layer, assets) {
   return `
     <div class="context-toolbar-group" data-context-toolbar-layer-type="image">
       <div class="context-toolbar-state">
-        <span class="context-toolbar-label">Image Layer</span>
-        <span class="context-toolbar-layer-name">${escapeHtml(asset?.fileName || 'Missing source')}</span>
+        <span class="context-toolbar-state-icon context-toolbar-state-icon--image" aria-hidden="true"></span>
+        <span class="context-toolbar-state-copy">
+          <span class="context-toolbar-label">Image Layer</span>
+          <span class="context-toolbar-layer-name">${escapeHtml(asset?.fileName || 'Missing source')}</span>
+        </span>
       </div>
       <div class="context-toolbar-control-group" data-toolbar-control-group="image-appearance">
+        <span class="context-toolbar-control-group-label">Image</span>
         <div class="context-toolbar-field">
           <label for="toolbarImageFitInput">Fit</label>
           <select id="toolbarImageFitInput" data-toolbar-field="objectFit">

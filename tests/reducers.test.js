@@ -525,6 +525,9 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.context-toolbar-group\s*\{[^}]*flex-wrap:\s*wrap;/s);
   assert.match(css, /\.context-toolbar-control-group\s*\{[^}]*flex-wrap:\s*wrap;/s);
   assert.match(css, /\.context-toolbar-field input,\s*\.context-toolbar-field select\s*\{[^}]*min-width:\s*0;/s);
+  assert.match(css, /\.context-toolbar-state-icon\s*\{[^}]*width:\s*28px;/s);
+  assert.match(css, /\.context-toolbar-control-group-label\s*\{[^}]*text-transform:\s*uppercase;/s);
+  assert.match(css, /\.context-toolbar-field input:not\(\[type="color"\]\),\s*\.context-toolbar-field select,\s*\.brand-field input,\s*\.brand-field select\s*\{[^}]*border-radius:\s*8px;/s);
   assert.match(css, /\.context-toolbar-color-control\s*\{[^}]*position:\s*relative;/s);
   assert.match(css, /\.context-toolbar-color-swatch\s*\{[^}]*border-radius:\s*999px;/s);
 });
@@ -659,12 +662,16 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
   assert.match(renderDesignerContextToolbarMarkup(null, null, session.assets), /data-context-toolbar-layer-type="empty"/);
   assert.match(renderDesignerContextToolbarMarkup(null, null, session.assets), /No design graphic selected\./);
   assert.match(renderDesignerContextToolbarMarkup(graphic, null, session.assets), /<span class="context-toolbar-label">Canvas<\/span>/);
+  assert.match(renderDesignerContextToolbarMarkup(graphic, null, session.assets), /context-toolbar-state-icon--canvas/);
 
   const textMarkup = renderDesignerContextToolbarMarkup(graphic, graphic.layers[0], session.assets);
   assert.match(textMarkup, /data-context-toolbar-layer-type="text"/);
   assert.match(textMarkup, /Text Layer/);
+  assert.match(textMarkup, /context-toolbar-state-icon--text/);
   assert.match(textMarkup, /data-toolbar-control-group="text-type"/);
+  assert.match(textMarkup, /Typography/);
   assert.match(textMarkup, /data-toolbar-control-group="text-color"/);
+  assert.match(textMarkup, /Color/);
   assert.match(textMarkup, /data-toolbar-field="fontFamily"/);
   assert.match(textMarkup, /data-toolbar-field="fontSize"/);
   assert.match(textMarkup, /data-toolbar-field="fontStyle"/);
@@ -698,7 +705,9 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
 
   assert.match(rectangleMarkup, /data-context-toolbar-layer-type="rectangle"/);
   assert.match(rectangleMarkup, /Shape Layer/);
+  assert.match(rectangleMarkup, /context-toolbar-state-icon--rectangle/);
   assert.match(rectangleMarkup, /data-toolbar-control-group="shape-appearance"/);
+  assert.match(rectangleMarkup, /Appearance/);
   assert.match(rectangleMarkup, /data-toolbar-field="fill"/);
   assert.match(rectangleMarkup, /data-toolbar-field="opacity"/);
   assert.match(rectangleMarkup, /context-toolbar-color-swatch/);
@@ -707,7 +716,9 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
   assert.match(rectangleMarkup, /data-toolbar-swatch-value="#ef4444"/);
   assert.match(imageMarkup, /data-context-toolbar-layer-type="image"/);
   assert.match(imageMarkup, /Image Layer/);
+  assert.match(imageMarkup, /context-toolbar-state-icon--image/);
   assert.match(imageMarkup, /data-toolbar-control-group="image-appearance"/);
+  assert.match(imageMarkup, /Image/);
   assert.match(imageMarkup, /toolbar-sponsor-logo-with-a-long-name/);
   assert.match(imageMarkup, /data-toolbar-field="objectFit"/);
   assert.match(imageMarkup, /data-toolbar-field="opacity"/);
