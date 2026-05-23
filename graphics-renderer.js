@@ -159,6 +159,8 @@ function renderRectangleLayer(layer, settings) {
   node.style.background = layer.fill;
   node.style.opacity = String(layer.opacity);
   node.style.borderRadius = `${layer.borderRadius || 0}px`;
+  node.style.border = `${Math.max(0, Number(layer.strokeWidth) || 0)}px solid ${layer.strokeColor || '#ffffff'}`;
+  node.style.boxSizing = 'border-box';
   node.classList.toggle('is-interactive', settings.interactive);
   node.classList.toggle('is-selected', layer.id === settings.selectedLayerId);
 

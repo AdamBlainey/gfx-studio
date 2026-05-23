@@ -734,8 +734,13 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
   assert.match(rectangleMarkup, /Appearance/);
   assert.match(rectangleMarkup, /data-toolbar-field="fill"/);
   assert.match(rectangleMarkup, /data-toolbar-field="opacity"/);
+  assert.match(rectangleMarkup, /data-toolbar-control-group="shape-stroke"/);
+  assert.match(rectangleMarkup, /Border/);
+  assert.match(rectangleMarkup, /data-toolbar-field="strokeColor"/);
+  assert.match(rectangleMarkup, /data-toolbar-field="strokeWidth"/);
   assert.match(rectangleMarkup, /context-toolbar-color-swatch/);
   assert.match(rectangleMarkup, /data-toolbar-swatch="fill"/);
+  assert.match(rectangleMarkup, /data-toolbar-swatch="strokeColor"/);
   assert.match(rectangleMarkup, /data-toolbar-swatch-value="#2563eb"/);
   assert.match(rectangleMarkup, /data-toolbar-swatch-value="#ef4444"/);
   assert.match(imageMarkup, /data-context-toolbar-layer-type="image"/);
@@ -781,6 +786,11 @@ test('Designer contextual toolbar updates layers without mutating live surfaces'
   assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-rect-edit'), 'fill', '#00ffaa', actions), true);
   graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-rect-edit'), 'opacity', '0.42', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-rect-edit'), 'strokeColor', '#ffffff', actions), false);
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-rect-edit'), 'strokeColor', '#111827', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-rect-edit'), 'strokeWidth', '6', actions), true);
 
   graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-image-edit'), 'objectFit', 'cover', actions), true);
@@ -797,6 +807,8 @@ test('Designer contextual toolbar updates layers without mutating live surfaces'
   assert.equal(finalText.fontStyle, 'italic');
   assert.equal(finalRectangle.fill, '#00ffaa');
   assert.equal(finalRectangle.opacity, 0.42);
+  assert.equal(finalRectangle.strokeColor, '#111827');
+  assert.equal(finalRectangle.strokeWidth, 6);
   assert.equal(finalImage.objectFit, 'cover');
   assert.equal(finalImage.opacity, 0.33);
   assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
@@ -830,10 +842,13 @@ test('Designer toolbar color swatches update text and shape colors without mutat
   assert.equal(handleDesignerToolbarSwatchSelection(graphic, text, 'color', '#f59e0b', actions), true);
   graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(handleDesignerToolbarSwatchSelection(graphic, graphic.layers.find((layer) => layer.id === rectangle.id), 'fill', '#ef4444', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarSwatchSelection(graphic, graphic.layers.find((layer) => layer.id === rectangle.id), 'strokeColor', '#2563eb', actions), true);
 
   graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(graphic.layers.find((layer) => layer.id === text.id).color, '#f59e0b');
   assert.equal(graphic.layers.find((layer) => layer.id === rectangle.id).fill, '#ef4444');
+  assert.equal(graphic.layers.find((layer) => layer.id === rectangle.id).strokeColor, '#2563eb');
   assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
   assert.deepEqual(session.programGraphic, programBefore);
@@ -4470,6 +4485,8 @@ test('addRectangleLayer adds a rectangle layer with default properties', () => {
   assert.equal(layer.fill, '#0f766e');
   assert.equal(layer.opacity, 0.82);
   assert.equal(layer.borderRadius, 0);
+  assert.equal(layer.strokeColor, '#ffffff');
+  assert.equal(layer.strokeWidth, 0);
 });
 
 test('Designer accent strip shape creates an editable rectangle variant without touching live surfaces', () => {
@@ -4502,12 +4519,14 @@ test('Designer accent strip shape creates an editable rectangle variant without 
   assert.equal(layer.fill, '#14b8a6');
   assert.equal(layer.opacity, 0.92);
   assert.equal(layer.borderRadius, 999);
+  assert.equal(layer.strokeColor, '#ffffff');
+  assert.equal(layer.strokeWidth, 0);
 
   assert.equal(applyGraphicsAction(session, {
     type: 'updateLayerProperties',
     graphicId: 'lower-third-demo',
     layerId: 'strip-new',
-    properties: { x: 340, y: 720, width: 640, height: 24, fill: '#ff3366', opacity: 0.7 }
+    properties: { x: 340, y: 720, width: 640, height: 24, fill: '#ff3366', opacity: 0.7, strokeColor: '#111827', strokeWidth: 4 }
   }), true);
   layer = getGraphicById(session, 'lower-third-demo').layers.find((item) => item.id === 'strip-new');
   assert.equal(layer.x, 340);
@@ -4516,6 +4535,8 @@ test('Designer accent strip shape creates an editable rectangle variant without 
   assert.equal(layer.height, 24);
   assert.equal(layer.fill, '#ff3366');
   assert.equal(layer.opacity, 0.7);
+  assert.equal(layer.strokeColor, '#111827');
+  assert.equal(layer.strokeWidth, 4);
 
   assert.equal(applyGraphicsAction(session, {
     type: 'reorderLayer',
@@ -4575,6 +4596,8 @@ test('Designer pill and badge shapes create editable rectangle variants without 
   assert.equal(pillLayer.fill, '#2563eb');
   assert.equal(pillLayer.opacity, 0.9);
   assert.equal(pillLayer.borderRadius, 999);
+  assert.equal(pillLayer.strokeColor, '#ffffff');
+  assert.equal(pillLayer.strokeWidth, 0);
   assert.equal(badgeLayer.type, 'rectangle');
   assert.equal(badgeLayer.x, 1534);
   assert.equal(badgeLayer.y, 186);
@@ -4583,18 +4606,20 @@ test('Designer pill and badge shapes create editable rectangle variants without 
   assert.equal(badgeLayer.fill, '#f59e0b');
   assert.equal(badgeLayer.opacity, 0.94);
   assert.equal(badgeLayer.borderRadius, 999);
+  assert.equal(badgeLayer.strokeColor, '#ffffff');
+  assert.equal(badgeLayer.strokeWidth, 0);
 
   assert.equal(applyGraphicsAction(session, {
     type: 'updateLayerProperties',
     graphicId: 'lower-third-demo',
     layerId: 'pill-new',
-    properties: { width: 520, height: 92, fill: '#22c55e', opacity: 0.66 }
+    properties: { width: 520, height: 92, fill: '#22c55e', opacity: 0.66, strokeColor: '#f8fafc', strokeWidth: 3 }
   }), true);
   assert.equal(applyGraphicsAction(session, {
     type: 'updateLayerProperties',
     graphicId: 'lower-third-demo',
     layerId: 'badge-new',
-    properties: { x: 1420, y: 180, width: 132, height: 132, fill: '#ef4444' }
+    properties: { x: 1420, y: 180, width: 132, height: 132, fill: '#ef4444', strokeColor: '#111827', strokeWidth: 5 }
   }), true);
   assert.equal(applyGraphicsAction(session, {
     type: 'reorderLayer',
@@ -4618,6 +4643,8 @@ test('Designer pill and badge shapes create editable rectangle variants without 
   assert.equal(badgeLayer.width, 132);
   assert.equal(badgeLayer.height, 132);
   assert.equal(badgeLayer.fill, '#ef4444');
+  assert.equal(badgeLayer.strokeColor, '#111827');
+  assert.equal(badgeLayer.strokeWidth, 5);
   assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
   assert.deepEqual(session.programGraphic, programBefore);
@@ -4676,7 +4703,7 @@ test('updateLayerProperties changes rectangle x and y', () => {
   assert.equal(layer.y, 640);
 });
 
-test('updateLayerProperties changes rectangle size and fill', () => {
+test('updateLayerProperties changes rectangle size fill and stroke', () => {
   const session = createDefaultSession('demo');
 
   applyGraphicsAction(session, {
@@ -4688,7 +4715,7 @@ test('updateLayerProperties changes rectangle size and fill', () => {
     type: 'updateLayerProperties',
     graphicId: 'lower-third-demo',
     layerId: 'rect-new',
-    properties: { width: 640, height: 80, fill: '#ff3366', borderRadius: 12 }
+    properties: { width: 640, height: 80, fill: '#ff3366', borderRadius: 12, strokeColor: '#111827', strokeWidth: 8 }
   }), true);
 
   const layer = getGraphicById(session, 'lower-third-demo').layers.at(-1);
@@ -4696,6 +4723,16 @@ test('updateLayerProperties changes rectangle size and fill', () => {
   assert.equal(layer.height, 80);
   assert.equal(layer.fill, '#ff3366');
   assert.equal(layer.borderRadius, 12);
+  assert.equal(layer.strokeColor, '#111827');
+  assert.equal(layer.strokeWidth, 8);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'rect-new',
+    properties: { strokeWidth: 0 }
+  }), true);
+  assert.equal(layer.strokeWidth, 0);
 });
 
 test('updateLayerProperties clamps rectangle opacity', () => {
@@ -5895,6 +5932,28 @@ test('repairSessionState preserves valid image assets and image layers', () => {
   assert.equal(layer.type, 'image');
   assert.equal(layer.assetId, 'asset-logo');
   assert.equal(layer.objectFit, 'cover');
+});
+
+test('repairSessionState adds safe stroke defaults to legacy rectangle layers', () => {
+  const raw = createDefaultSession('legacy-rectangle-stroke');
+  raw.graphics[0].layers.push({
+    id: 'legacy-rect',
+    type: 'rectangle',
+    x: 100,
+    y: 100,
+    width: 300,
+    height: 120,
+    fill: '#0f766e',
+    opacity: 0.8,
+    borderRadius: 0
+  });
+  raw.operatorPreviewGraphic = null;
+
+  const repaired = repairSessionState(raw, 'legacy-rectangle-stroke');
+  const layer = repaired.graphics[0].layers.find((item) => item.id === 'legacy-rect');
+
+  assert.equal(layer.strokeColor, '#ffffff');
+  assert.equal(layer.strokeWidth, 0);
 });
 
 test('legacy previewGraphicId migrates to Design and Operator Preview', () => {

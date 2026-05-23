@@ -687,6 +687,14 @@ function sanitizeLayerProperties(properties) {
     const borderRadius = parseInt(properties.borderRadius, 10);
     if (Number.isFinite(borderRadius) && borderRadius >= 0) patch.borderRadius = borderRadius;
   }
+  if ('strokeColor' in properties) {
+    const strokeColor = normalizeBrandColor(properties.strokeColor);
+    if (strokeColor) patch.strokeColor = strokeColor;
+  }
+  if ('strokeWidth' in properties) {
+    const strokeWidth = parseInt(properties.strokeWidth, 10);
+    if (Number.isFinite(strokeWidth) && strokeWidth >= 0) patch.strokeWidth = strokeWidth;
+  }
   if ('fontSize' in properties) {
     const fontSize = parseInt(properties.fontSize, 10);
     if (Number.isFinite(fontSize) && fontSize > 0) patch.fontSize = fontSize;

@@ -1858,6 +1858,20 @@ function renderRectangleContextToolbar(layer) {
           <input id="toolbarRectOpacityInput" type="text" inputmode="decimal" value="${layer.opacity}" data-toolbar-field="opacity" />
         </div>
       </div>
+      <div class="context-toolbar-control-group" data-toolbar-control-group="shape-stroke">
+        <span class="context-toolbar-control-group-label">Border</span>
+        ${renderToolbarColorField({
+          id: 'toolbarRectStrokeColorInput',
+          label: 'Stroke',
+          value: layer.strokeColor,
+          field: 'strokeColor'
+        })}
+        ${renderToolbarColorSwatches('strokeColor')}
+        <div class="context-toolbar-field context-toolbar-field--small">
+          <label for="toolbarRectStrokeWidthInput">Width</label>
+          <input id="toolbarRectStrokeWidthInput" type="text" inputmode="numeric" value="${layer.strokeWidth ?? 0}" data-toolbar-field="strokeWidth" />
+        </div>
+      </div>
     </div>
   `;
 }
@@ -1931,6 +1945,7 @@ function bindDesignerContextToolbar(root, graphic, layer, actions) {
       input.tagName === 'SELECT'
       || input.dataset.toolbarField === 'color'
       || input.dataset.toolbarField === 'fill'
+      || input.dataset.toolbarField === 'strokeColor'
     ) {
       input.addEventListener('change', () => commitToolbarInput(input, graphic, layer, actions));
       return;
@@ -1981,7 +1996,7 @@ export function handleDesignerToolbarSwatchSelection(graphic, layer, field, valu
 
 function isToolbarFieldAllowedForLayer(layer, field) {
   if (layer.type === 'text') return ['fontFamily', 'fontSize', 'fontStyle', 'color'].includes(field);
-  if (layer.type === 'rectangle') return ['fill', 'opacity'].includes(field);
+  if (layer.type === 'rectangle') return ['fill', 'opacity', 'strokeColor', 'strokeWidth'].includes(field);
   if (layer.type === 'image') return ['objectFit', 'opacity'].includes(field);
   return false;
 }
@@ -2131,6 +2146,7 @@ function normalizeLayerFieldValue(field, rawValue) {
     || field === 'fontStyle'
     || field === 'textAlign'
     || field === 'objectFit'
+    || field === 'strokeColor'
   ) {
     return rawValue;
   }
@@ -2140,7 +2156,7 @@ function normalizeLayerFieldValue(field, rawValue) {
   if (field === 'fontSize' && value <= 0) return null;
   if ((field === 'width' || field === 'height') && value <= 0) return null;
   if (field === 'opacity') return Math.min(1, Math.max(0, value));
-  if (field === 'borderRadius' && value < 0) return null;
+  if ((field === 'borderRadius' || field === 'strokeWidth') && value < 0) return null;
   return value;
 }
 

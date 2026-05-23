@@ -293,7 +293,9 @@ export function createDefaultRectangleLayer(overrides = {}, index = 0) {
     height: clampPositiveInt(overrides.height, 132),
     fill: String(overrides.fill || '#0f766e'),
     opacity: clampUnitNumber(overrides.opacity, 0.82),
-    borderRadius: clampNonNegativeInt(overrides.borderRadius, 0)
+    borderRadius: clampNonNegativeInt(overrides.borderRadius, 0),
+    strokeColor: normalizeHexColor(overrides.strokeColor, '#ffffff'),
+    strokeWidth: clampNonNegativeInt(overrides.strokeWidth, 0)
   };
 }
 
@@ -569,7 +571,9 @@ function normalizeRectangleLayer(layer, fallback) {
     height: clampPositiveInt(layer.height, fallback?.height || 100),
     fill: String(layer.fill || fallback?.fill || '#1d4ed8'),
     opacity: clampUnitNumber(layer.opacity, fallback?.opacity ?? 1),
-    borderRadius: clampNonNegativeInt(layer.borderRadius, fallback?.borderRadius || 0)
+    borderRadius: clampNonNegativeInt(layer.borderRadius, fallback?.borderRadius || 0),
+    strokeColor: normalizeHexColor(layer.strokeColor, fallback?.strokeColor || '#ffffff'),
+    strokeWidth: clampNonNegativeInt(layer.strokeWidth, fallback?.strokeWidth || 0)
   };
 }
 
