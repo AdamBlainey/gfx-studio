@@ -610,6 +610,99 @@ body.view-operator {
   gap: 8px;
 }
 
+.designer-brand-card {
+  min-width: 0;
+}
+
+.brand-card {
+  display: grid;
+  gap: 10px;
+}
+
+.brand-typography-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.brand-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.brand-field--wide {
+  grid-column: 1 / -1;
+}
+
+.brand-field label,
+.brand-element-name {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.brand-field select {
+  width: 100%;
+  min-width: 0;
+}
+
+.brand-element-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
+.brand-element-control {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 30px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #171a22;
+}
+
+.brand-element-mark {
+  margin: 0;
+}
+
+.brand-element-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-element-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brand-element-swatch {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  border: 1px solid rgba(255,255,255,0.5);
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.22);
+}
+
+.brand-element-control input[type="color"] {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 2px;
+  border-radius: 8px;
+}
+
 .panel-helper {
   margin: -2px 0 8px;
   color: var(--muted);

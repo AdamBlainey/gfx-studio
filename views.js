@@ -10,6 +10,10 @@ export function mountDesignerView(root, options = {}) {
             <h2>Designer</h2>
             <p>Create and edit saved graphics.</p>
           </section>
+          <section class="panel brand-panel" data-surface-section="designer-brand">
+            <h2>Brand</h2>
+            <div class="designer-brand-card" data-designer-brand-card></div>
+          </section>
           <section class="panel" data-surface-section="designer-library">
             <h2>Saved Graphics</h2>
             <div class="graphic-library" data-graphic-library></div>
@@ -81,6 +85,7 @@ export function mountDesignerView(root, options = {}) {
   `;
 
   return collectRefs(root, {
+    brandCard: '[data-designer-brand-card]',
     graphicLibrary: '[data-graphic-library]',
     layerList: '[data-layer-list]',
     layerInspector: '[data-layer-inspector]',

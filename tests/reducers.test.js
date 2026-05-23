@@ -12,11 +12,13 @@ import { isEmptyCanvasPointerTarget } from '../graphics-renderer.js';
 import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultPillLayer, createDefaultSession, getDefaultBrandSettings, getGraphicById, getRundownItemById, repairBrandSettings, repairSessionState } from '../session-model.js';
 import {
   createGraphicLibraryCreatePayload,
+  getDesignerBrandViewModel,
   getDesignerStarterPresetViewModel,
   getDesignerLayerStackLayers,
   getGraphicLibraryViewModel,
   handleDesignerLayerStackReorder,
   handleDesignerKeyboardShortcut,
+  handleDesignerBrandCommand,
   handleDesignerToolbarSwatchSelection,
   handleDesignerToolbarFieldChange,
   getOperatorGraphicBinViewModel,
@@ -38,6 +40,7 @@ import {
   renderOperatorRundownMarkup,
   renderOperatorShortcutHelpMarkup,
   renderGraphicLibraryMarkup,
+  renderDesignerBrandCardMarkup,
   renderDesignerContextToolbarMarkup,
   renderLayerInspector,
   runOperatorRundownCommand
@@ -121,6 +124,20 @@ function createLibraryActions(session) {
     duplicateGraphic: (graphicId) => applyGraphicsAction(session, { type: 'duplicateGraphic', graphicId }),
     deleteGraphic: (graphicId) => applyGraphicsAction(session, { type: 'deleteGraphic', graphicId }),
     setActiveDesignGraphic: (graphicId) => applyGraphicsAction(session, { type: 'setActiveDesignGraphic', graphicId })
+  };
+}
+
+function createBrandActions(session) {
+  return {
+    updateBrandTypography: (properties) => applyGraphicsAction(session, {
+      type: 'updateBrandTypography',
+      properties
+    }),
+    updateBrandElementDefault: (elementType, color) => applyGraphicsAction(session, {
+      type: 'updateBrandElementDefault',
+      elementType,
+      color
+    })
   };
 }
 
@@ -383,6 +400,44 @@ test('Designer diagnostics and reset render in a demoted debug section', () => {
   assert.match(root.innerHTML, /data-surface-section="designer-layer-controls"/);
   assert.match(root.innerHTML, /data-surface-section="designer-canvas"/);
   assert.doesNotMatch(root.innerHTML, /Live Preview and Program stay in Operator\./);
+});
+
+test('Designer Brand card renders above Saved Graphics', () => {
+  const root = createMarkupRoot();
+
+  mountDesignerView(root);
+
+  const brandStart = root.innerHTML.indexOf('data-surface-section="designer-brand"');
+  const libraryStart = root.innerHTML.indexOf('data-surface-section="designer-library"');
+  assert.notEqual(brandStart, -1);
+  assert.notEqual(libraryStart, -1);
+  assert.equal(brandStart < libraryStart, true);
+  assert.match(root.innerHTML, /data-designer-brand-card/);
+});
+
+test('Designer Brand card markup renders typography and element defaults', () => {
+  const session = createDefaultSession('designer-brand-card');
+  const model = getDesignerBrandViewModel(session);
+  const markup = renderDesignerBrandCardMarkup(session);
+
+  assert.equal(model.typography.fontFamily, 'Inter, system-ui, sans-serif');
+  assert.equal(model.typography.fontWeight, '800');
+  assert.equal(model.typography.fontStyle, 'normal');
+  assert.deepEqual(model.elements.map((element) => element.id), ['text', 'rectangle', 'accentStrip', 'pill', 'badge']);
+  assert.match(markup, /data-brand-card/);
+  assert.match(markup, /data-brand-typography-field="fontFamily"/);
+  assert.match(markup, /data-brand-typography-field="fontWeight"/);
+  assert.match(markup, /data-brand-typography-field="fontStyle"/);
+  assert.match(markup, /data-brand-element-color="text"/);
+  assert.match(markup, /data-brand-element-color="rectangle"/);
+  assert.match(markup, /data-brand-element-color="accentStrip"/);
+  assert.match(markup, /data-brand-element-color="pill"/);
+  assert.match(markup, /data-brand-element-color="badge"/);
+  assert.match(markup, /creative-tool-mark--text/);
+  assert.match(markup, /creative-tool-mark--rectangle/);
+  assert.match(markup, /creative-tool-mark--strip/);
+  assert.match(markup, /creative-tool-mark--pill/);
+  assert.match(markup, /creative-tool-mark--badge/);
 });
 
 test('Designer canvas helper tip is not rendered', () => {
@@ -3805,6 +3860,98 @@ test('updating brand typography and text color affects new text layer defaults o
   assert.equal(newText.fontWeight, '500');
   assert.equal(newText.fontStyle, 'italic');
   assert.equal(newText.color, '#3366ff');
+});
+
+test('Designer Brand UI commands update future layer defaults without mutating existing layers or live surfaces', () => {
+  const session = createDefaultSession('brand-ui-commands');
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  const existingLayersBefore = structuredClone(getGraphicById(session, 'lower-third-demo').layers);
+  const operatorSelectionBefore = session.selectedOperatorRundownItemId;
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+  const actions = createBrandActions(session);
+
+  assert.equal(handleDesignerBrandCommand({
+    type: 'updateTypography',
+    field: 'fontFamily',
+    value: 'Georgia, serif'
+  }, actions), true);
+  assert.equal(handleDesignerBrandCommand({
+    type: 'updateTypography',
+    field: 'fontWeight',
+    value: '700'
+  }, actions), true);
+  assert.equal(handleDesignerBrandCommand({
+    type: 'updateTypography',
+    field: 'fontStyle',
+    value: 'italic'
+  }, actions), true);
+  assert.equal(handleDesignerBrandCommand({ type: 'updateElementColor', elementType: 'text', color: '#111111' }, actions), true);
+  assert.equal(handleDesignerBrandCommand({ type: 'updateElementColor', elementType: 'rectangle', color: '#222222' }, actions), true);
+  assert.equal(handleDesignerBrandCommand({ type: 'updateElementColor', elementType: 'accentStrip', color: '#333333' }, actions), true);
+  assert.equal(handleDesignerBrandCommand({ type: 'updateElementColor', elementType: 'pill', color: '#444444' }, actions), true);
+  assert.equal(handleDesignerBrandCommand({ type: 'updateElementColor', elementType: 'badge', color: '#555555' }, actions), true);
+
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  assert.deepEqual(graphic.layers, existingLayersBefore);
+  assert.equal(session.selectedOperatorRundownItemId, operatorSelectionBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addTextLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'brand-ui-text' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'brand-ui-rect' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: createDefaultAccentStripLayer({
+      id: 'brand-ui-strip',
+      fill: session.brandSettings.elementDefaults.accentStrip.fill
+    }, graphic.layers.length)
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: createDefaultPillLayer({
+      id: 'brand-ui-pill',
+      fill: session.brandSettings.elementDefaults.pill.fill
+    }, graphic.layers.length)
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: createDefaultBadgeLayer({
+      id: 'brand-ui-badge',
+      fill: session.brandSettings.elementDefaults.badge.fill
+    }, graphic.layers.length)
+  }), true);
+
+  const layers = getGraphicById(session, 'lower-third-demo').layers;
+  const text = layers.find((layer) => layer.id === 'brand-ui-text');
+  const rect = layers.find((layer) => layer.id === 'brand-ui-rect');
+  const strip = layers.find((layer) => layer.id === 'brand-ui-strip');
+  const pill = layers.find((layer) => layer.id === 'brand-ui-pill');
+  const badge = layers.find((layer) => layer.id === 'brand-ui-badge');
+  assert.equal(text.fontFamily, 'Georgia, serif');
+  assert.equal(text.fontWeight, '700');
+  assert.equal(text.fontStyle, 'italic');
+  assert.equal(text.color, '#111111');
+  assert.equal(rect.fill, '#222222');
+  assert.equal(rect.borderRadius, 0);
+  assert.equal(strip.fill, '#333333');
+  assert.equal(pill.fill, '#444444');
+  assert.equal(pill.borderRadius, 999);
+  assert.equal(badge.fill, '#555555');
+  assert.equal(badge.borderRadius, 999);
 });
 
 test('brand element defaults affect new shape layers only', () => {

@@ -19,6 +19,23 @@ const FONT_STYLE_OPTIONS = [
   ['italic', 'Italic']
 ];
 
+const FONT_WEIGHT_OPTIONS = [
+  ['400', 'Regular'],
+  ['500', 'Medium'],
+  ['600', 'Semi Bold'],
+  ['700', 'Bold'],
+  ['800', 'Extra Bold'],
+  ['900', 'Black']
+];
+
+const BRAND_ELEMENT_OPTIONS = [
+  ['text', 'Text', 'Text color', 'color', 'creative-tool-mark creative-tool-mark--text'],
+  ['rectangle', 'Rectangle', 'Rectangle fill', 'fill', 'creative-tool-mark creative-tool-mark--rectangle'],
+  ['accentStrip', 'Accent Strip', 'Accent strip fill', 'fill', 'creative-tool-mark creative-tool-mark--strip'],
+  ['pill', 'Pill', 'Pill fill', 'fill', 'creative-tool-mark creative-tool-mark--pill'],
+  ['badge', 'Badge', 'Badge fill', 'fill', 'creative-tool-mark creative-tool-mark--badge']
+];
+
 const IMAGE_OBJECT_FIT_OPTIONS = [
   ['contain', 'Contain'],
   ['cover', 'Cover'],
@@ -357,6 +374,7 @@ function createDesignerController({ root, route, store, actions }) {
       refs.uploadImageButton.disabled = !graphic;
       refs.deleteLayerButton.disabled = !canDeleteSelectedLayer(graphic, selectedLayerId);
 
+      renderDesignerBrandCard(refs.brandCard, session, actions);
       renderGraphicLibrary(refs.graphicLibrary, session, actions, {
         createId: () => createLayerId('graphic'),
         confirmDelete: (activeGraphic) => window.confirm(`Delete "${activeGraphic.name}" from saved graphics?`)
@@ -475,6 +493,91 @@ export function getDesignerStarterPresetViewModel() {
     name: preset.name,
     description: preset.description
   }));
+}
+
+export function getDesignerBrandViewModel(session) {
+  const textDefaults = getBrandTextDefaults(session?.brandSettings);
+
+  return {
+    typography: {
+      fontFamily: textDefaults.fontFamily,
+      fontWeight: textDefaults.fontWeight,
+      fontStyle: textDefaults.fontStyle
+    },
+    elements: BRAND_ELEMENT_OPTIONS.map(([id, label, colorLabel, property, markClass]) => {
+      const defaults = getBrandElementDefaults(session?.brandSettings, id);
+      return {
+        id,
+        label,
+        colorLabel,
+        property,
+        markClass,
+        color: toColorInputValue(defaults.color || defaults.fill)
+      };
+    })
+  };
+}
+
+export function renderDesignerBrandCardMarkup(session) {
+  const model = getDesignerBrandViewModel(session);
+
+  return `
+    <div class="brand-card" data-brand-card>
+      <div class="brand-typography-grid" data-brand-typography>
+        <div class="brand-field brand-field--wide">
+          <label for="brandFontFamilyInput">Font</label>
+          <select id="brandFontFamilyInput" data-brand-typography-field="fontFamily">
+            ${renderSelectOptions(FONT_FAMILY_OPTIONS, model.typography.fontFamily)}
+          </select>
+        </div>
+        <div class="brand-field">
+          <label for="brandFontWeightInput">Weight</label>
+          <select id="brandFontWeightInput" data-brand-typography-field="fontWeight">
+            ${renderSelectOptions(FONT_WEIGHT_OPTIONS, model.typography.fontWeight)}
+          </select>
+        </div>
+        <div class="brand-field">
+          <label for="brandFontStyleInput">Style</label>
+          <select id="brandFontStyleInput" data-brand-typography-field="fontStyle">
+            ${renderSelectOptions(FONT_STYLE_OPTIONS, model.typography.fontStyle)}
+          </select>
+        </div>
+      </div>
+      <div class="brand-element-grid" data-brand-elements>
+        ${model.elements.map((element) => `
+          <label class="brand-element-control" data-brand-element="${escapeAttribute(element.id)}">
+            <span class="${escapeAttribute(element.markClass)} brand-element-mark" aria-hidden="true">${element.id === 'text' ? 'T' : ''}</span>
+            <span class="brand-element-copy">
+              <span class="brand-element-name">${escapeHtml(element.label)}</span>
+              <span class="brand-element-swatch" style="background: ${escapeAttribute(element.color)};" aria-hidden="true"></span>
+            </span>
+            <input
+              type="color"
+              value="${escapeAttribute(element.color)}"
+              aria-label="${escapeAttribute(element.colorLabel)}"
+              data-brand-element-color="${escapeAttribute(element.id)}"
+            />
+          </label>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+export function handleDesignerBrandCommand(command, actions) {
+  if (!command || typeof command !== 'object') return false;
+
+  if (command.type === 'updateTypography') {
+    if (!['fontFamily', 'fontWeight', 'fontStyle'].includes(command.field)) return false;
+    return actions.updateBrandTypography?.({ [command.field]: command.value }) || false;
+  }
+
+  if (command.type === 'updateElementColor') {
+    if (!BRAND_ELEMENT_OPTIONS.some(([id]) => id === command.elementType)) return false;
+    return actions.updateBrandElementDefault?.(command.elementType, command.color) || false;
+  }
+
+  return false;
 }
 
 export function renderGraphicLibraryMarkup(session) {
@@ -650,6 +753,31 @@ function renderGraphicLibrary(root, session, actions, options = {}) {
         type: button.dataset.graphicLibraryAction,
         name: nameInput?.value
       }, session, actions, options);
+    });
+  });
+}
+
+function renderDesignerBrandCard(root, session, actions) {
+  if (!root) return;
+  root.innerHTML = renderDesignerBrandCardMarkup(session);
+
+  root.querySelectorAll('[data-brand-typography-field]').forEach((input) => {
+    input.addEventListener('change', () => {
+      handleDesignerBrandCommand({
+        type: 'updateTypography',
+        field: input.dataset.brandTypographyField,
+        value: input.value
+      }, actions);
+    });
+  });
+
+  root.querySelectorAll('[data-brand-element-color]').forEach((input) => {
+    input.addEventListener('change', () => {
+      handleDesignerBrandCommand({
+        type: 'updateElementColor',
+        elementType: input.dataset.brandElementColor,
+        color: input.value
+      }, actions);
     });
   });
 }
