@@ -327,6 +327,7 @@ test('Designer diagnostics and reset render in a demoted debug section', () => {
   assert.match(root.innerHTML, /data-surface-section="designer-library"/);
   assert.match(root.innerHTML, /data-surface-section="designer-layer-controls"/);
   assert.match(root.innerHTML, /data-surface-section="designer-canvas"/);
+  assert.doesNotMatch(root.innerHTML, /Live Preview and Program stay in Operator\./);
 });
 
 test('Designer canvas helper tip is not rendered', () => {
@@ -346,7 +347,7 @@ test('Designer creative tools render as a focused creation group', () => {
   assert.match(root.innerHTML, /data-surface-section="designer-context-toolbar"/);
   assert.match(root.innerHTML, /data-designer-context-toolbar/);
   assert.match(root.innerHTML, /data-designer-creative-tools/);
-  assert.match(root.innerHTML, /Add creative elements with editable broadcast-friendly defaults\./);
+  assert.doesNotMatch(root.innerHTML, /Add creative elements with editable broadcast-friendly defaults\./);
   assert.match(root.innerHTML, /data-add-text-layer/);
   assert.match(root.innerHTML, /creative-tool-mark--text/);
   assert.match(root.innerHTML, /data-designer-shape-tools/);
@@ -367,7 +368,7 @@ test('Designer creative tools render as a focused creation group', () => {
   assert.match(root.innerHTML, /creative-tool-mark--image/);
   assert.match(root.innerHTML, /designer-layer-stack-heading">Layers/);
   assert.match(root.innerHTML, /data-delete-selected-layer disabled/);
-  assert.match(root.innerHTML, /Adjust the selected layer's content, style, and placement\./);
+  assert.doesNotMatch(root.innerHTML, /Adjust the selected layer's content, style, and placement\./);
 });
 
 test('Designer inspector layout uses containment classes for narrow sidebar controls', () => {
@@ -378,7 +379,6 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.panel\s*\{[^}]*min-width:\s*0;/s);
   assert.match(css, /\.inspector-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/s);
   assert.match(css, /\.inspector-grid input,\s*\.inspector-grid select\s*\{[^}]*min-width:\s*0;/s);
-  assert.match(css, /\.layer-order-controls\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(112px,\s*1fr\)\);/s);
   assert.match(css, /\.layer-delete-btn\s*\{[^}]*flex:\s*0 0 auto;/s);
   assert.match(css, /\.designer-context-toolbar\s*\{[^}]*width:\s*min\(1200px,\s*100%\);/s);
   assert.match(css, /\.designer-context-toolbar\s*\{[^}]*min-height:\s*86px;/s);
@@ -418,7 +418,7 @@ test('Designer empty canvas target detection ignores layers handles and text edi
   assert.equal(isEmptyCanvasPointerTarget(null), false);
 });
 
-test('Designer text inspector groups content style bounds and layer order', () => {
+test('Designer text inspector focuses on layer type and position size details', () => {
   const session = createDefaultSession('designer-text-inspector');
   const graphic = getGraphicById(session, 'lower-third-demo');
   const root = createInspectorRoot();
@@ -427,22 +427,19 @@ test('Designer text inspector groups content style bounds and layer order', () =
 
   assert.match(root.innerHTML, /data-inspector-layer-type="text"/);
   assert.match(root.innerHTML, /Text Layer/);
-  assert.match(root.innerHTML, /data-inspector-group="text-content"/);
-  assert.match(root.innerHTML, /Text Content/);
-  assert.match(root.innerHTML, /data-inspector-group="text-style"/);
-  assert.match(root.innerHTML, /Font Family/);
-  assert.match(root.innerHTML, /Font Size/);
-  assert.match(root.innerHTML, /Text Color/);
+  assert.doesNotMatch(root.innerHTML, /data-inspector-group="text-content"/);
+  assert.doesNotMatch(root.innerHTML, /Text Content/);
+  assert.doesNotMatch(root.innerHTML, /data-inspector-group="text-style"/);
+  assert.doesNotMatch(root.innerHTML, /Font Family/);
+  assert.doesNotMatch(root.innerHTML, /Text Color/);
   assert.match(root.innerHTML, /data-inspector-group="position-bounds"/);
   assert.match(root.innerHTML, /X Position/);
-  assert.match(root.innerHTML, /data-inspector-group="layer-order"/);
-  assert.match(root.innerHTML, /data-layer-order="front"/);
-  assert.match(root.innerHTML, /data-inspector-group="layer-actions"/);
-  assert.match(root.innerHTML, /data-delete-layer/);
-  assert.match(root.innerHTML, /Delete Layer/);
+  assert.match(root.innerHTML, /Width/);
+  assert.doesNotMatch(root.innerHTML, /data-inspector-group="layer-order"/);
+  assert.doesNotMatch(root.innerHTML, /data-delete-layer/);
 });
 
-test('Designer rectangle inspector groups appearance bounds and layer order', () => {
+test('Designer rectangle inspector focuses on layer type and position size details', () => {
   const session = createDefaultSession('designer-rectangle-inspector');
   assert.equal(applyGraphicsAction(session, {
     type: 'addRectangleLayer',
@@ -457,17 +454,17 @@ test('Designer rectangle inspector groups appearance bounds and layer order', ()
 
   assert.match(root.innerHTML, /data-inspector-layer-type="rectangle"/);
   assert.match(root.innerHTML, /Rectangle Layer/);
-  assert.match(root.innerHTML, /data-inspector-group="rectangle-style"/);
-  assert.match(root.innerHTML, /Fill Color/);
-  assert.match(root.innerHTML, /Opacity/);
-  assert.match(root.innerHTML, /Corner Radius/);
+  assert.doesNotMatch(root.innerHTML, /data-inspector-group="rectangle-style"/);
+  assert.doesNotMatch(root.innerHTML, /Fill Color/);
+  assert.doesNotMatch(root.innerHTML, /Opacity/);
+  assert.doesNotMatch(root.innerHTML, /Corner Radius/);
   assert.match(root.innerHTML, /data-inspector-group="position-bounds"/);
   assert.match(root.innerHTML, /Width/);
-  assert.match(root.innerHTML, /data-inspector-group="layer-order"/);
-  assert.match(root.innerHTML, /data-delete-layer/);
+  assert.doesNotMatch(root.innerHTML, /data-inspector-group="layer-order"/);
+  assert.doesNotMatch(root.innerHTML, /data-delete-layer/);
 });
 
-test('Designer image inspector groups source fit appearance bounds and layer order', () => {
+test('Designer image inspector shows source metadata and position size details', () => {
   const session = createDefaultSession('designer-image-inspector');
   assert.equal(addTestImage(session, {
     asset: {
@@ -487,13 +484,13 @@ test('Designer image inspector groups source fit appearance bounds and layer ord
   assert.match(root.innerHTML, /class="image-asset-name"/);
   assert.match(root.innerHTML, /class="image-asset-meta"/);
   assert.match(root.innerHTML, /sponsor-logo-with-a-very-long-file-name/);
-  assert.match(root.innerHTML, /data-inspector-group="image-style"/);
-  assert.match(root.innerHTML, /Image Fit/);
-  assert.match(root.innerHTML, /Opacity/);
+  assert.doesNotMatch(root.innerHTML, /data-inspector-group="image-style"/);
+  assert.doesNotMatch(root.innerHTML, /Image Fit/);
+  assert.doesNotMatch(root.innerHTML, /Opacity/);
   assert.match(root.innerHTML, /data-inspector-group="position-bounds"/);
   assert.match(root.innerHTML, /Height/);
-  assert.match(root.innerHTML, /data-inspector-group="layer-order"/);
-  assert.match(root.innerHTML, /data-delete-layer/);
+  assert.doesNotMatch(root.innerHTML, /data-inspector-group="layer-order"/);
+  assert.doesNotMatch(root.innerHTML, /data-delete-layer/);
 });
 
 test('Designer image inspector source summary uses overflow-safe styling', () => {
@@ -506,15 +503,15 @@ test('Designer image inspector source summary uses overflow-safe styling', () =>
   assert.match(css, /\.image-asset-meta\s*\{[^}]*white-space:\s*nowrap;/s);
 });
 
-test('Designer layer inspector renders disabled Delete Layer without a selected layer', () => {
+test('Designer layer inspector renders a simple no-selection state', () => {
   const session = createDefaultSession('designer-empty-inspector');
   const graphic = getGraphicById(session, 'lower-third-demo');
   const root = createInspectorRoot();
 
   renderLayerInspector(root, graphic, null, session.assets, createDesignerInspectorActions(session));
 
-  assert.match(root.innerHTML, /Select a layer to edit its properties\./);
-  assert.match(root.innerHTML, /data-delete-layer disabled/);
+  assert.match(root.innerHTML, /Select a layer to inspect it\./);
+  assert.doesNotMatch(root.innerHTML, /data-delete-layer/);
 });
 
 test('Designer contextual toolbar renders layer-specific controls', () => {
@@ -731,7 +728,7 @@ test('graphic library view model and markup render saved graphics', () => {
   assert.equal(model.canDelete, true);
   assert.equal(model.graphics[0].layerCount, 2);
   assert.equal(model.graphics[1].layerCount, 0);
-  assert.match(markup, /Open a graphic to edit it\. Live Preview\/Program stay unchanged\./);
+  assert.doesNotMatch(markup, /Open a graphic to edit it\. Live Preview\/Program stay unchanged\./);
   assert.match(markup, /data-designer-starter-presets/);
   assert.match(markup, />Start with a broadcast-ready graphic</);
   assert.match(markup, /data-designer-starter-preset="lower-third"/);
@@ -751,15 +748,10 @@ test('graphic library view model and markup render saved graphics', () => {
   assert.match(markup, /2 layers/);
   assert.match(markup, /0 layers/);
   assert.match(markup, />Open</);
-  assert.match(markup, /data-graphic-library-legacy-controls/);
-  assert.match(markup, />Details</);
-  assert.match(markup, /data-graphic-library-select/);
-  assert.match(markup, /value="lower-third-demo"/);
-  assert.match(markup, /value="second-graphic" selected/);
-  assert.match(markup, /data-graphic-library-action="create"/);
-  assert.match(markup, /data-graphic-library-action="rename"/);
-  assert.match(markup, /data-graphic-library-action="duplicate"/);
-  assert.match(markup, /data-graphic-library-action="delete"/);
+  assert.doesNotMatch(markup, /data-graphic-library-legacy-controls/);
+  assert.doesNotMatch(markup, />Details</);
+  assert.doesNotMatch(markup, /data-graphic-library-select/);
+  assert.doesNotMatch(markup, /data-graphic-library-action=/);
 });
 
 test('graphic browser New control uses existing safe create behavior', () => {
@@ -1073,7 +1065,7 @@ test('graphic library delete command cannot create a zero-graphic UI state', () 
   const before = structuredClone(session);
 
   assert.equal(getGraphicLibraryViewModel(session).canDelete, false);
-  assert.match(renderGraphicLibraryMarkup(session), /data-graphic-library-action="delete" disabled/);
+  assert.match(renderGraphicLibraryMarkup(session), /data-graphic-card-action="delete"[^>]*disabled/);
   assert.equal(handleGraphicLibraryCommand({
     type: 'delete'
   }, session, createLibraryActions(session), {

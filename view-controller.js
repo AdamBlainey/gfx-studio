@@ -14,23 +14,9 @@ const FONT_FAMILY_OPTIONS = [
   ['Impact, Haettenschweiler, Arial Narrow Bold, sans-serif', 'Impact']
 ];
 
-const FONT_WEIGHT_OPTIONS = [
-  ['400', '400 Regular'],
-  ['500', '500 Medium'],
-  ['600', '600 Semi Bold'],
-  ['700', '700 Bold'],
-  ['800', '800 Extra Bold']
-];
-
 const FONT_STYLE_OPTIONS = [
   ['normal', 'Normal'],
   ['italic', 'Italic']
-];
-
-const TEXT_ALIGN_OPTIONS = [
-  ['left', 'Left'],
-  ['center', 'Center'],
-  ['right', 'Right']
 ];
 
 const IMAGE_OBJECT_FIT_OPTIONS = [
@@ -485,7 +471,6 @@ export function renderGraphicLibraryMarkup(session) {
   }
 
   return `
-    <p class="graphic-browser-help">Open a graphic to edit it. Live Preview/Program stay unchanged.</p>
     <div class="designer-starter-presets" data-designer-starter-presets>
       <div class="designer-starter-heading">Start with a broadcast-ready graphic</div>
       <div class="designer-starter-grid">
@@ -535,27 +520,6 @@ export function renderGraphicLibraryMarkup(session) {
           </div>
         </div>
       `).join('')}
-    </div>
-    <div class="graphic-library-legacy-controls" data-graphic-library-legacy-controls>
-      <div class="graphic-library-legacy-heading">Details</div>
-    <div class="field">
-      <label for="graphicLibrarySelect">Active Graphic</label>
-      <select id="graphicLibrarySelect" data-graphic-library-select>
-        ${model.graphics.map((graphic) => `
-          <option value="${escapeAttribute(graphic.id)}"${graphic.active ? ' selected' : ''}>${escapeHtml(graphic.name)}</option>
-        `).join('')}
-      </select>
-    </div>
-    <div class="field">
-      <label for="graphicLibraryNameInput">Name</label>
-      <input id="graphicLibraryNameInput" type="text" value="${escapeAttribute(model.activeGraphicName)}" data-graphic-library-name />
-    </div>
-    <div class="graphic-library-actions">
-      <button class="tool-btn primary" type="button" data-graphic-library-action="create">New</button>
-      <button class="tool-btn" type="button" data-graphic-library-action="rename">Rename</button>
-      <button class="tool-btn" type="button" data-graphic-library-action="duplicate">Duplicate</button>
-      <button class="tool-btn warn" type="button" data-graphic-library-action="delete"${model.canDelete ? '' : ' disabled'}>Delete</button>
-    </div>
     </div>
   `;
 }
@@ -1490,10 +1454,7 @@ export function renderLayerInspector(root, graphic, layer, assets, actions) {
   }
 
   if (!graphic || !layer) {
-    root.innerHTML = `
-      <div class="empty-note">Select a layer to edit its properties.</div>
-      ${renderLayerDeleteControls(true)}
-    `;
+    root.innerHTML = '<div class="empty-note">Select a layer to inspect it.</div>';
     return;
   }
 
@@ -1727,52 +1688,8 @@ function renderTextInspector(root, graphic, layer, actions) {
   root.innerHTML = `
     <div class="inspector-heading" data-inspector-layer-type="text">
       <strong>Text Layer</strong>
-      <span>Edit words, type style, color, and bounds.</span>
+      <span>Advanced position and size.</span>
     </div>
-    <section class="inspector-section" data-inspector-group="text-content">
-      <h3>Content</h3>
-      <div class="field">
-        <label for="layerTextInput">Text Content</label>
-        <input id="layerTextInput" type="text" value="${escapeAttribute(layer.text)}" data-layer-field="text" />
-      </div>
-    </section>
-    <section class="inspector-section" data-inspector-group="text-style">
-      <h3>Type and Style</h3>
-      <div class="field-grid inspector-grid">
-        <div class="field">
-          <label for="layerFontFamilyInput">Font Family</label>
-          <select id="layerFontFamilyInput" data-layer-field="fontFamily">
-            ${renderSelectOptions(FONT_FAMILY_OPTIONS, layer.fontFamily)}
-          </select>
-        </div>
-        <div class="field">
-          <label for="layerFontWeightInput">Weight</label>
-          <select id="layerFontWeightInput" data-layer-field="fontWeight">
-            ${renderSelectOptions(FONT_WEIGHT_OPTIONS, layer.fontWeight || '700')}
-          </select>
-        </div>
-        <div class="field">
-          <label for="layerFontStyleInput">Style</label>
-          <select id="layerFontStyleInput" data-layer-field="fontStyle">
-            ${renderSelectOptions(FONT_STYLE_OPTIONS, layer.fontStyle || 'normal')}
-          </select>
-        </div>
-        <div class="field">
-          <label for="layerTextAlignInput">Alignment</label>
-          <select id="layerTextAlignInput" data-layer-field="textAlign">
-            ${renderSelectOptions(TEXT_ALIGN_OPTIONS, layer.textAlign || 'left')}
-          </select>
-        </div>
-        <div class="field">
-          <label for="layerFontSizeInput">Font Size</label>
-          <input id="layerFontSizeInput" type="text" inputmode="numeric" value="${layer.fontSize}" data-layer-field="fontSize" />
-        </div>
-        <div class="field">
-          <label for="layerColorInput">Text Color</label>
-          <input id="layerColorInput" type="color" value="${toColorInputValue(layer.color)}" data-layer-field="color" />
-        </div>
-      </div>
-    </section>
     <section class="inspector-section" data-inspector-group="position-bounds">
       <h3>Position and Size</h3>
       <div class="field-grid inspector-grid">
@@ -1794,12 +1711,8 @@ function renderTextInspector(root, graphic, layer, actions) {
       </div>
       </div>
     </section>
-    ${renderLayerOrderControls()}
-    ${renderLayerDeleteControls()}
   `;
 
-  bindLayerOrderControls(root, graphic, layer, actions);
-  bindLayerDeleteControls(root, graphic, layer, actions);
   bindInspectorInputs(root, graphic, layer, actions);
 }
 
@@ -1807,25 +1720,8 @@ function renderRectangleInspector(root, graphic, layer, actions) {
   root.innerHTML = `
     <div class="inspector-heading" data-inspector-layer-type="rectangle">
       <strong>Rectangle Layer</strong>
-      <span>Shape color, opacity, and placement.</span>
+      <span>Advanced position and size.</span>
     </div>
-    <section class="inspector-section" data-inspector-group="rectangle-style">
-      <h3>Fill and Appearance</h3>
-      <div class="field-grid inspector-grid">
-      <div class="field">
-        <label for="rectFillInput">Fill Color</label>
-        <input id="rectFillInput" type="color" value="${toColorInputValue(layer.fill)}" data-layer-field="fill" />
-      </div>
-      <div class="field">
-        <label for="rectOpacityInput">Opacity</label>
-        <input id="rectOpacityInput" type="text" inputmode="decimal" value="${layer.opacity}" data-layer-field="opacity" />
-      </div>
-      <div class="field">
-        <label for="rectBorderRadiusInput">Corner Radius</label>
-        <input id="rectBorderRadiusInput" type="text" inputmode="numeric" value="${layer.borderRadius || 0}" data-layer-field="borderRadius" />
-      </div>
-      </div>
-    </section>
     <section class="inspector-section" data-inspector-group="position-bounds">
       <h3>Position and Size</h3>
       <div class="field-grid inspector-grid">
@@ -1847,12 +1743,8 @@ function renderRectangleInspector(root, graphic, layer, actions) {
       </div>
       </div>
     </section>
-    ${renderLayerOrderControls()}
-    ${renderLayerDeleteControls()}
   `;
 
-  bindLayerOrderControls(root, graphic, layer, actions);
-  bindLayerDeleteControls(root, graphic, layer, actions);
   bindInspectorInputs(root, graphic, layer, actions);
 }
 
@@ -1861,28 +1753,13 @@ function renderImageInspector(root, graphic, layer, assets, actions) {
   root.innerHTML = `
     <div class="inspector-heading" data-inspector-layer-type="image">
       <strong>Image Layer</strong>
-      <span>Fit, opacity, and placement.</span>
+      <span>Source metadata plus advanced position and size.</span>
     </div>
     <section class="inspector-section" data-inspector-group="image-source">
       <h3>Source Image</h3>
       <div class="image-asset-summary" data-image-asset-summary>
         <strong class="image-asset-name">${escapeHtml(asset?.fileName || 'Missing image asset')}</strong>
         ${asset ? `<span class="image-asset-meta">${escapeHtml(asset.mimeType)} - ${asset.width}x${asset.height}</span>` : ''}
-      </div>
-    </section>
-    <section class="inspector-section" data-inspector-group="image-style">
-      <h3>Fit and Appearance</h3>
-      <div class="field-grid inspector-grid">
-      <div class="field">
-        <label for="imageObjectFitInput">Image Fit</label>
-        <select id="imageObjectFitInput" data-layer-field="objectFit">
-          ${renderSelectOptions(IMAGE_OBJECT_FIT_OPTIONS, layer.objectFit || 'contain')}
-        </select>
-      </div>
-      <div class="field">
-        <label for="imageOpacityInput">Opacity</label>
-        <input id="imageOpacityInput" type="text" inputmode="decimal" value="${layer.opacity}" data-layer-field="opacity" />
-      </div>
       </div>
     </section>
     <section class="inspector-section" data-inspector-group="position-bounds">
@@ -1906,52 +1783,9 @@ function renderImageInspector(root, graphic, layer, assets, actions) {
       </div>
       </div>
     </section>
-    ${renderLayerOrderControls()}
-    ${renderLayerDeleteControls()}
   `;
 
-  bindLayerOrderControls(root, graphic, layer, actions);
-  bindLayerDeleteControls(root, graphic, layer, actions);
   bindInspectorInputs(root, graphic, layer, actions);
-}
-
-function renderLayerOrderControls() {
-  return `
-    <section class="inspector-section" data-inspector-group="layer-order">
-      <h3>Layer Order</h3>
-      <div class="layer-order-controls">
-        <button class="tool-btn" type="button" data-layer-order="back">Send to Back</button>
-        <button class="tool-btn" type="button" data-layer-order="backward">Send Backward</button>
-        <button class="tool-btn" type="button" data-layer-order="forward">Bring Forward</button>
-        <button class="tool-btn" type="button" data-layer-order="front">Bring to Front</button>
-      </div>
-    </section>
-  `;
-}
-
-function renderLayerDeleteControls(disabled = false) {
-  return `
-    <section class="inspector-section inspector-section--danger" data-inspector-group="layer-actions">
-      <h3>Layer Actions</h3>
-      <div class="layer-danger-controls">
-        <button class="tool-btn warn" type="button" data-delete-layer${disabled ? ' disabled' : ''}>Delete Layer</button>
-      </div>
-    </section>
-  `;
-}
-
-function bindLayerOrderControls(root, graphic, layer, actions) {
-  root.querySelectorAll('[data-layer-order]').forEach((button) => {
-    button.addEventListener('click', () => {
-      actions.reorderLayer(graphic.id, layer.id, button.dataset.layerOrder);
-    });
-  });
-}
-
-function bindLayerDeleteControls(root, graphic, layer, actions) {
-  root.querySelector('[data-delete-layer]')?.addEventListener('click', () => {
-    actions.deleteLayer?.(graphic.id, layer.id);
-  });
 }
 
 function bindInspectorInputs(root, graphic, layer, actions) {

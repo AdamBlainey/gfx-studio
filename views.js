@@ -8,7 +8,7 @@ export function mountDesignerView(root, options = {}) {
         <aside class="surface-sidebar">
           <section class="panel" data-surface-section="designer-direction">
             <h2>Designer</h2>
-            <p>Create and edit saved graphics here. Live Preview and Program stay in Operator.</p>
+            <p>Create and edit saved graphics.</p>
           </section>
           <section class="panel" data-surface-section="designer-library">
             <h2>Saved Graphics</h2>
@@ -16,7 +16,6 @@ export function mountDesignerView(root, options = {}) {
           </section>
           <section class="panel" data-surface-section="designer-layer-controls">
             <h2>Create</h2>
-            <p class="panel-helper">Add creative elements with editable broadcast-friendly defaults.</p>
             <div class="creative-tool-group" data-designer-creative-tools>
               <button class="tool-btn creative-tool-btn primary" type="button" data-add-text-layer>
                 <span class="creative-tool-mark creative-tool-mark--text" aria-hidden="true">T</span>
@@ -56,7 +55,6 @@ export function mountDesignerView(root, options = {}) {
           </section>
           <section class="panel" data-surface-section="designer-inspector">
             <h2>Inspector</h2>
-            <p class="panel-helper">Adjust the selected layer's content, style, and placement.</p>
             <div class="layer-inspector" data-layer-inspector></div>
           </section>
           <details class="panel diagnostics-panel debug-panel" data-surface-section="session-diagnostics">
