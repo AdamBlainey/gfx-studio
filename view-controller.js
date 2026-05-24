@@ -915,6 +915,7 @@ function createOperatorController({ root, route, store, actions }) {
   refs.takeButton.addEventListener('click', () => actions.takePreview());
   refs.clearPreviewButton.addEventListener('click', () => actions.clearPreviewGraphic());
   refs.clearProgramButton.addEventListener('click', () => actions.clearProgramGraphic());
+  refs.clearBothButton.addEventListener('click', () => actions.clearBoth());
   refs.resetButton.addEventListener('click', () => store.resetSession());
   window.addEventListener('keydown', (event) => {
     handleOperatorKeyboardShortcut(event, latestSession, actions, {

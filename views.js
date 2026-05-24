@@ -146,6 +146,7 @@ export function mountOperatorView(root, options = {}) {
               <button class="tool-btn primary" type="button" data-take>Take</button>
               <button class="tool-btn" type="button" data-clear-preview>Clear Preview</button>
               <button class="tool-btn" type="button" data-clear-program>Clear Program</button>
+              <button class="tool-btn warn" type="button" data-clear-both>Clear Both</button>
             </div>
           </section>
           </aside>
@@ -176,6 +177,7 @@ export function mountOperatorView(root, options = {}) {
     takeButton: '[data-take]',
     clearPreviewButton: '[data-clear-preview]',
     clearProgramButton: '[data-clear-program]',
+    clearBothButton: '[data-clear-both]',
     resetButton: '[data-reset-session]',
     diagnostics: '[data-session-diagnostics]',
     previewStatus: '[data-preview-status]',

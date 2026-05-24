@@ -163,7 +163,8 @@ function createOperatorActions(session) {
     readNextRundownItemToPreview: () => applyGraphicsAction(session, { type: 'readNextRundownItemToPreview' }),
     takePreview: () => applyGraphicsAction(session, { type: 'takePreview' }),
     clearPreviewGraphic: () => applyGraphicsAction(session, { type: 'clearPreviewGraphic' }),
-    clearProgramGraphic: () => applyGraphicsAction(session, { type: 'clearProgramGraphic' })
+    clearProgramGraphic: () => applyGraphicsAction(session, { type: 'clearProgramGraphic' }),
+    clearBoth: () => applyGraphicsAction(session, { type: 'clearBoth' })
   };
 }
 
@@ -890,6 +891,8 @@ test('Operator diagnostics and reset render outside core live controls', () => {
   assert.match(root.innerHTML, /data-take/);
   assert.match(root.innerHTML, /data-clear-preview/);
   assert.match(root.innerHTML, /data-clear-program/);
+  assert.match(root.innerHTML, /data-clear-both/);
+  assert.match(root.innerHTML, /class="tool-btn warn" type="button" data-clear-both>Clear Both/);
   assert.match(root.innerHTML, /<details class="panel diagnostics-panel debug-panel operator-debug-panel" data-surface-section="session-diagnostics">/);
   assert.match(root.innerHTML, /<summary>Development Debug<\/summary>/);
   assert.match(root.innerHTML, /data-session-diagnostics/);
@@ -3256,6 +3259,36 @@ test('clearProgramGraphic clears Program only', () => {
   assert.equal(getProgramSnapshotStatus(session).state, 'empty');
 });
 
+test('clearBoth clears Preview and Program without mutating saved graphics or rundown state', () => {
+  const session = createDefaultSession('clear-both');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'second-rundown' });
+  applyGraphicsAction(session, { type: 'loadRundownItemToPreview', rundownItemId: 'second-rundown' });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const graphicsBefore = structuredClone(session.graphics);
+  const rundownBefore = structuredClone(session.operatorRundownItems);
+  const selectedBefore = session.selectedOperatorRundownItemId;
+
+  assert.equal(applyGraphicsAction(session, { type: 'clearBoth' }), true);
+
+  assert.equal(session.operatorPreviewGraphic, null);
+  assert.equal(session.programGraphic, null);
+  assert.deepEqual(session.graphics, graphicsBefore);
+  assert.deepEqual(session.operatorRundownItems, rundownBefore);
+  assert.equal(session.selectedOperatorRundownItemId, selectedBefore);
+  assert.equal(getPreviewSnapshotStatus(session).state, 'empty');
+  assert.equal(getProgramSnapshotStatus(session).state, 'empty');
+  assert.deepEqual(getOutputRenderState(session), {
+    graphic: null,
+    assets: null
+  });
+});
+
 test('legacy clearPreview and clearProgram action names preserve snapshot isolation', () => {
   const session = createDefaultSession('demo');
   applyGraphicsAction(session, { type: 'takePreview' });
@@ -3300,6 +3333,53 @@ test('Output render state becomes empty when Program is cleared', () => {
     graphic: null,
     assets: null
   });
+});
+
+test('Take Read Next and row Load still work after Clear Both', () => {
+  const session = createDefaultSession('clear-both-recovery');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Clear Both Recovery',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  assert.equal(applyGraphicsAction(session, { type: 'clearBoth' }), true);
+  assert.equal(session.operatorPreviewGraphic, null);
+  assert.equal(session.programGraphic, null);
+
+  assert.equal(handleOperatorRundownCommand({
+    type: 'load',
+    rundownItemId: 'second-rundown'
+  }, session, createOperatorActions(session)), true);
+  assert.equal(session.operatorPreviewGraphic.sourceRundownItemId, 'second-rundown');
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'Clear Both Recovery');
+  assert.equal(session.programGraphic, null);
+
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  assert.equal(session.programGraphic.sourceRundownItemId, 'second-rundown');
+  assert.equal(getOutputRenderState(session).graphic.layers[0].text, 'Clear Both Recovery');
+
+  assert.equal(applyGraphicsAction(session, { type: 'clearBoth' }), true);
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'rundown-item-lower-third-demo' });
+  assert.equal(handleOperatorRundownCommand({
+    type: 'readNext'
+  }, session, createOperatorActions(session)), true);
+  assert.equal(session.selectedOperatorRundownItemId, 'second-rundown');
+  assert.equal(session.operatorPreviewGraphic.sourceRundownItemId, 'second-rundown');
+  assert.equal(session.programGraphic, null);
 });
 
 test('Take still works after clearing Preview and reloading Preview', () => {
