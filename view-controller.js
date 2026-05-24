@@ -1174,7 +1174,9 @@ export function renderOperatorRundownMarkup(session) {
               </span>
             </button>
             <button class="tool-btn" type="button" data-load-rundown-preview="${escapeAttribute(item.id)}"${item.missingSource ? ' disabled' : ''}>Load</button>
-            <button class="tool-btn danger operator-rundown-delete" type="button" data-remove-rundown-item="${escapeAttribute(item.id)}" title="Delete sequence row" aria-label="Delete sequence row">×</button>
+            <button class="tool-btn danger operator-rundown-delete" type="button" data-remove-rundown-item="${escapeAttribute(item.id)}" title="Remove from sequence" aria-label="Remove from sequence">
+              <span class="operator-rundown-delete-icon" aria-hidden="true"></span>
+            </button>
           </div>
         `).join('')}
       </div>
@@ -1307,8 +1309,10 @@ export function renderOperatorShortcutHelpMarkup() {
     ['L', 'Load to Preview'],
     ['N', 'Read Next to Preview'],
     ['Enter', 'Take to Program'],
+    ['Button only', 'Swap'],
     ['Esc', 'Clear Preview'],
-    ['Shift+Delete', 'Clear Program']
+    ['Shift+Delete / Shift+Backspace', 'Clear Program'],
+    ['Button only', 'Clear Both']
   ];
 
   return `
@@ -1321,6 +1325,9 @@ export function renderOperatorShortcutHelpMarkup() {
             <span>${escapeHtml(label)}</span>
           </div>
         `).join('')}
+      </div>
+      <div class="operator-future-controls-note" data-operator-future-controls-note>
+        Future: element controls for scores, clocks, timers, and widgets.
       </div>
     </div>
   `;

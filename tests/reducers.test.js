@@ -977,6 +977,7 @@ test('Operator layout keeps live controls below monitors without the old side ra
   assert.match(css, /\.operator-action-group\s*\{[^}]*display:\s*contents;/s);
   assert.match(css, /\.operator-actions \.tool-btn\s*\{[^}]*white-space:\s*nowrap;/s);
   assert.match(css, /\.operator-shortcut-help-title\s*\{[^}]*color:\s*#8bb2ff;/s);
+  assert.match(css, /\.operator-shortcut-help-grid\s*\{[^}]*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\);/s);
   assert.doesNotMatch(controllerSource, /Program is clear\. Output follows Program only\./);
   assert.doesNotMatch(controllerSource, /Preview is clear\. Load a graphic before Take\./);
   assert.doesNotMatch(controllerSource, /Program is clear\./);
@@ -1754,7 +1755,8 @@ test('operator rundown rows render from operatorRundownItems in order and mark s
   assert.match(markup, /draggable="true"/);
   assert.match(markup, /Drag to reorder/);
   assert.match(markup, /data-remove-rundown-item="rundown-item-lower-third-demo"/);
-  assert.match(markup, /aria-label="Delete sequence row"/);
+  assert.match(markup, /aria-label="Remove from sequence"/);
+  assert.match(markup, /operator-rundown-delete-icon/);
   assert.match(markup, /data-operator-graphic-thumbnail/);
   assert.match(markup, /operator-graphic-thumb--text/);
   assert.doesNotMatch(markup, /resize-handle|designer-layer|data-layer-handle/);
@@ -2645,7 +2647,14 @@ test('operator shortcut help renders current safe shortcuts', () => {
   assert.match(helpMarkup, />N<[\s\S]*Read Next to Preview/);
   assert.match(helpMarkup, /Enter[\s\S]*Take to Program/);
   assert.match(helpMarkup, /Esc[\s\S]*Clear Preview/);
-  assert.match(helpMarkup, /Shift\+Delete[\s\S]*Clear Program/);
+  assert.match(helpMarkup, /Shift\+Delete \/ Shift\+Backspace[\s\S]*Clear Program/);
+  assert.match(helpMarkup, /Button only[\s\S]*Swap/);
+  assert.match(helpMarkup, /Button only[\s\S]*Clear Both/);
+  assert.match(helpMarkup, /data-operator-future-controls-note/);
+  assert.match(helpMarkup, /Future: element controls for scores, clocks, timers, and widgets\./);
+  assert.doesNotMatch(helpMarkup, /Esc[\s\S]*Take to Program/);
+  assert.doesNotMatch(helpMarkup, /<kbd>[^<]*S[^<]*<\/kbd>[\s\S]*Swap/);
+  assert.doesNotMatch(helpMarkup, /<kbd>[^<]*C[^<]*<\/kbd>[\s\S]*Clear Both/);
   assert.doesNotMatch(binMarkup, /data-operator-shortcut-help/);
 });
 

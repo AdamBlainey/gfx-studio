@@ -1796,11 +1796,51 @@ body.view-operator {
 }
 
 .operator-rundown-delete {
+  width: 36px;
   min-width: 36px;
+  min-height: 36px;
   border-color: rgba(255, 95, 86, 0.35);
   background: rgba(255, 95, 86, 0.1);
   padding-inline: 0;
   color: #ffaaa4;
+}
+
+.operator-rundown-delete:hover,
+.operator-rundown-delete:focus-visible {
+  border-color: rgba(255, 95, 86, 0.65);
+  background: rgba(255, 95, 86, 0.18);
+  color: #ffd0cc;
+}
+
+.operator-rundown-delete-icon {
+  position: relative;
+  width: 13px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-top: 0;
+  border-radius: 0 0 3px 3px;
+}
+
+.operator-rundown-delete-icon::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: -5px;
+  width: 13px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.operator-rundown-delete-icon::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: -8px;
+  width: 5px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
 }
 
 .operator-rundown-state {
@@ -1991,7 +2031,7 @@ body.view-operator {
 
 .operator-shortcut-help {
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 
 .operator-shortcut-help-title {
@@ -2003,16 +2043,17 @@ body.view-operator {
 
 .operator-shortcut-help-grid {
   display: grid;
-  gap: 6px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .operator-shortcut-help-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  display: grid;
+  gap: 3px;
+  align-content: start;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
+  min-width: 0;
 }
 
 .operator-shortcut-help-item kbd {
@@ -2023,6 +2064,21 @@ body.view-operator {
   font-weight: 700;
   padding: 2px 6px;
   white-space: nowrap;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.operator-shortcut-help-item span {
+  min-width: 0;
+}
+
+.operator-future-controls-note {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  padding-top: 8px;
 }
 
 .graphic-bin-item {
