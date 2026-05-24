@@ -172,6 +172,17 @@ function createOperatorActions(session) {
   };
 }
 
+function getOperatorRowStatusMap(session) {
+  return Object.fromEntries(getOperatorRundownViewModel(session).items.map((item) => [
+    item.id,
+    {
+      preview: item.previewLoaded,
+      program: item.programTaken,
+      selected: item.selected
+    }
+  ]));
+}
+
 function createAsyncOperatorActions(session) {
   const actions = createOperatorActions(session);
   return Object.fromEntries(Object.entries(actions).map(([name, action]) => [
@@ -1742,6 +1753,8 @@ test('operator rundown rows render from operatorRundownItems in order and mark s
   assert.match(markup, /data-rundown-reorder-row="rundown-item-lower-third-demo"/);
   assert.match(markup, /draggable="true"/);
   assert.match(markup, /Drag to reorder/);
+  assert.match(markup, /data-remove-rundown-item="rundown-item-lower-third-demo"/);
+  assert.match(markup, /aria-label="Delete sequence row"/);
   assert.match(markup, /data-operator-graphic-thumbnail/);
   assert.match(markup, /operator-graphic-thumb--text/);
   assert.doesNotMatch(markup, /resize-handle|designer-layer|data-layer-handle/);
@@ -1911,6 +1924,92 @@ test('operator rundown row Load no-ops safely for missing source', () => {
   }, session, createOperatorActions(session)), false);
 
   assert.deepEqual(session, before);
+});
+
+test('operator sequence Preview and Program row badges follow live actions', () => {
+  const session = createDefaultSession('operator-sequence-badge-states');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+
+  let statuses = getOperatorRowStatusMap(session);
+  assert.equal(statuses['rundown-item-lower-third-demo'].preview, true);
+  assert.equal(statuses['rundown-item-lower-third-demo'].program, false);
+
+  assert.equal(applyGraphicsAction(session, { type: 'loadRundownItemToPreview', rundownItemId: 'second-rundown' }), true);
+  statuses = getOperatorRowStatusMap(session);
+  assert.equal(statuses['rundown-item-lower-third-demo'].preview, false);
+  assert.equal(statuses['second-rundown'].preview, true);
+  assert.equal(statuses['rundown-item-lower-third-demo'].program, false);
+  assert.equal(statuses['second-rundown'].program, false);
+
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  statuses = getOperatorRowStatusMap(session);
+  assert.equal(statuses['second-rundown'].preview, true);
+  assert.equal(statuses['second-rundown'].program, true);
+
+  assert.equal(applyGraphicsAction(session, { type: 'loadRundownItemToPreview', rundownItemId: 'rundown-item-lower-third-demo' }), true);
+  statuses = getOperatorRowStatusMap(session);
+  assert.equal(statuses['rundown-item-lower-third-demo'].preview, true);
+  assert.equal(statuses['rundown-item-lower-third-demo'].program, false);
+  assert.equal(statuses['second-rundown'].preview, false);
+  assert.equal(statuses['second-rundown'].program, true);
+
+  assert.equal(applyGraphicsAction(session, { type: 'swapPreviewProgram' }), true);
+  statuses = getOperatorRowStatusMap(session);
+  assert.equal(statuses['rundown-item-lower-third-demo'].preview, false);
+  assert.equal(statuses['rundown-item-lower-third-demo'].program, true);
+  assert.equal(statuses['second-rundown'].preview, true);
+  assert.equal(statuses['second-rundown'].program, false);
+
+  assert.equal(applyGraphicsAction(session, { type: 'clearPreviewGraphic' }), true);
+  statuses = getOperatorRowStatusMap(session);
+  assert.equal(statuses['rundown-item-lower-third-demo'].preview, false);
+  assert.equal(statuses['rundown-item-lower-third-demo'].program, true);
+  assert.equal(statuses['second-rundown'].preview, false);
+  assert.equal(statuses['second-rundown'].program, false);
+
+  assert.equal(applyGraphicsAction(session, { type: 'loadRundownItemToPreview', rundownItemId: 'second-rundown' }), true);
+  assert.equal(applyGraphicsAction(session, { type: 'clearProgramGraphic' }), true);
+  statuses = getOperatorRowStatusMap(session);
+  assert.equal(statuses['rundown-item-lower-third-demo'].program, false);
+  assert.equal(statuses['second-rundown'].preview, true);
+  assert.equal(statuses['second-rundown'].program, false);
+  assert.deepEqual(getOutputRenderState(session), { graphic: null, assets: null });
+
+  assert.equal(applyGraphicsAction(session, { type: 'clearBoth' }), true);
+  statuses = getOperatorRowStatusMap(session);
+  assert.equal(statuses['rundown-item-lower-third-demo'].preview, false);
+  assert.equal(statuses['rundown-item-lower-third-demo'].program, false);
+  assert.equal(statuses['second-rundown'].preview, false);
+  assert.equal(statuses['second-rundown'].program, false);
+  assert.equal(statuses['second-rundown'].selected, true);
+  assert.deepEqual(getOutputRenderState(session), { graphic: null, assets: null });
+});
+
+test('operator Read Next updates Preview badge to the next loaded row only', () => {
+  const session = createDefaultSession('operator-sequence-read-next-badge');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+  applyGraphicsAction(session, {
+    type: 'selectRundownItem',
+    rundownItemId: 'rundown-item-lower-third-demo'
+  });
+  applyGraphicsAction(session, { type: 'takePreview' });
+
+  assert.equal(applyGraphicsAction(session, { type: 'readNextRundownItemToPreview' }), true);
+  const statuses = getOperatorRowStatusMap(session);
+  assert.equal(statuses['rundown-item-lower-third-demo'].preview, false);
+  assert.equal(statuses['rundown-item-lower-third-demo'].program, true);
+  assert.equal(statuses['second-rundown'].preview, true);
+  assert.equal(statuses['second-rundown'].program, false);
 });
 
 test('operator rundown management controls render', () => {
@@ -2261,6 +2360,39 @@ test('operator Remove selected rundown item repairs selection without touching l
   assert.deepEqual(session.graphics, graphicsBefore);
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
   assert.deepEqual(session.programGraphic, programBefore);
+});
+
+test('operator sequence row delete removes only that row and keeps source graphic available', () => {
+  const session = createDefaultSession('operator-sequence-row-delete');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'remove-me' }
+  });
+  applyGraphicsAction(session, { type: 'loadRundownItemToPreview', rundownItemId: 'remove-me' });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const graphicsBefore = structuredClone(session.graphics);
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  assert.match(renderOperatorRundownMarkup(session), /data-remove-rundown-item="remove-me"/);
+  assert.equal(handleOperatorRundownCommand({
+    type: 'remove',
+    rundownItemId: 'remove-me'
+  }, session, createOperatorActions(session)), true);
+
+  assert.equal(getRundownItemById(session, 'remove-me'), null);
+  assert.equal(session.selectedOperatorRundownItemId, 'rundown-item-lower-third-demo');
+  assert.deepEqual(session.graphics, graphicsBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+
+  const binMarkup = renderOperatorGraphicBinMarkup(session, 'second-graphic');
+  assert.match(binMarkup, /data-add-rundown-graphic="second-graphic"/);
+  assert.match(binMarkup, /Second Graphic/);
 });
 
 test('operator Duplicate selected rundown item duplicates the reference only', () => {

@@ -1174,6 +1174,7 @@ export function renderOperatorRundownMarkup(session) {
               </span>
             </button>
             <button class="tool-btn" type="button" data-load-rundown-preview="${escapeAttribute(item.id)}"${item.missingSource ? ' disabled' : ''}>Load</button>
+            <button class="tool-btn danger operator-rundown-delete" type="button" data-remove-rundown-item="${escapeAttribute(item.id)}" title="Delete sequence row" aria-label="Delete sequence row">×</button>
           </div>
         `).join('')}
       </div>
@@ -1483,7 +1484,7 @@ function renderGraphicBin(root, session, actions, options = {}) {
 
   const readNextButton = root.querySelector('[data-read-next-preview]');
   const addRundownButtons = root.querySelectorAll('[data-add-rundown-graphic]');
-  const removeRundownButton = root.querySelector('[data-remove-rundown-item]');
+  const removeRundownButtons = root.querySelectorAll('[data-remove-rundown-item]');
   const duplicateRundownButton = root.querySelector('[data-duplicate-rundown-item]');
   const moveRundownButtons = root.querySelectorAll('[data-move-rundown-item]');
   const rundownSelectButtons = root.querySelectorAll('[data-select-rundown-item]');
@@ -1512,12 +1513,15 @@ function renderGraphicBin(root, session, actions, options = {}) {
       });
     });
   });
-  removeRundownButton?.addEventListener('click', async () => {
-    await runOperatorRundownCommand({
-      type: 'remove',
-      rundownItemId: session.selectedOperatorRundownItemId
-    }, session, actions, {
-      rerender: options.rerender
+  removeRundownButtons.forEach((button) => {
+    button.addEventListener('click', async () => {
+      const rundownItemId = button.dataset.removeRundownItem || session.selectedOperatorRundownItemId;
+      await runOperatorRundownCommand({
+        type: 'remove',
+        rundownItemId
+      }, session, actions, {
+        rerender: options.rerender
+      });
     });
   });
   duplicateRundownButton?.addEventListener('click', async () => {

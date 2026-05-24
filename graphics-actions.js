@@ -203,12 +203,13 @@ export function applyGraphicsAction(session, action) {
     case 'takePreview': {
       const preview = session.operatorPreviewGraphic;
       if (!preview?.graphic) return true;
+      const sourceRundownItemId = preview.sourceRundownItemId || session.lastLoadedPreviewRundownItemId || null;
       session.programGraphic = createProgramSnapshot(preview.graphic, {
         sourceGraphicId: preview.sourceGraphicId,
-        sourceRundownItemId: preview.sourceRundownItemId,
+        sourceRundownItemId,
         assets: preview.assets
       });
-      session.lastTakenProgramRundownItemId = preview.sourceRundownItemId || null;
+      session.lastTakenProgramRundownItemId = sourceRundownItemId;
       touch(session);
       return true;
     }
@@ -238,18 +239,22 @@ export function applyGraphicsAction(session, action) {
     case 'clearPreview':
     case 'clearPreviewGraphic': {
       session.operatorPreviewGraphic = null;
+      session.lastLoadedPreviewRundownItemId = null;
       touch(session);
       return true;
     }
     case 'clearProgram':
     case 'clearProgramGraphic': {
       session.programGraphic = null;
+      session.lastTakenProgramRundownItemId = null;
       touch(session);
       return true;
     }
     case 'clearBoth': {
       session.operatorPreviewGraphic = null;
       session.programGraphic = null;
+      session.lastLoadedPreviewRundownItemId = null;
+      session.lastTakenProgramRundownItemId = null;
       touch(session);
       return true;
     }
@@ -260,6 +265,7 @@ export function applyGraphicsAction(session, action) {
       session.operatorPreviewGraphic = createOperatorPreviewSnapshot(graphic, {
         assets: session.assets || []
       });
+      session.lastLoadedPreviewRundownItemId = null;
       touch(session);
       return true;
     }
