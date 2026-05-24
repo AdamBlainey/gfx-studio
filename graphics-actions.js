@@ -738,6 +738,10 @@ function sanitizeLayerProperties(properties) {
     const strokeWidth = parseInt(properties.strokeWidth, 10);
     if (Number.isFinite(strokeWidth) && strokeWidth >= 0) patch.strokeWidth = strokeWidth;
   }
+  if ('rotation' in properties) {
+    const rotation = Number(properties.rotation);
+    if (Number.isFinite(rotation)) patch.rotation = rotation;
+  }
   if ('fontSize' in properties) {
     const fontSize = parseInt(properties.fontSize, 10);
     if (Number.isFinite(fontSize) && fontSize > 0) patch.fontSize = fontSize;

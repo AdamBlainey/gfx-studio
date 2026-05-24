@@ -279,7 +279,8 @@ export function createDefaultTextLayer(overrides = {}, index = 0) {
     textAlign: normalizeTextAlign(overrides.textAlign, 'left'),
     color: String(overrides.color || '#ffffff'),
     strokeColor: normalizeHexColor(overrides.strokeColor, '#000000'),
-    strokeWidth: clampNonNegativeInt(overrides.strokeWidth, 0)
+    strokeWidth: clampNonNegativeInt(overrides.strokeWidth, 0),
+    rotation: clampNumber(overrides.rotation, 0)
   };
 }
 
@@ -297,7 +298,8 @@ export function createDefaultRectangleLayer(overrides = {}, index = 0) {
     opacity: clampUnitNumber(overrides.opacity, 0.82),
     borderRadius: clampNonNegativeInt(overrides.borderRadius, 0),
     strokeColor: normalizeHexColor(overrides.strokeColor, '#ffffff'),
-    strokeWidth: clampNonNegativeInt(overrides.strokeWidth, 0)
+    strokeWidth: clampNonNegativeInt(overrides.strokeWidth, 0),
+    rotation: clampNumber(overrides.rotation, 0)
   };
 }
 
@@ -362,7 +364,8 @@ export function createDefaultImageLayer(overrides = {}, index = 0) {
     height: clampPositiveInt(overrides.height, 300),
     opacity: clampUnitNumber(overrides.opacity, 1),
     objectFit: normalizeObjectFit(overrides.objectFit, 'contain'),
-    preserveAspectRatio: overrides.preserveAspectRatio !== false
+    preserveAspectRatio: overrides.preserveAspectRatio !== false,
+    rotation: clampNumber(overrides.rotation, 0)
   };
 }
 
@@ -461,7 +464,8 @@ function createDemoGraphic() {
         fontWeight: '700',
         fontStyle: 'normal',
         textAlign: 'left',
-        color: '#ffffff'
+        color: '#ffffff',
+        rotation: 0
       },
       {
         id: 'text-2',
@@ -476,7 +480,8 @@ function createDemoGraphic() {
         fontWeight: '700',
         fontStyle: 'normal',
         textAlign: 'left',
-        color: '#b8c7ff'
+        color: '#b8c7ff',
+        rotation: 0
       }
     ]
   };
@@ -522,7 +527,8 @@ function normalizeLayer(layer, fallback) {
     textAlign: normalizeTextAlign(layer.textAlign, fallback?.textAlign || 'left'),
     color: String(layer.color || fallback?.color || '#ffffff'),
     strokeColor: normalizeHexColor(layer.strokeColor, fallback?.strokeColor || '#000000'),
-    strokeWidth: clampNonNegativeInt(layer.strokeWidth, fallback?.strokeWidth || 0)
+    strokeWidth: clampNonNegativeInt(layer.strokeWidth, fallback?.strokeWidth || 0),
+    rotation: clampNumber(layer.rotation, fallback?.rotation || 0)
   };
 }
 
@@ -559,7 +565,8 @@ function normalizeImageLayer(layer, fallback) {
     height: clampPositiveInt(layer.height, fallback?.height || 100),
     opacity: clampUnitNumber(layer.opacity, fallback?.opacity ?? 1),
     objectFit: normalizeObjectFit(layer.objectFit, fallback?.objectFit || 'contain'),
-    preserveAspectRatio: layer.preserveAspectRatio !== false
+    preserveAspectRatio: layer.preserveAspectRatio !== false,
+    rotation: clampNumber(layer.rotation, fallback?.rotation || 0)
   };
 }
 
@@ -577,7 +584,8 @@ function normalizeRectangleLayer(layer, fallback) {
     opacity: clampUnitNumber(layer.opacity, fallback?.opacity ?? 1),
     borderRadius: clampNonNegativeInt(layer.borderRadius, fallback?.borderRadius || 0),
     strokeColor: normalizeHexColor(layer.strokeColor, fallback?.strokeColor || '#ffffff'),
-    strokeWidth: clampNonNegativeInt(layer.strokeWidth, fallback?.strokeWidth || 0)
+    strokeWidth: clampNonNegativeInt(layer.strokeWidth, fallback?.strokeWidth || 0),
+    rotation: clampNumber(layer.rotation, fallback?.rotation || 0)
   };
 }
 

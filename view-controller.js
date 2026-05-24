@@ -91,6 +91,7 @@ function createDesignerController({ root, route, store, actions }) {
   let latestSession = store.getState();
   let dragState = null;
   let resizeState = null;
+  let rotationState = null;
   let editingTextLayerId = null;
   let lastTextLayerPointerDown = null;
   let isRenderingDesignerCanvas = false;
@@ -112,7 +113,7 @@ function createDesignerController({ root, route, store, actions }) {
   }
 
   function beginLayerDrag(event, layerId) {
-    if (resizeState) return;
+    if (resizeState || rotationState) return;
     if (editingTextLayerId === layerId) return;
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
     const layer = graphic?.layers.find((item) => item.id === layerId);
@@ -155,7 +156,7 @@ function createDesignerController({ root, route, store, actions }) {
   }
 
   function beginLayerResize(event, layerId, handle) {
-    if (editingTextLayerId) return;
+    if (editingTextLayerId || rotationState) return;
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
     const layer = graphic?.layers.find((item) => item.id === layerId);
     const stage = refs.previewRoot.querySelector('.graphic-stage');
@@ -187,9 +188,42 @@ function createDesignerController({ root, route, store, actions }) {
     controller.render(latestSession);
   }
 
+  function beginLayerRotation(event, layerId) {
+    if (editingTextLayerId || dragState || resizeState) return;
+    const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
+    const layer = graphic?.layers.find((item) => item.id === layerId);
+    const stage = refs.previewRoot.querySelector('.graphic-stage');
+    if (!graphic || !layer || !stage || !canRotateLayer(layer)) return;
+
+    event.preventDefault();
+    selectedLayerId = layerId;
+    const stageRect = stage.getBoundingClientRect();
+    if (!stageRect.width || !stageRect.height) return;
+
+    const centerX = layer.x + (layer.width / 2);
+    const centerY = layer.y + (layer.height / 2);
+    const startAngle = getPointerAngleDegrees(event, stageRect, graphic, centerX, centerY);
+
+    rotationState = {
+      graphicId: graphic.id,
+      layerId,
+      centerX,
+      centerY,
+      startAngle,
+      startRotation: Number(layer.rotation) || 0,
+      rotation: Number(layer.rotation) || 0
+    };
+    root.classList.add('is-rotating-layer');
+    controller.render(latestSession);
+  }
+
   function handlePointerMove(event) {
     if (resizeState) {
       updateResizeDraft(event);
+      return;
+    }
+    if (rotationState) {
+      updateRotationDraft(event);
       return;
     }
     if (!dragState) return;
@@ -219,9 +253,36 @@ function createDesignerController({ root, route, store, actions }) {
     node.style.height = `${resizeState.height}px`;
   }
 
+  function updateRotationDraft(event) {
+    if (!rotationState) return;
+
+    const graphic = getGraphicById(latestSession, rotationState.graphicId);
+    const stage = refs.previewRoot.querySelector('.graphic-stage');
+    const stageRect = stage?.getBoundingClientRect();
+    if (!graphic || !stageRect?.width || !stageRect?.height) return;
+
+    const angle = getPointerAngleDegrees(
+      event,
+      stageRect,
+      graphic,
+      rotationState.centerX,
+      rotationState.centerY
+    );
+    rotationState.rotation = Math.round(rotationState.startRotation + angle - rotationState.startAngle);
+
+    const node = refs.previewRoot.querySelector(`[data-layer-id="${rotationState.layerId}"]`);
+    if (!node) return;
+    node.style.transform = rotationState.rotation ? `rotate(${rotationState.rotation}deg)` : '';
+    node.style.transformOrigin = 'center center';
+  }
+
   function endLayerDrag() {
     if (resizeState) {
       endLayerResize();
+      return;
+    }
+    if (rotationState) {
+      endLayerRotation();
       return;
     }
     if (!dragState) return;
@@ -249,6 +310,18 @@ function createDesignerController({ root, route, store, actions }) {
     resizeState = null;
     root.classList.remove('is-resizing-layer');
     actions.updateLayerProperties(graphicId, layerId, finalBounds);
+  }
+
+  function endLayerRotation() {
+    if (!rotationState) return;
+
+    const finalRotation = {
+      rotation: rotationState.rotation
+    };
+    const { graphicId, layerId } = rotationState;
+    rotationState = null;
+    root.classList.remove('is-rotating-layer');
+    actions.updateLayerProperties(graphicId, layerId, finalRotation);
   }
 
   window.addEventListener('pointermove', handlePointerMove);
@@ -408,6 +481,7 @@ function createDesignerController({ root, route, store, actions }) {
             editingTextLayerId,
             onLayerPointerDown: beginLayerDrag,
             onResizeHandlePointerDown: beginLayerResize,
+            onRotationHandlePointerDown: beginLayerRotation,
             onCanvasPointerDown: clearDesignerLayerSelection,
             onTextLayerDoubleClick: beginTextEditing,
             onTextEditInput: updateEditingText,
@@ -872,6 +946,16 @@ function createTimestampId(prefix) {
 
 function canResizeLayer(layer) {
   return layer?.type === 'text' || layer?.type === 'rectangle' || layer?.type === 'image';
+}
+
+function canRotateLayer(layer) {
+  return canResizeLayer(layer);
+}
+
+function getPointerAngleDegrees(event, stageRect, graphic, centerX, centerY) {
+  const pointerX = (event.clientX - stageRect.left) * (graphic.width / stageRect.width);
+  const pointerY = (event.clientY - stageRect.top) * (graphic.height / stageRect.height);
+  return Math.atan2(pointerY - centerY, pointerX - centerX) * (180 / Math.PI);
 }
 
 function getResizeDraft(state, dx, dy) {

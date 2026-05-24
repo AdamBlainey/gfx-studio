@@ -9,7 +9,7 @@ import {
 import { applyGraphicsAction } from '../graphics-actions.js';
 import { getRouteFromUrl, getValidViews, normalizeView } from '../router.js';
 import { isEmptyCanvasPointerTarget } from '../graphics-renderer.js';
-import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultPillLayer, createDefaultSession, getDefaultBrandSettings, getGraphicById, getRundownItemById, repairBrandSettings, repairSessionState } from '../session-model.js';
+import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession, createDefaultTextLayer, getDefaultBrandSettings, getGraphicById, getRundownItemById, repairBrandSettings, repairSessionState } from '../session-model.js';
 import {
   createGraphicLibraryCreatePayload,
   getDesignerBrandViewModel,
@@ -573,16 +573,22 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.context-toolbar-field input:not\(\[type="color"\]\),\s*\.context-toolbar-field select,\s*\.brand-field input,\s*\.brand-field select\s*\{[^}]*border-radius:\s*8px;/s);
   assert.match(css, /\.context-toolbar-color-control\s*\{[^}]*position:\s*relative;/s);
   assert.match(css, /\.context-toolbar-color-swatch\s*\{[^}]*border-radius:\s*999px;/s);
+  assert.match(css, /\.rotation-handle\s*\{[^}]*top:\s*-34px;/s);
+  assert.match(css, /\.rotation-handle\s*\{[^}]*border-radius:\s*999px;/s);
+  assert.match(css, /\.is-rotating-layer \.graphic-layer\.is-selected\s*\{[^}]*cursor:\s*grabbing;/s);
 });
 
 test('Designer direct text editing overlay has bounded canvas styling', () => {
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+  const rendererSource = readFileSync(new URL('../graphics-renderer.js', import.meta.url), 'utf8');
 
   assert.match(css, /\.graphic-layer--text\.is-editing-text\s*\{[^}]*cursor:\s*text;/s);
   assert.match(css, /\.graphic-text-edit-overlay\s*\{[^}]*position:\s*absolute;/s);
   assert.match(css, /\.graphic-text-edit-overlay\s*\{[^}]*inset:\s*0;/s);
   assert.match(css, /\.graphic-text-edit-overlay\s*\{[^}]*resize:\s*none;/s);
   assert.match(css, /\.graphic-text-edit-overlay\s*\{[^}]*overflow:\s*hidden;/s);
+  assert.match(rendererSource, /if \(layer\.id === settings\.editingTextLayerId\)[\s\S]*renderTextEditingOverlay/);
+  assert.match(rendererSource, /else\s*\{\s*appendResizeHandles\(node, layer, settings\);/);
 });
 
 test('Designer empty canvas target detection ignores layers handles and text editors', () => {
@@ -596,6 +602,7 @@ test('Designer empty canvas target detection ignores layers handles and text edi
   assert.equal(isEmptyCanvasPointerTarget(targetWithClass('graphic-stage')), true);
   assert.equal(isEmptyCanvasPointerTarget(targetWithClass('graphic-layer graphic-layer--text')), false);
   assert.equal(isEmptyCanvasPointerTarget(targetWithClass('resize-handle resize-handle--top-left')), false);
+  assert.equal(isEmptyCanvasPointerTarget(targetWithClass('rotation-handle')), false);
   assert.equal(isEmptyCanvasPointerTarget(targetWithClass('graphic-text-edit-overlay')), false);
   assert.equal(isEmptyCanvasPointerTarget(null), false);
 });
@@ -785,6 +792,17 @@ test('text renderer includes text stroke styling hooks', () => {
   assert.match(rendererSource, /content\.style\.webkitTextStroke/);
   assert.match(rendererSource, /content\.style\.textStroke/);
   assert.match(rendererSource, /textarea\.style\.webkitTextStroke/);
+});
+
+test('renderer includes shared rotation transform and selected-layer handle hooks', () => {
+  const rendererSource = readFileSync(new URL('../graphics-renderer.js', import.meta.url), 'utf8');
+
+  assert.match(rendererSource, /function applyLayerRotation/);
+  assert.match(rendererSource, /node\.style\.transform = `rotate\(\$\{rotation\}deg\)`/);
+  assert.match(rendererSource, /node\.style\.transformOrigin = 'center center'/);
+  assert.match(rendererSource, /rotationButton\.className = 'rotation-handle'/);
+  assert.match(rendererSource, /rotationButton\.dataset\.rotationHandle = 'true'/);
+  assert.match(rendererSource, /settings\.onRotationHandlePointerDown\(event, layer\.id\)/);
 });
 
 test('Designer contextual toolbar updates layers without mutating live surfaces', () => {
@@ -4274,6 +4292,27 @@ test('updateLayerProperties changes x and y', () => {
   assert.equal(layer.y, 760);
 });
 
+test('updateLayerProperties updates text rotation without mutating live snapshots', () => {
+  const session = createDefaultSession('text-rotation');
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { rotation: 18 }
+  }), true);
+
+  const layer = getGraphicById(session, 'lower-third-demo').layers[0];
+  assert.equal(layer.rotation, 18);
+  assert.equal(previewBefore.graphic.layers[0].rotation, 0);
+  assert.equal(programBefore.graphic.layers[0].rotation, 0);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+});
+
 test('updateLayerProperties changes text width and height', () => {
   const session = createDefaultSession('demo');
 
@@ -4662,6 +4701,16 @@ test('addTextLayer adds a text layer with default properties', () => {
   assert.equal(layer.color, '#ffffff');
   assert.equal(layer.strokeColor, '#000000');
   assert.equal(layer.strokeWidth, 0);
+  assert.equal(layer.rotation, 0);
+});
+
+test('default layer factories include rotation defaults', () => {
+  assert.equal(createDefaultTextLayer().rotation, 0);
+  assert.equal(createDefaultImageLayer({ assetId: 'asset-logo' }).rotation, 0);
+  assert.equal(createDefaultRectangleLayer().rotation, 0);
+  assert.equal(createDefaultAccentStripLayer().rotation, 0);
+  assert.equal(createDefaultPillLayer().rotation, 0);
+  assert.equal(createDefaultBadgeLayer().rotation, 0);
 });
 
 test('updating brand typography and text color affects new text layer defaults only', () => {
@@ -5179,6 +5228,7 @@ test('Designer accent strip shape creates an editable rectangle variant without 
   assert.equal(layer.borderRadius, 999);
   assert.equal(layer.strokeColor, '#ffffff');
   assert.equal(layer.strokeWidth, 0);
+  assert.equal(layer.rotation, 0);
 
   assert.equal(applyGraphicsAction(session, {
     type: 'updateLayerProperties',
@@ -5256,6 +5306,7 @@ test('Designer pill and badge shapes create editable rectangle variants without 
   assert.equal(pillLayer.borderRadius, 999);
   assert.equal(pillLayer.strokeColor, '#ffffff');
   assert.equal(pillLayer.strokeWidth, 0);
+  assert.equal(pillLayer.rotation, 0);
   assert.equal(badgeLayer.type, 'rectangle');
   assert.equal(badgeLayer.x, 1534);
   assert.equal(badgeLayer.y, 186);
@@ -5266,6 +5317,7 @@ test('Designer pill and badge shapes create editable rectangle variants without 
   assert.equal(badgeLayer.borderRadius, 999);
   assert.equal(badgeLayer.strokeColor, '#ffffff');
   assert.equal(badgeLayer.strokeWidth, 0);
+  assert.equal(badgeLayer.rotation, 0);
 
   assert.equal(applyGraphicsAction(session, {
     type: 'updateLayerProperties',
@@ -5393,6 +5445,38 @@ test('updateLayerProperties changes rectangle size fill and stroke', () => {
   assert.equal(layer.strokeWidth, 0);
 });
 
+test('updateLayerProperties updates rectangle and shape rotation', () => {
+  const session = createDefaultSession('shape-rotation');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-rotation' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: createDefaultPillLayer({ id: 'pill-rotation' })
+  }), true);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'rect-rotation',
+    properties: { rotation: -12 }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'pill-rotation',
+    properties: { rotation: 33 }
+  }), true);
+
+  const layers = getGraphicById(session, 'lower-third-demo').layers;
+  assert.equal(layers.find((layer) => layer.id === 'rect-rotation').rotation, -12);
+  assert.equal(layers.find((layer) => layer.id === 'pill-rotation').rotation, 33);
+});
+
 test('updateLayerProperties clamps rectangle opacity', () => {
   const session = createDefaultSession('demo');
 
@@ -5477,6 +5561,22 @@ test('updateLayerProperties changes image size opacity and fit', () => {
   assert.equal(layer.height, 240);
   assert.equal(layer.opacity, 1);
   assert.equal(layer.objectFit, 'cover');
+  assert.equal(layer.rotation, 0);
+});
+
+test('updateLayerProperties updates image rotation', () => {
+  const session = createDefaultSession('image-rotation');
+
+  addTestImage(session);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'image-layer-logo',
+    properties: { rotation: 27 }
+  }), true);
+
+  const layer = getGraphicById(session, 'lower-third-demo').layers.at(-1);
+  assert.equal(layer.rotation, 27);
 });
 
 test('image layer edits do not mutate existing Operator Preview snapshot', () => {
@@ -5947,6 +6047,22 @@ test('text bounds edits do not mutate existing Operator Preview snapshot', () =>
   assert.equal(previewLayer.height, 90);
 });
 
+test('rotation edits do not mutate existing Operator Preview snapshot', () => {
+  const session = createDefaultSession('rotation-preview-isolation');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { rotation: 24 }
+  }), true);
+
+  const savedLayer = getGraphicById(session, 'lower-third-demo').layers[0];
+  const previewLayer = session.operatorPreviewGraphic.graphic.layers[0];
+  assert.equal(savedLayer.rotation, 24);
+  assert.equal(previewLayer.rotation, 0);
+});
+
 test('loadGraphicToPreview reflects text font edits', () => {
   const session = createDefaultSession('demo');
 
@@ -5990,6 +6106,24 @@ test('loadGraphicToPreview reflects text bounds edits', () => {
   const previewLayer = session.operatorPreviewGraphic.graphic.layers[0];
   assert.equal(previewLayer.width, 420);
   assert.equal(previewLayer.height, 160);
+});
+
+test('loadGraphicToPreview reflects layer rotation', () => {
+  const session = createDefaultSession('preview-rotation');
+
+  applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { rotation: 31 }
+  });
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+
+  const previewLayer = session.operatorPreviewGraphic.graphic.layers[0];
+  assert.equal(previewLayer.rotation, 31);
 });
 
 test('loadGraphicToPreview copies image assets used by the saved graphic', () => {
@@ -6067,6 +6201,26 @@ test('take reflects loaded text bounds edits in Program snapshot', () => {
   const programLayer = session.programGraphic.graphic.layers[0];
   assert.equal(programLayer.width, 420);
   assert.equal(programLayer.height, 160);
+});
+
+test('take reflects loaded rotation in Program snapshot and Output state', () => {
+  const session = createDefaultSession('program-rotation');
+
+  applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { rotation: 42 }
+  });
+  applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  });
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  const programLayer = session.programGraphic.graphic.layers[0];
+  assert.equal(programLayer.rotation, 42);
+  assert.equal(getOutputRenderState(session).graphic.layers[0].rotation, 42);
 });
 
 test('take copies Preview image asset bundle into Program snapshot', () => {
@@ -6547,6 +6701,7 @@ test('repairSessionState adds safe defaults to legacy text font fields', () => {
   delete raw.graphics[0].layers[0].textAlign;
   delete raw.graphics[0].layers[0].strokeColor;
   delete raw.graphics[0].layers[0].strokeWidth;
+  delete raw.graphics[0].layers[0].rotation;
   raw.operatorPreviewGraphic = null;
 
   const repaired = repairSessionState(raw, 'legacy-fonts');
@@ -6557,6 +6712,7 @@ test('repairSessionState adds safe defaults to legacy text font fields', () => {
   assert.equal(layer.textAlign, 'left');
   assert.equal(layer.strokeColor, '#000000');
   assert.equal(layer.strokeWidth, 0);
+  assert.equal(layer.rotation, 0);
 });
 
 test('repairSessionState adds Designer brand settings to legacy sessions', () => {
@@ -6594,6 +6750,7 @@ test('repairSessionState preserves valid image assets and image layers', () => {
   assert.equal(layer.type, 'image');
   assert.equal(layer.assetId, 'asset-logo');
   assert.equal(layer.objectFit, 'cover');
+  assert.equal(layer.rotation, 0);
 });
 
 test('repairSessionState adds safe stroke defaults to legacy rectangle layers', () => {
@@ -6616,6 +6773,7 @@ test('repairSessionState adds safe stroke defaults to legacy rectangle layers', 
 
   assert.equal(layer.strokeColor, '#ffffff');
   assert.equal(layer.strokeWidth, 0);
+  assert.equal(layer.rotation, 0);
 });
 
 test('legacy previewGraphicId migrates to Design and Operator Preview', () => {

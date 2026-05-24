@@ -9,6 +9,7 @@ export function renderGraphic(root, graphic, options = {}) {
     assets: null,
     onLayerPointerDown: null,
     onResizeHandlePointerDown: null,
+    onRotationHandlePointerDown: null,
     onCanvasPointerDown: null,
     editingTextLayerId: null,
     onTextLayerDoubleClick: null,
@@ -69,6 +70,7 @@ function renderTextLayer(layer, settings) {
   node.style.top = `${layer.y}px`;
   node.style.width = `${layer.width}px`;
   node.style.height = `${layer.height}px`;
+  applyLayerRotation(node, layer);
 
   const content = document.createElement('div');
   content.className = 'graphic-text-content';
@@ -160,6 +162,7 @@ function renderRectangleLayer(layer, settings) {
   node.style.top = `${layer.y}px`;
   node.style.width = `${layer.width}px`;
   node.style.height = `${layer.height}px`;
+  applyLayerRotation(node, layer);
   node.style.background = layer.fill;
   node.style.opacity = String(layer.opacity);
   node.style.borderRadius = `${layer.borderRadius || 0}px`;
@@ -185,6 +188,7 @@ function renderImageLayer(layer, settings) {
   node.style.top = `${layer.y}px`;
   node.style.width = `${layer.width}px`;
   node.style.height = `${layer.height}px`;
+  applyLayerRotation(node, layer);
   node.style.opacity = String(layer.opacity);
 
   const asset = getAssetById(settings.assets, layer.assetId);
@@ -234,6 +238,26 @@ function appendResizeHandles(node, layer, settings) {
     }
     node.appendChild(button);
   });
+
+  const rotationButton = document.createElement('button');
+  rotationButton.className = 'rotation-handle';
+  rotationButton.type = 'button';
+  rotationButton.dataset.rotationHandle = 'true';
+  rotationButton.setAttribute('aria-label', 'Rotate layer');
+  if (typeof settings.onRotationHandlePointerDown === 'function') {
+    rotationButton.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      settings.onRotationHandlePointerDown(event, layer.id);
+    });
+  }
+  node.appendChild(rotationButton);
+}
+
+function applyLayerRotation(node, layer) {
+  const rotation = Number(layer.rotation) || 0;
+  node.style.transformOrigin = 'center center';
+  if (rotation) node.style.transform = `rotate(${rotation}deg)`;
 }
 
 export function isEmptyCanvasPointerTarget(target) {
