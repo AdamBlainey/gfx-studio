@@ -139,6 +139,9 @@ export function mountOperatorView(root, options = {}) {
           </section>
           <section class="panel operator-primary-panel" data-surface-section="operator-live-controls">
             <div class="operator-actions">
+              <div class="operator-action-group operator-action-group--next" data-surface-section="operator-next-actions">
+                <button class="tool-btn" type="button" data-read-next-preview>Next</button>
+              </div>
               <div class="operator-action-group operator-action-group--transition" data-surface-section="operator-transition-actions">
                 <button class="tool-btn primary" type="button" data-take>Take</button>
                 <button class="tool-btn" type="button" data-swap-preview-program title="Swap Preview and Program" aria-label="Swap Preview and Program">Swap</button>
@@ -176,6 +179,7 @@ export function mountOperatorView(root, options = {}) {
 
   return collectRefs(root, {
     graphicBin: '[data-graphic-bin]',
+    readNextButton: '[data-read-next-preview]',
     takeButton: '[data-take]',
     swapButton: '[data-swap-preview-program]',
     clearPreviewButton: '[data-clear-preview]',

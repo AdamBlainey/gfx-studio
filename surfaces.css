@@ -1549,7 +1549,7 @@ body.view-operator {
 
 .operator-actions {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
   align-items: stretch;
 }
@@ -1796,12 +1796,18 @@ body.view-operator {
 }
 
 .operator-rundown-delete {
+  display: grid;
+  place-items: center;
   width: 36px;
   min-width: 36px;
+  max-width: 36px;
+  height: 36px;
   min-height: 36px;
+  aspect-ratio: 1;
+  justify-self: end;
   border-color: rgba(255, 95, 86, 0.35);
   background: rgba(255, 95, 86, 0.1);
-  padding-inline: 0;
+  padding: 0;
   color: #ffaaa4;
 }
 

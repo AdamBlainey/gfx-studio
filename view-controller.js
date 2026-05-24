@@ -912,6 +912,7 @@ function createOperatorController({ root, route, store, actions }) {
   let selectedOperatorGraphicId = null;
   let latestSession = store.getState();
 
+  refs.readNextButton.addEventListener('click', () => actions.readNextRundownItemToPreview());
   refs.takeButton.addEventListener('click', () => actions.takePreview());
   refs.swapButton.addEventListener('click', () => actions.swapPreviewProgram());
   refs.clearPreviewButton.addEventListener('click', () => actions.clearPreviewGraphic());
@@ -1191,7 +1192,6 @@ export function renderOperatorRundownManagementMarkup(session, selectedGraphicId
 
 export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null) {
   const model = getOperatorGraphicBinViewModel(session, selectedGraphicId);
-  const managementModel = getOperatorRundownManagementViewModel(session, selectedGraphicId);
 
   if (!model.graphics.length) {
     return '<div class="empty-note">No saved graphics available.</div>';
@@ -1199,9 +1199,6 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
 
   return `
     ${renderOperatorRundownMarkup(session)}
-    <div class="operator-rundown-live-actions" data-surface-section="operator-rundown-live-actions">
-      <button class="tool-btn primary" type="button" data-read-next-preview${managementModel.canReadNext ? '' : ' disabled'}>Read Next to Preview</button>
-    </div>
     <section class="operator-sequence-tool operator-sequence-tool--add" data-surface-section="operator-fast-actions" aria-label="Add saved graphics to sequence">
       <div class="operator-secondary-body">
         <div class="operator-rundown-heading">Add Graphic</div>
@@ -1307,12 +1304,12 @@ export function renderOperatorShortcutHelpMarkup() {
     ['1-9', 'Select sequence row'],
     ['Arrow Up / Down', 'Move selection'],
     ['L', 'Load to Preview'],
-    ['N', 'Read Next to Preview'],
+    ['N', 'Next to Preview'],
     ['Enter', 'Take to Program'],
-    ['Button only', 'Swap'],
+    ['S', 'Swap'],
     ['Esc', 'Clear Preview'],
     ['Shift+Delete / Shift+Backspace', 'Clear Program'],
-    ['Button only', 'Clear Both']
+    ['Shift+Esc', 'Clear Both']
   ];
 
   return `
@@ -1464,13 +1461,25 @@ export function handleOperatorKeyboardShortcut(event, session, actions, options 
     return true;
   }
 
+  if (!hasCommandModifier && !event?.shiftKey && key.toLowerCase() === 's') {
+    prevent();
+    actions.swapPreviewProgram();
+    return true;
+  }
+
   if (!hasCommandModifier && key === 'Enter') {
     prevent();
     actions.takePreview();
     return true;
   }
 
-  if (!hasCommandModifier && key === 'Escape') {
+  if (!hasCommandModifier && event?.shiftKey && key === 'Escape') {
+    prevent();
+    actions.clearBoth();
+    return true;
+  }
+
+  if (!hasCommandModifier && !event?.shiftKey && key === 'Escape') {
     prevent();
     actions.clearPreviewGraphic();
     return true;
@@ -1489,7 +1498,6 @@ function renderGraphicBin(root, session, actions, options = {}) {
   if (!root) return;
   root.innerHTML = renderOperatorGraphicBinMarkup(session, options.selectedGraphicId);
 
-  const readNextButton = root.querySelector('[data-read-next-preview]');
   const addRundownButtons = root.querySelectorAll('[data-add-rundown-graphic]');
   const removeRundownButtons = root.querySelectorAll('[data-remove-rundown-item]');
   const duplicateRundownButton = root.querySelector('[data-duplicate-rundown-item]');
@@ -1506,11 +1514,6 @@ function renderGraphicBin(root, session, actions, options = {}) {
     });
   };
 
-  readNextButton?.addEventListener('click', async () => {
-    await runOperatorRundownCommand({ type: 'readNext' }, session, actions, {
-      rerender: options.rerender
-    });
-  });
   addRundownButtons.forEach((button) => {
     button.addEventListener('click', async () => {
       const graphicId = button.dataset.addRundownGraphic || options.selectedGraphicId;

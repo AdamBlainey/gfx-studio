@@ -903,6 +903,7 @@ test('Operator diagnostics and reset render outside core live controls', () => {
   mountOperatorView(root);
 
   assert.match(root.innerHTML, /<section class="panel operator-primary-panel" data-surface-section="operator-live-controls">/);
+  assert.match(root.innerHTML, /data-read-next-preview>Next<\/button>[\s\S]*data-take/);
   assert.match(root.innerHTML, /data-take/);
   assert.match(root.innerHTML, /data-swap-preview-program/);
   assert.match(root.innerHTML, /aria-label="Swap Preview and Program"/);
@@ -973,11 +974,12 @@ test('Operator layout keeps live controls below monitors without the old side ra
 
   assert.doesNotMatch(css, /\.operator-live-rail/);
   assert.match(css, /\.operator-live-core\s*\{[^}]*display:\s*grid;/s);
-  assert.match(css, /\.operator-actions\s*\{[^}]*grid-template-columns:\s*repeat\(5, minmax\(0, 1fr\)\);/s);
+  assert.match(css, /\.operator-actions\s*\{[^}]*grid-template-columns:\s*repeat\(6, minmax\(0, 1fr\)\);/s);
   assert.match(css, /\.operator-action-group\s*\{[^}]*display:\s*contents;/s);
   assert.match(css, /\.operator-actions \.tool-btn\s*\{[^}]*white-space:\s*nowrap;/s);
   assert.match(css, /\.operator-shortcut-help-title\s*\{[^}]*color:\s*#8bb2ff;/s);
   assert.match(css, /\.operator-shortcut-help-grid\s*\{[^}]*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\);/s);
+  assert.match(css, /\.operator-rundown-delete\s*\{[^}]*width:\s*36px;[^}]*aspect-ratio:\s*1;/s);
   assert.doesNotMatch(controllerSource, /Program is clear\. Output follows Program only\./);
   assert.doesNotMatch(controllerSource, /Preview is clear\. Load a graphic before Take\./);
   assert.doesNotMatch(controllerSource, /Program is clear\./);
@@ -2027,7 +2029,7 @@ test('operator rundown management controls render', () => {
   assert.equal(model.canMoveDown, false);
   assert.equal(managementMarkup, '');
   assert.doesNotMatch(managementMarkup, /End of rundown/);
-  assert.match(binMarkup, /data-read-next-preview disabled/);
+  assert.doesNotMatch(binMarkup, /data-read-next-preview/);
   assert.doesNotMatch(binMarkup, /data-operator-rundown-management/);
   assert.doesNotMatch(binMarkup, /Sequence Actions/);
   assert.doesNotMatch(binMarkup, /data-duplicate-rundown-item/);
@@ -2043,14 +2045,14 @@ test('operator sequence card presents one workflow with demoted add and manage c
   const markup = renderOperatorGraphicBinMarkup(session, 'second-graphic');
 
   const rundownStart = markup.indexOf('data-surface-section="operator-rundown"');
-  const readNextStart = markup.indexOf('data-surface-section="operator-rundown-live-actions"');
   const sourceStart = markup.indexOf('data-surface-section="operator-fast-actions"');
   const shortcutStart = markup.indexOf('data-operator-shortcut-help');
 
   assert.ok(rundownStart > -1);
-  assert.ok(readNextStart > rundownStart);
-  assert.ok(sourceStart > readNextStart);
+  assert.ok(sourceStart > rundownStart);
   assert.equal(shortcutStart, -1);
+  assert.doesNotMatch(markup, /operator-rundown-live-actions/);
+  assert.doesNotMatch(markup, /Read Next to Preview/);
   assert.match(markup, /operator-rundown-primary/);
   assert.match(markup, /operator-sequence-tool--add/);
   assert.match(markup, /Add Graphic/);
@@ -2147,7 +2149,7 @@ test('operator unavailable rundown controls do not mutate live surfaces or saved
 test('operator Read Next disabled state reflects end and missing next source', () => {
   const endSession = createDefaultSession('rundown-management-read-next-end');
   assert.equal(getOperatorRundownManagementViewModel(endSession).canReadNext, false);
-  assert.match(renderOperatorGraphicBinMarkup(endSession), /data-read-next-preview disabled/);
+  assert.doesNotMatch(renderOperatorGraphicBinMarkup(endSession), /data-read-next-preview/);
   assert.equal(renderOperatorRundownManagementMarkup(endSession), '');
 
   const missingSession = createDefaultSession('rundown-management-read-next-missing');
@@ -2160,7 +2162,7 @@ test('operator Read Next disabled state reflects end and missing next source', (
   applyGraphicsAction(missingSession, { type: 'selectRundownItem', rundownItemId: 'rundown-item-lower-third-demo' });
   applyGraphicsAction(missingSession, { type: 'deleteGraphic', graphicId: 'second-graphic' });
   assert.equal(getOperatorRundownManagementViewModel(missingSession).canReadNext, false);
-  assert.match(renderOperatorGraphicBinMarkup(missingSession), /data-read-next-preview disabled/);
+  assert.doesNotMatch(renderOperatorGraphicBinMarkup(missingSession), /data-read-next-preview/);
   assert.equal(renderOperatorRundownManagementMarkup(missingSession), '');
 });
 
@@ -2613,8 +2615,8 @@ test('operator graphic bin view model and markup render saved graphics', () => {
   assert.match(markup, /operator-fast-action-hotkey">2/);
   assert.match(markup, /data-add-rundown-graphic="lower-third-demo"/);
   assert.match(markup, /data-add-rundown-graphic="second-graphic"/);
-  assert.match(markup, /data-read-next-preview/);
-  assert.match(markup, /Read Next/);
+  assert.doesNotMatch(markup, /data-read-next-preview/);
+  assert.doesNotMatch(markup, /Read Next/);
 });
 
 test('operator graphic thumbnails are derived from saved graphics without mutating live state', () => {
@@ -2644,16 +2646,16 @@ test('operator shortcut help renders current safe shortcuts', () => {
   assert.match(helpMarkup, /1-9[\s\S]*Select sequence row/);
   assert.match(helpMarkup, /Arrow Up \/ Down[\s\S]*Move selection/);
   assert.match(helpMarkup, />L<[\s\S]*Load to Preview/);
-  assert.match(helpMarkup, />N<[\s\S]*Read Next to Preview/);
+  assert.match(helpMarkup, />N<[\s\S]*Next to Preview/);
   assert.match(helpMarkup, /Enter[\s\S]*Take to Program/);
+  assert.match(helpMarkup, />S<[\s\S]*Swap/);
   assert.match(helpMarkup, /Esc[\s\S]*Clear Preview/);
   assert.match(helpMarkup, /Shift\+Delete \/ Shift\+Backspace[\s\S]*Clear Program/);
-  assert.match(helpMarkup, /Button only[\s\S]*Swap/);
-  assert.match(helpMarkup, /Button only[\s\S]*Clear Both/);
+  assert.match(helpMarkup, /Shift\+Esc[\s\S]*Clear Both/);
   assert.match(helpMarkup, /data-operator-future-controls-note/);
   assert.match(helpMarkup, /Future: element controls for scores, clocks, timers, and widgets\./);
   assert.doesNotMatch(helpMarkup, /Esc[\s\S]*Take to Program/);
-  assert.doesNotMatch(helpMarkup, /<kbd>[^<]*S[^<]*<\/kbd>[\s\S]*Swap/);
+  assert.doesNotMatch(helpMarkup, /Button only[\s\S]*(Swap|Clear Both)/);
   assert.doesNotMatch(helpMarkup, /<kbd>[^<]*C[^<]*<\/kbd>[\s\S]*Clear Both/);
   assert.doesNotMatch(binMarkup, /data-operator-shortcut-help/);
 });
@@ -3351,6 +3353,37 @@ test('Operator Enter shortcut takes Preview to Program and preserves Program sna
   assert.equal(session.programGraphic.graphic.layers[0].text, 'GFX Studio');
 });
 
+test('Operator S shortcut swaps Preview and Program', () => {
+  const session = createDefaultSession('swap-shortcut');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Swap Shortcut Target',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  applyGraphicsAction(session, { type: 'loadRundownItemToPreview', rundownItemId: 'second-rundown' });
+  const event = createKeyboardEvent('s');
+
+  assert.equal(handleOperatorKeyboardShortcut(event, session, createOperatorActions(session)), true);
+  assert.equal(session.operatorPreviewGraphic.sourceRundownItemId, 'rundown-item-lower-third-demo');
+  assert.equal(session.programGraphic.sourceRundownItemId, 'second-rundown');
+  assert.equal(getOutputRenderState(session).graphic.layers[0].text, 'Swap Shortcut Target');
+  assert.equal(event.defaultPrevented, true);
+});
+
 test('Operator Escape shortcut clears Preview only', () => {
   const session = createDefaultSession('demo');
   applyGraphicsAction(session, { type: 'takePreview' });
@@ -3360,6 +3393,22 @@ test('Operator Escape shortcut clears Preview only', () => {
   assert.equal(handleOperatorKeyboardShortcut(event, session, createOperatorActions(session)), true);
   assert.equal(session.operatorPreviewGraphic, null);
   assert.deepEqual(session.programGraphic, programBefore);
+  assert.equal(event.defaultPrevented, true);
+});
+
+test('Operator Shift Escape shortcut clears Preview and Program', () => {
+  const session = createDefaultSession('clear-both-shortcut');
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const graphicsBefore = structuredClone(session.graphics);
+  const selectedBefore = session.selectedOperatorRundownItemId;
+  const event = createKeyboardEvent('Escape', { shiftKey: true });
+
+  assert.equal(handleOperatorKeyboardShortcut(event, session, createOperatorActions(session)), true);
+  assert.equal(session.operatorPreviewGraphic, null);
+  assert.equal(session.programGraphic, null);
+  assert.deepEqual(session.graphics, graphicsBefore);
+  assert.equal(session.selectedOperatorRundownItemId, selectedBefore);
+  assert.deepEqual(getOutputRenderState(session), { graphic: null, assets: null });
   assert.equal(event.defaultPrevented, true);
 });
 
