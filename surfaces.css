@@ -867,38 +867,6 @@ body.view-operator {
   border-radius: 8px;
 }
 
-.brand-element-apply {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #0f1219;
-  color: var(--text);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0;
-  cursor: pointer;
-}
-
-.brand-element-apply::before {
-  width: 10px;
-  height: 10px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  content: "";
-  transform: rotate(-45deg);
-}
-
-.brand-element-apply:hover,
-.brand-element-apply:focus-visible {
-  border-color: #7dd3fc;
-  background: #111827;
-}
-
 .panel-helper {
   margin: -2px 0 8px;
   color: var(--muted);

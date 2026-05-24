@@ -481,14 +481,10 @@ test('Designer Brand card markup renders typography and element defaults', () =>
   assert.match(markup, /data-brand-element-color="accentStrip"/);
   assert.match(markup, /data-brand-element-color="pill"/);
   assert.match(markup, /data-brand-element-color="badge"/);
-  assert.match(markup, /data-brand-element-apply="text"/);
-  assert.match(markup, /data-brand-element-apply="rectangle"/);
-  assert.match(markup, /data-brand-element-apply="accentStrip"/);
-  assert.match(markup, /data-brand-element-apply="pill"/);
-  assert.match(markup, /data-brand-element-apply="badge"/);
-  assert.match(markup, /aria-label="Apply Text color to selected layer"/);
-  assert.match(markup, /title="Apply Rectangle fill to selected layer"/);
-  assert.match(markup, /class="brand-element-apply"/);
+  assert.doesNotMatch(markup, /data-brand-element-apply/);
+  assert.doesNotMatch(markup, /Apply Text color to selected layer/);
+  assert.doesNotMatch(markup, /Apply Rectangle fill to selected layer/);
+  assert.doesNotMatch(markup, /class="brand-element-apply"/);
   assert.doesNotMatch(markup, /brand-element-apply-icon/);
   assert.doesNotMatch(markup, />Use<\/button>/);
   assert.match(markup, /aria-label="Text color"/);
@@ -584,7 +580,7 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.rotation-handle\s*\{[^}]*border-radius:\s*999px;/s);
   assert.match(css, /\.rotation-handle\s*\{[^}]*z-index:\s*13;/s);
   assert.match(css, /\.is-rotating-layer \.graphic-layer\.is-selected\s*\{[^}]*cursor:\s*grabbing;/s);
-  assert.match(css, /\.brand-element-apply::before\s*\{/);
+  assert.doesNotMatch(css, /brand-element-apply/);
   assert.doesNotMatch(css, /brand-element-apply-icon/);
 });
 

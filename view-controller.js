@@ -657,13 +657,6 @@ export function renderDesignerBrandCardMarkup(session) {
               aria-label="${escapeAttribute(element.colorLabel)}"
               data-brand-element-color="${escapeAttribute(element.id)}"
             />
-            <button
-              class="brand-element-apply"
-              type="button"
-              data-brand-element-apply="${escapeAttribute(element.id)}"
-              aria-label="Apply ${escapeAttribute(element.colorLabel)} to selected layer"
-              title="Apply ${escapeAttribute(element.colorLabel)} to selected layer"
-            ></button>
           </div>
         `).join('')}
       </div>
@@ -911,17 +904,6 @@ function renderDesignerBrandCard(root, session, actions, options = {}) {
         type: 'updateElementColor',
         elementType: input.dataset.brandElementColor,
         color: input.value
-      }, actions);
-    });
-  });
-
-  root.querySelectorAll('[data-brand-element-apply]').forEach((button) => {
-    button.addEventListener('click', () => {
-      handleDesignerBrandCommand({
-        type: 'applyElementColor',
-        elementType: button.dataset.brandElementApply,
-        graphicId: options.graphicId,
-        layerId: options.selectedLayerId
       }, actions);
     });
   });
