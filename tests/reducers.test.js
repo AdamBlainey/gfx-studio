@@ -932,15 +932,29 @@ test('Operator layout promotes Preview Program Live Controls and bottom Sequence
   assert.ok(graphicBinStart > -1);
   assert.ok(liveCoreStart < sequenceStart);
   assert.ok(monitorDeckStart < sequenceStart);
+  assert.ok(monitorDeckStart < liveControlsStart);
+  assert.ok(programStart < liveControlsStart);
   assert.ok(liveControlsStart < graphicBinStart);
   assert.ok(previewStart < sequenceStart);
   assert.ok(programStart < sequenceStart);
   assert.ok(sequenceStart < graphicBinStart);
   assert.match(root.innerHTML, /operator-primary-panel/);
+  assert.doesNotMatch(root.innerHTML, /operator-live-rail/);
   assert.match(root.innerHTML, /operator-sequence-panel/);
-  assert.match(root.innerHTML, /<h2>Sequence<\/h2>/);
+  assert.match(root.innerHTML, /operator-sequence-kicker">Sequence<\/span>/);
+  assert.doesNotMatch(root.innerHTML, /<h2>Sequence<\/h2>/);
   assert.doesNotMatch(root.innerHTML, /Sequence Manager/);
   assert.doesNotMatch(root.innerHTML, /Sequence \/ Rundown/);
+});
+
+test('Operator layout keeps live controls below monitors without the old side rail', () => {
+  const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+  const controllerSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+
+  assert.doesNotMatch(css, /\.operator-live-rail/);
+  assert.match(css, /\.operator-live-core\s*\{[^}]*display:\s*grid;/s);
+  assert.match(css, /\.operator-actions\s*\{[^}]*grid-template-columns:\s*minmax\(220px, 1fr\) minmax\(220px, 1fr\);/s);
+  assert.doesNotMatch(controllerSource, /Program is clear\. Output follows Program only\./);
 });
 
 test('Output view remains Program-only chrome-free markup', () => {
@@ -1853,9 +1867,9 @@ test('operator rundown management controls render', () => {
   assert.match(managementMarkup, /End of rundown/);
   assert.match(binMarkup, /data-read-next-preview disabled/);
   assert.match(binMarkup, /data-operator-rundown-management/);
-  assert.match(binMarkup, /data-rundown-add-graphic-select/);
-  assert.match(binMarkup, /value="second-graphic" selected/);
-  assert.match(binMarkup, /data-add-rundown-graphic/);
+  assert.doesNotMatch(binMarkup, /data-rundown-add-graphic-select/);
+  assert.match(binMarkup, /data-add-rundown-graphic="second-graphic"/);
+  assert.match(binMarkup, /aria-label="Add Second Graphic to Sequence"/);
 });
 
 test('operator sequence card presents one workflow with demoted add and manage controls', () => {
@@ -1877,15 +1891,20 @@ test('operator sequence card presents one workflow with demoted add and manage c
   assert.match(markup, /operator-rundown-primary/);
   assert.match(markup, /operator-sequence-tool--add/);
   assert.match(markup, /Add Graphic/);
-  assert.match(markup, /Saved Designer Graphic/);
-  assert.match(markup, /Add to Sequence/);
-  assert.match(markup, /Available Graphic/);
+  assert.match(markup, /aria-label="Saved Designer graphics"/);
+  assert.match(markup, /data-add-rundown-graphic="second-graphic"/);
+  assert.match(markup, /data-add-rundown-graphic="second-graphic"[\s\S]*>\+<\/button>/);
+  assert.doesNotMatch(markup, />Add to Sequence<\/button>/);
+  assert.doesNotMatch(markup, /Saved Designer Graphic/);
+  assert.doesNotMatch(markup, /Available Graphic/);
   assert.match(markup, /Sequence Actions/);
   assert.doesNotMatch(markup, /<summary>Add Graphics<\/summary>/);
   assert.doesNotMatch(markup, /<summary>Manage Sequence<\/summary>/);
   assert.doesNotMatch(markup, /Rundown Actions/);
-  assert.match(markup, /data-operator-select-row="second-graphic"/);
-  assert.match(markup, /data-load-row-preview="second-graphic"/);
+  assert.doesNotMatch(markup, /data-operator-graphic-select/);
+  assert.doesNotMatch(markup, /data-load-selected-preview/);
+  assert.doesNotMatch(markup, /data-operator-select-row="second-graphic"/);
+  assert.doesNotMatch(markup, /data-load-row-preview="second-graphic"/);
 });
 
 test('operator rundown management disables controls without a valid selection', () => {
@@ -2390,15 +2409,14 @@ test('operator graphic bin view model and markup render saved graphics', () => {
   assert.equal(model.graphics.find((graphic) => graphic.id === 'second-graphic').selected, true);
   assert.equal(model.graphics.find((graphic) => graphic.id === 'lower-third-demo').hotkey, '1');
   assert.equal(model.graphics.find((graphic) => graphic.id === 'second-graphic').hotkey, '2');
-  assert.match(markup, /data-operator-graphic-select/);
-  assert.match(markup, /data-operator-select-row="lower-third-demo"/);
-  assert.match(markup, /data-operator-select-row="second-graphic"/);
-  assert.match(markup, /data-load-row-preview="second-graphic"/);
-  assert.match(markup, /operator-fast-action-row is-selected/);
+  assert.doesNotMatch(markup, /data-operator-graphic-select/);
+  assert.doesNotMatch(markup, /data-operator-select-row="lower-third-demo"/);
+  assert.doesNotMatch(markup, /data-operator-select-row="second-graphic"/);
+  assert.doesNotMatch(markup, /data-load-row-preview="second-graphic"/);
+  assert.match(markup, /operator-add-graphic-row/);
   assert.match(markup, /operator-fast-action-hotkey">2/);
-  assert.match(markup, /value="lower-third-demo"/);
-  assert.match(markup, /value="second-graphic" selected/);
-  assert.match(markup, /Load to Preview/);
+  assert.match(markup, /data-add-rundown-graphic="lower-third-demo"/);
+  assert.match(markup, /data-add-rundown-graphic="second-graphic"/);
   assert.match(markup, /data-read-next-preview/);
   assert.match(markup, /Read Next/);
 });
@@ -2436,7 +2454,7 @@ test('operator empty snapshot statuses remain clear and safe', () => {
   });
 });
 
-test('operator fast-action rows render all saved graphics and mark selected row', () => {
+test('operator Add Graphic rows render saved graphics with compact add buttons', () => {
   const session = createDefaultSession('demo');
   addSecondGraphic(session);
   const model = getOperatorGraphicBinViewModel(session, 'second-graphic');
@@ -2444,10 +2462,27 @@ test('operator fast-action rows render all saved graphics and mark selected row'
 
   assert.deepEqual(model.graphics.map((graphic) => graphic.id), ['lower-third-demo', 'second-graphic']);
   assert.equal(model.graphics.find((graphic) => graphic.id === 'second-graphic').selected, true);
-  assert.match(markup, /role="list" aria-label="Available graphics"/);
+  assert.match(markup, /role="list" aria-label="Saved Designer graphics"/);
   assert.match(markup, /data-operator-graphic-row="lower-third-demo"/);
   assert.match(markup, /data-operator-graphic-row="second-graphic"/);
-  assert.match(markup, /data-operator-select-row="second-graphic"[\s\S]*aria-pressed="true"/);
+  assert.match(markup, /data-add-rundown-graphic="lower-third-demo"[\s\S]*>\+<\/button>/);
+  assert.match(markup, /data-add-rundown-graphic="second-graphic"[\s\S]*>\+<\/button>/);
+  assert.doesNotMatch(markup, /data-operator-select-row/);
+  assert.doesNotMatch(markup, /data-load-row-preview/);
+});
+
+test('operator Add Graphic plus action adds the correct saved graphic to Sequence', () => {
+  const session = createDefaultSession('demo');
+  addSecondGraphic(session);
+  const beforeLength = session.operatorRundownItems.length;
+
+  assert.equal(handleOperatorRundownCommand({
+    type: 'add',
+    graphicId: 'second-graphic'
+  }, session, createOperatorActions(session)), true);
+
+  assert.equal(session.operatorRundownItems.length, beforeLength + 1);
+  assert.equal(session.operatorRundownItems.at(-1).sourceGraphicId, 'second-graphic');
 });
 
 test('operator fast-action row select changes Operator selection only', () => {

@@ -139,7 +139,6 @@ export function mountOperatorView(root, options = {}) {
               </div>
             </article>
           </section>
-          <aside class="operator-live-rail">
           <section class="panel operator-primary-panel" data-surface-section="operator-live-controls">
             <h2>Live Controls</h2>
             <div class="operator-actions">
@@ -156,12 +155,10 @@ export function mountOperatorView(root, options = {}) {
               </div>
             </div>
           </section>
-          </aside>
         </section>
         <section class="panel operator-sequence-panel" data-surface-section="operator-sequence-rundown">
           <div class="operator-sequence-header">
-            <span class="operator-sequence-kicker">Show Order</span>
-            <h2>Sequence</h2>
+            <span class="operator-sequence-kicker">Sequence</span>
           </div>
           <div class="graphic-bin" data-graphic-bin data-surface-section="operator-graphic-bin"></div>
         </section>

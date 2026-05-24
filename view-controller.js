@@ -940,7 +940,7 @@ function createOperatorController({ root, route, store, actions }) {
       renderSnapshotStatus(refs.previewStatus, getPreviewSnapshotStatus(session));
       renderSnapshotStatus(refs.programStatus, getProgramSnapshotStatus(session));
       renderGraphicOrEmpty(refs.previewRoot, session.operatorPreviewGraphic?.graphic, 'Preview is clear. Load a graphic before Take.', session.operatorPreviewGraphic?.assets);
-      renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, 'Program is clear. Output follows Program only.', session.programGraphic?.assets);
+      renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, 'Program is clear.', session.programGraphic?.assets);
     }
   };
 
@@ -1161,45 +1161,14 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
     <section class="operator-sequence-tool operator-sequence-tool--add" data-surface-section="operator-fast-actions" aria-label="Add saved graphics to sequence">
       <div class="operator-secondary-body">
         <div class="operator-rundown-heading">Add Graphic</div>
-        <div class="field">
-          <label for="operatorRundownAddSelect">Saved Designer Graphic</label>
-          <select id="operatorRundownAddSelect" data-rundown-add-graphic-select${managementModel.graphics.length ? '' : ' disabled'}>
-            ${managementModel.graphics.map((graphic) => `
-              <option value="${escapeAttribute(graphic.id)}"${graphic.id === managementModel.selectedGraphicId ? ' selected' : ''}>${escapeHtml(graphic.name || 'Untitled Graphic')}</option>
-            `).join('')}
-          </select>
-        </div>
-        <div class="operator-load-actions">
-          <button class="tool-btn" type="button" data-add-rundown-graphic${managementModel.canAdd ? '' : ' disabled'}>Add to Sequence</button>
-        </div>
-        <div class="field">
-          <label for="operatorGraphicSelect">Available Graphic</label>
-          <select id="operatorGraphicSelect" data-operator-graphic-select>
-            ${model.graphics.map((graphic) => `
-              <option value="${escapeAttribute(graphic.id)}"${graphic.selected ? ' selected' : ''}>${escapeHtml(graphic.name)}${graphic.loaded ? ' (Preview)' : ''}</option>
-            `).join('')}
-          </select>
-        </div>
-        <div class="operator-load-actions">
-          <button class="tool-btn" type="button" data-load-selected-preview${model.canLoad ? '' : ' disabled'}>Load to Preview</button>
-        </div>
-        <div class="operator-fast-action-list" role="list" aria-label="Available graphics">
+        <div class="operator-add-graphic-list" role="list" aria-label="Saved Designer graphics">
           ${model.graphics.map((graphic) => `
-            <div class="operator-fast-action-row${graphic.selected ? ' is-selected' : ''}${graphic.loaded ? ' is-loaded' : ''}" role="listitem" data-operator-graphic-row="${escapeAttribute(graphic.id)}">
-              <button
-                class="operator-fast-action-select"
-                type="button"
-                data-operator-select-row="${escapeAttribute(graphic.id)}"
-                aria-pressed="${graphic.selected ? 'true' : 'false'}"
-              >
+            <div class="operator-add-graphic-row" role="listitem" data-operator-graphic-row="${escapeAttribute(graphic.id)}">
+              <div class="operator-add-graphic-summary">
                 <span class="operator-fast-action-hotkey">${escapeHtml(graphic.hotkey)}</span>
                 <span class="operator-fast-action-name">${escapeHtml(graphic.name)}</span>
-                <span class="operator-fast-action-state">
-                  ${graphic.selected ? '<span class="operator-fast-action-indicator">Selected</span>' : ''}
-                  ${graphic.loaded ? '<span class="operator-fast-action-badge">Preview</span>' : ''}
-                </span>
-              </button>
-              <button class="tool-btn" type="button" data-load-row-preview="${escapeAttribute(graphic.id)}">Load</button>
+              </div>
+              <button class="tool-btn operator-add-graphic-button" type="button" data-add-rundown-graphic="${escapeAttribute(graphic.id)}" title="Add to Sequence" aria-label="Add ${escapeAttribute(graphic.name)} to Sequence">+</button>
             </div>
           `).join('')}
         </div>
@@ -1436,40 +1405,26 @@ function renderGraphicBin(root, session, actions, options = {}) {
   if (!root) return;
   root.innerHTML = renderOperatorGraphicBinMarkup(session, options.selectedGraphicId);
 
-  const select = root.querySelector('[data-operator-graphic-select]');
-  const addSelect = root.querySelector('[data-rundown-add-graphic-select]');
-  const loadButton = root.querySelector('[data-load-selected-preview]');
   const readNextButton = root.querySelector('[data-read-next-preview]');
-  const addRundownButton = root.querySelector('[data-add-rundown-graphic]');
+  const addRundownButtons = root.querySelectorAll('[data-add-rundown-graphic]');
   const removeRundownButton = root.querySelector('[data-remove-rundown-item]');
   const duplicateRundownButton = root.querySelector('[data-duplicate-rundown-item]');
   const moveRundownButtons = root.querySelectorAll('[data-move-rundown-item]');
-  const rowSelectButtons = root.querySelectorAll('[data-operator-select-row]');
-  const rowLoadButtons = root.querySelectorAll('[data-load-row-preview]');
   const rundownSelectButtons = root.querySelectorAll('[data-select-rundown-item]');
   const rundownLoadButtons = root.querySelectorAll('[data-load-rundown-preview]');
 
-  select?.addEventListener('change', () => {
-    options.onSelect?.(select.value);
-    options.rerender?.();
-  });
-  loadButton?.addEventListener('click', async () => {
-    const graphicId = select?.value || options.selectedGraphicId;
-    options.onSelect?.(graphicId);
-    await runOperatorGraphicBinCommand({ type: 'load', graphicId }, session, actions, {
-      rerender: options.rerender
-    });
-  });
   readNextButton?.addEventListener('click', async () => {
     await runOperatorRundownCommand({ type: 'readNext' }, session, actions, {
       rerender: options.rerender
     });
   });
-  addRundownButton?.addEventListener('click', async () => {
-    const graphicId = addSelect?.value || select?.value || options.selectedGraphicId;
-    options.onSelect?.(graphicId);
-    await runOperatorRundownCommand({ type: 'add', graphicId }, session, actions, {
-      rerender: options.rerender
+  addRundownButtons.forEach((button) => {
+    button.addEventListener('click', async () => {
+      const graphicId = button.dataset.addRundownGraphic || options.selectedGraphicId;
+      options.onSelect?.(graphicId);
+      await runOperatorRundownCommand({ type: 'add', graphicId }, session, actions, {
+        rerender: options.rerender
+      });
     });
   });
   removeRundownButton?.addEventListener('click', async () => {
@@ -1497,28 +1452,6 @@ function renderGraphicBin(root, session, actions, options = {}) {
       }, session, actions, {
         rerender: options.rerender
       });
-    });
-  });
-  rowSelectButtons.forEach((button) => {
-    button.addEventListener('click', () => {
-      const graphicId = button.dataset.operatorSelectRow;
-      const didSelect = handleOperatorGraphicBinCommand({ type: 'select', graphicId }, session, actions, {
-        setSelectedGraphicId: options.onSelect
-      });
-      if (didSelect) options.rerender?.();
-    });
-  });
-  rowLoadButtons.forEach((button) => {
-    button.addEventListener('click', async () => {
-      const graphicId = button.dataset.loadRowPreview;
-      const didSelect = await runOperatorGraphicBinCommand({ type: 'select', graphicId }, session, actions, {
-        setSelectedGraphicId: options.onSelect
-      });
-      if (didSelect) {
-        await runOperatorGraphicBinCommand({ type: 'load', graphicId }, session, actions, {
-          rerender: options.rerender
-        });
-      }
     });
   });
   rundownSelectButtons.forEach((button) => {
