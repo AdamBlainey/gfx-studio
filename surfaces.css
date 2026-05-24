@@ -1798,11 +1798,11 @@ body.view-operator {
 .operator-rundown-delete {
   display: grid;
   place-items: center;
-  width: 36px;
-  min-width: 36px;
-  max-width: 36px;
-  height: 36px;
-  min-height: 36px;
+  width: 54px;
+  min-width: 54px;
+  max-width: 54px;
+  height: 54px;
+  min-height: 54px;
   aspect-ratio: 1;
   justify-self: end;
   border-color: rgba(255, 95, 86, 0.35);

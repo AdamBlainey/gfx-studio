@@ -979,7 +979,7 @@ test('Operator layout keeps live controls below monitors without the old side ra
   assert.match(css, /\.operator-actions \.tool-btn\s*\{[^}]*white-space:\s*nowrap;/s);
   assert.match(css, /\.operator-shortcut-help-title\s*\{[^}]*color:\s*#8bb2ff;/s);
   assert.match(css, /\.operator-shortcut-help-grid\s*\{[^}]*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\);/s);
-  assert.match(css, /\.operator-rundown-delete\s*\{[^}]*width:\s*36px;[^}]*aspect-ratio:\s*1;/s);
+  assert.match(css, /\.operator-rundown-delete\s*\{[^}]*width:\s*54px;[^}]*height:\s*54px;[^}]*aspect-ratio:\s*1;/s);
   assert.doesNotMatch(controllerSource, /Program is clear\. Output follows Program only\./);
   assert.doesNotMatch(controllerSource, /Preview is clear\. Load a graphic before Take\./);
   assert.doesNotMatch(controllerSource, /Program is clear\./);
