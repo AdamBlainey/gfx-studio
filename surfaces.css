@@ -1621,7 +1621,7 @@ body.view-operator {
 
 .operator-rundown-select {
   display: grid;
-  grid-template-columns: 14px 28px minmax(0, 1fr) auto;
+  grid-template-columns: 14px 28px 54px minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
   min-height: 46px;
@@ -1638,6 +1638,107 @@ body.view-operator {
   font-size: 14px;
   line-height: 1;
   text-align: center;
+}
+
+.operator-graphic-thumb {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 30px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    #080a0f;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.28);
+}
+
+.operator-graphic-thumb::before,
+.operator-graphic-thumb::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+.operator-graphic-thumb--text::before {
+  inset: auto 7px 7px 7px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.operator-graphic-thumb--rectangle::before,
+.operator-graphic-thumb--accent-strip::before,
+.operator-graphic-thumb--pill::before,
+.operator-graphic-thumb--badge::before {
+  inset: 9px 8px;
+  border-radius: 3px;
+  background: rgba(76, 141, 255, 0.6);
+}
+
+.operator-graphic-thumb--accent-strip::before {
+  inset-block: 12px;
+  border-radius: 999px;
+}
+
+.operator-graphic-thumb--pill::before {
+  border-radius: 999px;
+}
+
+.operator-graphic-thumb--badge::before {
+  inset: 7px 18px;
+  border-radius: 999px;
+}
+
+.operator-graphic-thumb--image::before {
+  inset: 7px 9px;
+  border-radius: 4px;
+  background:
+    linear-gradient(135deg, transparent 48%, rgba(148, 242, 181, 0.55) 50%),
+    rgba(76, 141, 255, 0.28);
+}
+
+.operator-graphic-thumb--mixed::before {
+  inset: 8px 16px 7px 7px;
+  border-radius: 4px;
+  background: rgba(76, 141, 255, 0.45);
+}
+
+.operator-graphic-thumb--mixed::after {
+  inset: 13px 7px 8px 19px;
+  border-radius: 999px;
+  background: rgba(255, 217, 138, 0.65);
+}
+
+.operator-graphic-thumb--missing {
+  border-color: rgba(255, 95, 86, 0.45);
+  color: #ffaaa4;
+}
+
+.operator-graphic-thumb-mark {
+  position: relative;
+  z-index: 1;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.operator-graphic-thumb-swatches {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: flex;
+  gap: 2px;
+}
+
+.operator-graphic-thumb-swatch {
+  width: 5px;
+  height: 5px;
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  border-radius: 999px;
 }
 
 .operator-rundown-number {
@@ -1791,7 +1892,7 @@ body.view-operator {
 
 .operator-add-graphic-summary {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
+  grid-template-columns: 24px 54px minmax(0, 1fr);
   gap: 8px;
   align-items: center;
   min-height: 38px;

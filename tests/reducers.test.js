@@ -27,6 +27,7 @@ import {
   getOperatorGraphicBinViewModel,
   getOperatorRundownManagementViewModel,
   getOperatorRundownViewModel,
+  getGraphicThumbnailViewModel,
   getOutputRenderState,
   getPreviewSnapshotStatus,
   getProgramSnapshotStatus,
@@ -966,6 +967,8 @@ test('Operator layout keeps live controls below monitors without the old side ra
   assert.match(css, /\.operator-actions \.tool-btn\s*\{[^}]*white-space:\s*nowrap;/s);
   assert.match(css, /\.operator-shortcut-help-title\s*\{[^}]*color:\s*#8bb2ff;/s);
   assert.doesNotMatch(controllerSource, /Program is clear\. Output follows Program only\./);
+  assert.doesNotMatch(controllerSource, /Preview is clear\. Load a graphic before Take\./);
+  assert.doesNotMatch(controllerSource, /Program is clear\./);
 });
 
 test('Output view remains Program-only chrome-free markup', () => {
@@ -1739,6 +1742,9 @@ test('operator rundown rows render from operatorRundownItems in order and mark s
   assert.match(markup, /data-rundown-reorder-row="rundown-item-lower-third-demo"/);
   assert.match(markup, /draggable="true"/);
   assert.match(markup, /Drag to reorder/);
+  assert.match(markup, /data-operator-graphic-thumbnail/);
+  assert.match(markup, /operator-graphic-thumb--text/);
+  assert.doesNotMatch(markup, /resize-handle|designer-layer|data-layer-handle/);
   assert.match(markup, /data-rundown-item-row="rundown-item-lower-third-demo"[\s\S]*data-rundown-item-row="second-rundown"/);
   assert.match(markup, /data-select-rundown-item="second-rundown"[\s\S]*aria-pressed="true"/);
   assert.match(markup, /Second Rundown Slot/);
@@ -2461,16 +2467,38 @@ test('operator graphic bin view model and markup render saved graphics', () => {
   assert.equal(model.graphics.find((graphic) => graphic.id === 'second-graphic').selected, true);
   assert.equal(model.graphics.find((graphic) => graphic.id === 'lower-third-demo').hotkey, '1');
   assert.equal(model.graphics.find((graphic) => graphic.id === 'second-graphic').hotkey, '2');
+  assert.equal(model.graphics.find((graphic) => graphic.id === 'lower-third-demo').thumbnail.type, 'text');
   assert.doesNotMatch(markup, /data-operator-graphic-select/);
   assert.doesNotMatch(markup, /data-operator-select-row="lower-third-demo"/);
   assert.doesNotMatch(markup, /data-operator-select-row="second-graphic"/);
   assert.doesNotMatch(markup, /data-load-row-preview="second-graphic"/);
   assert.match(markup, /operator-add-graphic-row/);
+  assert.match(markup, /data-operator-graphic-thumbnail/);
+  assert.match(markup, /operator-graphic-thumb--text/);
+  assert.doesNotMatch(markup, /resize-handle|designer-layer|data-layer-handle/);
   assert.match(markup, /operator-fast-action-hotkey">2/);
   assert.match(markup, /data-add-rundown-graphic="lower-third-demo"/);
   assert.match(markup, /data-add-rundown-graphic="second-graphic"/);
   assert.match(markup, /data-read-next-preview/);
   assert.match(markup, /Read Next/);
+});
+
+test('operator graphic thumbnails are derived from saved graphics without mutating live state', () => {
+  const session = createDefaultSession('operator-thumbnail-safety');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const before = structuredClone(session);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  const lowerThirdThumbnail = getGraphicThumbnailViewModel(getGraphicById(session, 'lower-third-demo'));
+  const addMarkup = renderOperatorGraphicBinMarkup(session, 'second-graphic');
+  const sequenceMarkup = renderOperatorRundownMarkup(session);
+
+  assert.equal(lowerThirdThumbnail.type, 'text');
+  assert.match(addMarkup, /data-operator-graphic-thumbnail/);
+  assert.match(sequenceMarkup, /data-operator-graphic-thumbnail/);
+  assert.deepEqual(session, before);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
 });
 
 test('operator shortcut help renders current safe shortcuts', () => {

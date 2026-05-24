@@ -940,8 +940,8 @@ function createOperatorController({ root, route, store, actions }) {
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
       renderSnapshotStatus(refs.previewStatus, getPreviewSnapshotStatus(session));
       renderSnapshotStatus(refs.programStatus, getProgramSnapshotStatus(session));
-      renderGraphicOrEmpty(refs.previewRoot, session.operatorPreviewGraphic?.graphic, 'Preview is clear. Load a graphic before Take.', session.operatorPreviewGraphic?.assets);
-      renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, 'Program is clear.', session.programGraphic?.assets);
+      renderGraphicOrEmpty(refs.previewRoot, session.operatorPreviewGraphic?.graphic, '', session.operatorPreviewGraphic?.assets);
+      renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, '', session.programGraphic?.assets);
     }
   };
 
@@ -974,6 +974,57 @@ export function getOutputRenderState(session) {
     graphic: session?.programGraphic?.graphic || null,
     assets: session?.programGraphic?.assets || null
   };
+}
+
+export function getGraphicThumbnailViewModel(graphic) {
+  if (!graphic) {
+    return {
+      type: 'missing',
+      label: 'Missing graphic',
+      mark: '?',
+      swatches: []
+    };
+  }
+
+  const layers = Array.isArray(graphic.layers) ? graphic.layers : [];
+  const visualTypes = layers.map(getLayerVisualType);
+  let type = 'empty';
+  if (visualTypes.includes('image')) type = 'image';
+  else if (new Set(visualTypes).size > 1) type = 'mixed';
+  else if (visualTypes[0]) type = visualTypes[0];
+
+  const swatches = layers
+    .map((layer) => layer.type === 'text' ? layer.color : layer.fill)
+    .filter((color) => /^#[0-9a-f]{6}$/i.test(String(color || '')))
+    .slice(0, 3);
+
+  return {
+    type,
+    label: graphic.name || 'Untitled Graphic',
+    mark: getThumbnailMark(type),
+    swatches
+  };
+}
+
+function getThumbnailMark(type) {
+  if (type === 'text') return 'T';
+  if (type === 'image') return '';
+  if (type === 'mixed') return '';
+  if (type === 'missing') return '?';
+  return '';
+}
+
+function renderGraphicThumbnailMarkup(thumbnail, label = '') {
+  const model = thumbnail || getGraphicThumbnailViewModel(null);
+  const title = `${label || model.label} thumbnail`;
+  return `
+    <span class="operator-graphic-thumb operator-graphic-thumb--${escapeAttribute(model.type)}" data-operator-graphic-thumbnail title="${escapeAttribute(title)}" aria-label="${escapeAttribute(title)}">
+      <span class="operator-graphic-thumb-mark" aria-hidden="true">${escapeHtml(model.mark)}</span>
+      <span class="operator-graphic-thumb-swatches" aria-hidden="true">
+        ${model.swatches.map((color) => `<span class="operator-graphic-thumb-swatch" style="background:${escapeAttribute(color)}"></span>`).join('')}
+      </span>
+    </span>
+  `;
 }
 
 function getSnapshotStatus(snapshot) {
@@ -1013,7 +1064,8 @@ export function getOperatorGraphicBinViewModel(session, selectedGraphicId = null
       name: graphic.name || 'Untitled Graphic',
       selected: graphic.id === selectedGraphic?.id,
       loaded: graphic.id === session?.operatorPreviewGraphic?.sourceGraphicId,
-      hotkey: index < 9 ? String(index + 1) : ''
+      hotkey: index < 9 ? String(index + 1) : '',
+      thumbnail: getGraphicThumbnailViewModel(graphic)
     })),
     selectedGraphicId: selectedGraphic?.id || '',
     canLoad: !!selectedGraphic
@@ -1039,6 +1091,7 @@ export function getOperatorRundownViewModel(session) {
         sourceGraphicId: item.sourceGraphicId || '',
         sourceGraphicName: sourceGraphic?.name || 'Missing source',
         missingSource: !sourceGraphic,
+        thumbnail: getGraphicThumbnailViewModel(sourceGraphic),
         selected,
         previewLoaded,
         programTaken
@@ -1108,6 +1161,7 @@ export function renderOperatorRundownMarkup(session) {
             >
               <span class="operator-rundown-drag" title="Drag to reorder" aria-hidden="true">⋮⋮</span>
               <span class="operator-rundown-number">${escapeHtml(String(item.number))}</span>
+              ${renderGraphicThumbnailMarkup(item.thumbnail, item.label)}
               <span class="operator-rundown-copy">
                 <span class="operator-rundown-label">${escapeHtml(item.label)}</span>
                 <span class="operator-rundown-source">${escapeHtml(item.missingSource ? 'Source unavailable' : item.sourceGraphicName)}</span>
@@ -1153,6 +1207,7 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
             <div class="operator-add-graphic-row" role="listitem" data-operator-graphic-row="${escapeAttribute(graphic.id)}">
               <div class="operator-add-graphic-summary">
                 <span class="operator-fast-action-hotkey">${escapeHtml(graphic.hotkey)}</span>
+                ${renderGraphicThumbnailMarkup(graphic.thumbnail, graphic.name)}
                 <span class="operator-fast-action-name">${escapeHtml(graphic.name)}</span>
               </div>
               <button class="tool-btn operator-add-graphic-button" type="button" data-add-rundown-graphic="${escapeAttribute(graphic.id)}" title="Add to Sequence" aria-label="Add ${escapeAttribute(graphic.name)} to Sequence">+</button>
@@ -2198,7 +2253,7 @@ function createLayerId(prefix = 'text') {
 
 function renderGraphicOrEmpty(root, graphic, message, assets = null) {
   renderGraphic(root, graphic, { assets });
-  if (graphic || !root) return;
+  if (graphic || !root || !message) return;
 
   const note = document.createElement('div');
   note.className = 'stage-empty-note';
