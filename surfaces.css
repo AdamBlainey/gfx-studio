@@ -1500,6 +1500,12 @@ body.view-operator {
   min-height: 0;
 }
 
+.operator-shortcuts-panel {
+  flex: 0 0 auto;
+  display: grid;
+  gap: 8px;
+}
+
 .operator-debug-panel {
   flex: 0 0 auto;
 }
@@ -1543,20 +1549,23 @@ body.view-operator {
 
 .operator-actions {
   display: grid;
-  grid-template-columns: minmax(180px, 0.72fr) minmax(260px, 1.28fr);
-  gap: 12px;
-  align-items: center;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  align-items: stretch;
+}
+
+.operator-actions .tool-btn {
+  min-height: 40px;
+  white-space: nowrap;
 }
 
 .operator-action-group {
-  display: grid;
+  display: contents;
   gap: 8px;
 }
 
 .operator-action-group--transition {
-  align-self: center;
-  justify-self: stretch;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .operator-action-group--clear {
@@ -1594,9 +1603,25 @@ body.view-operator {
   align-items: stretch;
 }
 
+.operator-rundown-row[draggable="true"] {
+  cursor: grab;
+}
+
+.operator-rundown-row.is-dragging {
+  opacity: 0.55;
+}
+
+.operator-rundown-row.is-drop-before {
+  box-shadow: 0 -2px 0 rgba(76, 141, 255, 0.85);
+}
+
+.operator-rundown-row.is-drop-after {
+  box-shadow: 0 2px 0 rgba(76, 141, 255, 0.85);
+}
+
 .operator-rundown-select {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-template-columns: 14px 28px minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
   min-height: 46px;
@@ -1606,6 +1631,13 @@ body.view-operator {
   color: var(--text);
   padding: 8px 10px;
   text-align: left;
+}
+
+.operator-rundown-drag {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  text-align: center;
 }
 
 .operator-rundown-number {
@@ -1849,15 +1881,12 @@ body.view-operator {
 }
 
 .operator-shortcut-help {
-  border-top: 1px solid var(--line);
   display: grid;
   gap: 8px;
-  margin-top: 2px;
-  padding-top: 10px;
 }
 
 .operator-shortcut-help-title {
-  color: var(--muted);
+  color: #8bb2ff;
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
@@ -1932,10 +1961,6 @@ body.view-operator {
   }
 
   .operator-monitors {
-    grid-template-columns: 1fr;
-  }
-
-  .operator-actions {
     grid-template-columns: 1fr;
   }
 

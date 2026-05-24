@@ -32,6 +32,7 @@ import {
   getProgramSnapshotStatus,
   getOperatorRundownItemIdForNumberKey,
   getNextOperatorRundownItemId,
+  getOperatorRundownDragReorderSteps,
   handleGraphicLibraryCommand,
   handleOperatorKeyboardShortcut,
   handleOperatorGraphicBinCommand,
@@ -47,7 +48,8 @@ import {
   renderDesignerBrandCardMarkup,
   renderDesignerContextToolbarMarkup,
   renderLayerInspector,
-  runOperatorRundownCommand
+  runOperatorRundownCommand,
+  runOperatorRundownDragReorder
 } from '../view-controller.js';
 import { mountDesignerView, mountOperatorView, mountOutputView } from '../views.js';
 
@@ -946,6 +948,8 @@ test('Operator layout promotes Preview Program Live Controls and bottom Sequence
   assert.doesNotMatch(root.innerHTML, /operator-live-rail/);
   assert.match(root.innerHTML, /operator-sequence-panel/);
   assert.match(root.innerHTML, /operator-sequence-kicker">Sequence<\/span>/);
+  assert.match(root.innerHTML, /operator-shortcuts-panel/);
+  assert.match(root.innerHTML, /data-surface-section="operator-shortcuts-card"/);
   assert.doesNotMatch(root.innerHTML, /<h2>Sequence<\/h2>/);
   assert.doesNotMatch(root.innerHTML, /Sequence Manager/);
   assert.doesNotMatch(root.innerHTML, /Sequence \/ Rundown/);
@@ -957,8 +961,10 @@ test('Operator layout keeps live controls below monitors without the old side ra
 
   assert.doesNotMatch(css, /\.operator-live-rail/);
   assert.match(css, /\.operator-live-core\s*\{[^}]*display:\s*grid;/s);
-  assert.match(css, /\.operator-actions\s*\{[^}]*grid-template-columns:\s*minmax\(180px, 0\.72fr\) minmax\(260px, 1\.28fr\);/s);
-  assert.match(css, /\.operator-action-group--transition\s*\{[^}]*grid-template-columns:\s*1fr;/s);
+  assert.match(css, /\.operator-actions\s*\{[^}]*grid-template-columns:\s*repeat\(5, minmax\(0, 1fr\)\);/s);
+  assert.match(css, /\.operator-action-group\s*\{[^}]*display:\s*contents;/s);
+  assert.match(css, /\.operator-actions \.tool-btn\s*\{[^}]*white-space:\s*nowrap;/s);
+  assert.match(css, /\.operator-shortcut-help-title\s*\{[^}]*color:\s*#8bb2ff;/s);
   assert.doesNotMatch(controllerSource, /Program is clear\. Output follows Program only\./);
 });
 
@@ -1730,6 +1736,9 @@ test('operator rundown rows render from operatorRundownItems in order and mark s
   assert.equal(model.items[1].programTaken, true);
   assert.match(markup, /data-operator-rundown/);
   assert.match(markup, /role="list" aria-label="Operator sequence"/);
+  assert.match(markup, /data-rundown-reorder-row="rundown-item-lower-third-demo"/);
+  assert.match(markup, /draggable="true"/);
+  assert.match(markup, /Drag to reorder/);
   assert.match(markup, /data-rundown-item-row="rundown-item-lower-third-demo"[\s\S]*data-rundown-item-row="second-rundown"/);
   assert.match(markup, /data-select-rundown-item="second-rundown"[\s\S]*aria-pressed="true"/);
   assert.match(markup, /Second Rundown Slot/);
@@ -1782,6 +1791,58 @@ test('operator rundown row select changes rundown selection only', () => {
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
   assert.deepEqual(session.programGraphic, programBefore);
   assert.deepEqual(session.graphics, graphicsBefore);
+});
+
+test('operator sequence drag reorder moves rows without mutating live surfaces or saved graphics', async () => {
+  const session = createDefaultSession('operator-sequence-drag-reorder');
+  addNumberedGraphics(session, 3);
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'graphic-2', item: { id: 'second-rundown' } });
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'graphic-3', item: { id: 'third-rundown' } });
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'second-rundown' });
+
+  const graphicsBefore = structuredClone(session.graphics);
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  assert.deepEqual(
+    getOperatorRundownDragReorderSteps(session, 'third-rundown', 'rundown-item-lower-third-demo', 'before'),
+    ['backward', 'backward']
+  );
+  assert.equal(await runOperatorRundownDragReorder({
+    draggedRundownItemId: 'third-rundown',
+    targetRundownItemId: 'rundown-item-lower-third-demo',
+    placement: 'before'
+  }, session, createOperatorActions(session)), true);
+
+  assert.deepEqual(session.operatorRundownItems.map((item) => item.id), [
+    'third-rundown',
+    'rundown-item-lower-third-demo',
+    'second-rundown'
+  ]);
+  assert.equal(session.selectedOperatorRundownItemId, 'second-rundown');
+  assert.deepEqual(session.graphics, graphicsBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('operator Read Next follows reordered sequence order', async () => {
+  const session = createDefaultSession('operator-reordered-read-next');
+  addNumberedGraphics(session, 3);
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'graphic-2', item: { id: 'second-rundown' } });
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'graphic-3', item: { id: 'third-rundown' } });
+
+  await runOperatorRundownDragReorder({
+    draggedRundownItemId: 'third-rundown',
+    targetRundownItemId: 'rundown-item-lower-third-demo',
+    placement: 'before'
+  }, session, createOperatorActions(session));
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'third-rundown' });
+
+  assert.equal(handleOperatorRundownCommand({ type: 'readNext' }, session, createOperatorActions(session)), true);
+  assert.equal(session.selectedOperatorRundownItemId, 'rundown-item-lower-third-demo');
+  assert.equal(session.operatorPreviewGraphic.sourceRundownItemId, 'rundown-item-lower-third-demo');
 });
 
 test('operator rundown row Load to Preview loads an isolated snapshot and preserves Program', () => {
@@ -1857,21 +1918,13 @@ test('operator rundown management controls render', () => {
   assert.equal(model.canDuplicate, true);
   assert.equal(model.canMoveUp, false);
   assert.equal(model.canMoveDown, false);
-  assert.match(managementMarkup, /data-operator-rundown-management/);
-  assert.match(managementMarkup, /operator-sequence-tool--actions/);
-  assert.match(managementMarkup, /Sequence Actions/);
-  assert.doesNotMatch(managementMarkup, /<summary>Manage Sequence<\/summary>/);
-  assert.doesNotMatch(managementMarkup, /Rundown Actions/);
-  assert.doesNotMatch(managementMarkup, /Add from Graphics/);
-  assert.doesNotMatch(managementMarkup, /data-rundown-add-graphic-select/);
-  assert.doesNotMatch(managementMarkup, /data-add-rundown-graphic/);
-  assert.match(managementMarkup, /data-remove-rundown-item/);
-  assert.match(managementMarkup, /data-duplicate-rundown-item/);
-  assert.match(managementMarkup, /data-move-rundown-item="backward" disabled/);
-  assert.match(managementMarkup, /data-move-rundown-item="forward" disabled/);
+  assert.equal(managementMarkup, '');
   assert.doesNotMatch(managementMarkup, /End of rundown/);
   assert.match(binMarkup, /data-read-next-preview disabled/);
-  assert.match(binMarkup, /data-operator-rundown-management/);
+  assert.doesNotMatch(binMarkup, /data-operator-rundown-management/);
+  assert.doesNotMatch(binMarkup, /Sequence Actions/);
+  assert.doesNotMatch(binMarkup, /data-duplicate-rundown-item/);
+  assert.doesNotMatch(binMarkup, /data-move-rundown-item/);
   assert.doesNotMatch(binMarkup, /data-rundown-add-graphic-select/);
   assert.match(binMarkup, /data-add-rundown-graphic="second-graphic"/);
   assert.match(binMarkup, /aria-label="Add Second Graphic to Sequence"/);
@@ -1884,15 +1937,13 @@ test('operator sequence card presents one workflow with demoted add and manage c
 
   const rundownStart = markup.indexOf('data-surface-section="operator-rundown"');
   const readNextStart = markup.indexOf('data-surface-section="operator-rundown-live-actions"');
-  const managementStart = markup.indexOf('data-surface-section="operator-rundown-management"');
   const sourceStart = markup.indexOf('data-surface-section="operator-fast-actions"');
   const shortcutStart = markup.indexOf('data-operator-shortcut-help');
 
   assert.ok(rundownStart > -1);
   assert.ok(readNextStart > rundownStart);
-  assert.ok(managementStart > readNextStart);
-  assert.ok(sourceStart > managementStart);
-  assert.ok(shortcutStart > sourceStart);
+  assert.ok(sourceStart > readNextStart);
+  assert.equal(shortcutStart, -1);
   assert.match(markup, /operator-rundown-primary/);
   assert.match(markup, /operator-sequence-tool--add/);
   assert.match(markup, /Add Graphic/);
@@ -1902,7 +1953,10 @@ test('operator sequence card presents one workflow with demoted add and manage c
   assert.doesNotMatch(markup, />Add to Sequence<\/button>/);
   assert.doesNotMatch(markup, /Saved Designer Graphic/);
   assert.doesNotMatch(markup, /Available Graphic/);
-  assert.match(markup, /Sequence Actions/);
+  assert.doesNotMatch(markup, /Sequence Actions/);
+  assert.doesNotMatch(markup, /Duplicate/);
+  assert.doesNotMatch(markup, /Move Up/);
+  assert.doesNotMatch(markup, /Move Down/);
   assert.doesNotMatch(markup, /<summary>Add Graphics<\/summary>/);
   assert.doesNotMatch(markup, /<summary>Manage Sequence<\/summary>/);
   assert.doesNotMatch(markup, /Rundown Actions/);
@@ -1923,11 +1977,7 @@ test('operator rundown management disables controls without a valid selection', 
   assert.equal(model.canDuplicate, false);
   assert.equal(model.canMoveUp, false);
   assert.equal(model.canMoveDown, false);
-  assert.match(markup, /data-duplicate-rundown-item disabled/);
-  assert.match(markup, /data-remove-rundown-item disabled/);
-  assert.match(markup, /data-move-rundown-item="backward" disabled/);
-  assert.match(markup, /data-move-rundown-item="forward" disabled/);
-  assert.match(markup, /Select a row to manage/);
+  assert.equal(markup, '');
 
   assert.equal(handleOperatorRundownCommand({
     type: 'remove',
@@ -1954,20 +2004,17 @@ test('operator rundown management move controls reflect first middle and last se
   applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'rundown-item-lower-third-demo' });
   assert.equal(getOperatorRundownManagementViewModel(session).canMoveUp, false);
   assert.equal(getOperatorRundownManagementViewModel(session).canMoveDown, true);
-  assert.match(renderOperatorRundownManagementMarkup(session), /data-move-rundown-item="backward" disabled/);
-  assert.doesNotMatch(renderOperatorRundownManagementMarkup(session), /data-move-rundown-item="forward" disabled/);
+  assert.equal(renderOperatorRundownManagementMarkup(session), '');
 
   applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'second-rundown' });
   assert.equal(getOperatorRundownManagementViewModel(session).canMoveUp, true);
   assert.equal(getOperatorRundownManagementViewModel(session).canMoveDown, true);
-  assert.doesNotMatch(renderOperatorRundownManagementMarkup(session), /data-move-rundown-item="backward" disabled/);
-  assert.doesNotMatch(renderOperatorRundownManagementMarkup(session), /data-move-rundown-item="forward" disabled/);
+  assert.equal(renderOperatorRundownManagementMarkup(session), '');
 
   applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'third-rundown' });
   assert.equal(getOperatorRundownManagementViewModel(session).canMoveUp, true);
   assert.equal(getOperatorRundownManagementViewModel(session).canMoveDown, false);
-  assert.doesNotMatch(renderOperatorRundownManagementMarkup(session), /data-move-rundown-item="backward" disabled/);
-  assert.match(renderOperatorRundownManagementMarkup(session), /data-move-rundown-item="forward" disabled/);
+  assert.equal(renderOperatorRundownManagementMarkup(session), '');
 });
 
 test('operator unavailable rundown controls do not mutate live surfaces or saved graphics', () => {
@@ -1994,7 +2041,7 @@ test('operator Read Next disabled state reflects end and missing next source', (
   const endSession = createDefaultSession('rundown-management-read-next-end');
   assert.equal(getOperatorRundownManagementViewModel(endSession).canReadNext, false);
   assert.match(renderOperatorGraphicBinMarkup(endSession), /data-read-next-preview disabled/);
-  assert.doesNotMatch(renderOperatorRundownManagementMarkup(endSession), /End of rundown/);
+  assert.equal(renderOperatorRundownManagementMarkup(endSession), '');
 
   const missingSession = createDefaultSession('rundown-management-read-next-missing');
   addSecondGraphic(missingSession);
@@ -2007,7 +2054,7 @@ test('operator Read Next disabled state reflects end and missing next source', (
   applyGraphicsAction(missingSession, { type: 'deleteGraphic', graphicId: 'second-graphic' });
   assert.equal(getOperatorRundownManagementViewModel(missingSession).canReadNext, false);
   assert.match(renderOperatorGraphicBinMarkup(missingSession), /data-read-next-preview disabled/);
-  assert.match(renderOperatorRundownManagementMarkup(missingSession), /Next source missing/);
+  assert.equal(renderOperatorRundownManagementMarkup(missingSession), '');
 });
 
 test('operator Add to Rundown adds a saved graphic reference only', () => {
@@ -2439,7 +2486,7 @@ test('operator shortcut help renders current safe shortcuts', () => {
   assert.match(helpMarkup, /Enter[\s\S]*Take to Program/);
   assert.match(helpMarkup, /Esc[\s\S]*Clear Preview/);
   assert.match(helpMarkup, /Shift\+Delete[\s\S]*Clear Program/);
-  assert.match(binMarkup, /data-operator-shortcut-help/);
+  assert.doesNotMatch(binMarkup, /data-operator-shortcut-help/);
 });
 
 test('operator empty snapshot statuses remain clear and safe', () => {

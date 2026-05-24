@@ -157,6 +157,9 @@ export function mountOperatorView(root, options = {}) {
           </div>
           <div class="graphic-bin" data-graphic-bin data-surface-section="operator-graphic-bin"></div>
         </section>
+        <section class="panel operator-shortcuts-panel" data-surface-section="operator-shortcuts-card">
+          <div data-operator-shortcuts-host></div>
+        </section>
         <details class="panel diagnostics-panel debug-panel operator-debug-panel" data-surface-section="session-diagnostics">
           <summary>Development Debug</summary>
           <div class="debug-panel-body">
@@ -180,6 +183,7 @@ export function mountOperatorView(root, options = {}) {
     clearBothButton: '[data-clear-both]',
     resetButton: '[data-reset-session]',
     diagnostics: '[data-session-diagnostics]',
+    shortcuts: '[data-operator-shortcuts-host]',
     previewStatus: '[data-preview-status]',
     programStatus: '[data-program-status]',
     previewRoot: '[data-preview-root]',

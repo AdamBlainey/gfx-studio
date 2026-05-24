@@ -936,6 +936,7 @@ function createOperatorController({ root, route, store, actions }) {
         },
         rerender: () => controller.render(latestSession)
       });
+      refs.shortcuts.innerHTML = renderOperatorShortcutHelpMarkup();
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
       renderSnapshotStatus(refs.previewStatus, getPreviewSnapshotStatus(session));
       renderSnapshotStatus(refs.programStatus, getProgramSnapshotStatus(session));
@@ -1096,6 +1097,8 @@ export function renderOperatorRundownMarkup(session) {
             class="operator-rundown-row${item.selected ? ' is-selected' : ''}${item.previewLoaded ? ' is-preview' : ''}${item.programTaken ? ' is-program' : ''}${item.missingSource ? ' is-missing' : ''}"
             role="listitem"
             data-rundown-item-row="${escapeAttribute(item.id)}"
+            data-rundown-reorder-row="${escapeAttribute(item.id)}"
+            draggable="true"
           >
             <button
               class="operator-rundown-select"
@@ -1103,6 +1106,7 @@ export function renderOperatorRundownMarkup(session) {
               data-select-rundown-item="${escapeAttribute(item.id)}"
               aria-pressed="${item.selected ? 'true' : 'false'}"
             >
+              <span class="operator-rundown-drag" title="Drag to reorder" aria-hidden="true">⋮⋮</span>
               <span class="operator-rundown-number">${escapeHtml(String(item.number))}</span>
               <span class="operator-rundown-copy">
                 <span class="operator-rundown-label">${escapeHtml(item.label)}</span>
@@ -1124,22 +1128,8 @@ export function renderOperatorRundownMarkup(session) {
 }
 
 export function renderOperatorRundownManagementMarkup(session, selectedGraphicId = null) {
-  const model = getOperatorRundownManagementViewModel(session, selectedGraphicId);
-
-  return `
-    <section class="operator-sequence-tool operator-sequence-tool--actions" data-surface-section="operator-rundown-management" aria-label="Sequence actions">
-      <div class="operator-rundown-management" data-operator-rundown-management>
-        <div class="operator-rundown-heading">Sequence Actions</div>
-        <div class="operator-rundown-management-actions">
-          <button class="tool-btn" type="button" data-duplicate-rundown-item${model.canDuplicate ? '' : ' disabled'}>Duplicate</button>
-          <button class="tool-btn" type="button" data-remove-rundown-item${model.canRemove ? '' : ' disabled'}>Remove</button>
-          <button class="tool-btn" type="button" data-move-rundown-item="backward"${model.canMoveUp ? '' : ' disabled'}>Move Up</button>
-          <button class="tool-btn" type="button" data-move-rundown-item="forward"${model.canMoveDown ? '' : ' disabled'}>Move Down</button>
-        </div>
-        ${model.helperText ? `<div class="operator-rundown-helper" data-rundown-helper>${escapeHtml(model.helperText)}</div>` : ''}
-      </div>
-    </section>
-  `;
+  getOperatorRundownManagementViewModel(session, selectedGraphicId);
+  return '';
 }
 
 export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null) {
@@ -1155,7 +1145,6 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
     <div class="operator-rundown-live-actions" data-surface-section="operator-rundown-live-actions">
       <button class="tool-btn primary" type="button" data-read-next-preview${managementModel.canReadNext ? '' : ' disabled'}>Read Next to Preview</button>
     </div>
-    ${renderOperatorRundownManagementMarkup(session, selectedGraphicId)}
     <section class="operator-sequence-tool operator-sequence-tool--add" data-surface-section="operator-fast-actions" aria-label="Add saved graphics to sequence">
       <div class="operator-secondary-body">
         <div class="operator-rundown-heading">Add Graphic</div>
@@ -1172,7 +1161,6 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
         </div>
       </div>
     </section>
-    ${renderOperatorShortcutHelpMarkup()}
   `;
 }
 
@@ -1219,6 +1207,41 @@ export function handleOperatorRundownCommand(command, session, actions) {
   if (command.type !== 'load') return false;
   if (!getGraphicById(session, item.sourceGraphicId)) return false;
   return actions.loadRundownItemToPreview(command.rundownItemId);
+}
+
+export function getOperatorRundownDragReorderSteps(session, draggedRundownItemId, targetRundownItemId, placement = 'before') {
+  const items = Array.isArray(session?.operatorRundownItems) ? session.operatorRundownItems : [];
+  const fromIndex = items.findIndex((item) => item.id === draggedRundownItemId);
+  const targetIndex = items.findIndex((item) => item.id === targetRundownItemId);
+  if (fromIndex < 0 || targetIndex < 0 || fromIndex === targetIndex) return [];
+
+  let insertIndex = placement === 'after' ? targetIndex + 1 : targetIndex;
+  if (fromIndex < insertIndex) insertIndex -= 1;
+  insertIndex = Math.max(0, Math.min(items.length - 1, insertIndex));
+  if (insertIndex === fromIndex) return [];
+
+  const direction = insertIndex < fromIndex ? 'backward' : 'forward';
+  return Array.from({ length: Math.abs(insertIndex - fromIndex) }, () => direction);
+}
+
+export async function runOperatorRundownDragReorder(command, session, actions, options = {}) {
+  const steps = getOperatorRundownDragReorderSteps(
+    session,
+    command.draggedRundownItemId,
+    command.targetRundownItemId,
+    command.placement
+  );
+  if (!steps.length) return false;
+
+  for (const direction of steps) {
+    await runOperatorRundownCommand({
+      type: 'reorder',
+      rundownItemId: command.draggedRundownItemId,
+      direction
+    }, session, actions);
+  }
+  options.rerender?.();
+  return true;
 }
 
 export function renderOperatorShortcutHelpMarkup() {
@@ -1410,6 +1433,15 @@ function renderGraphicBin(root, session, actions, options = {}) {
   const moveRundownButtons = root.querySelectorAll('[data-move-rundown-item]');
   const rundownSelectButtons = root.querySelectorAll('[data-select-rundown-item]');
   const rundownLoadButtons = root.querySelectorAll('[data-load-rundown-preview]');
+  const rundownReorderRows = root.querySelectorAll('[data-rundown-reorder-row]');
+  let draggedRundownItemId = null;
+
+  const clearDropState = () => {
+    rundownReorderRows.forEach((row) => {
+      row.classList.remove('is-drop-before', 'is-drop-after');
+      delete row.dataset.dropPlacement;
+    });
+  };
 
   readNextButton?.addEventListener('click', async () => {
     await runOperatorRundownCommand({ type: 'readNext' }, session, actions, {
@@ -1466,6 +1498,50 @@ function renderGraphicBin(root, session, actions, options = {}) {
       await runOperatorRundownCommand({ type: 'load', rundownItemId }, session, actions, {
         rerender: options.rerender
       });
+    });
+  });
+  rundownReorderRows.forEach((row) => {
+    row.addEventListener('dragstart', (event) => {
+      draggedRundownItemId = row.dataset.rundownReorderRow;
+      row.classList.add('is-dragging');
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', draggedRundownItemId);
+      }
+    });
+    row.addEventListener('dragover', (event) => {
+      if (!draggedRundownItemId || draggedRundownItemId === row.dataset.rundownReorderRow) return;
+      event.preventDefault();
+      const bounds = row.getBoundingClientRect();
+      const placement = event.clientY > bounds.top + (bounds.height / 2) ? 'after' : 'before';
+      clearDropState();
+      row.dataset.dropPlacement = placement;
+      row.classList.add(placement === 'after' ? 'is-drop-after' : 'is-drop-before');
+    });
+    row.addEventListener('dragleave', (event) => {
+      if (!row.contains(event.relatedTarget)) {
+        row.classList.remove('is-drop-before', 'is-drop-after');
+        delete row.dataset.dropPlacement;
+      }
+    });
+    row.addEventListener('drop', async (event) => {
+      if (!draggedRundownItemId || draggedRundownItemId === row.dataset.rundownReorderRow) return;
+      event.preventDefault();
+      const placement = row.dataset.dropPlacement || 'before';
+      const targetRundownItemId = row.dataset.rundownReorderRow;
+      clearDropState();
+      await runOperatorRundownDragReorder({
+        draggedRundownItemId,
+        targetRundownItemId,
+        placement
+      }, session, actions, {
+        rerender: options.rerender
+      });
+    });
+    row.addEventListener('dragend', () => {
+      draggedRundownItemId = null;
+      row.classList.remove('is-dragging');
+      clearDropState();
     });
   });
 }
