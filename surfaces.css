@@ -1549,6 +1549,33 @@ body.view-operator {
   min-height: 40px;
 }
 
+.operator-actions {
+  display: grid;
+  gap: 12px;
+}
+
+.operator-action-group {
+  display: grid;
+  gap: 8px;
+}
+
+.operator-action-group--transition {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.operator-action-group--clear {
+  grid-template-columns: 1fr;
+}
+
+.operator-action-group-label {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
 .operator-rundown {
   border-top: 1px solid var(--line);
   display: grid;
@@ -1694,6 +1721,23 @@ body.view-operator {
   gap: 8px;
 }
 
+.operator-sequence-tool {
+  border-top: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.025);
+  padding: 10px;
+}
+
+.operator-sequence-tool--add .operator-secondary-body {
+  grid-template-columns: minmax(180px, 1fr) auto minmax(180px, 1fr) auto;
+  align-items: end;
+}
+
+.operator-sequence-tool--add .operator-rundown-heading {
+  grid-column: 1 / -1;
+}
+
 .operator-rundown-management {
   display: grid;
   gap: 8px;
@@ -1703,10 +1747,6 @@ body.view-operator {
   display: grid;
   gap: 6px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.operator-rundown-management-actions .tool-btn:first-child {
-  grid-column: 1 / -1;
 }
 
 .operator-rundown-helper {
@@ -1845,12 +1885,6 @@ body.view-operator {
   background: rgba(76, 141, 255, 0.18);
 }
 
-.operator-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .session-diagnostics {
   display: grid;
   gap: 6px;
@@ -1889,6 +1923,10 @@ body.view-operator {
   }
 
   .operator-monitors {
+    grid-template-columns: 1fr;
+  }
+
+  .operator-sequence-tool--add .operator-secondary-body {
     grid-template-columns: 1fr;
   }
 }

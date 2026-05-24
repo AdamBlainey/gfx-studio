@@ -1129,20 +1129,10 @@ export function renderOperatorRundownManagementMarkup(session, selectedGraphicId
   const model = getOperatorRundownManagementViewModel(session, selectedGraphicId);
 
   return `
-    <details class="operator-secondary-section operator-secondary-section--management" data-surface-section="operator-rundown-management">
-      <summary>Manage Sequence</summary>
+    <section class="operator-sequence-tool operator-sequence-tool--actions" data-surface-section="operator-rundown-management" aria-label="Sequence actions">
       <div class="operator-rundown-management" data-operator-rundown-management>
-        <div class="operator-rundown-heading">Rundown Actions</div>
-        <div class="field">
-          <label for="operatorRundownAddSelect">Add from Graphics</label>
-          <select id="operatorRundownAddSelect" data-rundown-add-graphic-select${model.graphics.length ? '' : ' disabled'}>
-            ${model.graphics.map((graphic) => `
-              <option value="${escapeAttribute(graphic.id)}"${graphic.id === model.selectedGraphicId ? ' selected' : ''}>${escapeHtml(graphic.name || 'Untitled Graphic')}</option>
-            `).join('')}
-          </select>
-        </div>
+        <div class="operator-rundown-heading">Sequence Actions</div>
         <div class="operator-rundown-management-actions">
-          <button class="tool-btn" type="button" data-add-rundown-graphic${model.canAdd ? '' : ' disabled'}>Add to Rundown</button>
           <button class="tool-btn" type="button" data-duplicate-rundown-item${model.canDuplicate ? '' : ' disabled'}>Duplicate</button>
           <button class="tool-btn" type="button" data-remove-rundown-item${model.canRemove ? '' : ' disabled'}>Remove</button>
           <button class="tool-btn" type="button" data-move-rundown-item="backward"${model.canMoveUp ? '' : ' disabled'}>Move Up</button>
@@ -1150,7 +1140,7 @@ export function renderOperatorRundownManagementMarkup(session, selectedGraphicId
         </div>
         ${model.helperText ? `<div class="operator-rundown-helper" data-rundown-helper>${escapeHtml(model.helperText)}</div>` : ''}
       </div>
-    </details>
+    </section>
   `;
 }
 
@@ -1168,9 +1158,20 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
       <button class="tool-btn primary" type="button" data-read-next-preview${managementModel.canReadNext ? '' : ' disabled'}>Read Next to Preview</button>
     </div>
     ${renderOperatorRundownManagementMarkup(session, selectedGraphicId)}
-    <details class="operator-secondary-section operator-secondary-section--add-graphics" data-surface-section="operator-fast-actions">
-      <summary>Add Graphics</summary>
+    <section class="operator-sequence-tool operator-sequence-tool--add" data-surface-section="operator-fast-actions" aria-label="Add saved graphics to sequence">
       <div class="operator-secondary-body">
+        <div class="operator-rundown-heading">Add Graphic</div>
+        <div class="field">
+          <label for="operatorRundownAddSelect">Saved Designer Graphic</label>
+          <select id="operatorRundownAddSelect" data-rundown-add-graphic-select${managementModel.graphics.length ? '' : ' disabled'}>
+            ${managementModel.graphics.map((graphic) => `
+              <option value="${escapeAttribute(graphic.id)}"${graphic.id === managementModel.selectedGraphicId ? ' selected' : ''}>${escapeHtml(graphic.name || 'Untitled Graphic')}</option>
+            `).join('')}
+          </select>
+        </div>
+        <div class="operator-load-actions">
+          <button class="tool-btn" type="button" data-add-rundown-graphic${managementModel.canAdd ? '' : ' disabled'}>Add to Sequence</button>
+        </div>
         <div class="field">
           <label for="operatorGraphicSelect">Available Graphic</label>
           <select id="operatorGraphicSelect" data-operator-graphic-select>
@@ -1203,7 +1204,7 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
           `).join('')}
         </div>
       </div>
-    </details>
+    </section>
     ${renderOperatorShortcutHelpMarkup()}
   `;
 }

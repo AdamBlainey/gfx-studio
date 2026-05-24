@@ -143,19 +143,25 @@ export function mountOperatorView(root, options = {}) {
           <section class="panel operator-primary-panel" data-surface-section="operator-live-controls">
             <h2>Live Controls</h2>
             <div class="operator-actions">
-              <button class="tool-btn primary" type="button" data-take>Take</button>
-              <button class="tool-btn" type="button" data-swap-preview-program title="Swap Preview and Program" aria-label="Swap Preview and Program">Swap</button>
-              <button class="tool-btn" type="button" data-clear-preview>Clear Preview</button>
-              <button class="tool-btn" type="button" data-clear-program>Clear Program</button>
-              <button class="tool-btn warn" type="button" data-clear-both>Clear Both</button>
+              <div class="operator-action-group operator-action-group--transition" data-surface-section="operator-transition-actions">
+                <div class="operator-action-group-label">Preview to Program</div>
+                <button class="tool-btn primary" type="button" data-take>Take</button>
+                <button class="tool-btn" type="button" data-swap-preview-program title="Swap Preview and Program" aria-label="Swap Preview and Program">Swap</button>
+              </div>
+              <div class="operator-action-group operator-action-group--clear" data-surface-section="operator-clear-actions">
+                <div class="operator-action-group-label">Clear</div>
+                <button class="tool-btn" type="button" data-clear-preview>Clear Preview</button>
+                <button class="tool-btn" type="button" data-clear-program>Clear Program</button>
+                <button class="tool-btn warn" type="button" data-clear-both>Clear Both</button>
+              </div>
             </div>
           </section>
           </aside>
         </section>
         <section class="panel operator-sequence-panel" data-surface-section="operator-sequence-rundown">
           <div class="operator-sequence-header">
-            <span class="operator-sequence-kicker">Sequence Manager</span>
-            <h2>Sequence / Rundown</h2>
+            <span class="operator-sequence-kicker">Show Order</span>
+            <h2>Sequence</h2>
           </div>
           <div class="graphic-bin" data-graphic-bin data-surface-section="operator-graphic-bin"></div>
         </section>

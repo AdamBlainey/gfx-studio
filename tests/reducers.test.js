@@ -892,9 +892,12 @@ test('Operator diagnostics and reset render outside core live controls', () => {
   assert.match(root.innerHTML, /data-take/);
   assert.match(root.innerHTML, /data-swap-preview-program/);
   assert.match(root.innerHTML, /aria-label="Swap Preview and Program"/);
+  assert.match(root.innerHTML, /data-surface-section="operator-transition-actions"/);
+  assert.match(root.innerHTML, /Preview to Program/);
   assert.match(root.innerHTML, /data-clear-preview/);
   assert.match(root.innerHTML, /data-clear-program/);
   assert.match(root.innerHTML, /data-clear-both/);
+  assert.match(root.innerHTML, /data-surface-section="operator-clear-actions"/);
   assert.match(root.innerHTML, /class="tool-btn warn" type="button" data-clear-both>Clear Both/);
   assert.match(root.innerHTML, /<details class="panel diagnostics-panel debug-panel operator-debug-panel" data-surface-section="session-diagnostics">/);
   assert.match(root.innerHTML, /<summary>Development Debug<\/summary>/);
@@ -935,7 +938,9 @@ test('Operator layout promotes Preview Program Live Controls and bottom Sequence
   assert.ok(sequenceStart < graphicBinStart);
   assert.match(root.innerHTML, /operator-primary-panel/);
   assert.match(root.innerHTML, /operator-sequence-panel/);
-  assert.match(root.innerHTML, /Sequence \/ Rundown/);
+  assert.match(root.innerHTML, /<h2>Sequence<\/h2>/);
+  assert.doesNotMatch(root.innerHTML, /Sequence Manager/);
+  assert.doesNotMatch(root.innerHTML, /Sequence \/ Rundown/);
 });
 
 test('Output view remains Program-only chrome-free markup', () => {
@@ -1834,13 +1839,13 @@ test('operator rundown management controls render', () => {
   assert.equal(model.canMoveUp, false);
   assert.equal(model.canMoveDown, false);
   assert.match(managementMarkup, /data-operator-rundown-management/);
-  assert.match(managementMarkup, /operator-secondary-section--management/);
-  assert.match(managementMarkup, /<summary>Manage Sequence<\/summary>/);
-  assert.match(managementMarkup, /Rundown Actions/);
-  assert.match(managementMarkup, /Add from Graphics/);
-  assert.match(managementMarkup, /data-rundown-add-graphic-select/);
-  assert.match(managementMarkup, /value="second-graphic" selected/);
-  assert.match(managementMarkup, /data-add-rundown-graphic/);
+  assert.match(managementMarkup, /operator-sequence-tool--actions/);
+  assert.match(managementMarkup, /Sequence Actions/);
+  assert.doesNotMatch(managementMarkup, /<summary>Manage Sequence<\/summary>/);
+  assert.doesNotMatch(managementMarkup, /Rundown Actions/);
+  assert.doesNotMatch(managementMarkup, /Add from Graphics/);
+  assert.doesNotMatch(managementMarkup, /data-rundown-add-graphic-select/);
+  assert.doesNotMatch(managementMarkup, /data-add-rundown-graphic/);
   assert.match(managementMarkup, /data-remove-rundown-item/);
   assert.match(managementMarkup, /data-duplicate-rundown-item/);
   assert.match(managementMarkup, /data-move-rundown-item="backward" disabled/);
@@ -1848,6 +1853,9 @@ test('operator rundown management controls render', () => {
   assert.match(managementMarkup, /End of rundown/);
   assert.match(binMarkup, /data-read-next-preview disabled/);
   assert.match(binMarkup, /data-operator-rundown-management/);
+  assert.match(binMarkup, /data-rundown-add-graphic-select/);
+  assert.match(binMarkup, /value="second-graphic" selected/);
+  assert.match(binMarkup, /data-add-rundown-graphic/);
 });
 
 test('operator sequence card presents one workflow with demoted add and manage controls', () => {
@@ -1867,11 +1875,15 @@ test('operator sequence card presents one workflow with demoted add and manage c
   assert.ok(sourceStart > managementStart);
   assert.ok(shortcutStart > sourceStart);
   assert.match(markup, /operator-rundown-primary/);
-  assert.match(markup, /operator-secondary-section--add-graphics/);
-  assert.match(markup, /<summary>Add Graphics<\/summary>/);
+  assert.match(markup, /operator-sequence-tool--add/);
+  assert.match(markup, /Add Graphic/);
+  assert.match(markup, /Saved Designer Graphic/);
+  assert.match(markup, /Add to Sequence/);
   assert.match(markup, /Available Graphic/);
-  assert.match(markup, /<summary>Manage Sequence<\/summary>/);
-  assert.match(markup, /Rundown Actions/);
+  assert.match(markup, /Sequence Actions/);
+  assert.doesNotMatch(markup, /<summary>Add Graphics<\/summary>/);
+  assert.doesNotMatch(markup, /<summary>Manage Sequence<\/summary>/);
+  assert.doesNotMatch(markup, /Rundown Actions/);
   assert.match(markup, /data-operator-select-row="second-graphic"/);
   assert.match(markup, /data-load-row-preview="second-graphic"/);
 });
