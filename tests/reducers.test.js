@@ -893,11 +893,15 @@ test('Operator diagnostics and reset render outside core live controls', () => {
   assert.match(root.innerHTML, /data-swap-preview-program/);
   assert.match(root.innerHTML, /aria-label="Swap Preview and Program"/);
   assert.match(root.innerHTML, /data-surface-section="operator-transition-actions"/);
-  assert.match(root.innerHTML, /Preview to Program/);
+  assert.doesNotMatch(root.innerHTML, /Preview to Program/);
+  assert.doesNotMatch(root.innerHTML, /operator-action-group-label/);
+  assert.doesNotMatch(root.innerHTML, /<h2>Live Controls<\/h2>/);
+  assert.doesNotMatch(root.innerHTML, /snapshot-status/);
   assert.match(root.innerHTML, /data-clear-preview/);
   assert.match(root.innerHTML, /data-clear-program/);
   assert.match(root.innerHTML, /data-clear-both/);
   assert.match(root.innerHTML, /data-surface-section="operator-clear-actions"/);
+  assert.doesNotMatch(root.innerHTML, />Clear<\/div>/);
   assert.match(root.innerHTML, /class="tool-btn warn" type="button" data-clear-both>Clear Both/);
   assert.match(root.innerHTML, /<details class="panel diagnostics-panel debug-panel operator-debug-panel" data-surface-section="session-diagnostics">/);
   assert.match(root.innerHTML, /<summary>Development Debug<\/summary>/);
@@ -953,7 +957,8 @@ test('Operator layout keeps live controls below monitors without the old side ra
 
   assert.doesNotMatch(css, /\.operator-live-rail/);
   assert.match(css, /\.operator-live-core\s*\{[^}]*display:\s*grid;/s);
-  assert.match(css, /\.operator-actions\s*\{[^}]*grid-template-columns:\s*minmax\(220px, 1fr\) minmax\(220px, 1fr\);/s);
+  assert.match(css, /\.operator-actions\s*\{[^}]*grid-template-columns:\s*minmax\(180px, 0\.72fr\) minmax\(260px, 1\.28fr\);/s);
+  assert.match(css, /\.operator-action-group--transition\s*\{[^}]*grid-template-columns:\s*1fr;/s);
   assert.doesNotMatch(controllerSource, /Program is clear\. Output follows Program only\./);
 });
 
@@ -1724,7 +1729,7 @@ test('operator rundown rows render from operatorRundownItems in order and mark s
   assert.equal(model.items[1].previewLoaded, true);
   assert.equal(model.items[1].programTaken, true);
   assert.match(markup, /data-operator-rundown/);
-  assert.match(markup, /role="list" aria-label="Operator rundown"/);
+  assert.match(markup, /role="list" aria-label="Operator sequence"/);
   assert.match(markup, /data-rundown-item-row="rundown-item-lower-third-demo"[\s\S]*data-rundown-item-row="second-rundown"/);
   assert.match(markup, /data-select-rundown-item="second-rundown"[\s\S]*aria-pressed="true"/);
   assert.match(markup, /Second Rundown Slot/);
@@ -1864,7 +1869,7 @@ test('operator rundown management controls render', () => {
   assert.match(managementMarkup, /data-duplicate-rundown-item/);
   assert.match(managementMarkup, /data-move-rundown-item="backward" disabled/);
   assert.match(managementMarkup, /data-move-rundown-item="forward" disabled/);
-  assert.match(managementMarkup, /End of rundown/);
+  assert.doesNotMatch(managementMarkup, /End of rundown/);
   assert.match(binMarkup, /data-read-next-preview disabled/);
   assert.match(binMarkup, /data-operator-rundown-management/);
   assert.doesNotMatch(binMarkup, /data-rundown-add-graphic-select/);
@@ -1989,7 +1994,7 @@ test('operator Read Next disabled state reflects end and missing next source', (
   const endSession = createDefaultSession('rundown-management-read-next-end');
   assert.equal(getOperatorRundownManagementViewModel(endSession).canReadNext, false);
   assert.match(renderOperatorGraphicBinMarkup(endSession), /data-read-next-preview disabled/);
-  assert.match(renderOperatorRundownManagementMarkup(endSession), /End of rundown/);
+  assert.doesNotMatch(renderOperatorRundownManagementMarkup(endSession), /End of rundown/);
 
   const missingSession = createDefaultSession('rundown-management-read-next-missing');
   addSecondGraphic(missingSession);
@@ -2427,7 +2432,7 @@ test('operator shortcut help renders current safe shortcuts', () => {
   const binMarkup = renderOperatorGraphicBinMarkup(session);
 
   assert.match(helpMarkup, /data-operator-shortcut-help/);
-  assert.match(helpMarkup, /1-9[\s\S]*Select rundown row/);
+  assert.match(helpMarkup, /1-9[\s\S]*Select sequence row/);
   assert.match(helpMarkup, /Arrow Up \/ Down[\s\S]*Move selection/);
   assert.match(helpMarkup, />L<[\s\S]*Load to Preview/);
   assert.match(helpMarkup, />N<[\s\S]*Read Next to Preview/);

@@ -1034,7 +1034,7 @@ export function getOperatorRundownViewModel(session) {
       return {
         id: item.id,
         number: index + 1,
-        label: item.label || sourceGraphic?.name || 'Untitled Rundown Item',
+        label: item.label || sourceGraphic?.name || 'Untitled Sequence Item',
         sourceGraphicId: item.sourceGraphicId || '',
         sourceGraphicName: sourceGraphic?.name || 'Missing source',
         missingSource: !sourceGraphic,
@@ -1060,7 +1060,7 @@ export function getOperatorRundownManagementViewModel(session, selectedGraphicId
 
   let helperText = '';
   if (!selectedItem && items.length) helperText = 'Select a row to manage.';
-  else if (selectedItem && !nextItem) helperText = 'End of rundown.';
+  else if (selectedItem && !nextItem) helperText = '';
   else if (nextItem && !nextSource) helperText = 'Next source missing.';
 
   return {
@@ -1083,16 +1083,14 @@ export function renderOperatorRundownMarkup(session) {
   if (!model.items.length) {
     return `
       <div class="operator-rundown operator-rundown-primary" data-operator-rundown data-surface-section="operator-rundown">
-        <div class="operator-rundown-heading">Rundown</div>
-        <div class="empty-note">No rundown items available.</div>
+        <div class="empty-note">No sequence items available.</div>
       </div>
     `;
   }
 
   return `
     <div class="operator-rundown operator-rundown-primary" data-operator-rundown data-surface-section="operator-rundown">
-      <div class="operator-rundown-heading">Rundown</div>
-      <div class="operator-rundown-list" role="list" aria-label="Operator rundown">
+      <div class="operator-rundown-list" role="list" aria-label="Operator sequence">
         ${model.items.map((item) => `
           <div
             class="operator-rundown-row${item.selected ? ' is-selected' : ''}${item.previewLoaded ? ' is-preview' : ''}${item.programTaken ? ' is-program' : ''}${item.missingSource ? ' is-missing' : ''}"
@@ -1225,7 +1223,7 @@ export function handleOperatorRundownCommand(command, session, actions) {
 
 export function renderOperatorShortcutHelpMarkup() {
   const shortcuts = [
-    ['1-9', 'Select rundown row'],
+    ['1-9', 'Select sequence row'],
     ['Arrow Up / Down', 'Move selection'],
     ['L', 'Load to Preview'],
     ['N', 'Read Next to Preview'],

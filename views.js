@@ -122,7 +122,6 @@ export function mountOperatorView(root, options = {}) {
           <section class="operator-monitors" data-surface-section="operator-monitor-deck">
             <article class="monitor-panel monitor-panel--preview">
               <div class="monitor-label">Preview</div>
-              <div class="snapshot-status" data-preview-status></div>
               <div class="stage-preview" data-surface-section="operator-preview">
                 <div class="stage-scale-frame">
                   <div class="stage-render-root" data-preview-root></div>
@@ -131,7 +130,6 @@ export function mountOperatorView(root, options = {}) {
             </article>
             <article class="monitor-panel monitor-panel--program">
               <div class="monitor-label">Program</div>
-              <div class="snapshot-status" data-program-status></div>
               <div class="stage-preview" data-surface-section="operator-program">
                 <div class="stage-scale-frame">
                   <div class="stage-render-root" data-program-root></div>
@@ -140,15 +138,12 @@ export function mountOperatorView(root, options = {}) {
             </article>
           </section>
           <section class="panel operator-primary-panel" data-surface-section="operator-live-controls">
-            <h2>Live Controls</h2>
             <div class="operator-actions">
               <div class="operator-action-group operator-action-group--transition" data-surface-section="operator-transition-actions">
-                <div class="operator-action-group-label">Preview to Program</div>
                 <button class="tool-btn primary" type="button" data-take>Take</button>
                 <button class="tool-btn" type="button" data-swap-preview-program title="Swap Preview and Program" aria-label="Swap Preview and Program">Swap</button>
               </div>
               <div class="operator-action-group operator-action-group--clear" data-surface-section="operator-clear-actions">
-                <div class="operator-action-group-label">Clear</div>
                 <button class="tool-btn" type="button" data-clear-preview>Clear Preview</button>
                 <button class="tool-btn" type="button" data-clear-program>Clear Program</button>
                 <button class="tool-btn warn" type="button" data-clear-both>Clear Both</button>
