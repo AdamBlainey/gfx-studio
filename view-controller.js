@@ -663,9 +663,7 @@ export function renderDesignerBrandCardMarkup(session) {
               data-brand-element-apply="${escapeAttribute(element.id)}"
               aria-label="Apply ${escapeAttribute(element.colorLabel)} to selected layer"
               title="Apply ${escapeAttribute(element.colorLabel)} to selected layer"
-            >
-              <span class="brand-element-apply-icon" aria-hidden="true"></span>
-            </button>
+            ></button>
           </div>
         `).join('')}
       </div>
@@ -2015,7 +2013,7 @@ export function renderDesignerContextToolbarMarkup(graphic, layer, assets) {
   }
 
   if (layer.type === 'rectangle') return renderRectangleContextToolbar(layer);
-  if (layer.type === 'image') return renderImageContextToolbar(layer, assets);
+  if (layer.type === 'image') return renderImageContextToolbar(layer);
   return renderTextContextToolbar(layer);
 }
 
@@ -2024,10 +2022,6 @@ function renderTextContextToolbar(layer) {
     <div class="context-toolbar-group" data-context-toolbar-layer-type="text">
       <div class="context-toolbar-state">
         <span class="context-toolbar-state-icon context-toolbar-state-icon--text" aria-hidden="true">T</span>
-        <span class="context-toolbar-state-copy">
-          <span class="context-toolbar-label">Text Layer</span>
-          <span class="context-toolbar-layer-name">${escapeHtml(layer.text || 'Editable text')}</span>
-        </span>
       </div>
       <div class="context-toolbar-control-group" data-toolbar-control-group="text-type">
         <div class="context-toolbar-field">
@@ -2074,16 +2068,10 @@ function renderTextContextToolbar(layer) {
 }
 
 function renderRectangleContextToolbar(layer) {
-  const shapeName = getLayerVisualTypeName(getLayerVisualType(layer));
-
   return `
     <div class="context-toolbar-group" data-context-toolbar-layer-type="rectangle">
       <div class="context-toolbar-state">
         <span class="context-toolbar-state-icon context-toolbar-state-icon--${escapeAttribute(getLayerVisualType(layer))}" aria-hidden="true"></span>
-        <span class="context-toolbar-state-copy">
-          <span class="context-toolbar-label">Shape Layer</span>
-          <span class="context-toolbar-layer-name">${escapeHtml(shapeName)}</span>
-        </span>
       </div>
       <div class="context-toolbar-control-group" data-toolbar-control-group="shape-appearance">
         ${renderToolbarColorField({
@@ -2115,17 +2103,11 @@ function renderRectangleContextToolbar(layer) {
   `;
 }
 
-function renderImageContextToolbar(layer, assets) {
-  const asset = getAssetById(assets, layer.assetId);
-
+function renderImageContextToolbar(layer) {
   return `
     <div class="context-toolbar-group" data-context-toolbar-layer-type="image">
       <div class="context-toolbar-state">
         <span class="context-toolbar-state-icon context-toolbar-state-icon--image" aria-hidden="true"></span>
-        <span class="context-toolbar-state-copy">
-          <span class="context-toolbar-label">Image Layer</span>
-          <span class="context-toolbar-layer-name">${escapeHtml(asset?.fileName || 'Missing source')}</span>
-        </span>
       </div>
       <div class="context-toolbar-control-group" data-toolbar-control-group="image-appearance">
         <div class="context-toolbar-field">

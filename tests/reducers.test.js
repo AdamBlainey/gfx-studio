@@ -488,7 +488,8 @@ test('Designer Brand card markup renders typography and element defaults', () =>
   assert.match(markup, /data-brand-element-apply="badge"/);
   assert.match(markup, /aria-label="Apply Text color to selected layer"/);
   assert.match(markup, /title="Apply Rectangle fill to selected layer"/);
-  assert.match(markup, /brand-element-apply-icon/);
+  assert.match(markup, /class="brand-element-apply"/);
+  assert.doesNotMatch(markup, /brand-element-apply-icon/);
   assert.doesNotMatch(markup, />Use<\/button>/);
   assert.match(markup, /aria-label="Text color"/);
   assert.match(markup, /title="Rectangle fill"/);
@@ -560,11 +561,11 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.doesNotMatch(css, /\.layer-delete-btn/);
   assert.match(css, /\.layer-list-delete\s*\{/);
   assert.match(css, /\.designer-context-toolbar\s*\{[^}]*width:\s*min\(1200px,\s*100%\);/s);
-  assert.match(css, /\.designer-context-toolbar\s*\{[^}]*min-height:\s*156px;/s);
+  assert.match(css, /\.designer-context-toolbar\s*\{[^}]*min-height:\s*118px;/s);
   assert.match(css, /\.designer-context-toolbar\s*\{[^}]*display:\s*flex;/s);
   assert.match(css, /\.designer-context-toolbar,\s*\.designer-context-toolbar \*\s*\{[^}]*box-sizing:\s*border-box;/s);
-  assert.match(css, /\.context-toolbar-empty,\s*\.context-toolbar-group\s*\{[^}]*min-height:\s*156px;/s);
-  assert.match(css, /@media \(max-width:\s*900px\)\s*\{[^}]*\.designer-context-toolbar,\s*\.context-toolbar-empty,\s*\.context-toolbar-group\s*\{[^}]*min-height:\s*196px;/s);
+  assert.match(css, /\.context-toolbar-empty,\s*\.context-toolbar-group\s*\{[^}]*min-height:\s*118px;/s);
+  assert.match(css, /@media \(max-width:\s*900px\)\s*\{[^}]*\.designer-context-toolbar,\s*\.context-toolbar-empty,\s*\.context-toolbar-group\s*\{[^}]*min-height:\s*156px;/s);
   assert.match(css, /\.context-toolbar-group\s*\{[^}]*flex-wrap:\s*wrap;/s);
   assert.match(css, /\.context-toolbar-control-group\s*\{[^}]*flex-wrap:\s*wrap;/s);
   assert.doesNotMatch(css, /\.context-toolbar-control-group-label/);
@@ -573,9 +574,18 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.context-toolbar-field input:not\(\[type="color"\]\),\s*\.context-toolbar-field select,\s*\.brand-field input,\s*\.brand-field select\s*\{[^}]*border-radius:\s*8px;/s);
   assert.match(css, /\.context-toolbar-color-control\s*\{[^}]*position:\s*relative;/s);
   assert.match(css, /\.context-toolbar-color-swatch\s*\{[^}]*border-radius:\s*999px;/s);
-  assert.match(css, /\.rotation-handle\s*\{[^}]*top:\s*-34px;/s);
+  assert.match(css, /\.graphic-layer\.is-selected\s*\{[^}]*overflow:\s*visible;/s);
+  assert.match(css, /\.graphic-layer--text\.is-selected\s*\{[^}]*clip-path:\s*none;/s);
+  assert.match(css, /\.graphic-layer--image\.is-selected\s*\{[^}]*overflow:\s*visible;/s);
+  assert.match(css, /\.resize-handle\s*\{[^}]*z-index:\s*12;/s);
+  assert.match(css, /\.resize-handle--top-left\s*\{[^}]*top:\s*-8px;/s);
+  assert.match(css, /\.resize-handle--bottom-right\s*\{[^}]*bottom:\s*-8px;/s);
+  assert.match(css, /\.rotation-handle\s*\{[^}]*top:\s*-38px;/s);
   assert.match(css, /\.rotation-handle\s*\{[^}]*border-radius:\s*999px;/s);
+  assert.match(css, /\.rotation-handle\s*\{[^}]*z-index:\s*13;/s);
   assert.match(css, /\.is-rotating-layer \.graphic-layer\.is-selected\s*\{[^}]*cursor:\s*grabbing;/s);
+  assert.match(css, /\.brand-element-apply::before\s*\{/);
+  assert.doesNotMatch(css, /brand-element-apply-icon/);
 });
 
 test('Designer direct text editing overlay has bounded canvas styling', () => {
@@ -716,7 +726,8 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
 
   const textMarkup = renderDesignerContextToolbarMarkup(graphic, graphic.layers[0], session.assets);
   assert.match(textMarkup, /data-context-toolbar-layer-type="text"/);
-  assert.match(textMarkup, /Text Layer/);
+  assert.doesNotMatch(textMarkup, /Text Layer/);
+  assert.doesNotMatch(textMarkup, /GFX Studio/);
   assert.match(textMarkup, /context-toolbar-state-icon--text/);
   assert.match(textMarkup, /data-toolbar-control-group="text-type"/);
   assert.match(textMarkup, /data-toolbar-control-group="text-color"/);
@@ -760,7 +771,7 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
   const imageMarkup = renderDesignerContextToolbarMarkup(updatedGraphic, image, session.assets);
 
   assert.match(rectangleMarkup, /data-context-toolbar-layer-type="rectangle"/);
-  assert.match(rectangleMarkup, /Shape Layer/);
+  assert.doesNotMatch(rectangleMarkup, /Shape Layer/);
   assert.match(rectangleMarkup, /context-toolbar-state-icon--rectangle/);
   assert.match(rectangleMarkup, /data-toolbar-control-group="shape-appearance"/);
   assert.doesNotMatch(rectangleMarkup, /context-toolbar-control-group-label/);
@@ -777,11 +788,11 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
   assert.match(rectangleMarkup, /data-toolbar-swatch-value="#2563eb"/);
   assert.match(rectangleMarkup, /data-toolbar-swatch-value="#ef4444"/);
   assert.match(imageMarkup, /data-context-toolbar-layer-type="image"/);
-  assert.match(imageMarkup, /Image Layer/);
+  assert.doesNotMatch(imageMarkup, /Image Layer/);
   assert.match(imageMarkup, /context-toolbar-state-icon--image/);
   assert.match(imageMarkup, /data-toolbar-control-group="image-appearance"/);
   assert.doesNotMatch(imageMarkup, /context-toolbar-control-group-label/);
-  assert.match(imageMarkup, /toolbar-sponsor-logo-with-a-long-name/);
+  assert.doesNotMatch(imageMarkup, /toolbar-sponsor-logo-with-a-long-name/);
   assert.match(imageMarkup, /data-toolbar-field="objectFit"/);
   assert.match(imageMarkup, /data-toolbar-field="opacity"/);
 });
@@ -803,6 +814,25 @@ test('renderer includes shared rotation transform and selected-layer handle hook
   assert.match(rendererSource, /rotationButton\.className = 'rotation-handle'/);
   assert.match(rendererSource, /rotationButton\.dataset\.rotationHandle = 'true'/);
   assert.match(rendererSource, /settings\.onRotationHandlePointerDown\(event, layer\.id\)/);
+});
+
+test('selected transform handles use one clipping-safe path for text image and shape layers', () => {
+  const rendererSource = readFileSync(new URL('../graphics-renderer.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+
+  assert.match(rendererSource, /function appendResizeHandles\(node, layer, settings\)[\s\S]*layer\.id !== settings\.selectedLayerId/);
+  assert.match(rendererSource, /renderTextLayer[\s\S]*appendResizeHandles\(node, layer, settings\);/);
+  assert.match(rendererSource, /renderRectangleLayer[\s\S]*appendResizeHandles\(node, layer, settings\);/);
+  assert.match(rendererSource, /renderImageLayer[\s\S]*appendResizeHandles\(node, layer, settings\);/);
+  assert.equal(createDefaultRectangleLayer().type, 'rectangle');
+  assert.equal(createDefaultAccentStripLayer().type, 'rectangle');
+  assert.equal(createDefaultPillLayer().type, 'rectangle');
+  assert.equal(createDefaultBadgeLayer().type, 'rectangle');
+  assert.equal(createDefaultImageLayer({ assetId: 'asset-logo' }).type, 'image');
+  assert.match(css, /\.graphic-layer\.is-selected\s*\{[^}]*overflow:\s*visible;/s);
+  assert.match(css, /\.graphic-layer--text\.is-editing-text\s*\{[^}]*overflow:\s*hidden;/s);
+  assert.match(css, /\.resize-handle--top-left\s*\{[^}]*top:\s*-8px;/s);
+  assert.match(css, /\.rotation-handle\s*\{[^}]*top:\s*-38px;/s);
 });
 
 test('Designer contextual toolbar updates layers without mutating live surfaces', () => {
