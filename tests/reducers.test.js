@@ -162,6 +162,7 @@ function createOperatorActions(session) {
     loadRundownItemToPreview: (rundownItemId) => applyGraphicsAction(session, { type: 'loadRundownItemToPreview', rundownItemId }),
     readNextRundownItemToPreview: () => applyGraphicsAction(session, { type: 'readNextRundownItemToPreview' }),
     takePreview: () => applyGraphicsAction(session, { type: 'takePreview' }),
+    swapPreviewProgram: () => applyGraphicsAction(session, { type: 'swapPreviewProgram' }),
     clearPreviewGraphic: () => applyGraphicsAction(session, { type: 'clearPreviewGraphic' }),
     clearProgramGraphic: () => applyGraphicsAction(session, { type: 'clearProgramGraphic' }),
     clearBoth: () => applyGraphicsAction(session, { type: 'clearBoth' })
@@ -889,6 +890,8 @@ test('Operator diagnostics and reset render outside core live controls', () => {
 
   assert.match(root.innerHTML, /<section class="panel operator-primary-panel" data-surface-section="operator-live-controls">/);
   assert.match(root.innerHTML, /data-take/);
+  assert.match(root.innerHTML, /data-swap-preview-program/);
+  assert.match(root.innerHTML, /aria-label="Swap Preview and Program"/);
   assert.match(root.innerHTML, /data-clear-preview/);
   assert.match(root.innerHTML, /data-clear-program/);
   assert.match(root.innerHTML, /data-clear-both/);
@@ -3259,6 +3262,86 @@ test('clearProgramGraphic clears Program only', () => {
   assert.equal(getProgramSnapshotStatus(session).state, 'empty');
 });
 
+test('swapPreviewProgram exchanges Preview and Program while preserving isolation', () => {
+  const session = createDefaultSession('swap-both-populated');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Swap Target',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'second-rundown' });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  applyGraphicsAction(session, { type: 'loadRundownItemToPreview', rundownItemId: 'second-rundown' });
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const graphicsBefore = structuredClone(session.graphics);
+  const rundownBefore = structuredClone(session.operatorRundownItems);
+  const selectedBefore = session.selectedOperatorRundownItemId;
+
+  assert.equal(applyGraphicsAction(session, { type: 'swapPreviewProgram' }), true);
+
+  assert.equal(session.operatorPreviewGraphic.sourceGraphicId, programBefore.sourceGraphicId);
+  assert.equal(session.operatorPreviewGraphic.sourceRundownItemId, programBefore.sourceRundownItemId);
+  assert.equal(session.operatorPreviewGraphic.playback.state, 'preview');
+  assert.equal(session.programGraphic.sourceGraphicId, previewBefore.sourceGraphicId);
+  assert.equal(session.programGraphic.sourceRundownItemId, previewBefore.sourceRundownItemId);
+  assert.equal(session.programGraphic.playback.state, 'static');
+  assert.equal(getOutputRenderState(session).graphic.layers[0].text, 'Swap Target');
+  assert.equal(session.lastLoadedPreviewRundownItemId, programBefore.sourceRundownItemId);
+  assert.equal(session.lastTakenProgramRundownItemId, previewBefore.sourceRundownItemId);
+  assert.deepEqual(session.graphics, graphicsBefore);
+  assert.deepEqual(session.operatorRundownItems, rundownBefore);
+  assert.equal(session.selectedOperatorRundownItemId, selectedBefore);
+
+  applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'second-graphic',
+    layerId: 'second-text',
+    properties: { text: 'Saved Graphic Mutated Later' }
+  });
+  assert.equal(session.programGraphic.graphic.layers[0].text, 'Swap Target');
+});
+
+test('swapPreviewProgram safely handles empty Preview or Program states', () => {
+  const previewEmpty = createDefaultSession('swap-preview-empty');
+  applyGraphicsAction(previewEmpty, { type: 'takePreview' });
+  const programBefore = structuredClone(previewEmpty.programGraphic);
+  applyGraphicsAction(previewEmpty, { type: 'clearPreviewGraphic' });
+  assert.equal(applyGraphicsAction(previewEmpty, { type: 'swapPreviewProgram' }), true);
+  assert.equal(previewEmpty.operatorPreviewGraphic.sourceGraphicId, programBefore.sourceGraphicId);
+  assert.equal(previewEmpty.operatorPreviewGraphic.playback.state, 'preview');
+  assert.equal(previewEmpty.programGraphic, null);
+  assert.deepEqual(getOutputRenderState(previewEmpty), { graphic: null, assets: null });
+
+  const programEmpty = createDefaultSession('swap-program-empty');
+  const previewBefore = structuredClone(programEmpty.operatorPreviewGraphic);
+  assert.equal(applyGraphicsAction(programEmpty, { type: 'swapPreviewProgram' }), true);
+  assert.equal(programEmpty.operatorPreviewGraphic, null);
+  assert.equal(programEmpty.programGraphic.sourceGraphicId, previewBefore.sourceGraphicId);
+  assert.equal(programEmpty.programGraphic.playback.state, 'static');
+  assert.equal(getOutputRenderState(programEmpty).graphic.id, previewBefore.graphic.id);
+
+  const bothEmpty = createDefaultSession('swap-both-empty');
+  applyGraphicsAction(bothEmpty, { type: 'clearBoth' });
+  assert.equal(applyGraphicsAction(bothEmpty, { type: 'swapPreviewProgram' }), true);
+  assert.equal(bothEmpty.operatorPreviewGraphic, null);
+  assert.equal(bothEmpty.programGraphic, null);
+  assert.deepEqual(getOutputRenderState(bothEmpty), { graphic: null, assets: null });
+});
+
 test('clearBoth clears Preview and Program without mutating saved graphics or rundown state', () => {
   const session = createDefaultSession('clear-both');
   addSecondGraphic(session);
@@ -3371,6 +3454,53 @@ test('Take Read Next and row Load still work after Clear Both', () => {
   assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
   assert.equal(session.programGraphic.sourceRundownItemId, 'second-rundown');
   assert.equal(getOutputRenderState(session).graphic.layers[0].text, 'Clear Both Recovery');
+
+  assert.equal(applyGraphicsAction(session, { type: 'clearBoth' }), true);
+  applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'rundown-item-lower-third-demo' });
+  assert.equal(handleOperatorRundownCommand({
+    type: 'readNext'
+  }, session, createOperatorActions(session)), true);
+  assert.equal(session.selectedOperatorRundownItemId, 'second-rundown');
+  assert.equal(session.operatorPreviewGraphic.sourceRundownItemId, 'second-rundown');
+  assert.equal(session.programGraphic, null);
+});
+
+test('Take Clear and rundown actions still work after Swap', () => {
+  const session = createDefaultSession('swap-recovery');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'second-text',
+      type: 'text',
+      text: 'Swap Recovery',
+      x: 10,
+      y: 10,
+      width: 500,
+      height: 80,
+      fontSize: 42,
+      color: '#ffffff'
+    }]
+  });
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  applyGraphicsAction(session, { type: 'loadRundownItemToPreview', rundownItemId: 'second-rundown' });
+  assert.equal(applyGraphicsAction(session, { type: 'swapPreviewProgram' }), true);
+
+  assert.equal(applyGraphicsAction(session, { type: 'clearPreviewGraphic' }), true);
+  assert.equal(session.operatorPreviewGraphic, null);
+  assert.equal(session.programGraphic.sourceGraphicId, 'second-graphic');
+  assert.equal(applyGraphicsAction(session, { type: 'clearProgramGraphic' }), true);
+  assert.equal(session.programGraphic, null);
+
+  assert.equal(handleOperatorRundownCommand({
+    type: 'load',
+    rundownItemId: 'second-rundown'
+  }, session, createOperatorActions(session)), true);
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  assert.equal(session.programGraphic.sourceRundownItemId, 'second-rundown');
 
   assert.equal(applyGraphicsAction(session, { type: 'clearBoth' }), true);
   applyGraphicsAction(session, { type: 'selectRundownItem', rundownItemId: 'rundown-item-lower-third-demo' });

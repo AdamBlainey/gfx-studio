@@ -913,6 +913,7 @@ function createOperatorController({ root, route, store, actions }) {
   let latestSession = store.getState();
 
   refs.takeButton.addEventListener('click', () => actions.takePreview());
+  refs.swapButton.addEventListener('click', () => actions.swapPreviewProgram());
   refs.clearPreviewButton.addEventListener('click', () => actions.clearPreviewGraphic());
   refs.clearProgramButton.addEventListener('click', () => actions.clearProgramGraphic());
   refs.clearBothButton.addEventListener('click', () => actions.clearBoth());

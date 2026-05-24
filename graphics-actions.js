@@ -21,6 +21,10 @@ export function createGraphicsActions(store) {
       return store.dispatchAction({ type: 'takePreview' });
     },
 
+    swapPreviewProgram() {
+      return store.dispatchAction({ type: 'swapPreviewProgram' });
+    },
+
     clearProgram() {
       return store.dispatchAction({ type: 'clearProgram' });
     },
@@ -205,6 +209,29 @@ export function applyGraphicsAction(session, action) {
         assets: preview.assets
       });
       session.lastTakenProgramRundownItemId = preview.sourceRundownItemId || null;
+      touch(session);
+      return true;
+    }
+    case 'swapPreviewProgram':
+    case 'swapPreviewAndProgram': {
+      const preview = session.operatorPreviewGraphic;
+      const program = session.programGraphic;
+      session.operatorPreviewGraphic = program?.graphic
+        ? createOperatorPreviewSnapshot(program.graphic, {
+          sourceGraphicId: program.sourceGraphicId,
+          sourceRundownItemId: program.sourceRundownItemId,
+          assets: program.assets
+        })
+        : null;
+      session.programGraphic = preview?.graphic
+        ? createProgramSnapshot(preview.graphic, {
+          sourceGraphicId: preview.sourceGraphicId,
+          sourceRundownItemId: preview.sourceRundownItemId,
+          assets: preview.assets
+        })
+        : null;
+      session.lastLoadedPreviewRundownItemId = session.operatorPreviewGraphic?.sourceRundownItemId || null;
+      session.lastTakenProgramRundownItemId = session.programGraphic?.sourceRundownItemId || null;
       touch(session);
       return true;
     }

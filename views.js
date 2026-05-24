@@ -144,6 +144,7 @@ export function mountOperatorView(root, options = {}) {
             <h2>Live Controls</h2>
             <div class="operator-actions">
               <button class="tool-btn primary" type="button" data-take>Take</button>
+              <button class="tool-btn" type="button" data-swap-preview-program title="Swap Preview and Program" aria-label="Swap Preview and Program">Swap</button>
               <button class="tool-btn" type="button" data-clear-preview>Clear Preview</button>
               <button class="tool-btn" type="button" data-clear-program>Clear Program</button>
               <button class="tool-btn warn" type="button" data-clear-both>Clear Both</button>
@@ -175,6 +176,7 @@ export function mountOperatorView(root, options = {}) {
   return collectRefs(root, {
     graphicBin: '[data-graphic-bin]',
     takeButton: '[data-take]',
+    swapButton: '[data-swap-preview-program]',
     clearPreviewButton: '[data-clear-preview]',
     clearProgramButton: '[data-clear-program]',
     clearBothButton: '[data-clear-both]',
