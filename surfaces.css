@@ -1002,7 +1002,9 @@ body.view-operator {
 
 .designer-starter-card {
   display: grid;
-  gap: 3px;
+  grid-template-columns: 52px 1fr;
+  align-items: center;
+  gap: 4px 8px;
   min-height: 48px;
   padding: 7px;
   border: 1px solid var(--line);
@@ -1024,11 +1026,13 @@ body.view-operator {
 }
 
 .designer-starter-name {
+  grid-column: 2;
   font-size: 13px;
   font-weight: 800;
 }
 
 .designer-starter-description {
+  grid-column: 2;
   color: var(--muted);
   font-size: 11px;
   font-weight: 600;
@@ -1640,6 +1644,7 @@ body.view-operator {
   text-align: center;
 }
 
+.generic-graphic-thumb,
 .operator-graphic-thumb {
   position: relative;
   display: inline-grid;
@@ -1655,6 +1660,8 @@ body.view-operator {
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.28);
 }
 
+.generic-graphic-thumb::before,
+.generic-graphic-thumb::after,
 .operator-graphic-thumb::before,
 .operator-graphic-thumb::after {
   content: "";
@@ -1662,6 +1669,7 @@ body.view-operator {
   pointer-events: none;
 }
 
+.generic-graphic-thumb--text::before,
 .operator-graphic-thumb--text::before {
   inset: auto 7px 7px 7px;
   height: 4px;
@@ -1669,6 +1677,11 @@ body.view-operator {
   background: rgba(255, 255, 255, 0.35);
 }
 
+.generic-graphic-thumb--shape::before,
+.generic-graphic-thumb--rectangle::before,
+.generic-graphic-thumb--accent-strip::before,
+.generic-graphic-thumb--pill::before,
+.generic-graphic-thumb--badge::before,
 .operator-graphic-thumb--rectangle::before,
 .operator-graphic-thumb--accent-strip::before,
 .operator-graphic-thumb--pill::before,
@@ -1678,20 +1691,24 @@ body.view-operator {
   background: rgba(76, 141, 255, 0.6);
 }
 
+.generic-graphic-thumb--accent-strip::before,
 .operator-graphic-thumb--accent-strip::before {
   inset-block: 12px;
   border-radius: 999px;
 }
 
+.generic-graphic-thumb--pill::before,
 .operator-graphic-thumb--pill::before {
   border-radius: 999px;
 }
 
+.generic-graphic-thumb--badge::before,
 .operator-graphic-thumb--badge::before {
   inset: 7px 18px;
   border-radius: 999px;
 }
 
+.generic-graphic-thumb--image::before,
 .operator-graphic-thumb--image::before {
   inset: 7px 9px;
   border-radius: 4px;
@@ -1700,23 +1717,33 @@ body.view-operator {
     rgba(76, 141, 255, 0.28);
 }
 
+.generic-graphic-thumb--mixed::before,
 .operator-graphic-thumb--mixed::before {
   inset: 8px 16px 7px 7px;
   border-radius: 4px;
   background: rgba(76, 141, 255, 0.45);
 }
 
+.generic-graphic-thumb--mixed::after,
 .operator-graphic-thumb--mixed::after {
   inset: 13px 7px 8px 19px;
   border-radius: 999px;
   background: rgba(255, 217, 138, 0.65);
 }
 
+.generic-graphic-thumb--empty::before {
+  inset: 7px 9px;
+  border: 1px dashed rgba(255, 255, 255, 0.28);
+  border-radius: 4px;
+}
+
+.generic-graphic-thumb--missing,
 .operator-graphic-thumb--missing {
   border-color: rgba(255, 95, 86, 0.45);
   color: #ffaaa4;
 }
 
+.generic-graphic-thumb-mark,
 .operator-graphic-thumb-mark {
   position: relative;
   z-index: 1;
@@ -1726,6 +1753,7 @@ body.view-operator {
   line-height: 1;
 }
 
+.generic-graphic-thumb-swatches,
 .operator-graphic-thumb-swatches {
   position: absolute;
   right: 4px;
@@ -1734,6 +1762,7 @@ body.view-operator {
   gap: 2px;
 }
 
+.generic-graphic-thumb-swatch,
 .operator-graphic-thumb-swatch {
   width: 5px;
   height: 5px;

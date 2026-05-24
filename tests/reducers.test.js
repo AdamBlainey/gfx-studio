@@ -27,7 +27,10 @@ import {
   getOperatorGraphicBinViewModel,
   getOperatorRundownManagementViewModel,
   getOperatorRundownViewModel,
+  getGraphicVisualSummary,
   getGraphicThumbnailViewModel,
+  getGenericThumbnailKind,
+  getLayerVisualKind,
   getOutputRenderState,
   getPreviewSnapshotStatus,
   getProgramSnapshotStatus,
@@ -1009,6 +1012,8 @@ test('graphic library view model and markup render saved graphics', () => {
   assert.equal(model.canDelete, true);
   assert.equal(model.graphics[0].layerCount, 2);
   assert.equal(model.graphics[1].layerCount, 0);
+  assert.equal(model.graphics[0].thumbnail.type, 'text');
+  assert.equal(model.graphics[1].thumbnail.type, 'empty');
   assert.doesNotMatch(markup, /Open a graphic to edit it\. Live Preview\/Program stay unchanged\./);
   assert.doesNotMatch(markup, /data-designer-starter-presets/);
   assert.doesNotMatch(markup, /data-designer-starter-preset=/);
@@ -1024,8 +1029,12 @@ test('graphic library view model and markup render saved graphics', () => {
   assert.match(markup, /data-graphic-card-action="delete"/);
   assert.match(markup, /data-graphic-id="second-graphic"/);
   assert.match(markup, /class="graphic-card is-active"/);
+  assert.match(markup, /data-generic-graphic-thumbnail/);
+  assert.match(markup, /generic-graphic-thumb--text/);
+  assert.match(markup, /generic-graphic-thumb--empty/);
   assert.match(markup, /2 layers/);
   assert.match(markup, /0 layers/);
+  assert.doesNotMatch(markup, /resize-handle|designer-layer|data-layer-handle/);
   assert.doesNotMatch(markup, /graphic-card-state/);
   assert.doesNotMatch(markup, />Open</);
   assert.doesNotMatch(markup, />Edit</);
@@ -1043,6 +1052,8 @@ test('Designer Elements markup renders starter graphics outside Graphics', () =>
   assert.match(markup, /data-designer-starter-preset="lower-third"/);
   assert.match(markup, /data-designer-starter-preset="title-card"/);
   assert.match(markup, /data-designer-starter-preset="sponsor-bug"/);
+  assert.match(markup, /data-generic-graphic-thumbnail/);
+  assert.match(markup, /generic-graphic-thumb--text/);
   assert.match(markup, />Lower Third</);
   assert.match(markup, />Title Card</);
   assert.match(markup, />Sponsor Bug</);
@@ -2617,6 +2628,57 @@ test('operator graphic bin view model and markup render saved graphics', () => {
   assert.match(markup, /data-add-rundown-graphic="second-graphic"/);
   assert.doesNotMatch(markup, /data-read-next-preview/);
   assert.doesNotMatch(markup, /Read Next/);
+});
+
+test('shared generic thumbnail helper classifies graphics safely', () => {
+  const emptySummary = getGraphicVisualSummary({ id: 'empty', name: 'Empty', layers: [] });
+  const textSummary = getGraphicVisualSummary({
+    id: 'text-heavy',
+    name: 'Text Heavy',
+    layers: [
+      { id: 'shape-bg', type: 'rectangle', fill: '#111827' },
+      { id: 'headline', type: 'text', color: '#ffffff' },
+      { id: 'subtitle', type: 'text', color: '#bae6fd' }
+    ]
+  });
+  const shapeSummary = getGraphicVisualSummary({
+    id: 'shape-heavy',
+    name: 'Shape Heavy',
+    layers: [
+      { id: 'box', type: 'rectangle', width: 320, height: 120, fill: '#0f766e' },
+      { id: 'strip', type: 'rectangle', width: 320, height: 12, borderRadius: 999, fill: '#5eead4' }
+    ]
+  });
+  const imageSummary = getGraphicVisualSummary({
+    id: 'image-containing',
+    name: 'Image',
+    layers: [{ id: 'logo', type: 'image' }]
+  });
+  const mixedSummary = getGraphicVisualSummary({
+    id: 'mixed',
+    name: 'Mixed',
+    layers: [
+      { id: 'logo', type: 'image' },
+      { id: 'box', type: 'rectangle', width: 220, height: 120, fill: '#1d4ed8' }
+    ]
+  });
+  const missingSummary = getGraphicVisualSummary(null);
+
+  assert.equal(emptySummary.kind, 'empty');
+  assert.equal(getGenericThumbnailKind(emptySummary), 'empty');
+  assert.equal(textSummary.kind, 'text');
+  assert.equal(getGenericThumbnailKind(textSummary), 'text');
+  assert.equal(shapeSummary.kind, 'shape');
+  assert.equal(getGenericThumbnailKind(shapeSummary), 'shape');
+  assert.equal(imageSummary.kind, 'image');
+  assert.equal(getGenericThumbnailKind(imageSummary), 'image');
+  assert.equal(mixedSummary.kind, 'mixed');
+  assert.equal(getGenericThumbnailKind(mixedSummary), 'mixed');
+  assert.equal(missingSummary.kind, 'missing');
+  assert.equal(getGenericThumbnailKind(missingSummary), 'missing');
+  assert.equal(getLayerVisualKind({ type: 'text' }), 'text');
+  assert.equal(getLayerVisualKind({ type: 'image' }), 'image');
+  assert.equal(getLayerVisualKind({ type: 'rectangle', width: 100, height: 40 }), 'shape');
 });
 
 test('operator graphic thumbnails are derived from saved graphics without mutating live state', () => {

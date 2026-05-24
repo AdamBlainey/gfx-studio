@@ -492,7 +492,8 @@ export function getGraphicLibraryViewModel(session) {
       id: graphic.id,
       name: graphic.name || 'Untitled Graphic',
       active: graphic.id === activeGraphic?.id,
-      layerCount: Array.isArray(graphic.layers) ? graphic.layers.length : 0
+      layerCount: Array.isArray(graphic.layers) ? graphic.layers.length : 0,
+      thumbnail: getGraphicThumbnailViewModel(graphic)
     })),
     activeGraphicId: activeGraphic?.id || '',
     activeGraphicName: activeGraphic?.name || '',
@@ -504,7 +505,10 @@ export function getDesignerStarterPresetViewModel() {
   return getDesignerStarterPresets().map((preset) => ({
     id: preset.id,
     name: preset.name,
-    description: preset.description
+    description: preset.description,
+    thumbnail: getGraphicThumbnailViewModel(createDesignerStarterGraphic(preset.id, {
+      id: `starter-preview-${preset.id}`
+    }))
   }));
 }
 
@@ -644,7 +648,7 @@ export function renderGraphicLibraryMarkup(session) {
             data-graphic-card="${escapeAttribute(graphic.id)}"
             aria-pressed="${graphic.active ? 'true' : 'false'}"
           >
-            <span class="graphic-card-preview" aria-hidden="true"></span>
+            ${renderGraphicThumbnailMarkup(graphic.thumbnail, graphic.name, 'designer')}
             <span class="graphic-card-body">
               <span class="graphic-card-name">${escapeHtml(graphic.name)}</span>
               <span class="graphic-card-meta">${graphic.layerCount} ${graphic.layerCount === 1 ? 'layer' : 'layers'}</span>
@@ -674,6 +678,7 @@ export function renderDesignerElementsMarkup() {
             type="button"
             data-designer-starter-preset="${escapeAttribute(preset.id)}"
           >
+            ${renderGraphicThumbnailMarkup(preset.thumbnail, preset.name, 'designer-element')}
             <span class="designer-starter-name">${escapeHtml(preset.name)}</span>
             <span class="designer-starter-description">${escapeHtml(preset.description)}</span>
           </button>
@@ -977,22 +982,66 @@ export function getOutputRenderState(session) {
   };
 }
 
-export function getGraphicThumbnailViewModel(graphic) {
+export function getLayerVisualKind(layer) {
+  const visualType = getLayerVisualType(layer);
+  if (visualType === 'text') return 'text';
+  if (visualType === 'image') return 'image';
+  if (['rectangle', 'accent-strip', 'pill', 'badge'].includes(visualType)) return 'shape';
+  return 'missing';
+}
+
+export function getGenericThumbnailKind(summary) {
+  if (!summary || summary.kind === 'missing') return 'missing';
+  if (summary.kind === 'empty') return 'empty';
+  if (summary.kind === 'text') return 'text';
+  if (summary.kind === 'image') return 'image';
+  if (summary.kind === 'shape') return summary.visualType || 'shape';
+  if (summary.kind === 'mixed') return 'mixed';
+  return 'missing';
+}
+
+export function getGraphicVisualSummary(graphic) {
   if (!graphic) {
     return {
-      type: 'missing',
+      kind: 'missing',
+      visualType: 'missing',
       label: 'Missing graphic',
-      mark: '?',
+      layerCount: 0,
       swatches: []
     };
   }
 
   const layers = Array.isArray(graphic.layers) ? graphic.layers : [];
   const visualTypes = layers.map(getLayerVisualType);
-  let type = 'empty';
-  if (visualTypes.includes('image')) type = 'image';
-  else if (new Set(visualTypes).size > 1) type = 'mixed';
-  else if (visualTypes[0]) type = visualTypes[0];
+  const visualKinds = layers.map(getLayerVisualKind);
+  const textCount = visualKinds.filter((kind) => kind === 'text').length;
+  const imageCount = visualKinds.filter((kind) => kind === 'image').length;
+  const shapeCount = visualKinds.filter((kind) => kind === 'shape').length;
+  let kind = 'empty';
+  let visualType = 'empty';
+
+  if (layers.length) {
+    const dominantCount = Math.max(textCount, imageCount, shapeCount);
+    const dominantKinds = [
+      ['text', textCount],
+      ['image', imageCount],
+      ['shape', shapeCount]
+    ].filter(([, count]) => count === dominantCount && count > 0);
+
+    if (dominantKinds.length === 1) {
+      kind = dominantKinds[0][0];
+    } else if (dominantKinds.some(([dominantKind]) => dominantKind === 'text')) {
+      kind = 'text';
+    } else {
+      kind = 'mixed';
+    }
+    if (kind === 'shape') {
+      const shapeTypes = visualTypes.filter((type) => ['rectangle', 'accent-strip', 'pill', 'badge'].includes(type));
+      visualType = new Set(shapeTypes).size === 1 ? shapeTypes[0] : 'shape';
+    } else {
+      visualType = kind;
+    }
+  }
 
   const swatches = layers
     .map((layer) => layer.type === 'text' ? layer.color : layer.fill)
@@ -1000,10 +1049,22 @@ export function getGraphicThumbnailViewModel(graphic) {
     .slice(0, 3);
 
   return {
-    type,
+    kind,
+    visualType,
     label: graphic.name || 'Untitled Graphic',
-    mark: getThumbnailMark(type),
+    layerCount: layers.length,
     swatches
+  };
+}
+
+export function getGraphicThumbnailViewModel(graphic) {
+  const summary = getGraphicVisualSummary(graphic);
+  const type = getGenericThumbnailKind(summary);
+
+  return {
+    ...summary,
+    type,
+    mark: getThumbnailMark(type)
   };
 }
 
@@ -1011,18 +1072,25 @@ function getThumbnailMark(type) {
   if (type === 'text') return 'T';
   if (type === 'image') return '';
   if (type === 'mixed') return '';
+  if (type === 'empty') return '';
   if (type === 'missing') return '?';
   return '';
 }
 
-function renderGraphicThumbnailMarkup(thumbnail, label = '') {
+function renderGraphicThumbnailMarkup(thumbnail, label = '', context = 'operator') {
   const model = thumbnail || getGraphicThumbnailViewModel(null);
   const title = `${label || model.label} thumbnail`;
+  const contextClass = context ? ` generic-graphic-thumb--${escapeAttribute(context)}` : '';
+  const operatorClass = context === 'operator' ? ` operator-graphic-thumb operator-graphic-thumb--${escapeAttribute(model.type)}` : '';
+  const markClass = context === 'operator' ? ' operator-graphic-thumb-mark' : '';
+  const swatchesClass = context === 'operator' ? ' operator-graphic-thumb-swatches' : '';
+  const swatchClass = context === 'operator' ? ' operator-graphic-thumb-swatch' : '';
+  const operatorAttribute = context === 'operator' ? ' data-operator-graphic-thumbnail' : '';
   return `
-    <span class="operator-graphic-thumb operator-graphic-thumb--${escapeAttribute(model.type)}" data-operator-graphic-thumbnail title="${escapeAttribute(title)}" aria-label="${escapeAttribute(title)}">
-      <span class="operator-graphic-thumb-mark" aria-hidden="true">${escapeHtml(model.mark)}</span>
-      <span class="operator-graphic-thumb-swatches" aria-hidden="true">
-        ${model.swatches.map((color) => `<span class="operator-graphic-thumb-swatch" style="background:${escapeAttribute(color)}"></span>`).join('')}
+    <span class="generic-graphic-thumb generic-graphic-thumb--${escapeAttribute(model.type)}${operatorClass}${contextClass}" data-generic-graphic-thumbnail${operatorAttribute} title="${escapeAttribute(title)}" aria-label="${escapeAttribute(title)}">
+      <span class="generic-graphic-thumb-mark${markClass}" aria-hidden="true">${escapeHtml(model.mark)}</span>
+      <span class="generic-graphic-thumb-swatches${swatchesClass}" aria-hidden="true">
+        ${model.swatches.map((color) => `<span class="generic-graphic-thumb-swatch${swatchClass}" style="background:${escapeAttribute(color)}"></span>`).join('')}
       </span>
     </span>
   `;
