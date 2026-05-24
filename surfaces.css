@@ -1671,8 +1671,10 @@ body.view-operator {
 
 .operator-secondary-section {
   border-top: 1px solid var(--line);
+  border-radius: 8px;
   color: var(--muted);
-  padding-top: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  padding: 8px;
 }
 
 .operator-secondary-section summary {

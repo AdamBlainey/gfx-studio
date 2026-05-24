@@ -1128,11 +1128,11 @@ export function renderOperatorRundownManagementMarkup(session, selectedGraphicId
 
   return `
     <details class="operator-secondary-section operator-secondary-section--management" data-surface-section="operator-rundown-management">
-      <summary>Edit Rundown</summary>
+      <summary>Manage Sequence</summary>
       <div class="operator-rundown-management" data-operator-rundown-management>
-        <div class="operator-rundown-heading">Rundown Management</div>
+        <div class="operator-rundown-heading">Rundown Actions</div>
         <div class="field">
-          <label for="operatorRundownAddSelect">Add Saved Graphic</label>
+          <label for="operatorRundownAddSelect">Add from Graphics</label>
           <select id="operatorRundownAddSelect" data-rundown-add-graphic-select${model.graphics.length ? '' : ' disabled'}>
             ${model.graphics.map((graphic) => `
               <option value="${escapeAttribute(graphic.id)}"${graphic.id === model.selectedGraphicId ? ' selected' : ''}>${escapeHtml(graphic.name || 'Untitled Graphic')}</option>
@@ -1166,11 +1166,11 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
       <button class="tool-btn primary" type="button" data-read-next-preview${managementModel.canReadNext ? '' : ' disabled'}>Read Next to Preview</button>
     </div>
     ${renderOperatorRundownManagementMarkup(session, selectedGraphicId)}
-    <details class="operator-secondary-section operator-secondary-section--legacy" data-surface-section="operator-fast-actions">
-      <summary>Source Graphics</summary>
+    <details class="operator-secondary-section operator-secondary-section--add-graphics" data-surface-section="operator-fast-actions">
+      <summary>Add Graphics</summary>
       <div class="operator-secondary-body">
         <div class="field">
-          <label for="operatorGraphicSelect">Saved Graphic</label>
+          <label for="operatorGraphicSelect">Available Graphic</label>
           <select id="operatorGraphicSelect" data-operator-graphic-select>
             ${model.graphics.map((graphic) => `
               <option value="${escapeAttribute(graphic.id)}"${graphic.selected ? ' selected' : ''}>${escapeHtml(graphic.name)}${graphic.loaded ? ' (Preview)' : ''}</option>
@@ -1180,7 +1180,7 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
         <div class="operator-load-actions">
           <button class="tool-btn" type="button" data-load-selected-preview${model.canLoad ? '' : ' disabled'}>Load to Preview</button>
         </div>
-        <div class="operator-fast-action-list" role="list" aria-label="Operator fast action graphics">
+        <div class="operator-fast-action-list" role="list" aria-label="Available graphics">
           ${model.graphics.map((graphic) => `
             <div class="operator-fast-action-row${graphic.selected ? ' is-selected' : ''}${graphic.loaded ? ' is-loaded' : ''}" role="listitem" data-operator-graphic-row="${escapeAttribute(graphic.id)}">
               <button

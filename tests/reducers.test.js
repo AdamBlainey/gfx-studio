@@ -1829,8 +1829,9 @@ test('operator rundown management controls render', () => {
   assert.equal(model.canMoveDown, false);
   assert.match(managementMarkup, /data-operator-rundown-management/);
   assert.match(managementMarkup, /operator-secondary-section--management/);
-  assert.match(managementMarkup, /<summary>Edit Rundown<\/summary>/);
-  assert.match(managementMarkup, /Rundown Management/);
+  assert.match(managementMarkup, /<summary>Manage Sequence<\/summary>/);
+  assert.match(managementMarkup, /Rundown Actions/);
+  assert.match(managementMarkup, /Add from Graphics/);
   assert.match(managementMarkup, /data-rundown-add-graphic-select/);
   assert.match(managementMarkup, /value="second-graphic" selected/);
   assert.match(managementMarkup, /data-add-rundown-graphic/);
@@ -1843,7 +1844,7 @@ test('operator rundown management controls render', () => {
   assert.match(binMarkup, /data-operator-rundown-management/);
 });
 
-test('operator rundown is primary while management and source graphics are demoted', () => {
+test('operator sequence card presents one workflow with demoted add and manage controls', () => {
   const session = createDefaultSession('operator-layout-hierarchy');
   addSecondGraphic(session);
   const markup = renderOperatorGraphicBinMarkup(session, 'second-graphic');
@@ -1860,8 +1861,11 @@ test('operator rundown is primary while management and source graphics are demot
   assert.ok(sourceStart > managementStart);
   assert.ok(shortcutStart > sourceStart);
   assert.match(markup, /operator-rundown-primary/);
-  assert.match(markup, /operator-secondary-section--legacy/);
-  assert.match(markup, /<summary>Source Graphics<\/summary>/);
+  assert.match(markup, /operator-secondary-section--add-graphics/);
+  assert.match(markup, /<summary>Add Graphics<\/summary>/);
+  assert.match(markup, /Available Graphic/);
+  assert.match(markup, /<summary>Manage Sequence<\/summary>/);
+  assert.match(markup, /Rundown Actions/);
   assert.match(markup, /data-operator-select-row="second-graphic"/);
   assert.match(markup, /data-load-row-preview="second-graphic"/);
 });
@@ -2422,7 +2426,7 @@ test('operator fast-action rows render all saved graphics and mark selected row'
 
   assert.deepEqual(model.graphics.map((graphic) => graphic.id), ['lower-third-demo', 'second-graphic']);
   assert.equal(model.graphics.find((graphic) => graphic.id === 'second-graphic').selected, true);
-  assert.match(markup, /role="list" aria-label="Operator fast action graphics"/);
+  assert.match(markup, /role="list" aria-label="Available graphics"/);
   assert.match(markup, /data-operator-graphic-row="lower-third-demo"/);
   assert.match(markup, /data-operator-graphic-row="second-graphic"/);
   assert.match(markup, /data-operator-select-row="second-graphic"[\s\S]*aria-pressed="true"/);
