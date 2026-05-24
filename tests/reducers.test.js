@@ -890,7 +890,7 @@ test('Operator diagnostics and reset render outside core live controls', () => {
   assert.match(root.innerHTML, /data-take/);
   assert.match(root.innerHTML, /data-clear-preview/);
   assert.match(root.innerHTML, /data-clear-program/);
-  assert.match(root.innerHTML, /<details class="panel diagnostics-panel debug-panel" data-surface-section="session-diagnostics">/);
+  assert.match(root.innerHTML, /<details class="panel diagnostics-panel debug-panel operator-debug-panel" data-surface-section="session-diagnostics">/);
   assert.match(root.innerHTML, /<summary>Development Debug<\/summary>/);
   assert.match(root.innerHTML, /data-session-diagnostics/);
   assert.match(root.innerHTML, /data-reset-session/);
@@ -901,19 +901,35 @@ test('Operator diagnostics and reset render outside core live controls', () => {
   assert.doesNotMatch(liveControlsMarkup, /data-reset-session/);
 });
 
-test('Operator layout promotes Live Controls before the rundown surface', () => {
+test('Operator layout promotes Preview Program Live Controls and bottom Sequence Rundown', () => {
   const root = createMarkupRoot();
 
   mountOperatorView(root);
 
+  const liveCoreStart = root.innerHTML.indexOf('data-surface-section="operator-live-core"');
+  const monitorDeckStart = root.innerHTML.indexOf('data-surface-section="operator-monitor-deck"');
   const liveControlsStart = root.innerHTML.indexOf('data-surface-section="operator-live-controls"');
+  const previewStart = root.innerHTML.indexOf('data-surface-section="operator-preview"');
+  const programStart = root.innerHTML.indexOf('data-surface-section="operator-program"');
+  const sequenceStart = root.innerHTML.indexOf('data-surface-section="operator-sequence-rundown"');
   const graphicBinStart = root.innerHTML.indexOf('data-surface-section="operator-graphic-bin"');
 
+  assert.ok(liveCoreStart > -1);
+  assert.ok(monitorDeckStart > -1);
   assert.ok(liveControlsStart > -1);
+  assert.ok(previewStart > -1);
+  assert.ok(programStart > -1);
+  assert.ok(sequenceStart > -1);
   assert.ok(graphicBinStart > -1);
+  assert.ok(liveCoreStart < sequenceStart);
+  assert.ok(monitorDeckStart < sequenceStart);
   assert.ok(liveControlsStart < graphicBinStart);
+  assert.ok(previewStart < sequenceStart);
+  assert.ok(programStart < sequenceStart);
+  assert.ok(sequenceStart < graphicBinStart);
   assert.match(root.innerHTML, /operator-primary-panel/);
-  assert.match(root.innerHTML, /Operator Rundown/);
+  assert.match(root.innerHTML, /operator-sequence-panel/);
+  assert.match(root.innerHTML, /Sequence \/ Rundown/);
 });
 
 test('Output view remains Program-only chrome-free markup', () => {

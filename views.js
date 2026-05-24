@@ -118,7 +118,28 @@ export function mountOperatorView(root, options = {}) {
     <div class="app-shell operator-shell">
       ${renderTopbar('Operator', viewLinks)}
       <main class="operator-workspace">
-        <aside class="surface-sidebar">
+        <section class="operator-live-core" data-surface-section="operator-live-core">
+          <section class="operator-monitors" data-surface-section="operator-monitor-deck">
+            <article class="monitor-panel monitor-panel--preview">
+              <div class="monitor-label">Preview</div>
+              <div class="snapshot-status" data-preview-status></div>
+              <div class="stage-preview" data-surface-section="operator-preview">
+                <div class="stage-scale-frame">
+                  <div class="stage-render-root" data-preview-root></div>
+                </div>
+              </div>
+            </article>
+            <article class="monitor-panel monitor-panel--program">
+              <div class="monitor-label">Program</div>
+              <div class="snapshot-status" data-program-status></div>
+              <div class="stage-preview" data-surface-section="operator-program">
+                <div class="stage-scale-frame">
+                  <div class="stage-render-root" data-program-root></div>
+                </div>
+              </div>
+            </article>
+          </section>
+          <aside class="operator-live-rail">
           <section class="panel operator-primary-panel" data-surface-section="operator-live-controls">
             <h2>Live Controls</h2>
             <div class="operator-actions">
@@ -127,41 +148,25 @@ export function mountOperatorView(root, options = {}) {
               <button class="tool-btn" type="button" data-clear-program>Clear Program</button>
             </div>
           </section>
-          <section class="panel" data-surface-section="operator-graphic-bin">
-            <h2>Operator Rundown</h2>
-            <div class="graphic-bin" data-graphic-bin></div>
-          </section>
-          <details class="panel diagnostics-panel debug-panel" data-surface-section="session-diagnostics">
-            <summary>Development Debug</summary>
-            <div class="debug-panel-body">
-              <div class="panel-heading-row">
-                <h2>Session Diagnostics</h2>
-                <button class="tool-btn secondary" type="button" data-reset-session>Reset Session</button>
-              </div>
-              <div class="session-diagnostics" data-session-diagnostics></div>
-            </div>
-          </details>
-        </aside>
-        <section class="operator-monitors">
-          <article class="monitor-panel">
-            <div class="monitor-label">Preview</div>
-            <div class="snapshot-status" data-preview-status></div>
-            <div class="stage-preview" data-surface-section="operator-preview">
-              <div class="stage-scale-frame">
-                <div class="stage-render-root" data-preview-root></div>
-              </div>
-            </div>
-          </article>
-          <article class="monitor-panel">
-            <div class="monitor-label">Program</div>
-            <div class="snapshot-status" data-program-status></div>
-            <div class="stage-preview" data-surface-section="operator-program">
-              <div class="stage-scale-frame">
-                <div class="stage-render-root" data-program-root></div>
-              </div>
-            </div>
-          </article>
+          </aside>
         </section>
+        <section class="panel operator-sequence-panel" data-surface-section="operator-sequence-rundown">
+          <div class="operator-sequence-header">
+            <span class="operator-sequence-kicker">Sequence Manager</span>
+            <h2>Sequence / Rundown</h2>
+          </div>
+          <div class="graphic-bin" data-graphic-bin data-surface-section="operator-graphic-bin"></div>
+        </section>
+        <details class="panel diagnostics-panel debug-panel operator-debug-panel" data-surface-section="session-diagnostics">
+          <summary>Development Debug</summary>
+          <div class="debug-panel-body">
+            <div class="panel-heading-row">
+              <h2>Session Diagnostics</h2>
+              <button class="tool-btn secondary" type="button" data-reset-session>Reset Session</button>
+            </div>
+            <div class="session-diagnostics" data-session-diagnostics></div>
+          </div>
+        </details>
       </main>
     </div>
   `;

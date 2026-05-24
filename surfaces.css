@@ -34,6 +34,14 @@ body.view-operator {
   background: var(--workspace);
 }
 
+.operator-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  overflow: auto;
+}
+
 .surface-sidebar {
   min-width: 0;
   min-height: 0;
@@ -116,8 +124,7 @@ body.view-operator {
   line-height: 1.5;
 }
 
-.canvas-workspace,
-.operator-monitors {
+.canvas-workspace {
   min-width: 0;
   min-height: 0;
   padding: 24px;
@@ -1453,9 +1460,75 @@ body.view-operator {
   gap: 8px;
 }
 
+.operator-live-core {
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.operator-live-rail {
+  flex: 0 0 250px;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.operator-monitors {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.operator-monitors .monitor-panel {
+  display: grid;
+  grid-template-rows: auto auto auto;
+}
+
+.operator-monitors .stage-preview {
+  height: clamp(240px, 21vw, 520px);
+  max-width: none;
+}
+
 .operator-primary-panel {
   border-color: rgba(76, 141, 255, 0.45);
   box-shadow: inset 3px 0 0 rgba(76, 141, 255, 0.72);
+}
+
+.operator-sequence-panel {
+  flex: 0 0 auto;
+  display: grid;
+  gap: 12px;
+  min-height: 0;
+}
+
+.operator-debug-panel {
+  flex: 0 0 auto;
+}
+
+.operator-sequence-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.operator-sequence-header h2 {
+  margin: 0;
+}
+
+.operator-sequence-kicker {
+  color: #93c5fd;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
 }
 
 .operator-load-actions {
@@ -1800,9 +1873,17 @@ body.view-operator {
 }
 
 @media (max-width: 980px) {
-  .designer-workspace,
-  .operator-workspace {
+  .designer-workspace {
     grid-template-columns: 280px 1fr;
+  }
+
+  .operator-live-core {
+    flex-direction: column;
+  }
+
+  .operator-live-rail {
+    width: 100%;
+    flex-basis: auto;
   }
 
   .operator-monitors {
