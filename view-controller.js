@@ -275,9 +275,10 @@ function createDesignerController({ root, route, store, actions }) {
     if (!rotationState) return;
 
     const graphic = getGraphicById(latestSession, rotationState.graphicId);
+    const layer = graphic?.layers.find((item) => item.id === rotationState.layerId);
     const stage = refs.previewRoot.querySelector('.graphic-stage');
     const stageRect = stage?.getBoundingClientRect();
-    if (!graphic || !stageRect?.width || !stageRect?.height) return;
+    if (!graphic || !layer || !stageRect?.width || !stageRect?.height) return;
 
     const angle = getPointerAngleDegrees(
       event,

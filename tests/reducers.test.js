@@ -902,6 +902,7 @@ test('star renderer emits deterministic SVG polygon output for supported point c
 
 test('selected transform handles use one clipping-safe path for text image and shape layers', () => {
   const rendererSource = readFileSync(new URL('../graphics-renderer.js', import.meta.url), 'utf8');
+  const controllerSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
   assert.match(rendererSource, /function appendResizeHandles\(node, layer, settings\)[\s\S]*layer\.id !== settings\.selectedLayerId/);
@@ -920,6 +921,10 @@ test('selected transform handles use one clipping-safe path for text image and s
   assert.match(css, /\.graphic-layer--text\.is-editing-text\s*\{[^}]*overflow:\s*hidden;/s);
   assert.match(css, /\.resize-handle--top-left\s*\{[^}]*top:\s*-8px;/s);
   assert.match(css, /\.rotation-handle\s*\{[^}]*top:\s*-38px;/s);
+  assert.match(controllerSource, /function updateRotationDraft\(event\)[\s\S]*const layer = graphic\?\.layers\.find\(\(item\) => item\.id === rotationState\.layerId\);/);
+  assert.match(controllerSource, /function updateRotationDraft\(event\)[\s\S]*node\.style\.transform = getLayerTransformStyle\(\{/);
+  assert.match(controllerSource, /function updateRotationDraft\(event\)[\s\S]*rotation: rotationState\.rotation/);
+  assert.match(controllerSource, /function getLayerTransformStyle\(layer\)[\s\S]*rotate\(\$\{rotation\}deg\)[\s\S]*skewX\(\$\{skewX\}deg\)/);
 });
 
 test('Designer contextual toolbar updates layers without mutating live surfaces', () => {
