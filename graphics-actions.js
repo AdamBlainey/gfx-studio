@@ -153,6 +153,14 @@ export function createGraphicsActions(store) {
       });
     },
 
+    pasteCopiedLayer(graphicId, layer) {
+      return store.dispatchAction({
+        type: 'pasteCopiedLayer',
+        graphicId,
+        layer
+      });
+    },
+
     reorderLayer(graphicId, layerId, direction) {
       return store.dispatchAction({
         type: 'reorderLayer',
@@ -604,6 +612,17 @@ export function applyGraphicsAction(session, action) {
       touch(session);
       return true;
     }
+    case 'pasteCopiedLayer': {
+      const graphic = session.graphics.find((item) => item.id === action.graphicId);
+      if (!graphic) return false;
+
+      const layer = createPastedLayer(action.layer, graphic.layers.length, graphic);
+      if (!layer) return false;
+
+      graphic.layers.push(layer);
+      touch(session);
+      return true;
+    }
     case 'reorderLayer': {
       const graphic = session.graphics.find((item) => item.id === action.graphicId);
       if (!graphic) return false;
@@ -813,6 +832,32 @@ function sanitizeLayerProperties(properties, layer = null) {
 
 function isSkewSupportedLayer(layer) {
   return layer?.type === 'rectangle' || layer?.type === 'star';
+}
+
+function createPastedLayer(layer, index, graphic) {
+  if (!layer || typeof layer !== 'object') return null;
+  let pasted = null;
+  if (layer.type === 'text') pasted = createDefaultTextLayer(layer, index);
+  if (layer.type === 'rectangle') pasted = createDefaultRectangleLayer(layer, index);
+  if (layer.type === 'image') pasted = createDefaultImageLayer(layer, index);
+  if (layer.type === 'star') pasted = createDefaultStarLayer(layer, index);
+  if (!pasted) return null;
+
+  pasted.id = getUniqueLayerId(pasted.id, graphic);
+  return pasted;
+}
+
+function getUniqueLayerId(layerId, graphic) {
+  const usedIds = new Set((graphic?.layers || []).map((layer) => layer.id));
+  if (!usedIds.has(layerId)) return layerId;
+
+  let index = 2;
+  let candidate = `${layerId}-${index}`;
+  while (usedIds.has(candidate)) {
+    index += 1;
+    candidate = `${layerId}-${index}`;
+  }
+  return candidate;
 }
 
 function clampSkewDegrees(value) {

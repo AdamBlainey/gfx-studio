@@ -111,6 +111,7 @@ function createDesignerController({ root, route, store, actions }) {
   let resizeState = null;
   let rotationState = null;
   let editingTextLayerId = null;
+  let copiedDesignerLayer = null;
   let lastTextLayerPointerDown = null;
   let isRenderingDesignerCanvas = false;
 
@@ -450,6 +451,15 @@ function createDesignerController({ root, route, store, actions }) {
       isTextEditing: () => !!editingTextLayerId,
       clearSelectedLayer: () => {
         selectedLayerId = null;
+        editingTextLayerId = null;
+      },
+      setCopiedLayer: (layer) => {
+        copiedDesignerLayer = structuredClone(layer);
+      },
+      getCopiedLayer: () => copiedDesignerLayer,
+      createPastedLayerId: (layer) => createLayerId(`${layer?.type || 'layer'}-copy`),
+      selectLayer: (layerId) => {
+        selectedLayerId = layerId;
         editingTextLayerId = null;
       },
       rerender: () => controller.render(latestSession)
@@ -1617,19 +1627,83 @@ export function isKeyboardShortcutSuppressed(event) {
 export function handleDesignerKeyboardShortcut(event, session, selectedLayerId, actions, options = {}) {
   if (isKeyboardShortcutSuppressed(event)) return false;
   if (options.isTextEditing?.()) return false;
+
+  const graphic = getGraphicById(session, session?.activeDesignGraphicId);
+  const key = String(event?.key || '').toLowerCase();
+  const commandKey = !!(event?.metaKey || event?.ctrlKey);
+
+  if (commandKey && !event?.altKey && !event?.shiftKey && key === 'c') {
+    const layer = graphic?.layers.find((item) => item.id === selectedLayerId);
+    if (!layer) return false;
+    event?.preventDefault?.();
+    options.setCopiedLayer?.(layer);
+    return true;
+  }
+
+  if (commandKey && !event?.altKey && !event?.shiftKey && key === 'v') {
+    const copiedLayer = options.getCopiedLayer?.();
+    if (!graphic || !copiedLayer) return false;
+
+    const pastedLayer = createPastedDesignerLayerPayload(copiedLayer, {
+      id: options.createPastedLayerId?.(copiedLayer)
+    });
+    if (!pastedLayer) return false;
+
+    event?.preventDefault?.();
+    const pasted = actions.pasteCopiedLayer?.(graphic.id, pastedLayer);
+    if (isPromiseLike(pasted)) {
+      return pasted.then((didPaste) => {
+        if (!didPaste) return false;
+        options.selectLayer?.(pastedLayer.id);
+        options.rerender?.();
+        return true;
+      });
+    }
+    if (!pasted) return false;
+
+    options.selectLayer?.(pastedLayer.id);
+    options.rerender?.();
+    return true;
+  }
+
   if (event?.altKey || event?.ctrlKey || event?.metaKey || event?.shiftKey) return false;
   if (!['Delete', 'Backspace'].includes(event?.key)) return false;
 
-  const graphic = getGraphicById(session, session?.activeDesignGraphicId);
   if (!canDeleteSelectedLayer(graphic, selectedLayerId)) return false;
 
   event?.preventDefault?.();
   const deleted = actions.deleteLayer(graphic.id, selectedLayerId);
+  if (isPromiseLike(deleted)) {
+    return deleted.then((didDelete) => {
+      if (!didDelete) return false;
+      options.clearSelectedLayer?.();
+      options.rerender?.();
+      return true;
+    });
+  }
   if (!deleted) return false;
 
   options.clearSelectedLayer?.();
   options.rerender?.();
   return true;
+}
+
+export function createPastedDesignerLayerPayload(layer, options = {}) {
+  if (!layer || typeof layer !== 'object') return null;
+  const id = options.id || createTimestampId(`${layer.type || 'layer'}-copy`);
+  const offset = Number.isFinite(Number(options.offset)) ? Number(options.offset) : 24;
+  const copied = structuredClone(layer);
+
+  return {
+    ...copied,
+    id,
+    x: (Number(copied.x) || 0) + offset,
+    y: (Number(copied.y) || 0) + offset
+  };
+}
+
+function isPromiseLike(value) {
+  return value && typeof value.then === 'function';
 }
 
 export function isRepeatedTextLayerEditGesture(event, lastPointerDown, layerId) {

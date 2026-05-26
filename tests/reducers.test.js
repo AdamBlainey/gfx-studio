@@ -21,6 +21,7 @@ import {
   handleDesignerLayerRowDelete,
   handleDesignerLayerStackReorder,
   handleDesignerKeyboardShortcut,
+  createPastedDesignerLayerPayload,
   handleDesignerBrandCommand,
   handleDesignerToolbarSwatchSelection,
   handleDesignerToolbarFieldChange,
@@ -265,6 +266,11 @@ function createDesignerKeyboardActions(session) {
       type: 'deleteLayer',
       graphicId,
       layerId
+    }),
+    pasteCopiedLayer: (graphicId, layer) => applyGraphicsAction(session, {
+      type: 'pasteCopiedLayer',
+      graphicId,
+      layer
     })
   };
 }
@@ -4826,6 +4832,118 @@ test('Designer Backspace keyboard shortcut removes selected layer when focus is 
   assert.equal(getGraphicById(session, 'lower-third-demo').layers.some((layer) => layer.id === 'text-2'), false);
 });
 
+test('Designer copy paste keyboard shortcut duplicates selected text layer with offset and selection', () => {
+  const session = createDefaultSession('designer-key-copy-paste-text');
+  let copiedLayer = null;
+  let selectedLayerId = null;
+  let rerenderCount = 0;
+  const actions = createDesignerKeyboardActions(session);
+  const copyEvent = createKeyboardEvent('c', { metaKey: true });
+  const pasteEvent = createKeyboardEvent('v', { metaKey: true });
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: {
+      strokeColor: '#112233',
+      strokeWidth: 3,
+      rotation: 12
+    }
+  }), true);
+  const textLayer = getGraphicById(session, 'lower-third-demo').layers.find((layer) => layer.id === 'text-1');
+
+  assert.equal(handleDesignerKeyboardShortcut(copyEvent, session, 'text-1', actions, {
+    setCopiedLayer: (layer) => {
+      copiedLayer = structuredClone(layer);
+    }
+  }), true);
+  assert.equal(copyEvent.defaultPrevented, true);
+  assert.deepEqual(copiedLayer, textLayer);
+
+  assert.equal(handleDesignerKeyboardShortcut(pasteEvent, session, 'text-1', actions, {
+    getCopiedLayer: () => copiedLayer,
+    createPastedLayerId: () => 'text-copy-layer',
+    selectLayer: (layerId) => {
+      selectedLayerId = layerId;
+    },
+    rerender: () => {
+      rerenderCount += 1;
+    }
+  }), true);
+
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const pasted = graphic.layers.find((layer) => layer.id === 'text-copy-layer');
+  assert.equal(pasteEvent.defaultPrevented, true);
+  assert.equal(selectedLayerId, 'text-copy-layer');
+  assert.equal(rerenderCount, 1);
+  assert.equal(pasted.type, 'text');
+  assert.equal(pasted.text, textLayer.text);
+  assert.equal(pasted.fontFamily, textLayer.fontFamily);
+  assert.equal(pasted.fontSize, textLayer.fontSize);
+  assert.equal(pasted.fontWeight, textLayer.fontWeight);
+  assert.equal(pasted.color, textLayer.color);
+  assert.equal(pasted.strokeColor, textLayer.strokeColor);
+  assert.equal(pasted.strokeWidth, textLayer.strokeWidth);
+  assert.equal(pasted.rotation, textLayer.rotation);
+  assert.equal(pasted.x, textLayer.x + 24);
+  assert.equal(pasted.y, textLayer.y + 24);
+});
+
+test('Designer copy paste no-ops safely without selection or copied layer', () => {
+  const session = createDefaultSession('designer-key-copy-paste-noop');
+  const before = structuredClone(session);
+  const copyEvent = createKeyboardEvent('c', { ctrlKey: true });
+  const pasteEvent = createKeyboardEvent('v', { ctrlKey: true });
+
+  assert.equal(handleDesignerKeyboardShortcut(copyEvent, session, null, createDesignerKeyboardActions(session), {
+    setCopiedLayer: () => {
+      throw new Error('should not copy');
+    }
+  }), false);
+  assert.equal(copyEvent.defaultPrevented, false);
+  assert.deepEqual(session, before);
+
+  assert.equal(handleDesignerKeyboardShortcut(pasteEvent, session, 'text-1', createDesignerKeyboardActions(session), {
+    getCopiedLayer: () => null
+  }), false);
+  assert.equal(pasteEvent.defaultPrevented, false);
+  assert.deepEqual(session, before);
+});
+
+test('Designer copy paste shortcuts are suppressed while typing or editing text', () => {
+  const editableTargets = [
+    { tagName: 'input' },
+    { tagName: 'textarea' },
+    { tagName: 'select' },
+    { tagName: 'div', isContentEditable: true },
+    { tagName: 'span', closest: (selector) => selector === '[contenteditable="true"]' ? {} : null }
+  ];
+
+  for (const target of editableTargets) {
+    const session = createDefaultSession('designer-copy-paste-suppressed');
+    const before = structuredClone(session);
+    const event = createKeyboardEvent('c', { metaKey: true, target });
+
+    assert.equal(handleDesignerKeyboardShortcut(event, session, 'text-1', createDesignerKeyboardActions(session), {
+      setCopiedLayer: () => {
+        throw new Error('should not copy');
+      }
+    }), false);
+    assert.equal(event.defaultPrevented, false);
+    assert.deepEqual(session, before);
+  }
+
+  const session = createDefaultSession('designer-copy-paste-text-editing');
+  const before = structuredClone(session);
+  const pasteEvent = createKeyboardEvent('v', { metaKey: true });
+  assert.equal(handleDesignerKeyboardShortcut(pasteEvent, session, 'text-1', createDesignerKeyboardActions(session), {
+    isTextEditing: () => true,
+    getCopiedLayer: () => getGraphicById(session, 'lower-third-demo').layers[0]
+  }), false);
+  assert.equal(pasteEvent.defaultPrevented, false);
+  assert.deepEqual(session, before);
+});
+
 test('Designer layer keyboard deletion is suppressed while typing or editing', () => {
   const editableTargets = [
     { tagName: 'input' },
@@ -6139,6 +6257,127 @@ test('Image Bin asset reuse does not mutate Preview Program or Output', () => {
     layer: { id: 'image-layer-reused-live-isolation' }
   }), true);
 
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('createPastedDesignerLayerPayload offsets cloned layers without mutating the source', () => {
+  const source = createDefaultStarLayer({
+    id: 'star-source',
+    x: 300,
+    y: 220,
+    fill: '#ffcc00',
+    strokeColor: '#111111',
+    strokeWidth: 4,
+    points: 6,
+    rotation: 18,
+    skewX: 12
+  });
+
+  const pasted = createPastedDesignerLayerPayload(source, {
+    id: 'star-pasted',
+    offset: 32
+  });
+
+  assert.equal(pasted.id, 'star-pasted');
+  assert.equal(pasted.x, 332);
+  assert.equal(pasted.y, 252);
+  assert.equal(pasted.fill, '#ffcc00');
+  assert.equal(pasted.strokeColor, '#111111');
+  assert.equal(pasted.strokeWidth, 4);
+  assert.equal(pasted.points, 6);
+  assert.equal(pasted.rotation, 18);
+  assert.equal(pasted.skewX, 12);
+  assert.equal(source.id, 'star-source');
+  assert.equal(source.x, 300);
+  assert.equal(source.y, 220);
+});
+
+test('pasteCopiedLayer duplicates rectangle strip pill badge and star layers with editable properties', () => {
+  const session = createDefaultSession('paste-shapes');
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const shapeLayers = [
+    createDefaultRectangleLayer({ id: 'rect-copy-source', x: 100, y: 100, fill: '#123456', opacity: 0.6, strokeColor: '#abcdef', strokeWidth: 3, rotation: 10, skewX: 8 }),
+    createDefaultAccentStripLayer({ id: 'strip-copy-source', x: 120, y: 140, fill: '#654321', opacity: 0.7, strokeWidth: 2, rotation: 12, skewX: -8 }),
+    createDefaultPillLayer({ id: 'pill-copy-source', x: 140, y: 180, fill: '#334455', opacity: 0.8, strokeWidth: 1, rotation: 14, skewX: 10 }),
+    createDefaultBadgeLayer({ id: 'badge-copy-source', x: 160, y: 220, fill: '#aa5500', opacity: 0.9, strokeWidth: 4, rotation: 16, skewX: -10 }),
+    createDefaultStarLayer({ id: 'star-copy-source', x: 180, y: 260, fill: '#eab308', opacity: 0.95, strokeWidth: 5, points: 4, rotation: 20, skewX: 12 })
+  ];
+  graphic.layers.push(...shapeLayers);
+
+  for (const source of shapeLayers) {
+    const pastedId = `${source.id}-pasted`;
+    assert.equal(applyGraphicsAction(session, {
+      type: 'pasteCopiedLayer',
+      graphicId: 'lower-third-demo',
+      layer: createPastedDesignerLayerPayload(source, { id: pastedId })
+    }), true);
+    const pasted = graphic.layers.find((layer) => layer.id === pastedId);
+    assert.equal(pasted.type, source.type);
+    assert.equal(pasted.x, source.x + 24);
+    assert.equal(pasted.y, source.y + 24);
+    assert.equal(pasted.fill, source.fill);
+    assert.equal(pasted.opacity, source.opacity);
+    assert.equal(pasted.strokeColor, source.strokeColor);
+    assert.equal(pasted.strokeWidth, source.strokeWidth);
+    assert.equal(pasted.rotation, source.rotation);
+    assert.equal(pasted.skewX, source.skewX);
+    if (source.type === 'rectangle') assert.equal(pasted.borderRadius, source.borderRadius);
+    if (source.type === 'star') assert.equal(pasted.points, source.points);
+  }
+});
+
+test('pasteCopiedLayer duplicates image layers by reusing the existing asset id', () => {
+  const session = createDefaultSession('paste-image');
+  assert.equal(addTestImage(session), true);
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const source = graphic.layers.find((layer) => layer.id === 'image-layer-logo');
+  source.rotation = 15;
+  source.opacity = 0.5;
+  source.objectFit = 'cover';
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'pasteCopiedLayer',
+    graphicId: 'lower-third-demo',
+    layer: createPastedDesignerLayerPayload(source, { id: 'image-layer-pasted' })
+  }), true);
+
+  const pasted = graphic.layers.find((layer) => layer.id === 'image-layer-pasted');
+  assert.equal(session.assets.length, 1);
+  assert.equal(pasted.type, 'image');
+  assert.equal(pasted.assetId, 'asset-logo');
+  assert.equal(pasted.x, source.x + 24);
+  assert.equal(pasted.y, source.y + 24);
+  assert.equal(pasted.rotation, 15);
+  assert.equal(pasted.opacity, 0.5);
+  assert.equal(pasted.objectFit, 'cover');
+});
+
+test('pasteCopiedLayer does not mutate unrelated graphics Preview Program or Output', () => {
+  const session = createDefaultSession('paste-live-isolation');
+  addSecondGraphic(session, {
+    layers: [createDefaultTextLayer({ id: 'second-text', text: 'Second', x: 20, y: 20 })]
+  });
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  const lowerThird = getGraphicById(session, 'lower-third-demo');
+  const secondBefore = structuredClone(getGraphicById(session, 'second-graphic'));
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'pasteCopiedLayer',
+    graphicId: 'lower-third-demo',
+    layer: createPastedDesignerLayerPayload(lowerThird.layers[0], { id: 'text-paste-isolated' })
+  }), true);
+
+  assert.deepEqual(getGraphicById(session, 'second-graphic'), secondBefore);
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
   assert.deepEqual(session.programGraphic, programBefore);
   assert.deepEqual(getOutputRenderState(session), outputBefore);
