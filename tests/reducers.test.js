@@ -50,6 +50,8 @@ import {
   renderGraphicLibraryMarkup,
   renderDesignerElementsMarkup,
   renderDesignerBrandCardMarkup,
+  getDesignerImageBinViewModel,
+  renderDesignerImageBinMarkup,
   renderDesignerContextToolbarMarkup,
   renderLayerInspector,
   runOperatorRundownCommand,
@@ -552,10 +554,55 @@ test('Designer creative tools render as a focused creation group', () => {
   assert.match(root.innerHTML, /creative-tool-mark--star/);
   assert.match(root.innerHTML, /data-upload-image-trigger/);
   assert.match(root.innerHTML, /creative-tool-mark--image/);
+  assert.match(root.innerHTML, /data-designer-image-bin/);
   assert.match(root.innerHTML, /designer-layer-stack-heading">Layers/);
   assert.doesNotMatch(root.innerHTML, /data-delete-selected-layer/);
   assert.doesNotMatch(root.innerHTML, /Delete Layer/);
   assert.doesNotMatch(root.innerHTML, /Adjust the selected layer's content, style, and placement\./);
+});
+
+test('Designer Image Bin renders empty state and reusable image asset rows', () => {
+  const emptySession = createDefaultSession('image-bin-empty');
+  const emptyMarkup = renderDesignerImageBinMarkup(emptySession);
+
+  assert.match(emptyMarkup, /data-designer-image-bin-panel/);
+  assert.match(emptyMarkup, /Image Bin/);
+  assert.match(emptyMarkup, /Uploaded images will appear here\./);
+  assert.doesNotMatch(emptyMarkup, /data-image-bin-add=/);
+
+  const session = createDefaultSession('image-bin-assets');
+  assert.equal(addTestImage(session, {
+    asset: {
+      fileName: 'Sponsor Logo With A Very Long Filename.png',
+      width: 1920,
+      height: 1080
+    }
+  }), true);
+  const model = getDesignerImageBinViewModel(session);
+  const markup = renderDesignerImageBinMarkup(session);
+
+  assert.equal(model.length, 1);
+  assert.equal(model[0].id, 'asset-logo');
+  assert.equal(model[0].fileName, 'Sponsor Logo With A Very Long Filename.png');
+  assert.match(markup, /data-designer-image-bin-list/);
+  assert.match(markup, /data-image-bin-asset="asset-logo"/);
+  assert.match(markup, /data-image-bin-add="asset-logo"/);
+  assert.match(markup, /designer-image-bin-thumb/);
+  assert.match(markup, /<img src="data:image\/png;base64,abc123" alt="" \/>/);
+  assert.match(markup, /Sponsor Logo With A Very Long Filename\.png/);
+  assert.match(markup, /1920x1080/);
+  assert.doesNotMatch(markup, /data-brand-element-apply/);
+  assert.doesNotMatch(markup, /data-delete-image-asset/);
+});
+
+test('Designer Image Bin uses compact row styling with safe filename truncation', () => {
+  const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+
+  assert.match(css, /\.designer-image-bin-item\s*\{[^}]*grid-template-columns:\s*34px minmax\(0,\s*1fr\) 28px;/s);
+  assert.match(css, /\.designer-image-bin-item\s*\{[^}]*min-height:\s*40px;/s);
+  assert.match(css, /\.designer-image-bin-name span,\s*\.designer-image-bin-name small\s*\{[^}]*text-overflow:\s*ellipsis;/s);
+  assert.match(css, /\.designer-image-bin-add\s*\{[^}]*width:\s*28px;/s);
+  assert.match(css, /\.designer-image-bin-add\s*\{[^}]*height:\s*28px;/s);
 });
 
 test('Designer inspector layout uses containment classes for narrow sidebar controls', () => {
@@ -5964,6 +6011,137 @@ test('addImageAssetAndLayer rejects invalid input cleanly', () => {
     }
   }), false);
   assert.deepEqual(session, before);
+});
+
+test('addImageLayerFromAsset reuses existing image asset without duplicating it', () => {
+  const session = createDefaultSession('image-bin-reuse');
+
+  assert.equal(addTestImage(session), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addImageLayerFromAsset',
+    graphicId: 'lower-third-demo',
+    assetId: 'asset-logo',
+    layer: {
+      id: 'image-layer-reused',
+      x: 220,
+      y: 150,
+      width: 320,
+      height: 180
+    }
+  }), true);
+
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const reused = graphic.layers.find((layer) => layer.id === 'image-layer-reused');
+  assert.equal(session.assets.length, 1);
+  assert.equal(reused.type, 'image');
+  assert.equal(reused.assetId, 'asset-logo');
+  assert.equal(reused.x, 220);
+  assert.equal(reused.y, 150);
+  assert.equal(reused.width, 320);
+  assert.equal(reused.height, 180);
+  assert.equal(reused.rotation, 0);
+  assert.equal(reused.objectFit, 'contain');
+});
+
+test('addImageLayerFromAsset rejects missing graphics and assets cleanly', () => {
+  const session = createDefaultSession('image-bin-reject');
+  assert.equal(addTestImage(session), true);
+  const before = structuredClone(session);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addImageLayerFromAsset',
+    graphicId: 'missing-graphic',
+    assetId: 'asset-logo',
+    layer: { id: 'image-layer-missing-graphic' }
+  }), false);
+  assert.deepEqual(session, before);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addImageLayerFromAsset',
+    graphicId: 'lower-third-demo',
+    assetId: 'missing-asset',
+    layer: { id: 'image-layer-missing-asset' }
+  }), false);
+  assert.deepEqual(session, before);
+});
+
+test('Image Bin reused layers remain editable and deletion keeps the source asset', () => {
+  const session = createDefaultSession('image-bin-edit-delete');
+
+  assert.equal(addTestImage(session), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'deleteLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'image-layer-logo'
+  }), true);
+  assert.equal(session.assets.length, 1);
+  assert.match(renderDesignerImageBinMarkup(session), /data-image-bin-asset="asset-logo"/);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addImageLayerFromAsset',
+    graphicId: 'lower-third-demo',
+    assetId: 'asset-logo',
+    layer: { id: 'image-layer-reused-after-delete' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'image-layer-reused-after-delete',
+    properties: {
+      objectFit: 'cover',
+      opacity: 0.55,
+      rotation: 18
+    }
+  }), true);
+
+  let graphic = getGraphicById(session, 'lower-third-demo');
+  let reused = graphic.layers.find((layer) => layer.id === 'image-layer-reused-after-delete');
+  assert.equal(reused.assetId, 'asset-logo');
+  assert.equal(reused.objectFit, 'cover');
+  assert.equal(reused.opacity, 0.55);
+  assert.equal(reused.rotation, 18);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'deleteLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'image-layer-reused-after-delete'
+  }), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  reused = graphic.layers.find((layer) => layer.id === 'image-layer-reused-after-delete');
+  assert.equal(reused, undefined);
+  assert.equal(session.assets.length, 1);
+  assert.equal(session.assets[0].id, 'asset-logo');
+});
+
+test('Image Bin asset reuse does not mutate Preview Program or Output', () => {
+  const session = createDefaultSession('image-bin-live-isolation');
+
+  assert.equal(addTestImage(session), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'deleteLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'image-layer-logo'
+  }), true);
+
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addImageLayerFromAsset',
+    graphicId: 'lower-third-demo',
+    assetId: 'asset-logo',
+    layer: { id: 'image-layer-reused-live-isolation' }
+  }), true);
+
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
 });
 
 test('updateLayerProperties changes image size opacity and fit', () => {

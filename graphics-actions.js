@@ -144,6 +144,15 @@ export function createGraphicsActions(store) {
       });
     },
 
+    addImageLayerFromAsset(graphicId, assetId, layer) {
+      return store.dispatchAction({
+        type: 'addImageLayerFromAsset',
+        graphicId,
+        assetId,
+        layer
+      });
+    },
+
     reorderLayer(graphicId, layerId, direction) {
       return store.dispatchAction({
         type: 'reorderLayer',
@@ -573,6 +582,24 @@ export function applyGraphicsAction(session, action) {
       const existingIndex = session.assets.findIndex((item) => item.id === asset.id);
       if (existingIndex >= 0) session.assets[existingIndex] = asset;
       else session.assets.push(asset);
+      graphic.layers.push(layer);
+      touch(session);
+      return true;
+    }
+    case 'addImageLayerFromAsset': {
+      const graphic = session.graphics.find((item) => item.id === action.graphicId);
+      if (!graphic) return false;
+
+      const assets = Array.isArray(session.assets) ? session.assets : [];
+      const asset = assets.find((item) => item?.id === action.assetId && item.type === 'image');
+      if (!asset) return false;
+
+      const layer = createDefaultImageLayer({
+        ...action.layer,
+        assetId: asset.id
+      }, graphic.layers.length);
+      if (!layer.assetId || layer.assetId !== asset.id) return false;
+
       graphic.layers.push(layer);
       touch(session);
       return true;

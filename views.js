@@ -55,6 +55,7 @@ export function mountDesignerView(root, options = {}) {
               <input class="hidden-file-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-upload-image />
             </div>
             <div class="upload-status" data-upload-status></div>
+            <div class="designer-image-bin-host" data-designer-image-bin></div>
           </section>
           <section class="panel" data-surface-section="designer-layers">
             <h2>Layers</h2>
@@ -110,6 +111,7 @@ export function mountDesignerView(root, options = {}) {
     addStarButton: '[data-add-star-layer]',
     uploadImageButton: '[data-upload-image-trigger]',
     uploadImageInput: '[data-upload-image]',
+    imageBin: '[data-designer-image-bin]',
     uploadStatus: '[data-upload-status]',
     resetButton: '[data-reset-session]',
     diagnostics: '[data-session-diagnostics]'

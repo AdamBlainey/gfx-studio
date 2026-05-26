@@ -963,6 +963,112 @@ body.view-operator {
   min-width: 0;
 }
 
+.designer-image-bin-host {
+  margin-top: 8px;
+}
+
+.designer-image-bin {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.designer-image-bin-heading {
+  color: #8bb2ff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.designer-image-bin-empty {
+  padding: 8px;
+  border: 1px dashed rgba(255,255,255,0.18);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.designer-image-bin-list {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.designer-image-bin-item {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px;
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 8px;
+  background: rgba(255,255,255,0.04);
+}
+
+.designer-image-bin-thumb {
+  display: grid;
+  width: 34px;
+  height: 26px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.16);
+  border-radius: 6px;
+  background: rgba(6, 9, 16, 0.56);
+}
+
+.designer-image-bin-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.designer-image-bin-thumb .generic-graphic-thumb {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+.designer-image-bin-name {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.designer-image-bin-name span,
+.designer-image-bin-name small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.designer-image-bin-name small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.designer-image-bin-add {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+}
+
 .creative-tool-mark {
   position: relative;
   display: inline-flex;

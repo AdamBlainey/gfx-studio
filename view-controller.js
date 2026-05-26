@@ -476,6 +476,19 @@ function createDesignerController({ root, route, store, actions }) {
     }
   }
 
+  async function addImageLayerFromBin(assetId) {
+    const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
+    const asset = getAssetById(latestSession.assets, assetId);
+    if (!graphic || !asset || asset.type !== 'image') return;
+
+    const layer = createImageLayerFromAsset(asset, graphic.layers.length);
+    const added = await actions.addImageLayerFromAsset(graphic.id, asset.id, layer);
+    if (!added) return;
+
+    selectedLayerId = layer.id;
+    controller.render(latestSession);
+  }
+
   const controller = {
     render(session) {
       latestSession = session;
@@ -491,6 +504,10 @@ function createDesignerController({ root, route, store, actions }) {
       refs.addBadgeButton.disabled = !graphic;
       refs.addStarButton.disabled = !graphic;
       refs.uploadImageButton.disabled = !graphic;
+      renderDesignerImageBin(refs.imageBin, session, actions, {
+        disabled: !graphic,
+        onAddImageLayerFromAsset: addImageLayerFromBin
+      });
       renderDesignerBrandCard(refs.brandCard, session, actions, {
         graphicId: graphic?.id,
         selectedLayerId
@@ -722,6 +739,56 @@ export function handleDesignerBrandCommand(command, actions) {
   return false;
 }
 
+export function getDesignerImageBinViewModel(session) {
+  return (Array.isArray(session?.assets) ? session.assets : [])
+    .filter((asset) => asset?.type === 'image')
+    .map((asset) => ({
+      id: asset.id,
+      fileName: asset.fileName || 'Untitled image',
+      mimeType: asset.mimeType || 'image',
+      width: Number.isFinite(Number(asset.width)) ? Number(asset.width) : null,
+      height: Number.isFinite(Number(asset.height)) ? Number(asset.height) : null,
+      dataUrl: typeof asset.dataUrl === 'string' && asset.dataUrl.startsWith('data:image/') ? asset.dataUrl : ''
+    }));
+}
+
+export function renderDesignerImageBinMarkup(session, options = {}) {
+  const assets = getDesignerImageBinViewModel(session);
+  const disabled = options.disabled ? ' disabled' : '';
+
+  return `
+    <div class="designer-image-bin" data-designer-image-bin-panel>
+      <div class="designer-image-bin-heading">Image Bin</div>
+      ${assets.length ? `
+        <div class="designer-image-bin-list" role="list" data-designer-image-bin-list>
+          ${assets.map((asset) => {
+            const meta = asset.width && asset.height ? `${asset.width}x${asset.height}` : asset.mimeType;
+            return `
+              <div class="designer-image-bin-item" role="listitem" data-image-bin-asset="${escapeAttribute(asset.id)}">
+                <span class="designer-image-bin-thumb" aria-hidden="true">
+                  ${asset.dataUrl ? `<img src="${escapeAttribute(asset.dataUrl)}" alt="" />` : '<span class="generic-graphic-thumb generic-graphic-thumb--image generic-graphic-thumb--designer" data-generic-graphic-thumbnail><span class="generic-graphic-thumb-mark" aria-hidden="true"></span><span class="generic-graphic-thumb-swatches" aria-hidden="true"></span></span>'}
+                </span>
+                <span class="designer-image-bin-name" title="${escapeAttribute(asset.fileName)}">
+                  <span>${escapeHtml(asset.fileName)}</span>
+                  <small>${escapeHtml(meta)}</small>
+                </span>
+                <button
+                  class="tool-btn designer-image-bin-add"
+                  type="button"
+                  data-image-bin-add="${escapeAttribute(asset.id)}"
+                  title="Add image to canvas"
+                  aria-label="Add ${escapeAttribute(asset.fileName)} to canvas"
+                  ${disabled}
+                >+</button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : '<div class="designer-image-bin-empty">Uploaded images will appear here.</div>'}
+    </div>
+  `;
+}
+
 export function renderGraphicLibraryMarkup(session) {
   const model = getGraphicLibraryViewModel(session);
 
@@ -942,6 +1009,19 @@ function renderDesignerBrandCard(root, session, actions, options = {}) {
         elementType: input.dataset.brandElementColor,
         color: input.value
       }, actions);
+    });
+  });
+}
+
+function renderDesignerImageBin(root, session, actions, options = {}) {
+  if (!root) return;
+  root.innerHTML = renderDesignerImageBinMarkup(session, {
+    disabled: options.disabled
+  });
+
+  root.querySelectorAll('[data-image-bin-add]').forEach((button) => {
+    button.addEventListener('click', () => {
+      options.onAddImageLayerFromAsset?.(button.dataset.imageBinAdd);
     });
   });
 }
@@ -2560,6 +2640,21 @@ async function createImageUploadPayload(file, layerIndex) {
     },
     layer
   };
+}
+
+function createImageLayerFromAsset(asset, layerIndex) {
+  const sourceWidth = Math.max(1, Number(asset?.width) || 600);
+  const sourceHeight = Math.max(1, Number(asset?.height) || 400);
+  const scale = Math.min(600 / sourceWidth, 400 / sourceHeight, 1);
+  const width = Math.max(20, Math.round(sourceWidth * scale));
+  const height = Math.max(20, Math.round(sourceHeight * scale));
+
+  return createDefaultImageLayer({
+    id: createLayerId('image-layer'),
+    assetId: asset.id,
+    width,
+    height
+  }, layerIndex);
 }
 
 function getFileExtension(fileName) {
