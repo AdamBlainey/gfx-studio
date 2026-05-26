@@ -357,6 +357,25 @@ export function createDefaultBadgeLayer(overrides = {}, index = 0) {
   }, 0);
 }
 
+export function createDefaultStarLayer(overrides = {}, index = 0) {
+  const offset = Math.min(Math.max(0, index), 4) * 18;
+
+  return {
+    id: sanitizeId(overrides.id || `star-${Date.now()}`),
+    type: 'star',
+    x: clampNumber(overrides.x, 1320 + offset),
+    y: clampNumber(overrides.y, 144 + offset),
+    width: clampPositiveInt(overrides.width, 180),
+    height: clampPositiveInt(overrides.height, 180),
+    fill: String(overrides.fill || '#eab308'),
+    opacity: clampUnitNumber(overrides.opacity, 0.94),
+    strokeColor: normalizeHexColor(overrides.strokeColor, '#ffffff'),
+    strokeWidth: clampNonNegativeInt(overrides.strokeWidth, 0),
+    points: normalizeStarPoints(overrides.points, 5),
+    rotation: clampNumber(overrides.rotation, 0)
+  };
+}
+
 export function createDefaultImageLayer(overrides = {}, index = 0) {
   const offset = Math.max(0, index) * 32;
 
@@ -512,9 +531,10 @@ function normalizeGraphic(graphic, fallback) {
 
 function normalizeLayer(layer, fallback) {
   if (!layer || typeof layer !== 'object') return fallback || null;
-  const type = ['rectangle', 'image'].includes(layer.type) ? layer.type : 'text';
+  const type = ['rectangle', 'image', 'star'].includes(layer.type) ? layer.type : 'text';
   if (type === 'rectangle') return normalizeRectangleLayer(layer, fallback);
   if (type === 'image') return normalizeImageLayer(layer, fallback);
+  if (type === 'star') return normalizeStarLayer(layer, fallback);
 
   return {
     ...fallback,
@@ -591,6 +611,25 @@ function normalizeRectangleLayer(layer, fallback) {
     borderRadius: clampNonNegativeInt(layer.borderRadius, fallback?.borderRadius || 0),
     strokeColor: normalizeHexColor(layer.strokeColor, fallback?.strokeColor || '#ffffff'),
     strokeWidth: clampNonNegativeInt(layer.strokeWidth, fallback?.strokeWidth || 0),
+    rotation: clampNumber(layer.rotation, fallback?.rotation || 0)
+  };
+}
+
+function normalizeStarLayer(layer, fallback) {
+  return {
+    ...fallback,
+    ...layer,
+    id: sanitizeId(layer.id || fallback?.id || 'star'),
+    type: 'star',
+    x: clampNumber(layer.x, fallback?.x || 0),
+    y: clampNumber(layer.y, fallback?.y || 0),
+    width: clampPositiveInt(layer.width, fallback?.width || 100),
+    height: clampPositiveInt(layer.height, fallback?.height || 100),
+    fill: String(layer.fill || fallback?.fill || '#eab308'),
+    opacity: clampUnitNumber(layer.opacity, fallback?.opacity ?? 1),
+    strokeColor: normalizeHexColor(layer.strokeColor, fallback?.strokeColor || '#ffffff'),
+    strokeWidth: clampNonNegativeInt(layer.strokeWidth, fallback?.strokeWidth || 0),
+    points: normalizeStarPoints(layer.points, fallback?.points || 5),
     rotation: clampNumber(layer.rotation, fallback?.rotation || 0)
   };
 }
@@ -720,6 +759,11 @@ function clampUnitNumber(value, fallback) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(1, Math.max(0, parsed));
+}
+
+function normalizeStarPoints(value, fallback = 5) {
+  const points = Number(value);
+  return [3, 4, 5, 6].includes(points) ? points : fallback;
 }
 
 function normalizeFontWeight(value, fallback = '400') {

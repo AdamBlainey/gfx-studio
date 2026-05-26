@@ -9,7 +9,7 @@ import {
 import { applyGraphicsAction } from '../graphics-actions.js';
 import { getRouteFromUrl, getValidViews, normalizeView } from '../router.js';
 import { isEmptyCanvasPointerTarget } from '../graphics-renderer.js';
-import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession, createDefaultTextLayer, getDefaultBrandSettings, getGraphicById, getRundownItemById, repairBrandSettings, repairSessionState } from '../session-model.js';
+import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession, createDefaultStarLayer, createDefaultTextLayer, getDefaultBrandSettings, getGraphicById, getRundownItemById, repairBrandSettings, repairSessionState } from '../session-model.js';
 import {
   createGraphicLibraryCreatePayload,
   getDesignerBrandViewModel,
@@ -547,6 +547,9 @@ test('Designer creative tools render as a focused creation group', () => {
   assert.match(root.innerHTML, /data-add-badge-layer/);
   assert.match(root.innerHTML, /Badge/);
   assert.match(root.innerHTML, /creative-tool-mark--badge/);
+  assert.match(root.innerHTML, /data-add-star-layer/);
+  assert.match(root.innerHTML, /Star/);
+  assert.match(root.innerHTML, /creative-tool-mark--star/);
   assert.match(root.innerHTML, /data-upload-image-trigger/);
   assert.match(root.innerHTML, /creative-tool-mark--image/);
   assert.match(root.innerHTML, /designer-layer-stack-heading">Layers/);
@@ -610,6 +613,11 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.graphic-layer\.is-selected\s*\{[^}]*overflow:\s*visible;/s);
   assert.match(css, /\.graphic-layer--text\.is-selected\s*\{[^}]*clip-path:\s*none;/s);
   assert.match(css, /\.graphic-layer--image\.is-selected\s*\{[^}]*overflow:\s*visible;/s);
+  assert.match(css, /\.graphic-layer--star\.is-selected\s*\{[^}]*overflow:\s*visible;/s);
+  assert.match(css, /\.graphic-star-content\s*\{[^}]*pointer-events:\s*none;/s);
+  assert.match(css, /\.context-toolbar-state-icon--star\s*\{[^}]*clip-path:\s*polygon/s);
+  assert.match(css, /\.generic-graphic-thumb--star::before,/);
+  assert.match(css, /\.operator-graphic-thumb--star::before\s*\{[^}]*clip-path:\s*polygon/s);
   assert.match(css, /\.resize-handle\s*\{[^}]*z-index:\s*12;/s);
   assert.match(css, /\.resize-handle--top-left\s*\{[^}]*top:\s*-8px;/s);
   assert.match(css, /\.resize-handle--bottom-right\s*\{[^}]*bottom:\s*-8px;/s);
@@ -790,6 +798,11 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
     graphicId: 'lower-third-demo',
     layer: { id: 'toolbar-rect' }
   }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addStarLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'toolbar-star' }
+  }), true);
   assert.equal(addTestImage(session, {
     asset: {
       fileName: 'toolbar-sponsor-logo-with-a-long-name.png'
@@ -799,8 +812,10 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
 
   const updatedGraphic = getGraphicById(session, 'lower-third-demo');
   const rectangle = updatedGraphic.layers.find((layer) => layer.id === 'toolbar-rect');
+  const star = updatedGraphic.layers.find((layer) => layer.id === 'toolbar-star');
   const image = updatedGraphic.layers.find((layer) => layer.id === 'toolbar-image');
   const rectangleMarkup = renderDesignerContextToolbarMarkup(updatedGraphic, rectangle, session.assets);
+  const starMarkup = renderDesignerContextToolbarMarkup(updatedGraphic, star, session.assets);
   const imageMarkup = renderDesignerContextToolbarMarkup(updatedGraphic, image, session.assets);
 
   assert.match(rectangleMarkup, /data-context-toolbar-layer-type="rectangle"/);
@@ -820,6 +835,18 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
   assert.match(rectangleMarkup, /data-toolbar-swatch="strokeColor"/);
   assert.match(rectangleMarkup, /data-toolbar-swatch-value="#2563eb"/);
   assert.match(rectangleMarkup, /data-toolbar-swatch-value="#ef4444"/);
+  assert.match(starMarkup, /data-context-toolbar-layer-type="star"/);
+  assert.match(starMarkup, /context-toolbar-state-icon--star/);
+  assert.match(starMarkup, /data-toolbar-control-group="shape-appearance"/);
+  assert.match(starMarkup, /data-toolbar-control-group="shape-stroke"/);
+  assert.match(starMarkup, /data-toolbar-control-group="star-points"/);
+  assert.match(starMarkup, /data-toolbar-field="fill"/);
+  assert.match(starMarkup, /data-toolbar-field="opacity"/);
+  assert.match(starMarkup, /data-toolbar-field="strokeColor"/);
+  assert.match(starMarkup, /data-toolbar-field="strokeWidth"/);
+  assert.match(starMarkup, /data-toolbar-field="points"/);
+  assert.match(starMarkup, /<option value="3"/);
+  assert.match(starMarkup, /<option value="6"/);
   assert.match(imageMarkup, /data-context-toolbar-layer-type="image"/);
   assert.doesNotMatch(imageMarkup, /Image Layer/);
   assert.match(imageMarkup, /context-toolbar-state-icon--image/);
@@ -849,6 +876,19 @@ test('renderer includes shared rotation transform and selected-layer handle hook
   assert.match(rendererSource, /settings\.onRotationHandlePointerDown\(event, layer\.id\)/);
 });
 
+test('star renderer emits deterministic SVG polygon output for supported point counts', () => {
+  const rendererSource = readFileSync(new URL('../graphics-renderer.js', import.meta.url), 'utf8');
+
+  assert.match(rendererSource, /function renderStarLayer/);
+  assert.match(rendererSource, /document\.createElementNS\('http:\/\/www\.w3\.org\/2000\/svg', 'svg'\)/);
+  assert.match(rendererSource, /polygon\.setAttribute\('points', getStarPolygonPoints\(layer\.points\)\)/);
+  assert.match(rendererSource, /polygon\.setAttribute\('fill', layer\.fill \|\| '#eab308'\)/);
+  assert.match(rendererSource, /polygon\.setAttribute\('stroke', layer\.strokeColor \|\| '#ffffff'\)/);
+  assert.match(rendererSource, /polygon\.setAttribute\('vector-effect', 'non-scaling-stroke'\)/);
+  assert.match(rendererSource, /const points = \[3, 4, 5, 6\]\.includes\(Number\(rawPoints\)\) \? Number\(rawPoints\) : 5;/);
+  assert.match(rendererSource, /const innerRadius = points === 4 \? 0\.28 : 0\.46;/);
+});
+
 test('selected transform handles use one clipping-safe path for text image and shape layers', () => {
   const rendererSource = readFileSync(new URL('../graphics-renderer.js', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
@@ -856,13 +896,16 @@ test('selected transform handles use one clipping-safe path for text image and s
   assert.match(rendererSource, /function appendResizeHandles\(node, layer, settings\)[\s\S]*layer\.id !== settings\.selectedLayerId/);
   assert.match(rendererSource, /renderTextLayer[\s\S]*appendResizeHandles\(node, layer, settings\);/);
   assert.match(rendererSource, /renderRectangleLayer[\s\S]*appendResizeHandles\(node, layer, settings\);/);
+  assert.match(rendererSource, /renderStarLayer[\s\S]*appendResizeHandles\(node, layer, settings\);/);
   assert.match(rendererSource, /renderImageLayer[\s\S]*appendResizeHandles\(node, layer, settings\);/);
   assert.equal(createDefaultRectangleLayer().type, 'rectangle');
   assert.equal(createDefaultAccentStripLayer().type, 'rectangle');
   assert.equal(createDefaultPillLayer().type, 'rectangle');
   assert.equal(createDefaultBadgeLayer().type, 'rectangle');
+  assert.equal(createDefaultStarLayer().type, 'star');
   assert.equal(createDefaultImageLayer({ assetId: 'asset-logo' }).type, 'image');
   assert.match(css, /\.graphic-layer\.is-selected\s*\{[^}]*overflow:\s*visible;/s);
+  assert.match(css, /\.graphic-layer--star\.is-selected\s*\{[^}]*overflow:\s*visible;/s);
   assert.match(css, /\.graphic-layer--text\.is-editing-text\s*\{[^}]*overflow:\s*hidden;/s);
   assert.match(css, /\.resize-handle--top-left\s*\{[^}]*top:\s*-8px;/s);
   assert.match(css, /\.rotation-handle\s*\{[^}]*top:\s*-38px;/s);
@@ -875,6 +918,11 @@ test('Designer contextual toolbar updates layers without mutating live surfaces'
     type: 'addRectangleLayer',
     graphicId: 'lower-third-demo',
     layer: { id: 'toolbar-rect-edit' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addStarLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'toolbar-star-edit' }
   }), true);
   assert.equal(applyGraphicsAction(session, {
     type: 'loadGraphicToPreview',
@@ -914,6 +962,19 @@ test('Designer contextual toolbar updates layers without mutating live surfaces'
   assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-rect-edit'), 'strokeWidth', '6', actions), true);
 
   graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-star-edit'), 'fill', '#facc15', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-star-edit'), 'opacity', '0.77', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-star-edit'), 'strokeColor', '#111827', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-star-edit'), 'strokeWidth', '4', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-star-edit'), 'points', '6', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-star-edit'), 'points', '7', actions), false);
+
+  graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-image-edit'), 'objectFit', 'cover', actions), true);
   graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-image-edit'), 'opacity', '0.33', actions), true);
@@ -921,6 +982,7 @@ test('Designer contextual toolbar updates layers without mutating live surfaces'
   graphic = getGraphicById(session, 'lower-third-demo');
   const finalText = graphic.layers.find((layer) => layer.id === text.id);
   const finalRectangle = graphic.layers.find((layer) => layer.id === 'toolbar-rect-edit');
+  const finalStar = graphic.layers.find((layer) => layer.id === 'toolbar-star-edit');
   const finalImage = graphic.layers.find((layer) => layer.id === 'toolbar-image-edit');
 
   assert.equal(finalText.fontSize, 72);
@@ -932,6 +994,11 @@ test('Designer contextual toolbar updates layers without mutating live surfaces'
   assert.equal(finalRectangle.opacity, 0.42);
   assert.equal(finalRectangle.strokeColor, '#111827');
   assert.equal(finalRectangle.strokeWidth, 6);
+  assert.equal(finalStar.fill, '#facc15');
+  assert.equal(finalStar.opacity, 0.77);
+  assert.equal(finalStar.strokeColor, '#111827');
+  assert.equal(finalStar.strokeWidth, 4);
+  assert.equal(finalStar.points, 6);
   assert.equal(finalImage.objectFit, 'cover');
   assert.equal(finalImage.opacity, 0.33);
   assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
@@ -948,6 +1015,11 @@ test('Designer toolbar color swatches update text and shape colors without mutat
     layer: { id: 'swatch-rect' }
   }), true);
   assert.equal(applyGraphicsAction(session, {
+    type: 'addStarLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'swatch-star' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
     type: 'loadGraphicToPreview',
     graphicId: 'lower-third-demo'
   }), true);
@@ -962,6 +1034,7 @@ test('Designer toolbar color swatches update text and shape colors without mutat
   let graphic = getGraphicById(session, 'lower-third-demo');
   const text = graphic.layers.find((layer) => layer.type === 'text');
   const rectangle = graphic.layers.find((layer) => layer.id === 'swatch-rect');
+  const star = graphic.layers.find((layer) => layer.id === 'swatch-star');
   assert.equal(handleDesignerToolbarSwatchSelection(graphic, text, 'color', '#f59e0b', actions), true);
   graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(handleDesignerToolbarSwatchSelection(graphic, graphic.layers.find((layer) => layer.id === text.id), 'strokeColor', '#111827', actions), true);
@@ -969,12 +1042,18 @@ test('Designer toolbar color swatches update text and shape colors without mutat
   assert.equal(handleDesignerToolbarSwatchSelection(graphic, graphic.layers.find((layer) => layer.id === rectangle.id), 'fill', '#ef4444', actions), true);
   graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(handleDesignerToolbarSwatchSelection(graphic, graphic.layers.find((layer) => layer.id === rectangle.id), 'strokeColor', '#2563eb', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarSwatchSelection(graphic, graphic.layers.find((layer) => layer.id === star.id), 'fill', '#f59e0b', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarSwatchSelection(graphic, graphic.layers.find((layer) => layer.id === star.id), 'strokeColor', '#111827', actions), true);
 
   graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(graphic.layers.find((layer) => layer.id === text.id).color, '#f59e0b');
   assert.equal(graphic.layers.find((layer) => layer.id === text.id).strokeColor, '#111827');
   assert.equal(graphic.layers.find((layer) => layer.id === rectangle.id).fill, '#ef4444');
   assert.equal(graphic.layers.find((layer) => layer.id === rectangle.id).strokeColor, '#2563eb');
+  assert.equal(graphic.layers.find((layer) => layer.id === star.id).fill, '#f59e0b');
+  assert.equal(graphic.layers.find((layer) => layer.id === star.id).strokeColor, '#111827');
   assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
   assert.deepEqual(session.programGraphic, programBefore);
@@ -2730,6 +2809,13 @@ test('shared generic thumbnail helper classifies graphics safely', () => {
       { id: 'strip', type: 'rectangle', width: 320, height: 12, borderRadius: 999, fill: '#5eead4' }
     ]
   });
+  const starSummary = getGraphicVisualSummary({
+    id: 'star-heavy',
+    name: 'Star Heavy',
+    layers: [
+      { id: 'star', type: 'star', width: 180, height: 180, fill: '#eab308', points: 5 }
+    ]
+  });
   const imageSummary = getGraphicVisualSummary({
     id: 'image-containing',
     name: 'Image',
@@ -2751,6 +2837,9 @@ test('shared generic thumbnail helper classifies graphics safely', () => {
   assert.equal(getGenericThumbnailKind(textSummary), 'text');
   assert.equal(shapeSummary.kind, 'shape');
   assert.equal(getGenericThumbnailKind(shapeSummary), 'shape');
+  assert.equal(starSummary.kind, 'shape');
+  assert.equal(starSummary.visualType, 'star');
+  assert.equal(getGenericThumbnailKind(starSummary), 'star');
   assert.equal(imageSummary.kind, 'image');
   assert.equal(getGenericThumbnailKind(imageSummary), 'image');
   assert.equal(mixedSummary.kind, 'mixed');
@@ -2760,6 +2849,7 @@ test('shared generic thumbnail helper classifies graphics safely', () => {
   assert.equal(getLayerVisualKind({ type: 'text' }), 'text');
   assert.equal(getLayerVisualKind({ type: 'image' }), 'image');
   assert.equal(getLayerVisualKind({ type: 'rectangle', width: 100, height: 40 }), 'shape');
+  assert.equal(getLayerVisualKind({ type: 'star', points: 5 }), 'shape');
 });
 
 test('operator graphic thumbnails are derived from saved graphics without mutating live state', () => {
@@ -4774,6 +4864,10 @@ test('default layer factories include rotation defaults', () => {
   assert.equal(createDefaultAccentStripLayer().rotation, 0);
   assert.equal(createDefaultPillLayer().rotation, 0);
   assert.equal(createDefaultBadgeLayer().rotation, 0);
+  assert.equal(createDefaultStarLayer().rotation, 0);
+  assert.equal(createDefaultStarLayer().points, 5);
+  assert.equal(createDefaultStarLayer({ points: 7 }).points, 5);
+  assert.equal(createDefaultStarLayer({ points: 4 }).points, 4);
 });
 
 test('updating brand typography and text color affects new text layer defaults only', () => {
@@ -4910,6 +5004,11 @@ test('Designer Brand UI commands update future layer defaults without mutating e
       fill: session.brandSettings.elementDefaults.badge.fill
     }, graphic.layers.length)
   }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addStarLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'brand-ui-star' }
+  }), true);
 
   const layers = getGraphicById(session, 'lower-third-demo').layers;
   const text = layers.find((layer) => layer.id === 'brand-ui-text');
@@ -4917,6 +5016,7 @@ test('Designer Brand UI commands update future layer defaults without mutating e
   const strip = layers.find((layer) => layer.id === 'brand-ui-strip');
   const pill = layers.find((layer) => layer.id === 'brand-ui-pill');
   const badge = layers.find((layer) => layer.id === 'brand-ui-badge');
+  const star = layers.find((layer) => layer.id === 'brand-ui-star');
   assert.equal(text.fontFamily, 'Georgia, serif');
   assert.equal(text.fontSize, 88);
   assert.equal(text.fontWeight, '700');
@@ -4929,6 +5029,8 @@ test('Designer Brand UI commands update future layer defaults without mutating e
   assert.equal(pill.borderRadius, 999);
   assert.equal(badge.fill, '#555555');
   assert.equal(badge.borderRadius, 999);
+  assert.equal(star.fill, '#facc15');
+  assert.equal(star.points, 5);
 });
 
 test('Designer Brand UI apply command updates selected compatible layer only', () => {
@@ -5018,6 +5120,11 @@ test('brand element defaults affect new shape layers only', () => {
       fill: session.brandSettings.elementDefaults.badge.fill
     }, getGraphicById(session, 'lower-third-demo').layers.length)
   }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addStarLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'brand-star-new' }
+  }), true);
 
   const graphic = getGraphicById(session, 'lower-third-demo');
   assert.deepEqual(graphic.layers.slice(0, existingLayersBefore.length), existingLayersBefore);
@@ -5025,6 +5132,7 @@ test('brand element defaults affect new shape layers only', () => {
   const strip = graphic.layers.find((layer) => layer.id === 'brand-strip-new');
   const pill = graphic.layers.find((layer) => layer.id === 'brand-pill-new');
   const badge = graphic.layers.find((layer) => layer.id === 'brand-badge-new');
+  const star = graphic.layers.find((layer) => layer.id === 'brand-star-new');
   assert.equal(rect.fill, '#3366ff');
   assert.equal(rect.borderRadius, 0);
   assert.equal(strip.fill, '#ef4444');
@@ -5033,6 +5141,8 @@ test('brand element defaults affect new shape layers only', () => {
   assert.equal(badge.fill, '#a855f7');
   assert.equal(badge.borderRadius, 999);
   assert.equal(badge.width, badge.height);
+  assert.equal(star.fill, '#facc15');
+  assert.equal(star.points, 5);
 });
 
 test('applying brand colors updates compatible selected text and shape layers safely', () => {
@@ -5058,6 +5168,11 @@ test('applying brand colors updates compatible selected text and shape layers sa
     layer: createDefaultBadgeLayer({ id: 'brand-badge' })
   }), true);
   assert.equal(applyGraphicsAction(session, {
+    type: 'addStarLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'brand-star' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
     type: 'updateBrandElementDefault',
     elementType: 'text',
     color: '#000000'
@@ -5081,6 +5196,11 @@ test('applying brand colors updates compatible selected text and shape layers sa
     type: 'updateBrandElementDefault',
     elementType: 'badge',
     color: '#a855f7'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandElementDefault',
+    elementType: 'star',
+    color: '#facc15'
   }), true);
   const brandBeforeApply = structuredClone(session.brandSettings);
 
@@ -5114,6 +5234,12 @@ test('applying brand colors updates compatible selected text and shape layers sa
     layerId: 'brand-badge',
     colorKey: 'badge'
   }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'applyBrandColorToSelectedLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'brand-star',
+    colorKey: 'star'
+  }), true);
 
   const graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(graphic.layers.find((layer) => layer.id === 'text-1').color, '#000000');
@@ -5121,6 +5247,7 @@ test('applying brand colors updates compatible selected text and shape layers sa
   assert.equal(graphic.layers.find((layer) => layer.id === 'brand-strip').fill, '#ef4444');
   assert.equal(graphic.layers.find((layer) => layer.id === 'brand-pill').fill, '#22c55e');
   assert.equal(graphic.layers.find((layer) => layer.id === 'brand-badge').fill, '#a855f7');
+  assert.equal(graphic.layers.find((layer) => layer.id === 'brand-star').fill, '#facc15');
   assert.deepEqual(session.brandSettings, brandBeforeApply);
 });
 
@@ -5426,6 +5553,113 @@ test('Designer pill and badge shapes create editable rectangle variants without 
   assert.equal(badgeLayer.fill, '#ef4444');
   assert.equal(badgeLayer.strokeColor, '#111827');
   assert.equal(badgeLayer.strokeWidth, 5);
+  assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('Designer star shape creates an editable shape without touching live surfaces', () => {
+  const session = createDefaultSession('designer-star-shape');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandElementDefault',
+    elementType: 'star',
+    color: '#fde047'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  const selectedRundownBefore = session.selectedOperatorRundownItemId;
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const star = createDefaultStarLayer({
+    id: 'star-new',
+    ...session.brandSettings.elementDefaults.star
+  }, graphic.layers.length);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addStarLayer',
+    graphicId: 'lower-third-demo',
+    layer: star
+  }), true);
+
+  let layer = getGraphicById(session, 'lower-third-demo').layers.at(-1);
+  assert.equal(layer.id, 'star-new');
+  assert.equal(layer.type, 'star');
+  assert.equal(layer.x, 1356);
+  assert.equal(layer.y, 180);
+  assert.equal(layer.width, 180);
+  assert.equal(layer.height, 180);
+  assert.equal(layer.fill, '#fde047');
+  assert.equal(layer.opacity, 0.94);
+  assert.equal(layer.strokeColor, '#ffffff');
+  assert.equal(layer.strokeWidth, 0);
+  assert.equal(layer.points, 5);
+  assert.equal(layer.rotation, 0);
+
+  for (const points of [3, 4, 5, 6]) {
+    assert.equal(applyGraphicsAction(session, {
+      type: 'updateLayerProperties',
+      graphicId: 'lower-third-demo',
+      layerId: 'star-new',
+      properties: { points }
+    }), true);
+    assert.equal(getGraphicById(session, 'lower-third-demo').layers.find((item) => item.id === 'star-new').points, points);
+  }
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'star-new',
+    properties: { points: 7 }
+  }), false);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'star-new',
+    properties: {
+      x: 1400,
+      y: 220,
+      width: 210,
+      height: 190,
+      fill: '#facc15',
+      opacity: 0.68,
+      strokeColor: '#111827',
+      strokeWidth: 5,
+      rotation: 24
+    }
+  }), true);
+  layer = getGraphicById(session, 'lower-third-demo').layers.find((item) => item.id === 'star-new');
+  assert.equal(layer.x, 1400);
+  assert.equal(layer.y, 220);
+  assert.equal(layer.width, 210);
+  assert.equal(layer.height, 190);
+  assert.equal(layer.fill, '#facc15');
+  assert.equal(layer.opacity, 0.68);
+  assert.equal(layer.strokeColor, '#111827');
+  assert.equal(layer.strokeWidth, 5);
+  assert.equal(layer.rotation, 24);
+  assert.equal(layer.points, 6);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'reorderLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'star-new',
+    direction: 'backward'
+  }), true);
+  assert.notEqual(getGraphicById(session, 'lower-third-demo').layers.at(-1).id, 'star-new');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'deleteLayer',
+    graphicId: 'lower-third-demo',
+    layerId: 'star-new'
+  }), true);
+  assert.equal(getGraphicById(session, 'lower-third-demo').layers.some((item) => item.id === 'star-new'), false);
   assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
   assert.deepEqual(session.programGraphic, programBefore);
@@ -5864,6 +6098,7 @@ test('Layer Stack rows expose drag reorder affordances', () => {
   assert.match(styles, /\.layer-list-icon--accent-strip/);
   assert.match(styles, /\.layer-list-icon--pill/);
   assert.match(styles, /\.layer-list-icon--badge/);
+  assert.match(styles, /\.layer-list-icon--star/);
   assert.match(styles, /\.layer-list-item\.is-drop-before,/);
   assert.match(styles, /\.layer-list-item\.is-drop-before::before/);
   assert.match(styles, /\.layer-list-item\.is-drop-after::after/);
@@ -5878,7 +6113,8 @@ test('Layer Stack row view model uses visual icons without technical prefixes', 
     { id: 'rect-row', type: 'rectangle', width: 400, height: 140, borderRadius: 0 },
     createDefaultAccentStripLayer({ id: 'strip-row' }),
     createDefaultPillLayer({ id: 'pill-row' }),
-    createDefaultBadgeLayer({ id: 'badge-row' })
+    createDefaultBadgeLayer({ id: 'badge-row' }),
+    createDefaultStarLayer({ id: 'star-row' })
   ];
   const assets = [createTestImageAsset({ id: 'asset-logo', fileName: 'logo-wide.png' })];
 
@@ -5890,9 +6126,10 @@ test('Layer Stack row view model uses visual icons without technical prefixes', 
   assert.equal(getLayerVisualType(layers[3]), 'accent-strip');
   assert.equal(getLayerVisualType(layers[4]), 'pill');
   assert.equal(getLayerVisualType(layers[5]), 'badge');
+  assert.equal(getLayerVisualType(layers[6]), 'star');
 
   const models = layers.map((layer) => getLayerRowViewModel(layer, assets));
-  assert.deepEqual(models.map((model) => model.visualType), ['text', 'image', 'rectangle', 'accent-strip', 'pill', 'badge']);
+  assert.deepEqual(models.map((model) => model.visualType), ['text', 'image', 'rectangle', 'accent-strip', 'pill', 'badge', 'star']);
   assert.equal(models[0].iconText, 'T');
   assert.equal(models[0].label, 'Player Name');
   assert.equal(models[1].label, 'logo-wide.png');
@@ -5900,6 +6137,7 @@ test('Layer Stack row view model uses visual icons without technical prefixes', 
   assert.equal(models[3].label, 'Accent Strip');
   assert.equal(models[4].label, 'Pill');
   assert.equal(models[5].label, 'Badge');
+  assert.equal(models[6].label, 'Star 180x180');
   models.forEach((model) => {
     assert.doesNotMatch(model.label, /^(text|image|rectangle):/);
     assert.match(model.title, /layer:/);
@@ -6195,6 +6433,43 @@ test('loadGraphicToPreview reflects layer rotation', () => {
 
   const previewLayer = session.operatorPreviewGraphic.graphic.layers[0];
   assert.equal(previewLayer.rotation, 31);
+});
+
+test('loadGraphicToPreview and take reflect star layers as isolated snapshots', () => {
+  const session = createDefaultSession('preview-star');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addStarLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'star-preview', points: 4, fill: '#facc15', rotation: 18 }
+  }), true);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+  let previewStar = session.operatorPreviewGraphic.graphic.layers.find((layer) => layer.id === 'star-preview');
+  assert.equal(previewStar.type, 'star');
+  assert.equal(previewStar.points, 4);
+  assert.equal(previewStar.fill, '#facc15');
+  assert.equal(previewStar.rotation, 18);
+
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+  const programStar = session.programGraphic.graphic.layers.find((layer) => layer.id === 'star-preview');
+  assert.equal(programStar.type, 'star');
+  assert.equal(programStar.points, 4);
+  assert.equal(getOutputRenderState(session).graphic.layers.some((layer) => layer.id === 'star-preview'), true);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'star-preview',
+    properties: { fill: '#ef4444', points: 6 }
+  }), true);
+  previewStar = session.operatorPreviewGraphic.graphic.layers.find((layer) => layer.id === 'star-preview');
+  assert.equal(previewStar.fill, '#facc15');
+  assert.equal(previewStar.points, 4);
+  assert.equal(programStar.fill, '#facc15');
+  assert.equal(programStar.points, 4);
 });
 
 test('loadGraphicToPreview copies image assets used by the saved graphic', () => {
@@ -6844,6 +7119,31 @@ test('repairSessionState adds safe stroke defaults to legacy rectangle layers', 
 
   assert.equal(layer.strokeColor, '#ffffff');
   assert.equal(layer.strokeWidth, 0);
+  assert.equal(layer.rotation, 0);
+});
+
+test('repairSessionState adds safe defaults to legacy star layers', () => {
+  const raw = createDefaultSession('legacy-star');
+  raw.graphics[0].layers.push({
+    id: 'legacy-star',
+    type: 'star',
+    x: 100,
+    y: 100,
+    width: 180,
+    height: 180,
+    fill: '#eab308',
+    opacity: 0.8,
+    points: 9
+  });
+  raw.operatorPreviewGraphic = null;
+
+  const repaired = repairSessionState(raw, 'legacy-star');
+  const layer = repaired.graphics[0].layers.find((item) => item.id === 'legacy-star');
+
+  assert.equal(layer.type, 'star');
+  assert.equal(layer.strokeColor, '#ffffff');
+  assert.equal(layer.strokeWidth, 0);
+  assert.equal(layer.points, 5);
   assert.equal(layer.rotation, 0);
 });
 

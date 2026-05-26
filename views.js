@@ -47,6 +47,10 @@ export function mountDesignerView(root, options = {}) {
                   <span class="creative-tool-mark creative-tool-mark--badge" aria-hidden="true"></span>
                   <span>Badge</span>
                 </button>
+                <button class="tool-btn creative-tool-btn" type="button" data-add-star-layer>
+                  <span class="creative-tool-mark creative-tool-mark--star" aria-hidden="true"></span>
+                  <span>Star</span>
+                </button>
               </div>
               <input class="hidden-file-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-upload-image />
             </div>
@@ -103,6 +107,7 @@ export function mountDesignerView(root, options = {}) {
     addAccentStripButton: '[data-add-accent-strip-layer]',
     addPillButton: '[data-add-pill-layer]',
     addBadgeButton: '[data-add-badge-layer]',
+    addStarButton: '[data-add-star-layer]',
     uploadImageButton: '[data-upload-image-trigger]',
     uploadImageInput: '[data-upload-image]',
     uploadStatus: '[data-upload-status]',

@@ -41,6 +41,10 @@ export function renderGraphic(root, graphic, options = {}) {
       stage.appendChild(renderRectangleLayer(layer, settings));
       return;
     }
+    if (layer.type === 'star') {
+      stage.appendChild(renderStarLayer(layer, settings));
+      return;
+    }
     if (layer.type === 'image') {
       stage.appendChild(renderImageLayer(layer, settings));
     }
@@ -180,6 +184,45 @@ function renderRectangleLayer(layer, settings) {
   return node;
 }
 
+function renderStarLayer(layer, settings) {
+  const node = document.createElement('div');
+  node.className = 'graphic-layer graphic-layer--star';
+  node.dataset.layerId = layer.id;
+  node.style.left = `${layer.x}px`;
+  node.style.top = `${layer.y}px`;
+  node.style.width = `${layer.width}px`;
+  node.style.height = `${layer.height}px`;
+  applyLayerRotation(node, layer);
+  node.style.opacity = String(layer.opacity);
+
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.classList.add('graphic-star-content');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+  polygon.setAttribute('points', getStarPolygonPoints(layer.points));
+  polygon.setAttribute('fill', layer.fill || '#eab308');
+  polygon.setAttribute('stroke', layer.strokeColor || '#ffffff');
+  polygon.setAttribute('stroke-width', String(Math.max(0, Number(layer.strokeWidth) || 0)));
+  polygon.setAttribute('stroke-linejoin', 'round');
+  polygon.setAttribute('vector-effect', 'non-scaling-stroke');
+  svg.appendChild(polygon);
+  node.appendChild(svg);
+
+  node.classList.toggle('is-interactive', settings.interactive);
+  node.classList.toggle('is-selected', layer.id === settings.selectedLayerId);
+
+  if (settings.interactive && typeof settings.onLayerPointerDown === 'function') {
+    node.addEventListener('pointerdown', (event) => settings.onLayerPointerDown(event, layer.id));
+  }
+
+  appendResizeHandles(node, layer, settings);
+
+  return node;
+}
+
 function renderImageLayer(layer, settings) {
   const node = document.createElement('div');
   node.className = 'graphic-layer graphic-layer--image';
@@ -221,7 +264,7 @@ function renderImageLayer(layer, settings) {
 
 function appendResizeHandles(node, layer, settings) {
   if (!settings.interactive || layer.id !== settings.selectedLayerId) return;
-  if (!['text', 'rectangle', 'image'].includes(layer.type)) return;
+  if (!['text', 'rectangle', 'image', 'star'].includes(layer.type)) return;
 
   ['top-left', 'top-right', 'bottom-left', 'bottom-right'].forEach((handle) => {
     const button = document.createElement('button');
@@ -258,6 +301,21 @@ function applyLayerRotation(node, layer) {
   const rotation = Number(layer.rotation) || 0;
   node.style.transformOrigin = 'center center';
   if (rotation) node.style.transform = `rotate(${rotation}deg)`;
+}
+
+function getStarPolygonPoints(rawPoints) {
+  const points = [3, 4, 5, 6].includes(Number(rawPoints)) ? Number(rawPoints) : 5;
+  const innerRadius = points === 4 ? 0.28 : 0.46;
+  const vertices = [];
+  const totalVertices = points * 2;
+
+  for (let index = 0; index < totalVertices; index += 1) {
+    const radius = index % 2 === 0 ? 46 : 46 * innerRadius;
+    const angle = (-90 + (index * 180 / points)) * Math.PI / 180;
+    vertices.push(`${(50 + Math.cos(angle) * radius).toFixed(2)},${(50 + Math.sin(angle) * radius).toFixed(2)}`);
+  }
+
+  return vertices.join(' ');
 }
 
 export function isEmptyCanvasPointerTarget(target) {

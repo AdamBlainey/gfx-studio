@@ -3,6 +3,7 @@ import {
   createDefaultGraphic,
   createDefaultImageLayer,
   createDefaultRectangleLayer,
+  createDefaultStarLayer,
   createDefaultTextLayer,
   createImageAsset,
   createOperatorPreviewSnapshot,
@@ -121,6 +122,14 @@ export function createGraphicsActions(store) {
     addRectangleLayer(graphicId, layer) {
       return store.dispatchAction({
         type: 'addRectangleLayer',
+        graphicId,
+        layer
+      });
+    },
+
+    addStarLayer(graphicId, layer) {
+      return store.dispatchAction({
+        type: 'addStarLayer',
         graphicId,
         layer
       });
@@ -514,7 +523,7 @@ export function applyGraphicsAction(session, action) {
       if (layer.type === 'image') return true;
       if (!isBrandElementCompatibleWithLayer(action.colorKey, layer)) return true;
 
-      if (layer.type === 'rectangle') {
+      if (layer.type === 'rectangle' || layer.type === 'star') {
         if (layer.fill === color) return true;
         layer.fill = color;
         touch(session);
@@ -532,6 +541,17 @@ export function applyGraphicsAction(session, action) {
 
       graphic.layers.push(createDefaultRectangleLayer({
         ...getBrandElementDefaults(session.brandSettings, 'rectangle'),
+        ...action.layer
+      }, graphic.layers.length));
+      touch(session);
+      return true;
+    }
+    case 'addStarLayer': {
+      const graphic = session.graphics.find((item) => item.id === action.graphicId);
+      if (!graphic) return false;
+
+      graphic.layers.push(createDefaultStarLayer({
+        ...getBrandElementDefaults(session.brandSettings, 'star'),
         ...action.layer
       }, graphic.layers.length));
       touch(session);
@@ -742,6 +762,10 @@ function sanitizeLayerProperties(properties) {
     const rotation = Number(properties.rotation);
     if (Number.isFinite(rotation)) patch.rotation = rotation;
   }
+  if ('points' in properties) {
+    const points = Number(properties.points);
+    if ([3, 4, 5, 6].includes(points)) patch.points = points;
+  }
   if ('fontSize' in properties) {
     const fontSize = parseInt(properties.fontSize, 10);
     if (Number.isFinite(fontSize) && fontSize > 0) patch.fontSize = fontSize;
@@ -757,7 +781,7 @@ function normalizeBrandColor(value) {
 
 function isBrandElementCompatibleWithLayer(elementType, layer) {
   if (elementType === 'text') return layer?.type === 'text';
-  if (elementType === 'star') return false;
+  if (elementType === 'star') return layer?.type === 'star';
   if (!['rectangle', 'accentStrip', 'pill', 'badge'].includes(elementType)) return false;
   if (layer?.type !== 'rectangle') return false;
   return getBrandLayerElementType(layer) === elementType;

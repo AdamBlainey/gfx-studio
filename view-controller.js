@@ -1,6 +1,6 @@
 import { renderGraphic, renderGraphicById } from './graphics-renderer.js';
 import { createDesignerStarterGraphic, getDesignerStarterPresets } from './designer-starter-presets.js';
-import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultTextLayer, getBrandElementDefaults, getBrandTextDefaults, getGraphicById } from './session-model.js';
+import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultStarLayer, createDefaultTextLayer, getBrandElementDefaults, getBrandTextDefaults, getGraphicById } from './session-model.js';
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountOperatorView, mountOutputView } from './views.js';
 
@@ -51,6 +51,13 @@ const IMAGE_OBJECT_FIT_OPTIONS = [
   ['contain', 'Contain'],
   ['cover', 'Cover'],
   ['fill', 'Fill']
+];
+
+const STAR_POINT_OPTIONS = [
+  ['3', '3'],
+  ['4', '4'],
+  ['5', '5'],
+  ['6', '6']
 ];
 
 const TOOLBAR_COLOR_SWATCHES = [
@@ -398,6 +405,20 @@ function createDesignerController({ root, route, store, actions }) {
     selectedLayerId = layer.id;
     controller.render(latestSession);
   });
+  refs.addStarButton.addEventListener('click', async () => {
+    const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
+    if (!graphic) return;
+
+    const layer = createDefaultStarLayer({
+      id: createLayerId('star'),
+      ...getBrandElementDefaults(latestSession.brandSettings, 'star')
+    }, graphic.layers.length);
+    const added = await actions.addStarLayer(graphic.id, layer);
+    if (!added) return;
+
+    selectedLayerId = layer.id;
+    controller.render(latestSession);
+  });
   refs.uploadImageButton.addEventListener('click', () => refs.uploadImageInput.click());
   refs.uploadImageInput.addEventListener('change', async () => {
     const [file] = Array.from(refs.uploadImageInput.files || []);
@@ -454,6 +475,7 @@ function createDesignerController({ root, route, store, actions }) {
       refs.addAccentStripButton.disabled = !graphic;
       refs.addPillButton.disabled = !graphic;
       refs.addBadgeButton.disabled = !graphic;
+      refs.addStarButton.disabled = !graphic;
       refs.uploadImageButton.disabled = !graphic;
       renderDesignerBrandCard(refs.brandCard, session, actions, {
         graphicId: graphic?.id,
@@ -1051,7 +1073,7 @@ export function getLayerVisualKind(layer) {
   const visualType = getLayerVisualType(layer);
   if (visualType === 'text') return 'text';
   if (visualType === 'image') return 'image';
-  if (['rectangle', 'accent-strip', 'pill', 'badge'].includes(visualType)) return 'shape';
+  if (['rectangle', 'accent-strip', 'pill', 'badge', 'star'].includes(visualType)) return 'shape';
   return 'missing';
 }
 
@@ -1101,7 +1123,7 @@ export function getGraphicVisualSummary(graphic) {
       kind = 'mixed';
     }
     if (kind === 'shape') {
-      const shapeTypes = visualTypes.filter((type) => ['rectangle', 'accent-strip', 'pill', 'badge'].includes(type));
+      const shapeTypes = visualTypes.filter((type) => ['rectangle', 'accent-strip', 'pill', 'badge', 'star'].includes(type));
       visualType = new Set(shapeTypes).size === 1 ? shapeTypes[0] : 'shape';
     } else {
       visualType = kind;
@@ -1897,6 +1919,7 @@ export function getLayerRowViewModel(layer, assets) {
 export function getLayerVisualType(layer) {
   if (layer?.type === 'text') return 'text';
   if (layer?.type === 'image') return 'image';
+  if (layer?.type === 'star') return 'star';
   if (layer?.type === 'rectangle') {
     const width = Number(layer.width) || 0;
     const height = Number(layer.height) || 0;
@@ -1916,7 +1939,8 @@ function getLayerVisualTypeName(visualType) {
     rectangle: 'Rectangle',
     'accent-strip': 'Accent Strip',
     pill: 'Pill',
-    badge: 'Badge'
+    badge: 'Badge',
+    star: 'Star'
   }[visualType] || 'Layer';
 }
 
@@ -1950,7 +1974,7 @@ export function renderLayerInspector(root, graphic, layer, assets, actions) {
     return;
   }
 
-  if (layer.type === 'rectangle') {
+  if (layer.type === 'rectangle' || layer.type === 'star') {
     renderRectangleInspector(root, graphic, layer, actions);
     return;
   }
@@ -1996,6 +2020,7 @@ export function renderDesignerContextToolbarMarkup(graphic, layer, assets) {
   }
 
   if (layer.type === 'rectangle') return renderRectangleContextToolbar(layer);
+  if (layer.type === 'star') return renderStarContextToolbar(layer);
   if (layer.type === 'image') return renderImageContextToolbar(layer);
   return renderTextContextToolbar(layer);
 }
@@ -2080,6 +2105,50 @@ function renderRectangleContextToolbar(layer) {
         <div class="context-toolbar-field context-toolbar-field--small">
           <label for="toolbarRectStrokeWidthInput">Width</label>
           <input id="toolbarRectStrokeWidthInput" type="text" inputmode="numeric" value="${layer.strokeWidth ?? 0}" data-toolbar-field="strokeWidth" />
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderStarContextToolbar(layer) {
+  return `
+    <div class="context-toolbar-group" data-context-toolbar-layer-type="star">
+      <div class="context-toolbar-state">
+        <span class="context-toolbar-state-icon context-toolbar-state-icon--star" aria-hidden="true"></span>
+      </div>
+      <div class="context-toolbar-control-group" data-toolbar-control-group="shape-appearance">
+        ${renderToolbarColorField({
+          id: 'toolbarStarFillInput',
+          label: 'Fill',
+          value: layer.fill,
+          field: 'fill'
+        })}
+        ${renderToolbarColorSwatches('fill')}
+        <div class="context-toolbar-field context-toolbar-field--small">
+          <label for="toolbarStarOpacityInput">Opacity</label>
+          <input id="toolbarStarOpacityInput" type="text" inputmode="decimal" value="${layer.opacity}" data-toolbar-field="opacity" />
+        </div>
+      </div>
+      <div class="context-toolbar-control-group" data-toolbar-control-group="shape-stroke">
+        ${renderToolbarColorField({
+          id: 'toolbarStarStrokeColorInput',
+          label: 'Stroke',
+          value: layer.strokeColor,
+          field: 'strokeColor'
+        })}
+        ${renderToolbarColorSwatches('strokeColor')}
+        <div class="context-toolbar-field context-toolbar-field--small">
+          <label for="toolbarStarStrokeWidthInput">Width</label>
+          <input id="toolbarStarStrokeWidthInput" type="text" inputmode="numeric" value="${layer.strokeWidth ?? 0}" data-toolbar-field="strokeWidth" />
+        </div>
+      </div>
+      <div class="context-toolbar-control-group" data-toolbar-control-group="star-points">
+        <div class="context-toolbar-field context-toolbar-field--small">
+          <label for="toolbarStarPointsInput">Points</label>
+          <select id="toolbarStarPointsInput" data-toolbar-field="points">
+            ${renderSelectOptions(STAR_POINT_OPTIONS, String(layer.points || 5))}
+          </select>
         </div>
       </div>
     </div>
@@ -2200,6 +2269,7 @@ export function handleDesignerToolbarSwatchSelection(graphic, layer, field, valu
 function isToolbarFieldAllowedForLayer(layer, field) {
   if (layer.type === 'text') return ['fontFamily', 'fontSize', 'fontStyle', 'color', 'strokeColor', 'strokeWidth'].includes(field);
   if (layer.type === 'rectangle') return ['fill', 'opacity', 'strokeColor', 'strokeWidth'].includes(field);
+  if (layer.type === 'star') return ['fill', 'opacity', 'strokeColor', 'strokeWidth', 'points'].includes(field);
   if (layer.type === 'image') return ['objectFit', 'opacity'].includes(field);
   return false;
 }
@@ -2237,9 +2307,12 @@ function renderTextInspector(root, graphic, layer, actions) {
 }
 
 function renderRectangleInspector(root, graphic, layer, actions) {
+  const visualType = getLayerVisualType(layer);
+  const typeName = getLayerVisualTypeName(visualType);
+
   root.innerHTML = `
-    <div class="inspector-heading" data-inspector-layer-type="rectangle">
-      <strong>Rectangle Layer</strong>
+    <div class="inspector-heading" data-inspector-layer-type="${escapeAttribute(visualType)}">
+      <strong>${typeName} Layer</strong>
       <span>Advanced position and size.</span>
     </div>
     <section class="inspector-section" data-inspector-group="position-bounds">
@@ -2359,14 +2432,15 @@ function normalizeLayerFieldValue(field, rawValue) {
   if (field === 'fontSize' && value <= 0) return null;
   if ((field === 'width' || field === 'height') && value <= 0) return null;
   if (field === 'opacity') return Math.min(1, Math.max(0, value));
+  if (field === 'points' && ![3, 4, 5, 6].includes(value)) return null;
   if ((field === 'borderRadius' || field === 'strokeWidth') && value < 0) return null;
   return value;
 }
 
 function getLayerLabel(layer, assets, visualType = getLayerVisualType(layer)) {
-  if (layer.type === 'rectangle') {
+  if (layer.type === 'rectangle' || layer.type === 'star') {
     const typeName = getLayerVisualTypeName(visualType);
-    if (visualType === 'rectangle') return `${typeName} ${layer.width}x${layer.height}`;
+    if (visualType === 'rectangle' || visualType === 'star') return `${typeName} ${layer.width}x${layer.height}`;
     return typeName;
   }
   if (layer.type === 'image') {
