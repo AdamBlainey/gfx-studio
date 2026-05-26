@@ -43,7 +43,8 @@ const BRAND_ELEMENT_OPTIONS = [
   ['rectangle', 'Rectangle', 'Rectangle fill', 'fill', 'creative-tool-mark creative-tool-mark--rectangle'],
   ['accentStrip', 'Accent Strip', 'Accent strip fill', 'fill', 'creative-tool-mark creative-tool-mark--strip'],
   ['pill', 'Pill', 'Pill fill', 'fill', 'creative-tool-mark creative-tool-mark--pill'],
-  ['badge', 'Badge', 'Badge fill', 'fill', 'creative-tool-mark creative-tool-mark--badge']
+  ['badge', 'Badge', 'Badge fill', 'fill', 'creative-tool-mark creative-tool-mark--badge'],
+  ['star', 'Star', 'Star fill', 'fill', 'creative-tool-mark creative-tool-mark--star']
 ];
 
 const IMAGE_OBJECT_FIT_OPTIONS = [
@@ -642,10 +643,10 @@ export function renderDesignerBrandCardMarkup(session) {
         </div>
       </div>
       <div class="brand-section-label">Colors</div>
-      <div class="brand-element-grid" data-brand-elements>
+      <div class="brand-color-grid" data-brand-elements>
         ${model.elements.map((element) => `
           <div
-            class="brand-element-control"
+            class="brand-color-cell"
             data-brand-element="${escapeAttribute(element.id)}"
             aria-label="${escapeAttribute(element.colorLabel)}"
             title="${escapeAttribute(element.colorLabel)}"

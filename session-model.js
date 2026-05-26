@@ -137,6 +137,9 @@ export function getDefaultBrandSettings() {
       },
       badge: {
         fill: '#f59e0b'
+      },
+      star: {
+        fill: '#eab308'
       }
     },
     colors: {
@@ -185,6 +188,9 @@ export function repairBrandSettings(raw = {}) {
           elementDefaults.badge?.fill,
           normalizeHexColor(colors.custom2, defaults.elementDefaults.badge.fill)
         )
+      },
+      star: {
+        fill: normalizeHexColor(elementDefaults.star?.fill, defaults.elementDefaults.star.fill)
       }
     },
     colors: {

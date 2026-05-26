@@ -299,6 +299,7 @@ test('default session includes Designer brand settings', () => {
   assert.equal(session.brandSettings.elementDefaults.accentStrip.fill, '#14b8a6');
   assert.equal(session.brandSettings.elementDefaults.pill.fill, '#2563eb');
   assert.equal(session.brandSettings.elementDefaults.badge.fill, '#f59e0b');
+  assert.equal(session.brandSettings.elementDefaults.star.fill, '#eab308');
   assert.equal(session.brandSettings.colors.white, '#ffffff');
   assert.equal(session.brandSettings.colors.black, '#000000');
   assert.equal(session.brandSettings.colors.custom1, '#14b8a6');
@@ -324,7 +325,8 @@ test('repairBrandSettings preserves fixed colors and normalizes element defaults
       rectangle: { fill: '#222222' },
       accentStrip: { fill: '#333333' },
       pill: { fill: 'invalid-pill' },
-      badge: { fill: '#555555' }
+      badge: { fill: '#555555' },
+      star: { fill: '#666666' }
     }
   });
 
@@ -341,6 +343,7 @@ test('repairBrandSettings preserves fixed colors and normalizes element defaults
   assert.equal(repaired.elementDefaults.accentStrip.fill, '#333333');
   assert.equal(repaired.elementDefaults.pill.fill, '#2563eb');
   assert.equal(repaired.elementDefaults.badge.fill, '#555555');
+  assert.equal(repaired.elementDefaults.star.fill, '#666666');
 });
 
 test('default Operator Preview snapshot is isolated from saved graphic', () => {
@@ -469,7 +472,7 @@ test('Designer Brand card markup renders typography and element defaults', () =>
   assert.equal(model.typography.fontSize, 64);
   assert.equal(model.typography.fontWeight, '800');
   assert.equal(model.typography.fontStyle, 'normal');
-  assert.deepEqual(model.elements.map((element) => element.id), ['text', 'rectangle', 'accentStrip', 'pill', 'badge']);
+  assert.deepEqual(model.elements.map((element) => element.id), ['text', 'rectangle', 'accentStrip', 'pill', 'badge', 'star']);
   assert.match(markup, /data-brand-card/);
   assert.match(markup, /data-brand-typography-field="fontFamily"/);
   assert.match(markup, /data-brand-typography-field="fontSize"/);
@@ -481,6 +484,7 @@ test('Designer Brand card markup renders typography and element defaults', () =>
   assert.match(markup, /data-brand-element-color="accentStrip"/);
   assert.match(markup, /data-brand-element-color="pill"/);
   assert.match(markup, /data-brand-element-color="badge"/);
+  assert.match(markup, /data-brand-element-color="star"/);
   assert.doesNotMatch(markup, /data-brand-element-apply/);
   assert.doesNotMatch(markup, /Apply Text color to selected layer/);
   assert.doesNotMatch(markup, /Apply Rectangle fill to selected layer/);
@@ -495,11 +499,16 @@ test('Designer Brand card markup renders typography and element defaults', () =>
   assert.doesNotMatch(markup, />Accent Strip<\/span>/);
   assert.doesNotMatch(markup, />Pill<\/span>/);
   assert.doesNotMatch(markup, />Badge<\/span>/);
+  assert.doesNotMatch(markup, />Star<\/span>/);
+  assert.equal((markup.match(/class="brand-color-cell"/g) || []).length, 6);
+  assert.equal((markup.match(/brand-element-mark/g) || []).length, 6);
+  assert.equal((markup.match(/data-brand-element-color=/g) || []).length, 6);
   assert.match(markup, /creative-tool-mark--text/);
   assert.match(markup, /creative-tool-mark--rectangle/);
   assert.match(markup, /creative-tool-mark--strip/);
   assert.match(markup, /creative-tool-mark--pill/);
   assert.match(markup, /creative-tool-mark--badge/);
+  assert.match(markup, /creative-tool-mark--star/);
 });
 
 test('Designer canvas helper tip is not rendered', () => {
@@ -557,19 +566,47 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.doesNotMatch(css, /\.layer-delete-btn/);
   assert.match(css, /\.layer-list-delete\s*\{/);
   assert.match(css, /\.designer-context-toolbar\s*\{[^}]*width:\s*min\(1200px,\s*100%\);/s);
-  assert.match(css, /\.designer-context-toolbar\s*\{[^}]*min-height:\s*118px;/s);
+  assert.match(css, /\.designer-context-toolbar\s*\{[^}]*min-height:\s*74px;/s);
   assert.match(css, /\.designer-context-toolbar\s*\{[^}]*display:\s*flex;/s);
   assert.match(css, /\.designer-context-toolbar,\s*\.designer-context-toolbar \*\s*\{[^}]*box-sizing:\s*border-box;/s);
-  assert.match(css, /\.context-toolbar-empty,\s*\.context-toolbar-group\s*\{[^}]*min-height:\s*118px;/s);
-  assert.match(css, /@media \(max-width:\s*900px\)\s*\{[^}]*\.designer-context-toolbar,\s*\.context-toolbar-empty,\s*\.context-toolbar-group\s*\{[^}]*min-height:\s*156px;/s);
-  assert.match(css, /\.context-toolbar-group\s*\{[^}]*flex-wrap:\s*wrap;/s);
-  assert.match(css, /\.context-toolbar-control-group\s*\{[^}]*flex-wrap:\s*wrap;/s);
+  assert.match(css, /\.context-toolbar-empty,\s*\.context-toolbar-group\s*\{[^}]*min-height:\s*74px;/s);
+  assert.match(css, /@media \(max-width:\s*900px\)\s*\{[^}]*\.designer-context-toolbar,\s*\.context-toolbar-empty,\s*\.context-toolbar-group\s*\{[^}]*min-height:\s*116px;/s);
+  assert.match(css, /\.context-toolbar-group\s*\{[^}]*flex-wrap:\s*nowrap;/s);
+  assert.match(css, /\.context-toolbar-group\s*\{[^}]*overflow-x:\s*auto;/s);
+  assert.match(css, /\.context-toolbar-control-group\s*\{[^}]*flex-wrap:\s*nowrap;/s);
+  assert.match(css, /@media \(max-width:\s*900px\)\s*\{[\s\S]*?\.context-toolbar-group,\s*\.context-toolbar-control-group\s*\{[\s\S]*?flex-wrap:\s*wrap;/);
   assert.doesNotMatch(css, /\.context-toolbar-control-group-label/);
   assert.match(css, /\.context-toolbar-field input,\s*\.context-toolbar-field select\s*\{[^}]*min-width:\s*0;/s);
-  assert.match(css, /\.context-toolbar-state-icon\s*\{[^}]*width:\s*28px;/s);
-  assert.match(css, /\.context-toolbar-field input:not\(\[type="color"\]\),\s*\.context-toolbar-field select,\s*\.brand-field input,\s*\.brand-field select\s*\{[^}]*border-radius:\s*8px;/s);
+  assert.match(css, /\.context-toolbar-state-icon\s*\{[^}]*width:\s*22px;/s);
+  assert.match(css, /\.context-toolbar-field input:not\(\[type="color"\]\),\s*\.context-toolbar-field select\s*\{[^}]*min-height:\s*28px;/s);
+  assert.match(css, /\.context-toolbar-field input:not\(\[type="color"\]\),\s*\.context-toolbar-field select\s*\{[^}]*border-radius:\s*8px;/s);
+  assert.match(css, /\.brand-field input,\s*\.brand-field select\s*\{[^}]*min-height:\s*34px;/s);
+  assert.match(css, /\.brand-field input,\s*\.brand-field select\s*\{[^}]*border-radius:\s*8px;/s);
   assert.match(css, /\.context-toolbar-color-control\s*\{[^}]*position:\s*relative;/s);
+  assert.match(css, /\.context-toolbar-color-control\s*\{[^}]*min-height:\s*28px;/s);
   assert.match(css, /\.context-toolbar-color-swatch\s*\{[^}]*border-radius:\s*999px;/s);
+  assert.match(css, /\.brand-color-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*62px\);/s);
+  assert.match(css, /\.brand-color-grid\s*\{[^}]*grid-template-rows:\s*repeat\(2,\s*36px\);/s);
+  assert.match(css, /\.brand-color-grid\s*\{[^}]*column-gap:\s*8px;/s);
+  assert.match(css, /\.brand-color-grid\s*\{[^}]*row-gap:\s*8px;/s);
+  assert.match(css, /\.brand-color-cell\s*\{[^}]*display:\s*inline-flex;/s);
+  assert.match(css, /\.brand-color-cell\s*\{[^}]*justify-content:\s*flex-start;/s);
+  assert.match(css, /\.brand-color-cell\s*\{[^}]*gap:\s*4px;/s);
+  assert.match(css, /\.brand-color-cell\s*\{[^}]*width:\s*62px;/s);
+  assert.match(css, /\.brand-color-cell\s*\{[^}]*min-height:\s*36px;/s);
+  assert.doesNotMatch(css, /\.brand-color-cell\s*\{[^}]*justify-content:\s*space-between;/s);
+  assert.doesNotMatch(css, /\.brand-color-cell\s*\{[^}]*grid-template-columns:/s);
+  assert.doesNotMatch(css, /brand-element-control/);
+  assert.match(css, /\.brand-color-cell \.brand-element-mark\s*\{[^}]*width:\s*20px;/s);
+  assert.match(css, /\.brand-color-cell \.brand-element-mark\s*\{[^}]*flex:\s*0 0 20px;/s);
+  assert.match(css, /\.brand-color-cell input\[type="color"\]\s*\{[^}]*width:\s*30px;/s);
+  assert.match(css, /\.brand-color-cell input\[type="color"\]\s*\{[^}]*height:\s*30px;/s);
+  assert.match(css, /\.brand-color-cell input\[type="color"\]\s*\{[^}]*flex:\s*0 0 30px;/s);
+  assert.match(css, /\.brand-color-cell input\[type="color"\]\s*\{[^}]*-webkit-appearance:\s*none;/s);
+  assert.match(css, /\.brand-color-cell input\[type="color"\]\s*\{[^}]*padding:\s*0;/s);
+  assert.match(css, /\.brand-color-cell input\[type="color"\]::-webkit-color-swatch-wrapper\s*\{[^}]*padding:\s*0;/s);
+  assert.match(css, /\.brand-color-cell input\[type="color"\]::-webkit-color-swatch\s*\{[^}]*border-radius:\s*8px;/s);
+  assert.match(css, /\.creative-tool-mark--star\s*\{[^}]*clip-path:\s*polygon/s);
   assert.match(css, /\.graphic-layer\.is-selected\s*\{[^}]*overflow:\s*visible;/s);
   assert.match(css, /\.graphic-layer--text\.is-selected\s*\{[^}]*clip-path:\s*none;/s);
   assert.match(css, /\.graphic-layer--image\.is-selected\s*\{[^}]*overflow:\s*visible;/s);
@@ -4829,6 +4866,7 @@ test('Designer Brand UI commands update future layer defaults without mutating e
   assert.equal(handleDesignerBrandCommand({ type: 'updateElementColor', elementType: 'accentStrip', color: '#333333' }, actions), true);
   assert.equal(handleDesignerBrandCommand({ type: 'updateElementColor', elementType: 'pill', color: '#444444' }, actions), true);
   assert.equal(handleDesignerBrandCommand({ type: 'updateElementColor', elementType: 'badge', color: '#555555' }, actions), true);
+  assert.equal(handleDesignerBrandCommand({ type: 'updateElementColor', elementType: 'star', color: '#facc15' }, actions), true);
 
   const graphic = getGraphicById(session, 'lower-third-demo');
   assert.deepEqual(graphic.layers, existingLayersBefore);
@@ -4836,6 +4874,7 @@ test('Designer Brand UI commands update future layer defaults without mutating e
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
   assert.deepEqual(session.programGraphic, programBefore);
   assert.deepEqual(getOutputRenderState(session), outputBefore);
+  assert.equal(session.brandSettings.elementDefaults.star.fill, '#facc15');
 
   assert.equal(applyGraphicsAction(session, {
     type: 'addTextLayer',
@@ -4940,9 +4979,15 @@ test('brand element defaults affect new shape layers only', () => {
   }), true);
   assert.equal(applyGraphicsAction(session, {
     type: 'updateBrandElementDefault',
+    elementType: 'star',
+    color: '#facc15'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateBrandElementDefault',
     elementType: 'image',
     color: '#ff0000'
   }), false);
+  assert.equal(session.brandSettings.elementDefaults.star.fill, '#facc15');
 
   assert.equal(applyGraphicsAction(session, {
     type: 'addRectangleLayer',

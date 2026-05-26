@@ -485,7 +485,7 @@ export function applyGraphicsAction(session, action) {
       return true;
     }
     case 'updateBrandElementDefault': {
-      if (!['text', 'rectangle', 'accentStrip', 'pill', 'badge'].includes(action.elementType)) return false;
+      if (!['text', 'rectangle', 'accentStrip', 'pill', 'badge', 'star'].includes(action.elementType)) return false;
       const color = normalizeBrandColor(action.color);
       if (!color) return false;
       const currentBrand = repairBrandSettings(session.brandSettings);
@@ -757,6 +757,7 @@ function normalizeBrandColor(value) {
 
 function isBrandElementCompatibleWithLayer(elementType, layer) {
   if (elementType === 'text') return layer?.type === 'text';
+  if (elementType === 'star') return false;
   if (!['rectangle', 'accentStrip', 'pill', 'badge'].includes(elementType)) return false;
   if (layer?.type !== 'rectangle') return false;
   return getBrandLayerElementType(layer) === elementType;
