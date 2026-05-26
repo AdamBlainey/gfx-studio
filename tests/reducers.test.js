@@ -925,6 +925,7 @@ test('selected transform handles use one clipping-safe path for text image and s
   assert.match(controllerSource, /function updateRotationDraft\(event\)[\s\S]*node\.style\.transform = getLayerTransformStyle\(\{/);
   assert.match(controllerSource, /function updateRotationDraft\(event\)[\s\S]*rotation: rotationState\.rotation/);
   assert.match(controllerSource, /function getLayerTransformStyle\(layer\)[\s\S]*rotate\(\$\{rotation\}deg\)[\s\S]*skewX\(\$\{skewX\}deg\)/);
+  assert.match(controllerSource, /function canResizeLayer\(layer\)[\s\S]*layer\?\.type === 'star'/);
 });
 
 test('Designer contextual toolbar updates layers without mutating live surfaces', () => {

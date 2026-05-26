@@ -962,7 +962,7 @@ function createTimestampId(prefix) {
 }
 
 function canResizeLayer(layer) {
-  return layer?.type === 'text' || layer?.type === 'rectangle' || layer?.type === 'image';
+  return layer?.type === 'text' || layer?.type === 'rectangle' || layer?.type === 'image' || layer?.type === 'star';
 }
 
 function canRotateLayer(layer) {
