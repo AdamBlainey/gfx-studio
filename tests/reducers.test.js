@@ -38,6 +38,7 @@ import {
   getOperatorRundownItemIdForNumberKey,
   getNextOperatorRundownItemId,
   getOperatorRundownDragReorderSteps,
+  getOperatorRundownPointerDropTarget,
   handleGraphicLibraryCommand,
   handleOperatorKeyboardShortcut,
   handleOperatorGraphicBinCommand,
@@ -1229,6 +1230,10 @@ test('Operator layout keeps live controls below monitors without the old side ra
   assert.match(css, /\.operator-shortcut-help-title\s*\{[^}]*color:\s*#8bb2ff;/s);
   assert.match(css, /\.operator-shortcut-help-grid\s*\{[^}]*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\);/s);
   assert.match(css, /\.operator-rundown-delete\s*\{[^}]*width:\s*54px;[^}]*height:\s*54px;[^}]*aspect-ratio:\s*1;/s);
+  assert.match(css, /\.operator-rundown-list\.is-pointer-reordering\s*\{[^}]*cursor:\s*grabbing;/s);
+  assert.match(css, /\.operator-rundown-row\.is-drop-before::before,/);
+  assert.match(css, /\.operator-rundown-row\.is-drop-after::after\s*\{[^}]*height:\s*4px;/s);
+  assert.match(css, /\.operator-rundown-drag\s*\{[^}]*width:\s*26px;[^}]*height:\s*32px;/s);
   assert.doesNotMatch(controllerSource, /Program is clear\. Output follows Program only\./);
   assert.doesNotMatch(controllerSource, /Preview is clear\. Load a graphic before Take\./);
   assert.doesNotMatch(controllerSource, /Program is clear\./);
@@ -2009,9 +2014,11 @@ test('operator rundown rows render from operatorRundownItems in order and mark s
   assert.equal(model.items[1].previewLoaded, true);
   assert.equal(model.items[1].programTaken, true);
   assert.match(markup, /data-operator-rundown/);
-  assert.match(markup, /role="list" aria-label="Operator sequence"/);
+  assert.match(markup, /role="list" aria-label="Operator sequence" data-operator-rundown-list/);
   assert.match(markup, /data-rundown-reorder-row="rundown-item-lower-third-demo"/);
   assert.match(markup, /draggable="true"/);
+  assert.match(markup, /data-rundown-drag-handle/);
+  assert.match(markup, /aria-label="Drag to reorder sequence row"/);
   assert.match(markup, /Drag to reorder/);
   assert.match(markup, /data-remove-rundown-item="rundown-item-lower-third-demo"/);
   assert.match(markup, /aria-label="Remove from sequence"/);
@@ -2105,6 +2112,63 @@ test('operator sequence drag reorder moves rows without mutating live surfaces o
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
   assert.deepEqual(session.programGraphic, programBefore);
   assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('operator sequence drag reorder supports downward top and bottom drops', async () => {
+  const session = createDefaultSession('operator-sequence-drag-edges');
+  addNumberedGraphics(session, 4);
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'graphic-2', item: { id: 'second-rundown' } });
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'graphic-3', item: { id: 'third-rundown' } });
+  applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId: 'graphic-4', item: { id: 'fourth-rundown' } });
+
+  assert.deepEqual(
+    getOperatorRundownDragReorderSteps(session, 'rundown-item-lower-third-demo', 'fourth-rundown', 'after'),
+    ['forward', 'forward', 'forward']
+  );
+  assert.equal(await runOperatorRundownDragReorder({
+    draggedRundownItemId: 'rundown-item-lower-third-demo',
+    targetRundownItemId: 'fourth-rundown',
+    placement: 'after'
+  }, session, createOperatorActions(session)), true);
+  assert.deepEqual(session.operatorRundownItems.map((item) => item.id), [
+    'second-rundown',
+    'third-rundown',
+    'fourth-rundown',
+    'rundown-item-lower-third-demo'
+  ]);
+
+  assert.equal(await runOperatorRundownDragReorder({
+    draggedRundownItemId: 'rundown-item-lower-third-demo',
+    targetRundownItemId: 'second-rundown',
+    placement: 'before'
+  }, session, createOperatorActions(session)), true);
+  assert.deepEqual(session.operatorRundownItems.map((item) => item.id), [
+    'rundown-item-lower-third-demo',
+    'second-rundown',
+    'third-rundown',
+    'fourth-rundown'
+  ]);
+});
+
+test('operator pointer drop target helper resolves top middle and bottom placements', () => {
+  const rows = [
+    { id: 'first', top: 100, height: 50 },
+    { id: 'second', top: 156, height: 50 },
+    { id: 'third', top: 212, height: 50 }
+  ];
+
+  assert.deepEqual(getOperatorRundownPointerDropTarget(rows, 90, 'third'), {
+    targetRundownItemId: 'first',
+    placement: 'before'
+  });
+  assert.deepEqual(getOperatorRundownPointerDropTarget(rows, 185, 'third'), {
+    targetRundownItemId: 'second',
+    placement: 'after'
+  });
+  assert.deepEqual(getOperatorRundownPointerDropTarget(rows, 300, 'first'), {
+    targetRundownItemId: 'third',
+    placement: 'after'
+  });
 });
 
 test('operator Read Next follows reordered sequence order', async () => {

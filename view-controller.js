@@ -1404,7 +1404,7 @@ export function renderOperatorRundownMarkup(session) {
 
   return `
     <div class="operator-rundown operator-rundown-primary" data-operator-rundown data-surface-section="operator-rundown">
-      <div class="operator-rundown-list" role="list" aria-label="Operator sequence">
+      <div class="operator-rundown-list" role="list" aria-label="Operator sequence" data-operator-rundown-list>
         ${model.items.map((item) => `
           <div
             class="operator-rundown-row${item.selected ? ' is-selected' : ''}${item.previewLoaded ? ' is-preview' : ''}${item.programTaken ? ' is-program' : ''}${item.missingSource ? ' is-missing' : ''}"
@@ -1419,7 +1419,7 @@ export function renderOperatorRundownMarkup(session) {
               data-select-rundown-item="${escapeAttribute(item.id)}"
               aria-pressed="${item.selected ? 'true' : 'false'}"
             >
-              <span class="operator-rundown-drag" title="Drag to reorder" aria-hidden="true">⋮⋮</span>
+              <span class="operator-rundown-drag" title="Drag to reorder" aria-label="Drag to reorder sequence row" data-rundown-drag-handle>⋮⋮</span>
               <span class="operator-rundown-number">${escapeHtml(String(item.number))}</span>
               ${renderGraphicThumbnailMarkup(item.thumbnail, item.label)}
               <span class="operator-rundown-copy">
@@ -1536,6 +1536,30 @@ export function getOperatorRundownDragReorderSteps(session, draggedRundownItemId
 
   const direction = insertIndex < fromIndex ? 'backward' : 'forward';
   return Array.from({ length: Math.abs(insertIndex - fromIndex) }, () => direction);
+}
+
+export function getOperatorRundownPointerDropTarget(rowModels, clientY, draggedRundownItemId) {
+  const rows = Array.isArray(rowModels) ? rowModels.filter((row) => row?.id) : [];
+  const candidates = rows.filter((row) => row.id !== draggedRundownItemId);
+  if (!candidates.length) return null;
+
+  for (const row of candidates) {
+    const top = Number(row.top);
+    const height = Number(row.height);
+    if (!Number.isFinite(top) || !Number.isFinite(height)) continue;
+    const midpoint = top + (height / 2);
+    if (clientY < midpoint) {
+      return {
+        targetRundownItemId: row.id,
+        placement: 'before'
+      };
+    }
+  }
+
+  return {
+    targetRundownItemId: candidates.at(-1).id,
+    placement: 'after'
+  };
 }
 
 export async function runOperatorRundownDragReorder(command, session, actions, options = {}) {
@@ -1827,8 +1851,10 @@ function renderGraphicBin(root, session, actions, options = {}) {
   const moveRundownButtons = root.querySelectorAll('[data-move-rundown-item]');
   const rundownSelectButtons = root.querySelectorAll('[data-select-rundown-item]');
   const rundownLoadButtons = root.querySelectorAll('[data-load-rundown-preview]');
+  const rundownList = root.querySelector('[data-operator-rundown-list]');
   const rundownReorderRows = root.querySelectorAll('[data-rundown-reorder-row]');
   let draggedRundownItemId = null;
+  let pointerDragState = null;
 
   const clearDropState = () => {
     rundownReorderRows.forEach((row) => {
@@ -1836,6 +1862,77 @@ function renderGraphicBin(root, session, actions, options = {}) {
       delete row.dataset.dropPlacement;
     });
   };
+
+  const getPointerDropTarget = (clientY) => getOperatorRundownPointerDropTarget(
+    Array.from(rundownReorderRows).map((row) => {
+      const bounds = row.getBoundingClientRect();
+      return {
+        id: row.dataset.rundownReorderRow,
+        top: bounds.top,
+        height: bounds.height
+      };
+    }),
+    clientY,
+    pointerDragState?.draggedRundownItemId
+  );
+
+  const setPointerDropTarget = (dropTarget) => {
+    clearDropState();
+    if (!dropTarget) return;
+    const row = Array.from(rundownReorderRows).find((candidate) => candidate.dataset.rundownReorderRow === dropTarget.targetRundownItemId);
+    if (!row) return;
+    row.dataset.dropPlacement = dropTarget.placement;
+    row.classList.add(dropTarget.placement === 'after' ? 'is-drop-after' : 'is-drop-before');
+  };
+
+  const finishPointerDrag = async (event) => {
+    if (!pointerDragState) return;
+    const state = pointerDragState;
+    pointerDragState = null;
+    document.removeEventListener('pointermove', updatePointerDrag);
+    document.removeEventListener('pointerup', finishPointerDrag);
+    document.removeEventListener('pointercancel', cancelPointerDrag);
+    state.row.classList.remove('is-dragging');
+    rundownList?.classList.remove('is-pointer-reordering');
+    clearDropState();
+
+    if (!state.active || !state.dropTarget) return;
+    event?.preventDefault?.();
+    await runOperatorRundownDragReorder({
+      draggedRundownItemId: state.draggedRundownItemId,
+      targetRundownItemId: state.dropTarget.targetRundownItemId,
+      placement: state.dropTarget.placement
+    }, session, actions, {
+      rerender: options.rerender
+    });
+  };
+
+  const cancelPointerDrag = () => {
+    if (!pointerDragState) return;
+    const state = pointerDragState;
+    pointerDragState = null;
+    document.removeEventListener('pointermove', updatePointerDrag);
+    document.removeEventListener('pointerup', finishPointerDrag);
+    document.removeEventListener('pointercancel', cancelPointerDrag);
+    state.row.classList.remove('is-dragging');
+    rundownList?.classList.remove('is-pointer-reordering');
+    clearDropState();
+  };
+
+  function updatePointerDrag(event) {
+    if (!pointerDragState) return;
+    const dx = Math.abs(event.clientX - pointerDragState.startX);
+    const dy = Math.abs(event.clientY - pointerDragState.startY);
+    if (!pointerDragState.active && Math.max(dx, dy) < 4) return;
+
+    pointerDragState.active = true;
+    pointerDragState.row.classList.add('is-dragging');
+    rundownList?.classList.add('is-pointer-reordering');
+    event.preventDefault();
+    const dropTarget = getPointerDropTarget(event.clientY);
+    pointerDragState.dropTarget = dropTarget;
+    setPointerDropTarget(dropTarget);
+  }
 
   addRundownButtons.forEach((button) => {
     button.addEventListener('click', async () => {
@@ -1893,6 +1990,24 @@ function renderGraphicBin(root, session, actions, options = {}) {
     });
   });
   rundownReorderRows.forEach((row) => {
+    row.querySelector('[data-rundown-drag-handle]')?.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      const draggedId = row.dataset.rundownReorderRow;
+      if (!draggedId) return;
+      event.preventDefault();
+      event.stopPropagation();
+      pointerDragState = {
+        draggedRundownItemId: draggedId,
+        row,
+        startX: event.clientX,
+        startY: event.clientY,
+        active: false,
+        dropTarget: null
+      };
+      document.addEventListener('pointermove', updatePointerDrag);
+      document.addEventListener('pointerup', finishPointerDrag);
+      document.addEventListener('pointercancel', cancelPointerDrag);
+    });
     row.addEventListener('dragstart', (event) => {
       draggedRundownItemId = row.dataset.rundownReorderRow;
       row.classList.add('is-dragging');

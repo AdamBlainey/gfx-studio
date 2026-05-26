@@ -1805,7 +1805,13 @@ body.view-operator {
   gap: 6px;
 }
 
+.operator-rundown-list.is-pointer-reordering {
+  cursor: grabbing;
+  user-select: none;
+}
+
 .operator-rundown-row {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 6px;
@@ -1820,12 +1826,31 @@ body.view-operator {
   opacity: 0.55;
 }
 
-.operator-rundown-row.is-drop-before {
-  box-shadow: 0 -2px 0 rgba(76, 141, 255, 0.85);
+.operator-rundown-row.is-drop-before,
+.operator-rundown-row.is-drop-after {
+  box-shadow: 0 0 0 1px rgba(76, 141, 255, 0.22);
 }
 
-.operator-rundown-row.is-drop-after {
-  box-shadow: 0 2px 0 rgba(76, 141, 255, 0.85);
+.operator-rundown-row.is-drop-before::before,
+.operator-rundown-row.is-drop-after::after {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  z-index: 3;
+  height: 4px;
+  border-radius: 999px;
+  background: #4c8dff;
+  box-shadow: 0 0 0 2px rgba(76, 141, 255, 0.22);
+  content: "";
+  pointer-events: none;
+}
+
+.operator-rundown-row.is-drop-before::before {
+  top: -5px;
+}
+
+.operator-rundown-row.is-drop-after::after {
+  bottom: -5px;
 }
 
 .operator-rundown-select {
@@ -1843,10 +1868,31 @@ body.view-operator {
 }
 
 .operator-rundown-drag {
+  display: grid;
+  width: 26px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
   color: var(--muted);
-  font-size: 14px;
+  cursor: grab;
+  font-size: 15px;
   line-height: 1;
   text-align: center;
+  touch-action: none;
+}
+
+.operator-rundown-drag:hover,
+.operator-rundown-drag:focus-visible {
+  border-color: rgba(139, 178, 255, 0.55);
+  background: rgba(76, 141, 255, 0.12);
+  color: var(--text);
+}
+
+.operator-rundown-row.is-dragging .operator-rundown-drag,
+.operator-rundown-list.is-pointer-reordering .operator-rundown-drag {
+  cursor: grabbing;
 }
 
 .generic-graphic-thumb,
