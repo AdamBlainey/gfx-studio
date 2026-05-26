@@ -74,7 +74,7 @@ function renderTextLayer(layer, settings) {
   node.style.top = `${layer.y}px`;
   node.style.width = `${layer.width}px`;
   node.style.height = `${layer.height}px`;
-  applyLayerRotation(node, layer);
+  applyLayerTransform(node, layer);
 
   const content = document.createElement('div');
   content.className = 'graphic-text-content';
@@ -166,7 +166,7 @@ function renderRectangleLayer(layer, settings) {
   node.style.top = `${layer.y}px`;
   node.style.width = `${layer.width}px`;
   node.style.height = `${layer.height}px`;
-  applyLayerRotation(node, layer);
+  applyLayerTransform(node, layer);
   node.style.background = layer.fill;
   node.style.opacity = String(layer.opacity);
   node.style.borderRadius = `${layer.borderRadius || 0}px`;
@@ -192,7 +192,7 @@ function renderStarLayer(layer, settings) {
   node.style.top = `${layer.y}px`;
   node.style.width = `${layer.width}px`;
   node.style.height = `${layer.height}px`;
-  applyLayerRotation(node, layer);
+  applyLayerTransform(node, layer);
   node.style.opacity = String(layer.opacity);
 
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -231,7 +231,7 @@ function renderImageLayer(layer, settings) {
   node.style.top = `${layer.y}px`;
   node.style.width = `${layer.width}px`;
   node.style.height = `${layer.height}px`;
-  applyLayerRotation(node, layer);
+  applyLayerTransform(node, layer);
   node.style.opacity = String(layer.opacity);
 
   const asset = getAssetById(settings.assets, layer.assetId);
@@ -297,10 +297,21 @@ function appendResizeHandles(node, layer, settings) {
   node.appendChild(rotationButton);
 }
 
-function applyLayerRotation(node, layer) {
+function applyLayerTransform(node, layer) {
   const rotation = Number(layer.rotation) || 0;
+  const skewX = isSkewSupportedLayer(layer) ? Number(layer.skewX) || 0 : 0;
+  const skewY = isSkewSupportedLayer(layer) ? Number(layer.skewY) || 0 : 0;
+  const transforms = [
+    rotation ? `rotate(${rotation}deg)` : '',
+    skewX ? `skewX(${skewX}deg)` : '',
+    skewY ? `skewY(${skewY}deg)` : ''
+  ].filter(Boolean);
   node.style.transformOrigin = 'center center';
-  if (rotation) node.style.transform = `rotate(${rotation}deg)`;
+  if (transforms.length) node.style.transform = transforms.join(' ');
+}
+
+function isSkewSupportedLayer(layer) {
+  return layer?.type === 'rectangle' || layer?.type === 'star';
 }
 
 function getStarPolygonPoints(rawPoints) {

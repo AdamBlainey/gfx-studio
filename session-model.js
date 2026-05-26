@@ -305,7 +305,9 @@ export function createDefaultRectangleLayer(overrides = {}, index = 0) {
     borderRadius: clampNonNegativeInt(overrides.borderRadius, 0),
     strokeColor: normalizeHexColor(overrides.strokeColor, '#ffffff'),
     strokeWidth: clampNonNegativeInt(overrides.strokeWidth, 0),
-    rotation: clampNumber(overrides.rotation, 0)
+    rotation: clampNumber(overrides.rotation, 0),
+    skewX: clampSkewDegrees(overrides.skewX, 0),
+    skewY: clampSkewDegrees(overrides.skewY, 0)
   };
 }
 
@@ -372,7 +374,9 @@ export function createDefaultStarLayer(overrides = {}, index = 0) {
     strokeColor: normalizeHexColor(overrides.strokeColor, '#ffffff'),
     strokeWidth: clampNonNegativeInt(overrides.strokeWidth, 0),
     points: normalizeStarPoints(overrides.points, 5),
-    rotation: clampNumber(overrides.rotation, 0)
+    rotation: clampNumber(overrides.rotation, 0),
+    skewX: clampSkewDegrees(overrides.skewX, 0),
+    skewY: clampSkewDegrees(overrides.skewY, 0)
   };
 }
 
@@ -611,7 +615,9 @@ function normalizeRectangleLayer(layer, fallback) {
     borderRadius: clampNonNegativeInt(layer.borderRadius, fallback?.borderRadius || 0),
     strokeColor: normalizeHexColor(layer.strokeColor, fallback?.strokeColor || '#ffffff'),
     strokeWidth: clampNonNegativeInt(layer.strokeWidth, fallback?.strokeWidth || 0),
-    rotation: clampNumber(layer.rotation, fallback?.rotation || 0)
+    rotation: clampNumber(layer.rotation, fallback?.rotation || 0),
+    skewX: clampSkewDegrees(layer.skewX, fallback?.skewX || 0),
+    skewY: clampSkewDegrees(layer.skewY, fallback?.skewY || 0)
   };
 }
 
@@ -630,7 +636,9 @@ function normalizeStarLayer(layer, fallback) {
     strokeColor: normalizeHexColor(layer.strokeColor, fallback?.strokeColor || '#ffffff'),
     strokeWidth: clampNonNegativeInt(layer.strokeWidth, fallback?.strokeWidth || 0),
     points: normalizeStarPoints(layer.points, fallback?.points || 5),
-    rotation: clampNumber(layer.rotation, fallback?.rotation || 0)
+    rotation: clampNumber(layer.rotation, fallback?.rotation || 0),
+    skewX: clampSkewDegrees(layer.skewX, fallback?.skewX || 0),
+    skewY: clampSkewDegrees(layer.skewY, fallback?.skewY || 0)
   };
 }
 
@@ -743,6 +751,12 @@ function sanitizeId(raw) {
 function clampNumber(value, fallback) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function clampSkewDegrees(value, fallback = 0) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(30, Math.max(-30, parsed));
 }
 
 function clampPositiveInt(value, fallback) {

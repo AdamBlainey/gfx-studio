@@ -60,6 +60,16 @@ const STAR_POINT_OPTIONS = [
   ['6', '6']
 ];
 
+const SHAPE_SKEW_X_OPTIONS = [
+  ['-30', '-30'],
+  ['-20', '-20'],
+  ['-10', '-10'],
+  ['0', '0'],
+  ['10', '10'],
+  ['20', '20'],
+  ['30', '30']
+];
+
 const TOOLBAR_COLOR_SWATCHES = [
   ['#ffffff', 'White'],
   ['#000000', 'Black'],
@@ -280,7 +290,10 @@ function createDesignerController({ root, route, store, actions }) {
 
     const node = refs.previewRoot.querySelector(`[data-layer-id="${rotationState.layerId}"]`);
     if (!node) return;
-    node.style.transform = rotationState.rotation ? `rotate(${rotationState.rotation}deg)` : '';
+    node.style.transform = getLayerTransformStyle({
+      ...layer,
+      rotation: rotationState.rotation
+    });
     node.style.transformOrigin = 'center center';
   }
 
@@ -2107,6 +2120,7 @@ function renderRectangleContextToolbar(layer) {
           <input id="toolbarRectStrokeWidthInput" type="text" inputmode="numeric" value="${layer.strokeWidth ?? 0}" data-toolbar-field="strokeWidth" />
         </div>
       </div>
+      ${renderShapeSkewToolbarGroup(layer, 'toolbarRectSkewXInput')}
     </div>
   `;
 }
@@ -2150,6 +2164,20 @@ function renderStarContextToolbar(layer) {
             ${renderSelectOptions(STAR_POINT_OPTIONS, String(layer.points || 5))}
           </select>
         </div>
+      </div>
+      ${renderShapeSkewToolbarGroup(layer, 'toolbarStarSkewXInput')}
+    </div>
+  `;
+}
+
+function renderShapeSkewToolbarGroup(layer, id) {
+  return `
+    <div class="context-toolbar-control-group" data-toolbar-control-group="shape-skew">
+      <div class="context-toolbar-field context-toolbar-field--small">
+        <label for="${id}">Skew X</label>
+        <select id="${id}" data-toolbar-field="skewX">
+          ${renderSelectOptions(SHAPE_SKEW_X_OPTIONS, String(layer.skewX ?? 0))}
+        </select>
       </div>
     </div>
   `;
@@ -2268,8 +2296,8 @@ export function handleDesignerToolbarSwatchSelection(graphic, layer, field, valu
 
 function isToolbarFieldAllowedForLayer(layer, field) {
   if (layer.type === 'text') return ['fontFamily', 'fontSize', 'fontStyle', 'color', 'strokeColor', 'strokeWidth'].includes(field);
-  if (layer.type === 'rectangle') return ['fill', 'opacity', 'strokeColor', 'strokeWidth'].includes(field);
-  if (layer.type === 'star') return ['fill', 'opacity', 'strokeColor', 'strokeWidth', 'points'].includes(field);
+  if (layer.type === 'rectangle') return ['fill', 'opacity', 'strokeColor', 'strokeWidth', 'skewX'].includes(field);
+  if (layer.type === 'star') return ['fill', 'opacity', 'strokeColor', 'strokeWidth', 'points', 'skewX'].includes(field);
   if (layer.type === 'image') return ['objectFit', 'opacity'].includes(field);
   return false;
 }
@@ -2433,8 +2461,20 @@ function normalizeLayerFieldValue(field, rawValue) {
   if ((field === 'width' || field === 'height') && value <= 0) return null;
   if (field === 'opacity') return Math.min(1, Math.max(0, value));
   if (field === 'points' && ![3, 4, 5, 6].includes(value)) return null;
+  if (field === 'skewX' || field === 'skewY') return Math.min(30, Math.max(-30, value));
   if ((field === 'borderRadius' || field === 'strokeWidth') && value < 0) return null;
   return value;
+}
+
+function getLayerTransformStyle(layer) {
+  const rotation = Number(layer.rotation) || 0;
+  const skewX = (layer.type === 'rectangle' || layer.type === 'star') ? Number(layer.skewX) || 0 : 0;
+  const skewY = (layer.type === 'rectangle' || layer.type === 'star') ? Number(layer.skewY) || 0 : 0;
+  return [
+    rotation ? `rotate(${rotation}deg)` : '',
+    skewX ? `skewX(${skewX}deg)` : '',
+    skewY ? `skewY(${skewY}deg)` : ''
+  ].filter(Boolean).join(' ');
 }
 
 function getLayerLabel(layer, assets, visualType = getLayerVisualType(layer)) {

@@ -449,7 +449,7 @@ export function applyGraphicsAction(session, action) {
       const layer = graphic.layers.find((item) => item.id === action.layerId);
       if (!layer) return false;
 
-      const patch = sanitizeLayerProperties(action.properties);
+      const patch = sanitizeLayerProperties(action.properties, layer);
       if (!Object.keys(patch).length) return false;
 
       Object.assign(layer, patch);
@@ -708,7 +708,7 @@ function sanitizeActionId(raw) {
   return String(raw || 'item').trim().replace(/[^a-zA-Z0-9_-]/g, '-') || 'item';
 }
 
-function sanitizeLayerProperties(properties) {
+function sanitizeLayerProperties(properties, layer = null) {
   if (!properties || typeof properties !== 'object') return {};
 
   const patch = {};
@@ -762,6 +762,16 @@ function sanitizeLayerProperties(properties) {
     const rotation = Number(properties.rotation);
     if (Number.isFinite(rotation)) patch.rotation = rotation;
   }
+  if (isSkewSupportedLayer(layer)) {
+    if ('skewX' in properties) {
+      const skewX = clampSkewDegrees(properties.skewX);
+      if (skewX !== null) patch.skewX = skewX;
+    }
+    if ('skewY' in properties) {
+      const skewY = clampSkewDegrees(properties.skewY);
+      if (skewY !== null) patch.skewY = skewY;
+    }
+  }
   if ('points' in properties) {
     const points = Number(properties.points);
     if ([3, 4, 5, 6].includes(points)) patch.points = points;
@@ -772,6 +782,16 @@ function sanitizeLayerProperties(properties) {
   }
 
   return patch;
+}
+
+function isSkewSupportedLayer(layer) {
+  return layer?.type === 'rectangle' || layer?.type === 'star';
+}
+
+function clampSkewDegrees(value) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return null;
+  return Math.min(30, Math.max(-30, parsed));
 }
 
 function normalizeBrandColor(value) {

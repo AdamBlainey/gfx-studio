@@ -830,6 +830,10 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
   assert.doesNotMatch(rectangleMarkup, />Border</);
   assert.match(rectangleMarkup, /data-toolbar-field="strokeColor"/);
   assert.match(rectangleMarkup, /data-toolbar-field="strokeWidth"/);
+  assert.match(rectangleMarkup, /data-toolbar-control-group="shape-skew"/);
+  assert.match(rectangleMarkup, /data-toolbar-field="skewX"/);
+  assert.match(rectangleMarkup, /<option value="-30"/);
+  assert.match(rectangleMarkup, /<option value="30"/);
   assert.match(rectangleMarkup, /context-toolbar-color-swatch/);
   assert.match(rectangleMarkup, /data-toolbar-swatch="fill"/);
   assert.match(rectangleMarkup, /data-toolbar-swatch="strokeColor"/);
@@ -845,6 +849,8 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
   assert.match(starMarkup, /data-toolbar-field="strokeColor"/);
   assert.match(starMarkup, /data-toolbar-field="strokeWidth"/);
   assert.match(starMarkup, /data-toolbar-field="points"/);
+  assert.match(starMarkup, /data-toolbar-control-group="shape-skew"/);
+  assert.match(starMarkup, /data-toolbar-field="skewX"/);
   assert.match(starMarkup, /<option value="3"/);
   assert.match(starMarkup, /<option value="6"/);
   assert.match(imageMarkup, /data-context-toolbar-layer-type="image"/);
@@ -855,6 +861,8 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
   assert.doesNotMatch(imageMarkup, /toolbar-sponsor-logo-with-a-long-name/);
   assert.match(imageMarkup, /data-toolbar-field="objectFit"/);
   assert.match(imageMarkup, /data-toolbar-field="opacity"/);
+  assert.doesNotMatch(imageMarkup, /data-toolbar-field="skewX"/);
+  assert.doesNotMatch(textMarkup, /data-toolbar-field="skewX"/);
 });
 
 test('text renderer includes text stroke styling hooks', () => {
@@ -868,8 +876,11 @@ test('text renderer includes text stroke styling hooks', () => {
 test('renderer includes shared rotation transform and selected-layer handle hooks', () => {
   const rendererSource = readFileSync(new URL('../graphics-renderer.js', import.meta.url), 'utf8');
 
-  assert.match(rendererSource, /function applyLayerRotation/);
-  assert.match(rendererSource, /node\.style\.transform = `rotate\(\$\{rotation\}deg\)`/);
+  assert.match(rendererSource, /function applyLayerTransform/);
+  assert.match(rendererSource, /rotation \? `rotate\(\$\{rotation\}deg\)`/);
+  assert.match(rendererSource, /skewX \? `skewX\(\$\{skewX\}deg\)`/);
+  assert.match(rendererSource, /skewY \? `skewY\(\$\{skewY\}deg\)`/);
+  assert.match(rendererSource, /node\.style\.transform = transforms\.join\(' '\)/);
   assert.match(rendererSource, /node\.style\.transformOrigin = 'center center'/);
   assert.match(rendererSource, /rotationButton\.className = 'rotation-handle'/);
   assert.match(rendererSource, /rotationButton\.dataset\.rotationHandle = 'true'/);
@@ -960,6 +971,10 @@ test('Designer contextual toolbar updates layers without mutating live surfaces'
   assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-rect-edit'), 'strokeColor', '#111827', actions), true);
   graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-rect-edit'), 'strokeWidth', '6', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-rect-edit'), 'skewX', '20', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-rect-edit'), 'skewX', '45', actions), true);
 
   graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-star-edit'), 'fill', '#facc15', actions), true);
@@ -972,12 +987,18 @@ test('Designer contextual toolbar updates layers without mutating live surfaces'
   graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-star-edit'), 'points', '6', actions), true);
   graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-star-edit'), 'skewX', '-20', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-star-edit'), 'points', '7', actions), false);
 
   graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-image-edit'), 'objectFit', 'cover', actions), true);
   graphic = getGraphicById(session, 'lower-third-demo');
   assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-image-edit'), 'opacity', '0.33', actions), true);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === 'toolbar-image-edit'), 'skewX', '10', actions), false);
+  graphic = getGraphicById(session, 'lower-third-demo');
+  assert.equal(handleDesignerToolbarFieldChange(graphic, graphic.layers.find((layer) => layer.id === text.id), 'skewX', '10', actions), false);
 
   graphic = getGraphicById(session, 'lower-third-demo');
   const finalText = graphic.layers.find((layer) => layer.id === text.id);
@@ -994,11 +1015,17 @@ test('Designer contextual toolbar updates layers without mutating live surfaces'
   assert.equal(finalRectangle.opacity, 0.42);
   assert.equal(finalRectangle.strokeColor, '#111827');
   assert.equal(finalRectangle.strokeWidth, 6);
+  assert.equal(finalRectangle.skewX, 30);
+  assert.equal(finalRectangle.skewY, 0);
   assert.equal(finalStar.fill, '#facc15');
   assert.equal(finalStar.opacity, 0.77);
   assert.equal(finalStar.strokeColor, '#111827');
   assert.equal(finalStar.strokeWidth, 4);
   assert.equal(finalStar.points, 6);
+  assert.equal(finalStar.skewX, -20);
+  assert.equal(finalStar.skewY, 0);
+  assert.equal('skewX' in finalText, false);
+  assert.equal('skewX' in finalImage, false);
   assert.equal(finalImage.objectFit, 'cover');
   assert.equal(finalImage.opacity, 0.33);
   assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
@@ -4865,6 +4892,20 @@ test('default layer factories include rotation defaults', () => {
   assert.equal(createDefaultPillLayer().rotation, 0);
   assert.equal(createDefaultBadgeLayer().rotation, 0);
   assert.equal(createDefaultStarLayer().rotation, 0);
+  assert.equal('skewX' in createDefaultTextLayer(), false);
+  assert.equal('skewX' in createDefaultImageLayer({ assetId: 'asset-logo' }), false);
+  assert.equal(createDefaultRectangleLayer().skewX, 0);
+  assert.equal(createDefaultRectangleLayer().skewY, 0);
+  assert.equal(createDefaultAccentStripLayer().skewX, 0);
+  assert.equal(createDefaultAccentStripLayer().skewY, 0);
+  assert.equal(createDefaultPillLayer().skewX, 0);
+  assert.equal(createDefaultPillLayer().skewY, 0);
+  assert.equal(createDefaultBadgeLayer().skewX, 0);
+  assert.equal(createDefaultBadgeLayer().skewY, 0);
+  assert.equal(createDefaultStarLayer().skewX, 0);
+  assert.equal(createDefaultStarLayer().skewY, 0);
+  assert.equal(createDefaultRectangleLayer({ skewX: 45, skewY: -45 }).skewX, 30);
+  assert.equal(createDefaultRectangleLayer({ skewX: 45, skewY: -45 }).skewY, -30);
   assert.equal(createDefaultStarLayer().points, 5);
   assert.equal(createDefaultStarLayer({ points: 7 }).points, 5);
   assert.equal(createDefaultStarLayer({ points: 4 }).points, 4);
@@ -5392,6 +5433,9 @@ test('addRectangleLayer adds a rectangle layer with default properties', () => {
   assert.equal(layer.borderRadius, 0);
   assert.equal(layer.strokeColor, '#ffffff');
   assert.equal(layer.strokeWidth, 0);
+  assert.equal(layer.rotation, 0);
+  assert.equal(layer.skewX, 0);
+  assert.equal(layer.skewY, 0);
 });
 
 test('Designer accent strip shape creates an editable rectangle variant without touching live surfaces', () => {
@@ -5427,12 +5471,14 @@ test('Designer accent strip shape creates an editable rectangle variant without 
   assert.equal(layer.strokeColor, '#ffffff');
   assert.equal(layer.strokeWidth, 0);
   assert.equal(layer.rotation, 0);
+  assert.equal(layer.skewX, 0);
+  assert.equal(layer.skewY, 0);
 
   assert.equal(applyGraphicsAction(session, {
     type: 'updateLayerProperties',
     graphicId: 'lower-third-demo',
     layerId: 'strip-new',
-    properties: { x: 340, y: 720, width: 640, height: 24, fill: '#ff3366', opacity: 0.7, strokeColor: '#111827', strokeWidth: 4 }
+    properties: { x: 340, y: 720, width: 640, height: 24, fill: '#ff3366', opacity: 0.7, strokeColor: '#111827', strokeWidth: 4, skewX: -10 }
   }), true);
   layer = getGraphicById(session, 'lower-third-demo').layers.find((item) => item.id === 'strip-new');
   assert.equal(layer.x, 340);
@@ -5443,6 +5489,7 @@ test('Designer accent strip shape creates an editable rectangle variant without 
   assert.equal(layer.opacity, 0.7);
   assert.equal(layer.strokeColor, '#111827');
   assert.equal(layer.strokeWidth, 4);
+  assert.equal(layer.skewX, -10);
 
   assert.equal(applyGraphicsAction(session, {
     type: 'reorderLayer',
@@ -5505,6 +5552,8 @@ test('Designer pill and badge shapes create editable rectangle variants without 
   assert.equal(pillLayer.strokeColor, '#ffffff');
   assert.equal(pillLayer.strokeWidth, 0);
   assert.equal(pillLayer.rotation, 0);
+  assert.equal(pillLayer.skewX, 0);
+  assert.equal(pillLayer.skewY, 0);
   assert.equal(badgeLayer.type, 'rectangle');
   assert.equal(badgeLayer.x, 1534);
   assert.equal(badgeLayer.y, 186);
@@ -5516,18 +5565,20 @@ test('Designer pill and badge shapes create editable rectangle variants without 
   assert.equal(badgeLayer.strokeColor, '#ffffff');
   assert.equal(badgeLayer.strokeWidth, 0);
   assert.equal(badgeLayer.rotation, 0);
+  assert.equal(badgeLayer.skewX, 0);
+  assert.equal(badgeLayer.skewY, 0);
 
   assert.equal(applyGraphicsAction(session, {
     type: 'updateLayerProperties',
     graphicId: 'lower-third-demo',
     layerId: 'pill-new',
-    properties: { width: 520, height: 92, fill: '#22c55e', opacity: 0.66, strokeColor: '#f8fafc', strokeWidth: 3 }
+    properties: { width: 520, height: 92, fill: '#22c55e', opacity: 0.66, strokeColor: '#f8fafc', strokeWidth: 3, skewX: 10 }
   }), true);
   assert.equal(applyGraphicsAction(session, {
     type: 'updateLayerProperties',
     graphicId: 'lower-third-demo',
     layerId: 'badge-new',
-    properties: { x: 1420, y: 180, width: 132, height: 132, fill: '#ef4444', strokeColor: '#111827', strokeWidth: 5 }
+    properties: { x: 1420, y: 180, width: 132, height: 132, fill: '#ef4444', strokeColor: '#111827', strokeWidth: 5, skewX: 20 }
   }), true);
   assert.equal(applyGraphicsAction(session, {
     type: 'reorderLayer',
@@ -5553,6 +5604,7 @@ test('Designer pill and badge shapes create editable rectangle variants without 
   assert.equal(badgeLayer.fill, '#ef4444');
   assert.equal(badgeLayer.strokeColor, '#111827');
   assert.equal(badgeLayer.strokeWidth, 5);
+  assert.equal(badgeLayer.skewX, 20);
   assert.equal(session.selectedOperatorRundownItemId, selectedRundownBefore);
   assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
   assert.deepEqual(session.programGraphic, programBefore);
@@ -5601,6 +5653,8 @@ test('Designer star shape creates an editable shape without touching live surfac
   assert.equal(layer.strokeWidth, 0);
   assert.equal(layer.points, 5);
   assert.equal(layer.rotation, 0);
+  assert.equal(layer.skewX, 0);
+  assert.equal(layer.skewY, 0);
 
   for (const points of [3, 4, 5, 6]) {
     assert.equal(applyGraphicsAction(session, {
@@ -5631,7 +5685,8 @@ test('Designer star shape creates an editable shape without touching live surfac
       opacity: 0.68,
       strokeColor: '#111827',
       strokeWidth: 5,
-      rotation: 24
+      rotation: 24,
+      skewX: -12
     }
   }), true);
   layer = getGraphicById(session, 'lower-third-demo').layers.find((item) => item.id === 'star-new');
@@ -5644,6 +5699,7 @@ test('Designer star shape creates an editable shape without touching live surfac
   assert.equal(layer.strokeColor, '#111827');
   assert.equal(layer.strokeWidth, 5);
   assert.equal(layer.rotation, 24);
+  assert.equal(layer.skewX, -12);
   assert.equal(layer.points, 6);
 
   assert.equal(applyGraphicsAction(session, {
@@ -5748,6 +5804,65 @@ test('updateLayerProperties changes rectangle size fill and stroke', () => {
     properties: { strokeWidth: 0 }
   }), true);
   assert.equal(layer.strokeWidth, 0);
+});
+
+test('updateLayerProperties updates and clamps shape skew only for supported shapes', () => {
+  const session = createDefaultSession('shape-skew');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-skew' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: createDefaultPillLayer({ id: 'pill-skew' })
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addStarLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'star-skew' }
+  }), true);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'rect-skew',
+    properties: { skewX: -12 }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'pill-skew',
+    properties: { skewX: 48 }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'star-skew',
+    properties: { skewX: -48, skewY: 16 }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: { skewX: 10 }
+  }), false);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'rect-skew',
+    properties: { skewX: 'not-a-number' }
+  }), false);
+
+  const layers = getGraphicById(session, 'lower-third-demo').layers;
+  assert.equal(layers.find((layer) => layer.id === 'rect-skew').skewX, -12);
+  assert.equal(layers.find((layer) => layer.id === 'rect-skew').skewY, 0);
+  assert.equal(layers.find((layer) => layer.id === 'pill-skew').skewX, 30);
+  assert.equal(layers.find((layer) => layer.id === 'star-skew').skewX, -30);
+  assert.equal(layers.find((layer) => layer.id === 'star-skew').skewY, 16);
+  assert.equal('skewX' in layers.find((layer) => layer.id === 'text-1'), false);
 });
 
 test('updateLayerProperties updates rectangle and shape rotation', () => {
@@ -6372,6 +6487,34 @@ test('rotation edits do not mutate existing Operator Preview snapshot', () => {
   assert.equal(previewLayer.rotation, 0);
 });
 
+test('skew edits do not mutate existing Operator Preview or Program snapshots', () => {
+  const session = createDefaultSession('skew-preview-isolation');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'skew-isolated' }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'skew-isolated',
+    properties: { skewX: 24 }
+  }), true);
+
+  const savedLayer = getGraphicById(session, 'lower-third-demo').layers.find((layer) => layer.id === 'skew-isolated');
+  const previewLayer = session.operatorPreviewGraphic.graphic.layers.find((layer) => layer.id === 'skew-isolated');
+  const programLayer = session.programGraphic.graphic.layers.find((layer) => layer.id === 'skew-isolated');
+  assert.equal(savedLayer.skewX, 24);
+  assert.equal(previewLayer.skewX, 0);
+  assert.equal(programLayer.skewX, 0);
+});
+
 test('loadGraphicToPreview reflects text font edits', () => {
   const session = createDefaultSession('demo');
 
@@ -6433,6 +6576,29 @@ test('loadGraphicToPreview reflects layer rotation', () => {
 
   const previewLayer = session.operatorPreviewGraphic.graphic.layers[0];
   assert.equal(previewLayer.rotation, 31);
+});
+
+test('loadGraphicToPreview reflects shape skew', () => {
+  const session = createDefaultSession('preview-skew');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addStarLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'star-preview-skew', skewX: 12 }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'star-preview-skew',
+    properties: { skewX: -18 }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  }), true);
+
+  const previewLayer = session.operatorPreviewGraphic.graphic.layers.find((layer) => layer.id === 'star-preview-skew');
+  assert.equal(previewLayer.skewX, -18);
+  assert.equal(previewLayer.skewY, 0);
 });
 
 test('loadGraphicToPreview and take reflect star layers as isolated snapshots', () => {
@@ -6567,6 +6733,27 @@ test('take reflects loaded rotation in Program snapshot and Output state', () =>
   const programLayer = session.programGraphic.graphic.layers[0];
   assert.equal(programLayer.rotation, 42);
   assert.equal(getOutputRenderState(session).graphic.layers[0].rotation, 42);
+});
+
+test('take reflects loaded shape skew in Program snapshot and Output state', () => {
+  const session = createDefaultSession('program-skew');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'program-skew-rect', skewX: 14 }
+  }), true);
+  applyGraphicsAction(session, {
+    type: 'loadGraphicToPreview',
+    graphicId: 'lower-third-demo'
+  });
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  const programLayer = session.programGraphic.graphic.layers.find((layer) => layer.id === 'program-skew-rect');
+  const outputLayer = getOutputRenderState(session).graphic.layers.find((layer) => layer.id === 'program-skew-rect');
+  assert.equal(programLayer.skewX, 14);
+  assert.equal(programLayer.skewY, 0);
+  assert.equal(outputLayer.skewX, 14);
 });
 
 test('take copies Preview image asset bundle into Program snapshot', () => {
@@ -7120,6 +7307,8 @@ test('repairSessionState adds safe stroke defaults to legacy rectangle layers', 
   assert.equal(layer.strokeColor, '#ffffff');
   assert.equal(layer.strokeWidth, 0);
   assert.equal(layer.rotation, 0);
+  assert.equal(layer.skewX, 0);
+  assert.equal(layer.skewY, 0);
 });
 
 test('repairSessionState adds safe defaults to legacy star layers', () => {
@@ -7145,6 +7334,8 @@ test('repairSessionState adds safe defaults to legacy star layers', () => {
   assert.equal(layer.strokeWidth, 0);
   assert.equal(layer.points, 5);
   assert.equal(layer.rotation, 0);
+  assert.equal(layer.skewX, 0);
+  assert.equal(layer.skewY, 0);
 });
 
 test('legacy previewGraphicId migrates to Design and Operator Preview', () => {
