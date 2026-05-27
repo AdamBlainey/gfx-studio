@@ -1383,7 +1383,7 @@ body.view-operator {
   color: var(--text);
   padding: 6px;
   text-align: left;
-  overflow: visible;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: grab;
@@ -1416,29 +1416,28 @@ body.view-operator {
 
 .layer-list-item.is-drop-before,
 .layer-list-item.is-drop-after {
-  box-shadow: 0 0 0 1px rgba(76, 141, 255, 0.22);
+  border-color: rgba(76, 141, 255, 0.7);
+  background: rgba(76, 141, 255, 0.14);
 }
 
 .layer-list-item.is-drop-before::before,
 .layer-list-item.is-drop-after::after {
   position: absolute;
-  right: 6px;
-  left: 6px;
-  z-index: 3;
+  right: 8px;
+  left: 8px;
   height: 4px;
   border-radius: 999px;
   background: #4c8dff;
-  box-shadow: 0 0 0 2px rgba(76, 141, 255, 0.22);
+  box-shadow: 0 0 0 1px rgba(76, 141, 255, 0.22);
   content: "";
-  pointer-events: none;
 }
 
 .layer-list-item.is-drop-before::before {
-  top: -5px;
+  top: -2px;
 }
 
 .layer-list-item.is-drop-after::after {
-  bottom: -5px;
+  bottom: -2px;
 }
 
 .layer-list-drag-handle {

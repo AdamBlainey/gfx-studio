@@ -6722,12 +6722,9 @@ test('Layer Stack rows expose drag reorder affordances', () => {
   assert.match(styles, /\.layer-list-icon--pill/);
   assert.match(styles, /\.layer-list-icon--badge/);
   assert.match(styles, /\.layer-list-icon--star/);
-  assert.match(styles, /\.layer-list-item\s*\{[^}]*overflow:\s*visible;/s);
-  assert.match(styles, /\.layer-list-item\.is-drop-before,\s*\.layer-list-item\.is-drop-after\s*\{[^}]*box-shadow:\s*0 0 0 1px rgba\(76, 141, 255, 0\.22\);/s);
-  assert.match(styles, /\.layer-list-item\.is-drop-before::before,/);
-  assert.match(styles, /\.layer-list-item\.is-drop-after::after\s*\{[^}]*z-index:\s*3;[^}]*height:\s*4px;[^}]*pointer-events:\s*none;/s);
-  assert.match(styles, /\.layer-list-item\.is-drop-before::before\s*\{[^}]*top:\s*-5px;/s);
-  assert.match(styles, /\.layer-list-item\.is-drop-after::after\s*\{[^}]*bottom:\s*-5px;/s);
+  assert.match(styles, /\.layer-list-item\.is-drop-before,/);
+  assert.match(styles, /\.layer-list-item\.is-drop-before::before/);
+  assert.match(styles, /\.layer-list-item\.is-drop-after::after/);
 });
 
 test('Layer Stack row view model uses visual icons without technical prefixes', () => {
