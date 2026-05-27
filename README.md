@@ -17,7 +17,15 @@ GFX Studio should preserve three permanent surfaces:
 - **Operator / Live Control**: Deko-inspired Preview/Program operation, graphic bins, Take / Clear, and fast live control.
 - **Clean Output / Renderer**: transparent encoder-facing browser output compatible with OBS, Wirecast, vMix, and similar tools.
 
-The first real product surface should be the Designer.
+Designer and Operator are both now strong checkpoint surfaces. Output remains Program-only for MVP.
+
+The next major milestone is a real end-to-end rehearsal:
+
+```txt
+Designer -> Operator -> Output
+```
+
+After rehearsal findings are captured, project management and persistence information architecture should be planned deliberately. Persistence, backend, auth, and billing are not implemented yet.
 
 ## Local Run
 

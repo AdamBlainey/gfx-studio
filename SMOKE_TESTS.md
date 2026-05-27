@@ -2,142 +2,215 @@
 
 ## Current Smoke Tests
 
-The active app is now the three-surface broadcast graphics studio skeleton.
+GFX Studio is now a three-surface broadcast graphics studio:
 
-## Documentation / Archive Smoke Test
+1. Designer / Editor
+2. Operator / Live Control
+3. Clean Output / Renderer
 
-- [ ] Repo still opens normally
-- [ ] Existing source files are not accidentally deleted
-- [ ] `archive/sports-timer-prototype/` exists
-- [ ] Archive README exists
-- [ ] Root documentation files exist
-- [ ] Product direction is clear
-- [ ] Archived sports timer prototype remains untouched
+Use these smoke tests to validate the current app before larger milestones. The next major milestone is a real end-to-end rehearsal: Designer -> Operator -> Output. Rehearsal findings should be captured before 10A project management / persistence information architecture.
 
-## Skeleton App Smoke Test
+## Repo / Archive Smoke
 
-- [ ] `/?view=designer&session=demo` loads
-- [ ] `/?view=operator&session=demo` loads
-- [ ] `/?view=output&session=demo` loads
-- [ ] For fresh-session testing, start with `/?view=designer&session=smoke001&reset=1`
-- [ ] Open matching `/?view=operator&session=smoke001`
-- [ ] Open matching `/?view=output&session=smoke001`
-- [ ] `?reset=1` resets the session to the default demo graphic
-- [ ] Reset Session button works on Designer
-- [ ] Reset Session button works on Operator
-- [ ] Session Diagnostics show session id, graphics count, Preview id, and Program id
-- [ ] Operator Take sends Preview snapshot to Program
-- [ ] Operator Clear removes Program graphic
-- [ ] Designer edits do not change Operator Preview until Load to Preview is pressed
-- [ ] Operator Load to Preview refreshes Preview from the saved Designer graphic
-- [ ] After Take, Designer edits do not change Preview, Program, or Output until Load to Preview and Take are pressed again
-- [ ] Second Take updates Program/Output with latest loaded Preview
-- [ ] Clear Preview clears Preview without changing Program
-- [ ] Clear Preview does not clear the Designer working canvas
-- [ ] Clear Preview does not change Output
-- [ ] Take with Preview clear does not disturb Program
-- [ ] Clear Program clears Program snapshot and Output
-- [ ] Clear Program clears Program/Output without changing Preview
-- [ ] Reset restores default Preview and clears Program
-- [ ] Output has no UI chrome
-- [ ] Output remains clean and does not show diagnostics/reset controls
-- [ ] Output is blank before Take
-- [ ] Output shows Program after Take
-- [ ] No sports/timer controls appear in active skeleton
+- [ ] `git status -sb` is understood before starting.
+- [ ] Root docs are present: `AGENTS.md`, `PRODUCT_DIRECTION.md`, `KNOWN_RISKS.md`, `WORKFLOW.md`, `SMOKE_TESTS.md`.
+- [ ] `archive/sports-timer-prototype/` exists.
+- [ ] `git status --short archive/sports-timer-prototype` returns no unintended changes.
+- [ ] No active app work is based on the archived sports timer prototype unless explicitly scoped.
+- [ ] `npm test` passes.
+- [ ] `git diff --check` passes.
 
-## Designer MVP Smoke Test
+## Route / Session Smoke
 
-- [ ] Designer Add Text creates a new text layer
-- [ ] New text layer appears in layer list
-- [ ] New text layer appears on canvas
-- [ ] New text layer is selected automatically
-- [ ] Inspector can edit the new text layer
-- [ ] New text layer can be dragged
-- [ ] Operator Preview does not reflect new layer until Load to Preview is pressed
-- [ ] Operator Preview reflects new layer after Load to Preview
-- [ ] Output does not change until Take
-- [ ] Take includes new text layer in Program snapshot
-- [ ] Designer Add Rectangle creates a new rectangle layer
-- [ ] New rectangle appears in layer list
-- [ ] New rectangle appears on canvas
-- [ ] New rectangle is selected automatically
-- [ ] Inspector can edit rectangle x/y/width/height/fill/opacity
-- [ ] Rectangle can be dragged
-- [ ] Operator Preview does not show rectangle until Load to Preview
-- [ ] Take includes rectangle in Program snapshot
-- [ ] Output renders rectangle cleanly after Take
-- [ ] Designer can send selected layer backward
-- [ ] Designer can bring selected layer forward
-- [ ] Designer can send selected layer to back
-- [ ] Designer can bring selected layer to front
-- [ ] Rectangle can be placed behind text
-- [ ] Layer order does not update Operator Preview until Load to Preview
-- [ ] Layer order does not update Output until Load to Preview + Take
-- [ ] Designer text layer can change font family
-- [ ] Designer text layer can change font weight
-- [ ] Designer text layer can toggle italic
-- [ ] Designer text layer can change text alignment
-- [ ] Font edits do not update Operator Preview until Load to Preview
-- [ ] Font edits do not update Output until Load to Preview + Take
-- [ ] Text wraps inside its layer box
-- [ ] Text clips after wrapping instead of spilling outside the box
-- [ ] Text selected outline matches the layer box
-- [ ] Text width/height inspector controls change the text box
-- [ ] Text bounding behavior does not update Operator Preview until Load to Preview
-- [ ] Text bounding behavior does not update Output until Load to Preview + Take
-- [ ] Selected text layer shows resize handles in Designer
-- [ ] Selected rectangle layer shows resize handles in Designer
-- [ ] Resizing text changes width/height but not font size
-- [ ] Resizing rectangle changes width/height
-- [ ] Resize persists after pointerup
-- [ ] Inspector width/height update after resize
-- [ ] Resize handles do not appear in Operator Preview
-- [ ] Resize handles do not appear in Output
-- [ ] Resize edits do not update Operator Preview until Load to Preview
-- [ ] Resize edits do not update Output until Load to Preview + Take
-- [ ] Designer can upload JPG image
-- [ ] Designer can upload PNG image
-- [ ] Designer can upload WebP image
-- [ ] Oversized image above 5 MB is rejected
-- [ ] Unsupported file type is rejected
-- [ ] Uploaded image appears as image layer
-- [ ] Uploaded image appears in layer list
-- [ ] Image layer is selected automatically
-- [ ] Image layer can be dragged
-- [ ] Image layer can be resized
-- [ ] Image opacity can be edited
-- [ ] Image objectFit can be changed
-- [ ] Operator Preview does not update until Load to Preview
-- [ ] Take includes image and asset bundle in Program snapshot
-- [ ] Output renders image cleanly after Take
-- [ ] Output shows no editor handles/chrome
-- [ ] Designer can select a text layer from the layer list
-- [ ] Designer can select a text layer on the canvas
-- [ ] Designer inspector can edit text
-- [ ] Designer inspector can edit font size
-- [ ] Designer inspector can edit color
-- [ ] Designer inspector can edit x/y position
-- [ ] Operator Preview reflects Designer edits only after Load to Preview
-- [ ] Take sends edited graphic to Program
-- [ ] Output renders edited Program without editor chrome
-- [ ] Output does not show selected-layer outlines
-- [ ] Designer can drag a selected text layer on the canvas
-- [ ] Dragging updates the layer x/y position
-- [ ] Inspector x/y reflects the dragged position
-- [ ] Operator Preview reflects the dragged layer position
-- [ ] Take sends dragged position to Program
-- [ ] Output renders dragged Program position without drag UI
+- [ ] `/?view=designer&session=smoke001&reset=1` loads Designer.
+- [ ] `/?view=operator&session=smoke001` loads Operator.
+- [ ] `/?view=output&session=smoke001` loads Output.
+- [ ] Resetting a session restores default saved graphics and clears Program.
+- [ ] Designer, Operator, and Output remain visually distinct surfaces.
+- [ ] Output has no UI chrome.
 
-## Future App Smoke Tests
+## Designer Smoke
 
-Once the new skeleton exists:
+Brand:
 
-- [ ] `/designer` loads
-- [ ] `/operator` loads
-- [ ] `/output` loads
-- [ ] Designer can create a basic graphic
-- [ ] Operator can send a graphic to Program
-- [ ] Output renders Program cleanly
-- [ ] Clear removes Program graphic
-- [ ] Keyboard shortcut for Take works
-- [ ] Keyboard shortcut for Clear works
+- [ ] Brand card renders.
+- [ ] Brand typography defaults work for future text layers.
+- [ ] Brand per-element defaults work for future shape layers.
+- [ ] Existing layers do not change when Brand defaults change.
+- [ ] Brand color grid remains compact and usable.
+
+Graphics and Elements:
+
+- [ ] Graphics card browser renders saved graphics.
+- [ ] Graphics cards can open/select saved graphics.
+- [ ] Graphics cards can rename, duplicate, and delete safely.
+- [ ] New Graphic works.
+- [ ] Elements section renders starter graphics.
+- [ ] Starter Elements create normal editable graphics.
+- [ ] Shared generic thumbnails/icons render where expected.
+
+Design tools:
+
+- [ ] Add Text creates a selected text layer.
+- [ ] Upload Image creates an image asset and image layer.
+- [ ] Add Rectangle creates a selected rectangle layer.
+- [ ] Add Strip creates a selected strip layer.
+- [ ] Add Pill creates a selected pill layer.
+- [ ] Add Badge creates a selected badge layer.
+- [ ] Add Star creates a selected star layer.
+- [ ] New layers start at 100% opacity unless intentionally edited.
+
+Styling and transforms:
+
+- [ ] Shape fill works.
+- [ ] Shape opacity works.
+- [ ] Shape stroke color works.
+- [ ] Shape stroke width works.
+- [ ] Text fill works.
+- [ ] Text stroke color works.
+- [ ] Text stroke width works.
+- [ ] Rotation handle renders for supported selected layers.
+- [ ] Rotation updates live while dragging and remains after release.
+- [ ] Shape Skew X works for rectangle, strip, pill, badge, and star.
+- [ ] Rotate + skew compose correctly for supported shapes.
+
+Image Bin / Asset Bin:
+
+- [ ] Uploaded image appears in Image Bin.
+- [ ] Deleting an image layer does not delete the image asset.
+- [ ] Deleted image layer's asset remains available in Image Bin.
+- [ ] Image Bin plus/add creates a new image layer from the existing asset.
+- [ ] Reused image layer references the existing asset rather than duplicating it unnecessarily.
+
+Canvas editing:
+
+- [ ] Direct canvas text editing works.
+- [ ] Double-click enters text editing.
+- [ ] Typing updates text.
+- [ ] Delete/Backspace remains safe while editing text.
+- [ ] Canvas deselect works.
+- [ ] Layer drag works.
+- [ ] Layer resize works.
+- [ ] Layer delete works.
+- [ ] Copy selected layer with Cmd/Ctrl+C works.
+- [ ] Paste with Cmd/Ctrl+V creates an offset duplicate.
+- [ ] Pasted layer is selected.
+- [ ] Pasted image layer reuses the same image asset id.
+
+Layer stack:
+
+- [ ] Layer row icons render.
+- [ ] Layer row click selects the layer.
+- [ ] Layer drag reorder works upward.
+- [ ] Layer drag reorder works downward.
+- [ ] Layer drag reorder works to top.
+- [ ] Layer drag reorder works to bottom.
+- [ ] Canvas/render order updates after layer reorder.
+- [ ] Per-row layer trash deletes only the target layer.
+
+Output isolation:
+
+- [ ] Designer edits do not change Operator Preview until explicitly loaded.
+- [ ] Designer edits do not change Program.
+- [ ] Designer edits do not change Output.
+- [ ] Designer layer reorder does not mutate Preview, Program, or Output.
+
+## Operator Smoke
+
+Live layout:
+
+- [ ] Preview monitor renders.
+- [ ] Program monitor renders.
+- [ ] Live Controls render in one row.
+- [ ] Live Controls include Next, Take, Swap, Clear Preview, Clear Program, Clear Both.
+- [ ] Clear Both remains visually guarded.
+
+Sequence workflow:
+
+- [ ] Sequence rows render.
+- [ ] Sequence row thumbnails render.
+- [ ] Add Graphic rows render.
+- [ ] Add Graphic thumbnails render.
+- [ ] Add Graphic plus adds the correct saved graphic to Sequence.
+- [ ] Row select selects the row without loading Preview.
+- [ ] Row Load loads Preview only.
+- [ ] Row delete removes only the Sequence row.
+- [ ] Removed saved graphic remains available in Add Graphic.
+- [ ] Sequence drag reorder works upward.
+- [ ] Sequence drag reorder works downward.
+- [ ] Sequence drag reorder works to top.
+- [ ] Sequence drag reorder works to bottom.
+- [ ] Next follows reordered Sequence order.
+
+Live actions:
+
+- [ ] Next loads the next Sequence item to Preview only.
+- [ ] Take copies Preview to Program.
+- [ ] Swap exchanges Preview and Program.
+- [ ] Clear Preview clears Preview only.
+- [ ] Clear Program clears Program only and blanks Output.
+- [ ] Clear Both clears Preview and Program and blanks Output.
+- [ ] Program/Output do not change on Sequence reorder.
+
+Badges and shortcuts:
+
+- [ ] Preview badge appears on loaded Preview row.
+- [ ] Program badge appears on taken Program row.
+- [ ] Badges update correctly after Next.
+- [ ] Badges update correctly after Take.
+- [ ] Badges exchange correctly after Swap.
+- [ ] Clear Preview clears Preview badges only.
+- [ ] Clear Program clears Program badges only.
+- [ ] Clear Both clears Preview and Program badges.
+- [ ] Shortcuts card renders.
+- [ ] `1-9` selects Sequence rows.
+- [ ] `Arrow Up / Down` moves selection.
+- [ ] `L` loads selected row to Preview.
+- [ ] `N` triggers Next.
+- [ ] `Enter` triggers Take.
+- [ ] `S` triggers Swap.
+- [ ] `Esc` clears Preview.
+- [ ] `Shift+Delete / Shift+Backspace` clears Program.
+- [ ] `Shift+Esc` clears Both.
+
+## Output Smoke
+
+- [ ] Output is blank before Program is set.
+- [ ] Output has no Designer or Operator UI chrome.
+- [ ] Output changes only when Program changes.
+- [ ] Designer edits do not change Output.
+- [ ] Operator Preview changes do not change Output.
+- [ ] Row Load does not change Output.
+- [ ] Next does not change Output.
+- [ ] Take changes Output because Program changes.
+- [ ] Swap changes Output because Program changes.
+- [ ] Clear Preview does not change Output.
+- [ ] Clear Program blanks Output.
+- [ ] Clear Both blanks Output.
+- [ ] Output renders text, image, rectangle, strip, pill, badge, star, rotation, and shape skew from Program snapshots.
+
+## Full Rehearsal Smoke
+
+Run this before 10A project management / persistence information architecture:
+
+- [ ] Create or edit multiple graphics in Designer.
+- [ ] Use Brand defaults and confirm new layers inherit them.
+- [ ] Use Text, Image, Rectangle, Strip, Pill, Badge, and Star.
+- [ ] Apply fill, opacity, stroke, rotation, and Shape Skew X.
+- [ ] Reuse an uploaded image from Image Bin after deleting its layer.
+- [ ] Copy/paste a layer and confirm the duplicate is offset.
+- [ ] Reorder Designer layers and confirm canvas order.
+- [ ] Build a Sequence in Operator from saved graphics.
+- [ ] Reorder Sequence rows and confirm top/bottom drops.
+- [ ] Load rows to Preview.
+- [ ] Use Next, Take, Swap, Clear Preview, Clear Program, and Clear Both.
+- [ ] Confirm Preview/Program badges remain accurate.
+- [ ] Confirm Output follows Program only throughout.
+- [ ] Capture rehearsal findings into GitHub Project / issue list before 10A.
+
+## Deferred Smoke Areas
+
+- [ ] Exact Designer/Operator drag insertion-marker parity remains deferred unless a future pass proves it without breaking reorder.
+- [ ] Sports widgets/clocks/scores are future Elements/modules, not current MVP smoke.
+- [ ] Persistence/project management is not implemented and should not be smoke-tested as if it exists.
+- [ ] True rendered thumbnail/cache architecture is deferred until project model planning.

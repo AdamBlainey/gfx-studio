@@ -2,14 +2,47 @@
 
 ## Standard Workflow
 
-1. Read PRODUCT_DIRECTION.md.
-2. Read KNOWN_RISKS.md.
-3. Inspect current repo state.
+1. Inspect current repo state with `git status -sb` and recent `git log`.
+2. Read `AGENTS.md`, `PRODUCT_DIRECTION.md`, `KNOWN_RISKS.md`, and any current pass/checkpoint docs relevant to the task.
+3. Confirm which surface is affected:
+   - Designer / Editor
+   - Operator / Live Control
+   - Clean Output / Renderer
+   - Shared model/view helpers
 4. Make the smallest safe change.
-5. Avoid unnecessary refactors.
-6. Test the affected area.
-7. Document proof of what changed.
-8. Commit with a clear message.
+5. Preserve the three-surface architecture.
+6. Preserve `archive/sports-timer-prototype/`.
+7. Avoid unnecessary refactors.
+8. Test the affected area.
+9. Document proof of what changed.
+10. Commit with a clear message when the task asks for a commit.
+
+## Standard Verification
+
+Run these before reporting done unless the user explicitly scopes a smaller check:
+
+```bash
+npm test
+git diff --check
+git status --short archive/sports-timer-prototype
+```
+
+Also run relevant headless/manual smoke for the changed surface:
+
+- Designer smoke for Designer UI/model changes.
+- Operator smoke for live-control or Sequence changes.
+- Output smoke for renderer changes.
+- Full rehearsal smoke before project/persistence planning.
+
+Report:
+
+- Commit hash and message.
+- Files intentionally touched.
+- Test result.
+- Diff-check result.
+- Archive untouched result.
+- Smoke proof.
+- Risks and behavior intentionally not implemented.
 
 ## Bug Report Intake
 
@@ -43,7 +76,9 @@ Stop and ask before:
 - Replacing the app framework
 - Changing the three-surface paradigm
 - Adding timers/widgets as the main MVP
+- Starting persistence or project management implementation
 - Introducing a backend
 - Adding authentication
 - Adding billing
+- Adding direct-to-Program behavior
 - Making broad architectural changes

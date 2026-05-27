@@ -22,9 +22,9 @@ Timers, clocks, scorebugs, and widgets should return later as modules inside the
 
 ### 1. Designer / Editor
 
-The Designer is the first priority.
+The Designer is now a credible creative surface and a strong checkpoint.
 
-It should allow users to create broadcast graphics such as:
+It allows users to create broadcast graphics such as:
 
 - Lower thirds
 - Bugs
@@ -37,27 +37,47 @@ It should allow users to create broadcast graphics such as:
 - Tickers
 - Templates
 
-Initial Designer features may include:
+Current Designer capabilities include:
 
 - 16:9 canvas
+- Brand typography and per-element defaults
+- Graphics card browser
+- Elements section
 - Text layers
-- Shape layers
-- Image layers
+- Image layers and Image Bin reuse
+- Rectangle, strip, pill, badge, and star shape layers
 - Layer positioning
-- Style controls
-- Save/load graphics
-- Template structure
+- Fill, opacity, stroke, text fill, and text stroke controls
+- Rotation
+- Shape Skew X
+- Copy/paste with offset
+- Direct canvas text editing
+- Layer row icons, drag reorder, and per-row trash
+- Contextual toolbar
+- Simplified Inspector
+- Shared generic thumbnails/icons
 
 ### 2. Operator / Live Control
 
-The Operator surface is inspired by Deko-style live operation.
+The Operator surface is inspired by Deko-style live operation and is now a credible live-control surface.
 
-It should eventually support:
+Current Operator capabilities include:
 
 - Preview / Program workflow
-- Graphic bins
-- Read Preview
-- Read Program
+- Live Controls: Next, Take, Swap, Clear Preview, Clear Program, Clear Both
+- Sequence rows with thumbnails
+- Add Graphic rows with thumbnails
+- Row select
+- Row Load
+- Row delete
+- Sequence drag reorder
+- Accurate Preview / Program badges
+- Shortcuts card
+
+Future Operator capabilities may include:
+
+- Guarded direct-to-Program / Read Program behavior
+- Graphic bins beyond the current Sequence/Add Graphic workflow
 - Take
 - Clear
 - Sequences
@@ -123,6 +143,8 @@ Current doctrine:
 - Operator loads saved graphics into Preview as snapshots/instances.
 - Take freezes Operator Preview into Program.
 - Output renders Program only.
+- Timers, clocks, scorebugs, and sports modules should return later as Elements/widgets, not as the MVP center.
+- Project management and persistence are upcoming planning work, not implemented architecture.
 
 The saved graphics and project/show planning bridge is captured in `PASS_5A_PROJECT_GRAPHICS_PLAN.md`.
 

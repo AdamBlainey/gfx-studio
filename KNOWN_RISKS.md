@@ -91,3 +91,61 @@ Mitigation:
 - Keep image layers referencing `assetId` so the schema can migrate from data URLs to URLs/storage keys.
 - Continue copying used asset data or immutable asset versions into Preview/Program snapshots.
 - Keep all bounding boxes, handles, and crop controls Designer-only.
+
+### Risk: Persistence / Project Management Is Not Implemented Yet
+
+The current app state is session/local rather than production project storage. Designer saved graphics, image assets, Operator Sequence state, Preview, and Program all need deliberate information architecture before persistence is implemented.
+
+Mitigation:
+- Run a real Designer -> Operator -> Output rehearsal before 10A persistence/project management planning.
+- Capture rehearsal findings into issues or a project list before designing persistence.
+- Decide what is saved project state versus live-only state.
+- Do not bolt backend persistence onto the current session model without a plan.
+
+### Risk: Image Assets Are Not Production-Backed Storage
+
+Image assets are currently session/local/data URL style. This supports Designer reuse and Operator snapshot isolation, but it is not production media storage.
+
+Mitigation:
+- Keep Image Bin behavior scoped to current session assets.
+- Preserve `assetId` references so future production storage can replace data URLs.
+- Plan asset storage, upload limits, object storage/CDN, and immutable live snapshots during project management IA.
+
+### Risk: Designer Edits Leak Into Live Surfaces
+
+Designer edits must not mutate Operator Preview, Program, or Output. Operator Preview and Program are snapshots. Output renders Program only.
+
+Mitigation:
+- Keep load-to-Preview and Take as explicit boundaries.
+- Test that Designer edits do not change Preview/Program/Output until Operator actions occur.
+- Test that Preview changes do not change Output.
+- Keep Output UI-free and Program-only.
+
+### Risk: Sports Widgets Become The MVP Center Again
+
+Sports scores, clocks, timers, weather, market widgets, and related live modules are still valuable, but they should return as Elements/modules inside the broader graphics system.
+
+Mitigation:
+- Build widgets as Designer Elements with Operator controls when explicitly scoped.
+- Do not re-center the MVP around the archived sports timer prototype.
+- Keep current Designer/Operator/Output doctrine as the product spine.
+
+### Risk: Drag Reorder Visual Parity Breaks Functionality
+
+Designer and Operator both support row drag reorder. Operator has the clearer between-row insertion indicator. Designer reorder works, but exact insertion-marker parity was deferred after a prior attempt broke Designer drag/drop.
+
+Mitigation:
+- Functionality beats visual parity.
+- Keep shared drag handle visual language where safe.
+- Keep Designer and Operator model actions separate.
+- Only share reorder interaction mechanics after browser smoke proves both surfaces remain reliable.
+- Validate Operator Sequence drag reorder again during full rehearsal.
+
+### Risk: Thumbnail / Cache Overbuild Before Project Model
+
+Generic thumbnails/icons help visual recognition, but true rendered thumbnails and caching intersect with persistence, assets, and project storage.
+
+Mitigation:
+- Keep current generic thumbnail/icon approach.
+- Do not add canvas snapshot caching or rendered thumbnail architecture before project management IA.
+- Let persistence planning define where thumbnails live, when they regenerate, and what data they represent.
