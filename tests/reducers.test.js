@@ -924,6 +924,7 @@ test('text renderer includes text stroke styling hooks', () => {
 
   assert.match(rendererSource, /content\.style\.webkitTextStroke/);
   assert.match(rendererSource, /content\.style\.textStroke/);
+  assert.match(rendererSource, /node\.style\.opacity = String\(layer\.opacity\)/);
   assert.match(rendererSource, /textarea\.style\.webkitTextStroke/);
 });
 
@@ -5116,6 +5117,7 @@ test('addTextLayer adds a text layer with default properties', () => {
   assert.equal(layer.color, '#ffffff');
   assert.equal(layer.strokeColor, '#000000');
   assert.equal(layer.strokeWidth, 0);
+  assert.equal(layer.opacity, 1);
   assert.equal(layer.rotation, 0);
 });
 
@@ -5144,6 +5146,16 @@ test('default layer factories include rotation defaults', () => {
   assert.equal(createDefaultStarLayer().points, 5);
   assert.equal(createDefaultStarLayer({ points: 7 }).points, 5);
   assert.equal(createDefaultStarLayer({ points: 4 }).points, 4);
+});
+
+test('default layer factories create fully opaque new layers', () => {
+  assert.equal(createDefaultTextLayer().opacity, 1);
+  assert.equal(createDefaultImageLayer({ assetId: 'asset-logo' }).opacity, 1);
+  assert.equal(createDefaultRectangleLayer().opacity, 1);
+  assert.equal(createDefaultAccentStripLayer().opacity, 1);
+  assert.equal(createDefaultPillLayer().opacity, 1);
+  assert.equal(createDefaultBadgeLayer().opacity, 1);
+  assert.equal(createDefaultStarLayer().opacity, 1);
 });
 
 test('updating brand typography and text color affects new text layer defaults only', () => {
@@ -5664,7 +5676,7 @@ test('addRectangleLayer adds a rectangle layer with default properties', () => {
   assert.equal(layer.width, 980);
   assert.equal(layer.height, 132);
   assert.equal(layer.fill, '#0f766e');
-  assert.equal(layer.opacity, 0.82);
+  assert.equal(layer.opacity, 1);
   assert.equal(layer.borderRadius, 0);
   assert.equal(layer.strokeColor, '#ffffff');
   assert.equal(layer.strokeWidth, 0);
@@ -5701,7 +5713,7 @@ test('Designer accent strip shape creates an editable rectangle variant without 
   assert.equal(layer.width, 760);
   assert.equal(layer.height, 32);
   assert.equal(layer.fill, '#14b8a6');
-  assert.equal(layer.opacity, 0.92);
+  assert.equal(layer.opacity, 1);
   assert.equal(layer.borderRadius, 999);
   assert.equal(layer.strokeColor, '#ffffff');
   assert.equal(layer.strokeWidth, 0);
@@ -5782,7 +5794,7 @@ test('Designer pill and badge shapes create editable rectangle variants without 
   assert.equal(pillLayer.width, 460);
   assert.equal(pillLayer.height, 78);
   assert.equal(pillLayer.fill, '#2563eb');
-  assert.equal(pillLayer.opacity, 0.9);
+  assert.equal(pillLayer.opacity, 1);
   assert.equal(pillLayer.borderRadius, 999);
   assert.equal(pillLayer.strokeColor, '#ffffff');
   assert.equal(pillLayer.strokeWidth, 0);
@@ -5795,7 +5807,7 @@ test('Designer pill and badge shapes create editable rectangle variants without 
   assert.equal(badgeLayer.width, 156);
   assert.equal(badgeLayer.height, 156);
   assert.equal(badgeLayer.fill, '#f59e0b');
-  assert.equal(badgeLayer.opacity, 0.94);
+  assert.equal(badgeLayer.opacity, 1);
   assert.equal(badgeLayer.borderRadius, 999);
   assert.equal(badgeLayer.strokeColor, '#ffffff');
   assert.equal(badgeLayer.strokeWidth, 0);
@@ -5883,7 +5895,7 @@ test('Designer star shape creates an editable shape without touching live surfac
   assert.equal(layer.width, 180);
   assert.equal(layer.height, 180);
   assert.equal(layer.fill, '#fde047');
-  assert.equal(layer.opacity, 0.94);
+  assert.equal(layer.opacity, 1);
   assert.equal(layer.strokeColor, '#ffffff');
   assert.equal(layer.strokeWidth, 0);
   assert.equal(layer.points, 5);
@@ -7286,7 +7298,7 @@ test('loadGraphicToPreview reflects improved default text and rectangle layers',
   assert.equal(previewText.fontWeight, '800');
   assert.equal(previewText.width, 880);
   assert.equal(previewRect.fill, '#0f766e');
-  assert.equal(previewRect.opacity, 0.82);
+  assert.equal(previewRect.opacity, 1);
   assert.equal(previewRect.borderRadius, 0);
 });
 
@@ -7796,6 +7808,34 @@ test('repairSessionState adds safe stroke defaults to legacy rectangle layers', 
   assert.equal(layer.rotation, 0);
   assert.equal(layer.skewX, 0);
   assert.equal(layer.skewY, 0);
+});
+
+test('repairSessionState adds safe opacity defaults to legacy layers with missing opacity', () => {
+  const raw = createDefaultSession('legacy-opacity-defaults');
+  raw.assets = [createTestImageAsset()];
+  raw.graphics[0].layers = [
+    createDefaultTextLayer({ id: 'legacy-text' }),
+    createDefaultImageLayer({ id: 'legacy-image', assetId: 'asset-logo' }),
+    createDefaultRectangleLayer({ id: 'legacy-rect' }),
+    createDefaultAccentStripLayer({ id: 'legacy-strip' }),
+    createDefaultPillLayer({ id: 'legacy-pill' }),
+    createDefaultBadgeLayer({ id: 'legacy-badge' }),
+    createDefaultStarLayer({ id: 'legacy-star' })
+  ].map((layer) => {
+    const copy = { ...layer };
+    delete copy.opacity;
+    return copy;
+  });
+  raw.operatorPreviewGraphic = null;
+  raw.programGraphic = null;
+
+  const repaired = repairSessionState(raw, 'legacy-opacity-defaults');
+  const layers = repaired.graphics[0].layers;
+
+  assert.equal(layers.length, 7);
+  layers.forEach((layer) => {
+    assert.equal(layer.opacity, 1);
+  });
 });
 
 test('repairSessionState adds safe defaults to legacy star layers', () => {

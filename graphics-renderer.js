@@ -75,6 +75,7 @@ function renderTextLayer(layer, settings) {
   node.style.width = `${layer.width}px`;
   node.style.height = `${layer.height}px`;
   applyLayerTransform(node, layer);
+  node.style.opacity = String(layer.opacity);
 
   const content = document.createElement('div');
   content.className = 'graphic-text-content';

@@ -286,6 +286,7 @@ export function createDefaultTextLayer(overrides = {}, index = 0) {
     color: String(overrides.color || '#ffffff'),
     strokeColor: normalizeHexColor(overrides.strokeColor, '#000000'),
     strokeWidth: clampNonNegativeInt(overrides.strokeWidth, 0),
+    opacity: clampUnitNumber(overrides.opacity, 1),
     rotation: clampNumber(overrides.rotation, 0)
   };
 }
@@ -301,7 +302,7 @@ export function createDefaultRectangleLayer(overrides = {}, index = 0) {
     width: clampPositiveInt(overrides.width, 980),
     height: clampPositiveInt(overrides.height, 132),
     fill: String(overrides.fill || '#0f766e'),
-    opacity: clampUnitNumber(overrides.opacity, 0.82),
+    opacity: clampUnitNumber(overrides.opacity, 1),
     borderRadius: clampNonNegativeInt(overrides.borderRadius, 0),
     strokeColor: normalizeHexColor(overrides.strokeColor, '#ffffff'),
     strokeWidth: clampNonNegativeInt(overrides.strokeWidth, 0),
@@ -321,7 +322,7 @@ export function createDefaultAccentStripLayer(overrides = {}, index = 0) {
     width: 760,
     height: 32,
     fill: '#14b8a6',
-    opacity: 0.92,
+    opacity: 1,
     borderRadius: 999,
     ...overrides
   }, 0);
@@ -337,7 +338,7 @@ export function createDefaultPillLayer(overrides = {}, index = 0) {
     width: 460,
     height: 78,
     fill: '#2563eb',
-    opacity: 0.9,
+    opacity: 1,
     borderRadius: 999,
     ...overrides
   }, 0);
@@ -353,7 +354,7 @@ export function createDefaultBadgeLayer(overrides = {}, index = 0) {
     width: 156,
     height: 156,
     fill: '#f59e0b',
-    opacity: 0.94,
+    opacity: 1,
     borderRadius: 999,
     ...overrides
   }, 0);
@@ -370,7 +371,7 @@ export function createDefaultStarLayer(overrides = {}, index = 0) {
     width: clampPositiveInt(overrides.width, 180),
     height: clampPositiveInt(overrides.height, 180),
     fill: String(overrides.fill || '#eab308'),
-    opacity: clampUnitNumber(overrides.opacity, 0.94),
+    opacity: clampUnitNumber(overrides.opacity, 1),
     strokeColor: normalizeHexColor(overrides.strokeColor, '#ffffff'),
     strokeWidth: clampNonNegativeInt(overrides.strokeWidth, 0),
     points: normalizeStarPoints(overrides.points, 5),
@@ -558,6 +559,7 @@ function normalizeLayer(layer, fallback) {
     color: String(layer.color || fallback?.color || '#ffffff'),
     strokeColor: normalizeHexColor(layer.strokeColor, fallback?.strokeColor || '#000000'),
     strokeWidth: clampNonNegativeInt(layer.strokeWidth, fallback?.strokeWidth || 0),
+    opacity: clampUnitNumber(layer.opacity, fallback?.opacity ?? 1),
     rotation: clampNumber(layer.rotation, fallback?.rotation || 0)
   };
 }
