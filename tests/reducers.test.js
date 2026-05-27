@@ -15,6 +15,7 @@ import {
   getDesignerBrandViewModel,
   getDesignerStarterPresetViewModel,
   getDesignerLayerStackLayers,
+  getDesignerLayerStackPointerDropTarget,
   getLayerRowViewModel,
   getLayerVisualType,
   getGraphicLibraryViewModel,
@@ -1234,7 +1235,7 @@ test('Operator layout keeps live controls below monitors without the old side ra
   assert.match(css, /\.operator-rundown-list\.is-pointer-reordering\s*\{[^}]*cursor:\s*grabbing;/s);
   assert.match(css, /\.operator-rundown-row\.is-drop-before::before,/);
   assert.match(css, /\.operator-rundown-row\.is-drop-after::after\s*\{[^}]*height:\s*4px;/s);
-  assert.match(css, /\.operator-rundown-drag\s*\{[^}]*width:\s*26px;[^}]*height:\s*32px;/s);
+  assert.match(css, /\.drag-reorder-handle\s*\{[^}]*width:\s*26px;[^}]*height:\s*32px;/s);
   assert.doesNotMatch(controllerSource, /Program is clear\. Output follows Program only\./);
   assert.doesNotMatch(controllerSource, /Preview is clear\. Load a graphic before Take\./);
   assert.doesNotMatch(controllerSource, /Program is clear\./);
@@ -2020,6 +2021,8 @@ test('operator rundown rows render from operatorRundownItems in order and mark s
   assert.match(markup, /draggable="true"/);
   assert.match(markup, /data-rundown-drag-handle/);
   assert.match(markup, /aria-label="Drag to reorder sequence row"/);
+  assert.match(markup, /drag-reorder-handle operator-rundown-drag/);
+  assert.match(markup, />::<\/span>/);
   assert.match(markup, /Drag to reorder/);
   assert.match(markup, /data-remove-rundown-item="rundown-item-lower-third-demo"/);
   assert.match(markup, /aria-label="Remove from sequence"/);
@@ -6693,15 +6696,21 @@ test('Layer Stack rows expose drag reorder affordances', () => {
   assert.match(controllerSource, /dataset\.layerStackItem/);
   assert.match(controllerSource, /dataset\.layerVisualType = row\.visualType/);
   assert.match(controllerSource, /class="layer-list-select"/);
-  assert.match(controllerSource, /class="layer-list-drag-handle"/);
+  assert.match(controllerSource, /class="drag-reorder-handle layer-list-drag-handle"/);
+  assert.match(controllerSource, /data-layer-drag-handle/);
+  assert.match(controllerSource, /aria-label="Drag to reorder layer"/);
+  assert.match(controllerSource, /getDesignerLayerStackPointerDropTarget/);
   assert.match(controllerSource, /class="layer-list-icon layer-list-icon--/);
   assert.match(controllerSource, /class="layer-list-delete"/);
   assert.match(controllerSource, /aria-label="Delete layer"/);
   assert.match(controllerSource, /data-layer-row-delete=/);
   assert.match(controllerSource, /event\.stopPropagation\(\)/);
+  assert.match(controllerSource, /addEventListener\('pointerdown'/);
   assert.match(controllerSource, /addEventListener\('dragstart'/);
   assert.match(controllerSource, /addEventListener\('drop'/);
   assert.match(styles, /\.layer-list-select/);
+  assert.match(styles, /\.drag-reorder-handle\s*\{[^}]*width:\s*26px;[^}]*height:\s*32px;/s);
+  assert.match(styles, /\.layer-list\.is-pointer-reordering\s*\{[^}]*cursor:\s*grabbing;/s);
   assert.match(styles, /\.layer-list-drag-handle/);
   assert.match(styles, /\.layer-list-icon/);
   assert.match(styles, /\.layer-list-delete/);
@@ -6831,6 +6840,65 @@ test('handleDesignerLayerStackReorder default placement still follows render ord
   ), true);
 
   assert.deepEqual(getLayerIds(session), ['text-2', 'text-1']);
+});
+
+test('Designer layer stack reorder supports upward downward top and bottom drops', () => {
+  const session = createDefaultSession('designer-layer-reorder-edges');
+  applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-a' }
+  });
+  applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: { id: 'rect-b' }
+  });
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const actions = createDesignerInspectorActions(session);
+
+  assert.deepEqual(getDesignerLayerStackLayers(graphic).map((layer) => layer.id), ['rect-b', 'rect-a', 'text-2', 'text-1']);
+
+  assert.equal(handleDesignerLayerStackReorder(graphic, 'text-1', 'rect-b', 'before', actions, {
+    stackOrder: 'front-to-back'
+  }), true);
+  assert.deepEqual(getDesignerLayerStackLayers(graphic).map((layer) => layer.id), ['text-1', 'rect-b', 'rect-a', 'text-2']);
+
+  assert.equal(handleDesignerLayerStackReorder(graphic, 'text-1', 'text-2', 'after', actions, {
+    stackOrder: 'front-to-back'
+  }), true);
+  assert.deepEqual(getDesignerLayerStackLayers(graphic).map((layer) => layer.id), ['rect-b', 'rect-a', 'text-2', 'text-1']);
+
+  assert.equal(handleDesignerLayerStackReorder(graphic, 'text-2', 'rect-a', 'before', actions, {
+    stackOrder: 'front-to-back'
+  }), true);
+  assert.deepEqual(getDesignerLayerStackLayers(graphic).map((layer) => layer.id), ['rect-b', 'text-2', 'rect-a', 'text-1']);
+
+  assert.equal(handleDesignerLayerStackReorder(graphic, 'text-2', 'rect-a', 'after', actions, {
+    stackOrder: 'front-to-back'
+  }), true);
+  assert.deepEqual(getDesignerLayerStackLayers(graphic).map((layer) => layer.id), ['rect-b', 'rect-a', 'text-2', 'text-1']);
+});
+
+test('Designer layer pointer drop target helper resolves top middle and bottom placements', () => {
+  const rows = [
+    { id: 'front', top: 100, height: 42 },
+    { id: 'middle', top: 148, height: 42 },
+    { id: 'back', top: 196, height: 42 }
+  ];
+
+  assert.deepEqual(getDesignerLayerStackPointerDropTarget(rows, 92, 'back'), {
+    targetLayerId: 'front',
+    placement: 'before'
+  });
+  assert.deepEqual(getDesignerLayerStackPointerDropTarget(rows, 171, 'back'), {
+    targetLayerId: 'middle',
+    placement: 'after'
+  });
+  assert.deepEqual(getDesignerLayerStackPointerDropTarget(rows, 260, 'front'), {
+    targetLayerId: 'back',
+    placement: 'after'
+  });
 });
 
 test('reorderLayerRelative preserves layer object data', () => {

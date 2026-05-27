@@ -1419,7 +1419,7 @@ export function renderOperatorRundownMarkup(session) {
               data-select-rundown-item="${escapeAttribute(item.id)}"
               aria-pressed="${item.selected ? 'true' : 'false'}"
             >
-              <span class="operator-rundown-drag" title="Drag to reorder" aria-label="Drag to reorder sequence row" data-rundown-drag-handle>⋮⋮</span>
+              <span class="drag-reorder-handle operator-rundown-drag" title="Drag to reorder" aria-label="Drag to reorder sequence row" data-rundown-drag-handle>::</span>
               <span class="operator-rundown-number">${escapeHtml(String(item.number))}</span>
               ${renderGraphicThumbnailMarkup(item.thumbnail, item.label)}
               <span class="operator-rundown-copy">
@@ -1558,6 +1558,30 @@ export function getOperatorRundownPointerDropTarget(rowModels, clientY, draggedR
 
   return {
     targetRundownItemId: candidates.at(-1).id,
+    placement: 'after'
+  };
+}
+
+export function getDesignerLayerStackPointerDropTarget(rowModels, clientY, draggedLayerId) {
+  const rows = Array.isArray(rowModels) ? rowModels.filter((row) => row?.id) : [];
+  const candidates = rows.filter((row) => row.id !== draggedLayerId);
+  if (!candidates.length) return null;
+
+  for (const row of candidates) {
+    const top = Number(row.top);
+    const height = Number(row.height);
+    if (!Number.isFinite(top) || !Number.isFinite(height)) continue;
+    const midpoint = top + (height / 2);
+    if (clientY < midpoint) {
+      return {
+        targetLayerId: row.id,
+        placement: 'before'
+      };
+    }
+  }
+
+  return {
+    targetLayerId: candidates.at(-1).id,
     placement: 'after'
   };
 }
@@ -2097,6 +2121,84 @@ function renderDesignerLayerList(root, graphic, assets, selectedLayerId, selectL
     return;
   }
 
+  let pointerDragState = null;
+
+  const layerRows = () => Array.from(root.querySelectorAll('[data-layer-stack-item]'));
+  const clearDropState = () => {
+    layerRows().forEach((item) => {
+      item.classList.remove('is-drop-before', 'is-drop-after');
+      delete item.dataset.dropPlacement;
+    });
+  };
+  const getPointerDropTarget = (clientY) => getDesignerLayerStackPointerDropTarget(
+    layerRows().map((item) => {
+      const bounds = item.getBoundingClientRect();
+      return {
+        id: item.dataset.layerStackItem,
+        top: bounds.top,
+        height: bounds.height
+      };
+    }),
+    clientY,
+    pointerDragState?.layerId
+  );
+  const setPointerDropTarget = (dropTarget) => {
+    clearDropState();
+    if (!dropTarget) return;
+    const item = layerRows().find((candidate) => candidate.dataset.layerStackItem === dropTarget.targetLayerId);
+    if (!item) return;
+    item.dataset.dropPlacement = dropTarget.placement;
+    item.classList.add(dropTarget.placement === 'after' ? 'is-drop-after' : 'is-drop-before');
+  };
+  const cancelPointerDrag = () => {
+    if (!pointerDragState) return;
+    const state = pointerDragState;
+    pointerDragState = null;
+    window.removeEventListener('pointermove', updatePointerDrag);
+    window.removeEventListener('pointerup', finishPointerDrag);
+    window.removeEventListener('pointercancel', cancelPointerDrag);
+    state.item.classList.remove('is-dragging');
+    root.classList.remove('is-pointer-reordering');
+    clearDropState();
+  };
+  const finishPointerDrag = async (event) => {
+    if (!pointerDragState) return;
+    const state = pointerDragState;
+    pointerDragState = null;
+    window.removeEventListener('pointermove', updatePointerDrag);
+    window.removeEventListener('pointerup', finishPointerDrag);
+    window.removeEventListener('pointercancel', cancelPointerDrag);
+    state.item.classList.remove('is-dragging');
+    root.classList.remove('is-pointer-reordering');
+    clearDropState();
+
+    if (!state.active || !state.dropTarget) return;
+    event?.preventDefault?.();
+    const reordered = await handleDesignerLayerStackReorder(
+      graphic,
+      state.layerId,
+      state.dropTarget.targetLayerId,
+      state.dropTarget.placement,
+      actions,
+      { stackOrder: 'front-to-back' }
+    );
+    if (reordered) selectLayer(state.layerId);
+  };
+  function updatePointerDrag(event) {
+    if (!pointerDragState) return;
+    const dx = Math.abs(event.clientX - pointerDragState.startX);
+    const dy = Math.abs(event.clientY - pointerDragState.startY);
+    if (!pointerDragState.active && Math.max(dx, dy) < 4) return;
+
+    pointerDragState.active = true;
+    pointerDragState.item.classList.add('is-dragging');
+    root.classList.add('is-pointer-reordering');
+    event.preventDefault();
+    const dropTarget = getPointerDropTarget(event.clientY);
+    pointerDragState.dropTarget = dropTarget;
+    setPointerDropTarget(dropTarget);
+  }
+
   getDesignerLayerStackLayers(graphic).forEach((layer) => {
     const row = getLayerRowViewModel(layer, assets);
     const item = document.createElement('div');
@@ -2113,7 +2215,7 @@ function renderDesignerLayerList(root, graphic, assets, selectedLayerId, selectL
         aria-label="${escapeAttribute(row.title)}"
         data-layer-row-select="${escapeAttribute(layer.id)}"
       >
-        <span class="layer-list-drag-handle" aria-hidden="true">::</span>
+        <span class="drag-reorder-handle layer-list-drag-handle" title="Drag to reorder" aria-label="Drag to reorder layer" data-layer-drag-handle>::</span>
         <span class="layer-list-icon layer-list-icon--${escapeAttribute(row.visualType)}" aria-hidden="true">${row.iconText}</span>
         <span class="layer-list-label">${escapeHtml(row.label)}</span>
       </button>
@@ -2136,6 +2238,26 @@ function renderDesignerLayerList(root, graphic, assets, selectedLayerId, selectL
       event.stopPropagation();
       options.onDeleteLayer?.(layer.id);
     });
+    item.querySelector('[data-layer-drag-handle]')?.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      pointerDragState = {
+        layerId: layer.id,
+        item,
+        startX: event.clientX,
+        startY: event.clientY,
+        active: false,
+        dropTarget: null
+      };
+      window.addEventListener('pointermove', updatePointerDrag);
+      window.addEventListener('pointerup', finishPointerDrag);
+      window.addEventListener('pointercancel', cancelPointerDrag);
+    });
+    item.querySelector('[data-layer-drag-handle]')?.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    });
     item.addEventListener('dragstart', (event) => {
       if (event.target.closest('[data-layer-row-delete]')) {
         event.preventDefault();
@@ -2148,9 +2270,7 @@ function renderDesignerLayerList(root, graphic, assets, selectedLayerId, selectL
     });
     item.addEventListener('dragend', () => {
       item.classList.remove('is-dragging');
-      root.querySelectorAll('.layer-list-item').forEach((item) => {
-        item.classList.remove('is-drop-before', 'is-drop-after');
-      });
+      clearDropState();
     });
     item.addEventListener('dragover', (event) => {
       event.preventDefault();

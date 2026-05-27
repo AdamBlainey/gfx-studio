@@ -833,6 +833,11 @@ body.view-operator {
   gap: 8px;
 }
 
+.layer-list.is-pointer-reordering {
+  cursor: grabbing;
+  user-select: none;
+}
+
 .designer-brand-card {
   min-width: 0;
 }
@@ -1386,7 +1391,7 @@ body.view-operator {
 
 .layer-list-select {
   display: grid;
-  grid-template-columns: 14px 26px minmax(0, 1fr);
+  grid-template-columns: 26px 26px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -1436,11 +1441,7 @@ body.view-operator {
 }
 
 .layer-list-drag-handle {
-  flex: 0 0 auto;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0;
+  font-size: 14px;
 }
 
 .layer-list-icon {
@@ -1855,7 +1856,7 @@ body.view-operator {
 
 .operator-rundown-select {
   display: grid;
-  grid-template-columns: 14px 28px 54px minmax(0, 1fr) auto;
+  grid-template-columns: 26px 28px 54px minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
   min-height: 46px;
@@ -1868,6 +1869,10 @@ body.view-operator {
 }
 
 .operator-rundown-drag {
+  font-size: 15px;
+}
+
+.drag-reorder-handle {
   display: grid;
   width: 26px;
   height: 32px;
@@ -1877,19 +1882,22 @@ body.view-operator {
   background: rgba(255, 255, 255, 0.05);
   color: var(--muted);
   cursor: grab;
-  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0;
   line-height: 1;
   text-align: center;
   touch-action: none;
 }
 
-.operator-rundown-drag:hover,
-.operator-rundown-drag:focus-visible {
+.drag-reorder-handle:hover,
+.drag-reorder-handle:focus-visible {
   border-color: rgba(139, 178, 255, 0.55);
   background: rgba(76, 141, 255, 0.12);
   color: var(--text);
 }
 
+.layer-list-item.is-dragging .layer-list-drag-handle,
+.layer-list.is-pointer-reordering .layer-list-drag-handle,
 .operator-rundown-row.is-dragging .operator-rundown-drag,
 .operator-rundown-list.is-pointer-reordering .operator-rundown-drag {
   cursor: grabbing;
