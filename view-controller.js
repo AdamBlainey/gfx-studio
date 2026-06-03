@@ -1106,6 +1106,10 @@ function createOperatorController({ root, route, store, actions }) {
     viewLinks: getViewLinks(route.sessionId)
   });
   let selectedOperatorGraphicId = null;
+  const sectionCollapseState = {
+    sequence: false,
+    addGraphics: false
+  };
   let latestSession = store.getState();
 
   refs.readNextButton.addEventListener('click', () => actions.readNextRundownItemToPreview());
@@ -1128,6 +1132,7 @@ function createOperatorController({ root, route, store, actions }) {
       selectedOperatorGraphicId = model.selectedGraphicId || null;
       renderGraphicBin(refs.graphicBin, session, actions, {
         selectedGraphicId: selectedOperatorGraphicId,
+        collapsedSections: sectionCollapseState,
         onSelect: (graphicId) => {
           selectedOperatorGraphicId = graphicId;
         },
@@ -1334,9 +1339,9 @@ export function getOperatorGraphicBinViewModel(session, selectedGraphicId = null
 
 export function getOperatorRundownViewModel(session) {
   const items = Array.isArray(session?.operatorRundownItems) ? session.operatorRundownItems : [];
+  let lastAddedLabel = '';
 
-  return {
-    items: items.map((item, index) => {
+  const viewItems = items.map((item, index) => {
       const sourceGraphic = getGraphicById(session, item.sourceGraphicId);
       const selected = item.id === session?.selectedOperatorRundownItemId;
       const previewLoaded = item.id === session?.lastLoadedPreviewRundownItemId
@@ -1356,7 +1361,20 @@ export function getOperatorRundownViewModel(session) {
         previewLoaded,
         programTaken
       };
-    })
+    });
+
+  const lastItem = viewItems.at(-1);
+  if (lastItem) lastAddedLabel = lastItem.label;
+
+  return {
+    items: viewItems,
+    summary: {
+      itemCount: viewItems.length,
+      lastAddedLabel,
+      selectedLabel: viewItems.find((item) => item.selected)?.label || '',
+      previewLabel: viewItems.find((item) => item.previewLoaded)?.label || '',
+      programLabel: viewItems.find((item) => item.programTaken)?.label || ''
+    }
   };
 }
 
@@ -1391,56 +1409,104 @@ export function getOperatorRundownManagementViewModel(session, selectedGraphicId
   };
 }
 
-export function renderOperatorRundownMarkup(session) {
+function renderOperatorSectionHeaderMarkup({
+  id,
+  label,
+  summary = '',
+  collapsed = false,
+  controlLabel
+}) {
+  return `
+    <button
+      class="operator-collapsible-header"
+      type="button"
+      data-toggle-operator-section="${escapeAttribute(id)}"
+      aria-expanded="${collapsed ? 'false' : 'true'}"
+      aria-controls="operator-section-${escapeAttribute(id)}"
+    >
+      <span class="operator-collapsible-title">${escapeHtml(label)}</span>
+      ${summary ? `<span class="operator-collapsible-summary">${escapeHtml(summary)}</span>` : ''}
+      <span class="operator-collapsible-action">${escapeHtml(controlLabel || (collapsed ? 'Expand' : 'Collapse'))}</span>
+    </button>
+  `;
+}
+
+function getOperatorRundownSummaryText(summary) {
+  const count = Number(summary?.itemCount || 0);
+  const itemWord = count === 1 ? 'item' : 'items';
+  const pieces = [`${count} ${itemWord}`];
+  if (summary?.lastAddedLabel) pieces.push(`Added: ${summary.lastAddedLabel}`);
+  else if (summary?.selectedLabel) pieces.push(`Selected: ${summary.selectedLabel}`);
+  return pieces.join(' • ');
+}
+
+export function renderOperatorRundownMarkup(session, options = {}) {
   const model = getOperatorRundownViewModel(session);
+  const collapsed = !!options.collapsed;
+  const header = renderOperatorSectionHeaderMarkup({
+    id: 'sequence',
+    label: 'Sequence',
+    summary: getOperatorRundownSummaryText(model.summary),
+    collapsed
+  });
 
   if (!model.items.length) {
     return `
-      <div class="operator-rundown operator-rundown-primary" data-operator-rundown data-surface-section="operator-rundown">
-        <div class="empty-note">No sequence items available.</div>
-      </div>
+      <section class="operator-collapsible-section operator-collapsible-section--sequence${collapsed ? ' is-collapsed' : ''}" data-operator-collapsible-section="sequence">
+        ${header}
+        ${collapsed ? '' : `
+          <div class="operator-rundown operator-rundown-primary" id="operator-section-sequence" data-operator-rundown data-surface-section="operator-rundown">
+            <div class="empty-note">No sequence items available.</div>
+          </div>
+        `}
+      </section>
     `;
   }
 
   return `
-    <div class="operator-rundown operator-rundown-primary" data-operator-rundown data-surface-section="operator-rundown">
-      <div class="operator-rundown-list" role="list" aria-label="Operator sequence" data-operator-rundown-list>
-        ${model.items.map((item) => `
-          <div
-            class="operator-rundown-row${item.selected ? ' is-selected' : ''}${item.previewLoaded ? ' is-preview' : ''}${item.programTaken ? ' is-program' : ''}${item.missingSource ? ' is-missing' : ''}"
-            role="listitem"
-            data-rundown-item-row="${escapeAttribute(item.id)}"
-            data-rundown-reorder-row="${escapeAttribute(item.id)}"
-            draggable="true"
-          >
-            <button
-              class="operator-rundown-select"
-              type="button"
-              data-select-rundown-item="${escapeAttribute(item.id)}"
-              aria-pressed="${item.selected ? 'true' : 'false'}"
-            >
-              <span class="drag-reorder-handle operator-rundown-drag" title="Drag to reorder" aria-label="Drag to reorder sequence row" data-rundown-drag-handle>::</span>
-              <span class="operator-rundown-number">${escapeHtml(String(item.number))}</span>
-              ${renderGraphicThumbnailMarkup(item.thumbnail, item.label)}
-              <span class="operator-rundown-copy">
-                <span class="operator-rundown-label">${escapeHtml(item.label)}</span>
-                <span class="operator-rundown-source">${escapeHtml(item.missingSource ? 'Source unavailable' : item.sourceGraphicName)}</span>
-              </span>
-              <span class="operator-rundown-state">
-                ${item.selected ? '<span class="operator-fast-action-indicator">Selected</span>' : ''}
-                ${item.previewLoaded ? '<span class="operator-fast-action-badge">Preview</span>' : ''}
-                ${item.programTaken ? '<span class="operator-rundown-badge operator-rundown-badge--program">Program</span>' : ''}
-                ${item.missingSource ? '<span class="operator-rundown-badge operator-rundown-badge--missing">Missing</span>' : ''}
-              </span>
-            </button>
-            <button class="tool-btn" type="button" data-load-rundown-preview="${escapeAttribute(item.id)}"${item.missingSource ? ' disabled' : ''}>Load</button>
-            <button class="tool-btn danger operator-rundown-delete" type="button" data-remove-rundown-item="${escapeAttribute(item.id)}" title="Remove from sequence" aria-label="Remove from sequence">
-              <span class="operator-rundown-delete-icon" aria-hidden="true"></span>
-            </button>
+    <section class="operator-collapsible-section operator-collapsible-section--sequence${collapsed ? ' is-collapsed' : ''}" data-operator-collapsible-section="sequence">
+      ${header}
+      ${collapsed ? '' : `
+        <div class="operator-rundown operator-rundown-primary" id="operator-section-sequence" data-operator-rundown data-surface-section="operator-rundown">
+          <div class="operator-rundown-list" role="list" aria-label="Operator sequence" data-operator-rundown-list>
+            ${model.items.map((item) => `
+              <div
+                class="operator-rundown-row${item.selected ? ' is-selected' : ''}${item.previewLoaded ? ' is-preview' : ''}${item.programTaken ? ' is-program' : ''}${item.missingSource ? ' is-missing' : ''}"
+                role="listitem"
+                data-rundown-item-row="${escapeAttribute(item.id)}"
+                data-rundown-reorder-row="${escapeAttribute(item.id)}"
+                draggable="true"
+              >
+                <button
+                  class="operator-rundown-select"
+                  type="button"
+                  data-select-rundown-item="${escapeAttribute(item.id)}"
+                  aria-pressed="${item.selected ? 'true' : 'false'}"
+                >
+                  <span class="drag-reorder-handle operator-rundown-drag" title="Drag to reorder" aria-label="Drag to reorder sequence row" data-rundown-drag-handle>::</span>
+                  <span class="operator-rundown-number">${escapeHtml(String(item.number))}</span>
+                  ${renderGraphicThumbnailMarkup(item.thumbnail, item.label)}
+                  <span class="operator-rundown-copy">
+                    <span class="operator-rundown-label">${escapeHtml(item.label)}</span>
+                    <span class="operator-rundown-source">${escapeHtml(item.missingSource ? 'Source unavailable' : item.sourceGraphicName)}</span>
+                  </span>
+                  <span class="operator-rundown-state">
+                    ${item.selected ? '<span class="operator-fast-action-indicator">Selected</span>' : ''}
+                    ${item.previewLoaded ? '<span class="operator-fast-action-badge">Preview</span>' : ''}
+                    ${item.programTaken ? '<span class="operator-rundown-badge operator-rundown-badge--program">Program</span>' : ''}
+                    ${item.missingSource ? '<span class="operator-rundown-badge operator-rundown-badge--missing">Missing</span>' : ''}
+                  </span>
+                </button>
+                <button class="tool-btn" type="button" data-load-rundown-preview="${escapeAttribute(item.id)}"${item.missingSource ? ' disabled' : ''}>Load</button>
+                <button class="tool-btn danger operator-rundown-delete" type="button" data-remove-rundown-item="${escapeAttribute(item.id)}" title="Remove from sequence" aria-label="Remove from sequence">
+                  <span class="operator-rundown-delete-icon" aria-hidden="true"></span>
+                </button>
+              </div>
+            `).join('')}
           </div>
-        `).join('')}
-      </div>
-    </div>
+        </div>
+      `}
+    </section>
   `;
 }
 
@@ -1449,31 +1515,40 @@ export function renderOperatorRundownManagementMarkup(session, selectedGraphicId
   return '';
 }
 
-export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null) {
+export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null, options = {}) {
   const model = getOperatorGraphicBinViewModel(session, selectedGraphicId);
+  const sequenceCollapsed = !!options.collapsedSections?.sequence;
+  const addGraphicsCollapsed = !!options.collapsedSections?.addGraphics;
 
   if (!model.graphics.length) {
     return '<div class="empty-note">No saved graphics available.</div>';
   }
 
   return `
-    ${renderOperatorRundownMarkup(session)}
-    <section class="operator-sequence-tool operator-sequence-tool--add" data-surface-section="operator-fast-actions" aria-label="Add saved graphics to sequence">
-      <div class="operator-secondary-body">
-        <div class="operator-rundown-heading">Add Graphic</div>
-        <div class="operator-add-graphic-list" role="list" aria-label="Saved Designer graphics">
-          ${model.graphics.map((graphic) => `
-            <div class="operator-add-graphic-row" role="listitem" data-operator-graphic-row="${escapeAttribute(graphic.id)}">
-              <div class="operator-add-graphic-summary">
-                <span class="operator-fast-action-hotkey">${escapeHtml(graphic.hotkey)}</span>
-                ${renderGraphicThumbnailMarkup(graphic.thumbnail, graphic.name)}
-                <span class="operator-fast-action-name">${escapeHtml(graphic.name)}</span>
+    ${renderOperatorRundownMarkup(session, { collapsed: sequenceCollapsed })}
+    <section class="operator-sequence-tool operator-sequence-tool--add${addGraphicsCollapsed ? ' is-collapsed' : ''}" data-surface-section="operator-fast-actions" data-operator-collapsible-section="addGraphics" aria-label="Add saved graphics to sequence">
+      ${renderOperatorSectionHeaderMarkup({
+        id: 'addGraphics',
+        label: 'Add Graphic',
+        summary: `${model.graphics.length} saved ${model.graphics.length === 1 ? 'graphic' : 'graphics'}`,
+        collapsed: addGraphicsCollapsed
+      })}
+      ${addGraphicsCollapsed ? '' : `
+        <div class="operator-secondary-body" id="operator-section-addGraphics">
+          <div class="operator-add-graphic-list" role="list" aria-label="Saved Designer graphics">
+            ${model.graphics.map((graphic) => `
+              <div class="operator-add-graphic-row" role="listitem" data-operator-graphic-row="${escapeAttribute(graphic.id)}">
+                <div class="operator-add-graphic-summary">
+                  <span class="operator-fast-action-hotkey">${escapeHtml(graphic.hotkey)}</span>
+                  ${renderGraphicThumbnailMarkup(graphic.thumbnail, graphic.name)}
+                  <span class="operator-fast-action-name">${escapeHtml(graphic.name)}</span>
+                </div>
+                <button class="tool-btn operator-add-graphic-button" type="button" data-add-rundown-graphic="${escapeAttribute(graphic.id)}" title="Add to Sequence" aria-label="Add ${escapeAttribute(graphic.name)} to Sequence">+</button>
               </div>
-              <button class="tool-btn operator-add-graphic-button" type="button" data-add-rundown-graphic="${escapeAttribute(graphic.id)}" title="Add to Sequence" aria-label="Add ${escapeAttribute(graphic.name)} to Sequence">+</button>
-            </div>
-          `).join('')}
+            `).join('')}
+          </div>
         </div>
-      </div>
+      `}
     </section>
   `;
 }
@@ -1867,8 +1942,11 @@ export function handleOperatorKeyboardShortcut(event, session, actions, options 
 
 function renderGraphicBin(root, session, actions, options = {}) {
   if (!root) return;
-  root.innerHTML = renderOperatorGraphicBinMarkup(session, options.selectedGraphicId);
+  root.innerHTML = renderOperatorGraphicBinMarkup(session, options.selectedGraphicId, {
+    collapsedSections: options.collapsedSections
+  });
 
+  const sectionToggleButtons = root.querySelectorAll('[data-toggle-operator-section]');
   const addRundownButtons = root.querySelectorAll('[data-add-rundown-graphic]');
   const removeRundownButtons = root.querySelectorAll('[data-remove-rundown-item]');
   const duplicateRundownButton = root.querySelector('[data-duplicate-rundown-item]');
@@ -1957,6 +2035,15 @@ function renderGraphicBin(root, session, actions, options = {}) {
     pointerDragState.dropTarget = dropTarget;
     setPointerDropTarget(dropTarget);
   }
+
+  sectionToggleButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      const section = button.dataset.toggleOperatorSection;
+      if (!section || !options.collapsedSections) return;
+      options.collapsedSections[section] = !options.collapsedSections[section];
+      options.rerender?.();
+    });
+  });
 
   addRundownButtons.forEach((button) => {
     button.addEventListener('click', async () => {

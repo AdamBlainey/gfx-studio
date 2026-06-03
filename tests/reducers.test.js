@@ -1668,10 +1668,67 @@ test('default Operator Add Graphic list remains populated with a blank Sequence'
   const session = createDefaultSessionModel('blank-sequence-ui');
   const markup = renderOperatorGraphicBinMarkup(session);
 
+  assert.match(markup, /data-toggle-operator-section="sequence"/);
+  assert.match(markup, /Sequence[\s\S]*0 items/);
+  assert.match(markup, /operator-collapsible-section--sequence[\s\S]*data-toggle-operator-section="sequence"[\s\S]*No sequence items available\./);
+  assert.match(markup, /data-toggle-operator-section="addGraphics"/);
+  assert.match(markup, /Add Graphic[\s\S]*1 saved graphic/);
   assert.match(markup, /No sequence items available\./);
   assert.doesNotMatch(markup, /data-rundown-item-row=/);
   assert.match(markup, /data-add-rundown-graphic="lower-third-demo"/);
   assert.match(markup, /Demo Lower Third/);
+});
+
+test('Operator Sequence and Add Graphic sections render collapsed states without mutating session data', () => {
+  const session = createDefaultSession('operator-collapsed-sections');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown', label: 'L3 - Host' }
+  });
+  const before = structuredClone(session);
+
+  const sequenceCollapsed = renderOperatorGraphicBinMarkup(session, 'second-graphic', {
+    collapsedSections: { sequence: true, addGraphics: false }
+  });
+  const addCollapsed = renderOperatorGraphicBinMarkup(session, 'second-graphic', {
+    collapsedSections: { sequence: false, addGraphics: true }
+  });
+
+  assert.match(sequenceCollapsed, /data-toggle-operator-section="sequence"[\s\S]*aria-expanded="false"/);
+  assert.match(sequenceCollapsed, /Sequence[\s\S]*2 items[\s\S]*Added: L3 - Host/);
+  assert.doesNotMatch(sequenceCollapsed, /data-rundown-item-row="second-rundown"/);
+  assert.match(sequenceCollapsed, /data-add-rundown-graphic="second-graphic"/);
+  assert.match(addCollapsed, /data-toggle-operator-section="addGraphics"[\s\S]*aria-expanded="false"/);
+  assert.match(addCollapsed, /Add Graphic[\s\S]*2 saved graphics/);
+  assert.match(addCollapsed, /data-rundown-item-row="second-rundown"/);
+  assert.doesNotMatch(addCollapsed, /data-add-rundown-graphic="second-graphic"/);
+  assert.deepEqual(session, before);
+});
+
+test('Adding while Sequence is collapsed updates item count and last-added header text', () => {
+  const session = createDefaultSessionModel('operator-collapsed-add');
+  addSecondGraphic(session, {
+    name: 'L3 - Host'
+  });
+
+  let markup = renderOperatorGraphicBinMarkup(session, 'second-graphic', {
+    collapsedSections: { sequence: true, addGraphics: false }
+  });
+  assert.match(markup, /Sequence[\s\S]*0 items/);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'host-l3-row' }
+  }), true);
+  markup = renderOperatorGraphicBinMarkup(session, 'second-graphic', {
+    collapsedSections: { sequence: true, addGraphics: false }
+  });
+
+  assert.match(markup, /Sequence[\s\S]*1 item[\s\S]*Added: L3 - Host/);
+  assert.doesNotMatch(markup, /data-rundown-item-row="host-l3-row"/);
+  assert.match(markup, /data-add-rundown-graphic="second-graphic"/);
 });
 
 test('createRundownFromSavedGraphics creates saved graphic references only', () => {

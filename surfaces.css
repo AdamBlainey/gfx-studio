@@ -1789,6 +1789,70 @@ body.view-operator {
   padding-top: 10px;
 }
 
+.operator-collapsible-section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.operator-collapsible-header {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 34px;
+  border: 1px solid rgba(76, 141, 255, 0.22);
+  border-radius: 8px;
+  background: rgba(76, 141, 255, 0.07);
+  color: var(--text);
+  padding: 7px 9px;
+  text-align: left;
+}
+
+.operator-collapsible-header:hover,
+.operator-collapsible-header:focus-visible {
+  border-color: rgba(76, 141, 255, 0.48);
+  background: rgba(76, 141, 255, 0.12);
+}
+
+.operator-collapsible-title {
+  color: #93c5fd;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.operator-collapsible-summary {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.operator-collapsible-action {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.operator-collapsible-header::before {
+  content: "▾";
+  display: inline-grid;
+  width: 12px;
+  place-items: center;
+  color: #93c5fd;
+  font-size: 10px;
+  transform: rotate(0deg);
+}
+
+.operator-collapsible-header[aria-expanded="false"]::before {
+  transform: rotate(-90deg);
+}
+
 .operator-rundown-primary {
   border-top: 0;
   padding-top: 0;
@@ -2199,6 +2263,11 @@ body.view-operator {
   color: var(--muted);
   background: rgba(255, 255, 255, 0.025);
   padding: 10px;
+}
+
+.operator-sequence-tool--add {
+  display: grid;
+  gap: 8px;
 }
 
 .operator-sequence-tool--add .operator-secondary-body {
