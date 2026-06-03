@@ -9,7 +9,7 @@ import {
 import { applyGraphicsAction } from '../graphics-actions.js';
 import { getRouteFromUrl, getValidViews, normalizeView } from '../router.js';
 import { isEmptyCanvasPointerTarget } from '../graphics-renderer.js';
-import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession, createDefaultStarLayer, createDefaultTextLayer, getDefaultBrandSettings, getGraphicById, getRundownItemById, repairBrandSettings, repairSessionState } from '../session-model.js';
+import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession as createDefaultSessionModel, createDefaultStarLayer, createDefaultTextLayer, getDefaultBrandSettings, getGraphicById, getRundownItemById, repairBrandSettings, repairSessionState } from '../session-model.js';
 import {
   createGraphicLibraryCreatePayload,
   getDesignerBrandViewModel,
@@ -64,6 +64,20 @@ import { mountDesignerView, mountOperatorView, mountOutputView } from '../views.
 
 function getLayerIds(session, graphicId = 'lower-third-demo') {
   return getGraphicById(session, graphicId).layers.map((layer) => layer.id);
+}
+
+function createDefaultSession(sessionId = 'demo') {
+  const session = createDefaultSessionModel(sessionId);
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'lower-third-demo',
+    item: { id: 'rundown-item-lower-third-demo' }
+  });
+  applyGraphicsAction(session, {
+    type: 'loadRundownItemToPreview',
+    rundownItemId: 'rundown-item-lower-third-demo'
+  });
+  return session;
 }
 
 function createTestImageAsset(overrides = {}) {
@@ -278,7 +292,7 @@ function createDesignerKeyboardActions(session) {
 }
 
 test('default session includes a demo graphic', () => {
-  const session = createDefaultSession('demo');
+  const session = createDefaultSessionModel('demo');
 
   assert.equal(session.id, 'demo');
   assert.equal(session.graphics.length, 1);
@@ -288,11 +302,13 @@ test('default session includes a demo graphic', () => {
   assert.equal(session.graphics[0].layers[0].fontStyle, 'normal');
   assert.equal(session.graphics[0].layers[0].textAlign, 'left');
   assert.deepEqual(session.assets, []);
-  assert.equal(session.operatorPreviewGraphic.sourceGraphicId, 'lower-third-demo');
-  assert.equal(session.operatorPreviewGraphic.graphic.id, 'lower-third-demo');
-  assert.deepEqual(session.operatorPreviewGraphic.assets, {});
-  assert.equal(session.operatorPreviewGraphic.playback.state, 'preview');
+  assert.deepEqual(session.operatorRundownItems, []);
+  assert.equal(session.selectedOperatorRundownItemId, null);
+  assert.equal(session.lastLoadedPreviewRundownItemId, null);
+  assert.equal(session.lastTakenProgramRundownItemId, null);
+  assert.equal(session.operatorPreviewGraphic, null);
   assert.equal(session.programGraphic, null);
+  assert.deepEqual(getOutputRenderState(session), { graphic: null, assets: null });
 });
 
 test('default session includes Designer brand settings', () => {
@@ -1634,17 +1650,28 @@ test('graphic library delete command cannot create a zero-graphic UI state', () 
   assert.deepEqual(session, before);
 });
 
-test('default session includes a valid Operator rundown state', () => {
-  const session = createDefaultSession('demo');
+test('default session starts with blank Operator live state and saved graphics available', () => {
+  const session = createDefaultSessionModel('demo');
 
-  assert.equal(session.operatorRundownItems.length, 1);
-  assert.equal(session.operatorRundownItems[0].id, 'rundown-item-lower-third-demo');
-  assert.equal(session.operatorRundownItems[0].sourceGraphicId, 'lower-third-demo');
-  assert.equal(session.operatorRundownItems[0].label, 'Demo Lower Third');
-  assert.equal(session.operatorRundownItems[0].missingSource, false);
-  assert.equal(session.selectedOperatorRundownItemId, 'rundown-item-lower-third-demo');
-  assert.equal(session.lastLoadedPreviewRundownItemId, 'rundown-item-lower-third-demo');
+  assert.equal(session.graphics.length, 1);
+  assert.equal(session.graphics[0].id, 'lower-third-demo');
+  assert.deepEqual(session.operatorRundownItems, []);
+  assert.equal(session.selectedOperatorRundownItemId, null);
+  assert.equal(session.lastLoadedPreviewRundownItemId, null);
   assert.equal(session.lastTakenProgramRundownItemId, null);
+  assert.equal(session.operatorPreviewGraphic, null);
+  assert.equal(session.programGraphic, null);
+  assert.deepEqual(getOutputRenderState(session), { graphic: null, assets: null });
+});
+
+test('default Operator Add Graphic list remains populated with a blank Sequence', () => {
+  const session = createDefaultSessionModel('blank-sequence-ui');
+  const markup = renderOperatorGraphicBinMarkup(session);
+
+  assert.match(markup, /No sequence items available\./);
+  assert.doesNotMatch(markup, /data-rundown-item-row=/);
+  assert.match(markup, /data-add-rundown-graphic="lower-third-demo"/);
+  assert.match(markup, /Demo Lower Third/);
 });
 
 test('createRundownFromSavedGraphics creates saved graphic references only', () => {
@@ -1930,7 +1957,12 @@ test('readNextRundownItemToPreview selects next item and loads Preview only', ()
 });
 
 test('readNextRundownItemToPreview starts from first valid item when nothing is selected', () => {
-  const session = createDefaultSession('read-next-no-selection');
+  const session = createDefaultSessionModel('read-next-no-selection');
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'lower-third-demo',
+    item: { id: 'rundown-item-lower-third-demo' }
+  });
   const previewBefore = structuredClone(session.operatorPreviewGraphic);
   const programBefore = structuredClone(session.programGraphic);
   session.selectedOperatorRundownItemId = null;
@@ -7770,13 +7802,15 @@ test('default session recreation clears Program and restores default graphics', 
     properties: { text: 'Dirty State', x: 900, y: 100 }
   });
 
-  const resetSession = createDefaultSession('smoke-reset');
+  const resetSession = createDefaultSessionModel('smoke-reset');
 
   assert.equal(resetSession.id, 'smoke-reset');
   assert.equal(resetSession.activeDesignGraphicId, 'lower-third-demo');
-  assert.equal(resetSession.operatorPreviewGraphic.sourceGraphicId, 'lower-third-demo');
-  assert.equal(resetSession.operatorPreviewGraphic.graphic.layers[0].text, 'GFX Studio');
+  assert.deepEqual(resetSession.operatorRundownItems, []);
+  assert.equal(resetSession.selectedOperatorRundownItemId, null);
+  assert.equal(resetSession.operatorPreviewGraphic, null);
   assert.equal(resetSession.programGraphic, null);
+  assert.deepEqual(getOutputRenderState(resetSession), { graphic: null, assets: null });
   assert.equal(resetSession.graphics.length, 1);
   assert.equal(resetSession.graphics[0].layers[0].text, 'GFX Studio');
   assert.equal(resetSession.graphics[0].layers[0].x, 120);

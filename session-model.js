@@ -2,7 +2,6 @@ export const SESSION_VERSION = 2;
 
 export function createDefaultSession(sessionId = 'demo') {
   const demoGraphic = createDemoGraphic();
-  const demoRundownItem = createRundownItem(demoGraphic, { id: 'rundown-item-lower-third-demo' });
 
   return {
     version: SESSION_VERSION,
@@ -16,11 +15,11 @@ export function createDefaultSession(sessionId = 'demo') {
     assets: [],
     brandSettings: getDefaultBrandSettings(),
     activeDesignGraphicId: 'lower-third-demo',
-    operatorRundownItems: [demoRundownItem],
-    selectedOperatorRundownItemId: demoRundownItem.id,
-    lastLoadedPreviewRundownItemId: demoRundownItem.id,
+    operatorRundownItems: [],
+    selectedOperatorRundownItemId: null,
+    lastLoadedPreviewRundownItemId: null,
     lastTakenProgramRundownItemId: null,
-    operatorPreviewGraphic: createOperatorPreviewSnapshot(demoGraphic, { assets: [] }),
+    operatorPreviewGraphic: null,
     programGraphic: null
   };
 }
@@ -70,10 +69,7 @@ export function repairSessionState(raw, sessionId = 'demo') {
     ? null
     : normalizeProgramGraphic(rawProgramGraphic)
       || migrateLegacyProgramGraphic(legacyProgramGraphicId, safeGraphics, assets);
-  const fallbackRundownItems = safeGraphics.map((graphic) => createRundownItem(graphic, {
-    id: `rundown-item-${graphic.id}`
-  }));
-  const operatorRundownItems = normalizeRundownItems(rawOperatorRundownItems, safeGraphics, fallbackRundownItems);
+  const operatorRundownItems = normalizeRundownItems(rawOperatorRundownItems, safeGraphics, []);
   const rundownItemIds = new Set(operatorRundownItems.map((item) => item.id));
   const fallbackRundownItemId = operatorRundownItems[0]?.id || null;
   const selectedOperatorRundownItemId = normalizeRundownItemReference(
