@@ -1228,12 +1228,30 @@ test('Operator layout promotes Preview Program Live Controls and bottom Sequence
   assert.match(root.innerHTML, /operator-primary-panel/);
   assert.doesNotMatch(root.innerHTML, /operator-live-rail/);
   assert.match(root.innerHTML, /operator-sequence-panel/);
-  assert.match(root.innerHTML, /operator-sequence-kicker">Sequence<\/span>/);
+  assert.doesNotMatch(root.innerHTML, /panel operator-sequence-panel/);
+  assert.doesNotMatch(root.innerHTML, /operator-sequence-kicker/);
   assert.match(root.innerHTML, /operator-shortcuts-panel/);
   assert.match(root.innerHTML, /data-surface-section="operator-shortcuts-card"/);
   assert.doesNotMatch(root.innerHTML, /<h2>Sequence<\/h2>/);
   assert.doesNotMatch(root.innerHTML, /Sequence Manager/);
   assert.doesNotMatch(root.innerHTML, /Sequence \/ Rundown/);
+});
+
+test('Operator Sequence and Add Graphic render as sibling workflow sections', () => {
+  const session = createDefaultSessionModel('operator-sibling-sections');
+  const markup = renderOperatorGraphicBinMarkup(session);
+  const sequenceStart = markup.indexOf('data-operator-collapsible-section="sequence"');
+  const addGraphicsStart = markup.indexOf('data-operator-collapsible-section="addGraphics"');
+  const sequenceMarkup = markup.slice(sequenceStart, addGraphicsStart);
+
+  assert.ok(sequenceStart > -1);
+  assert.ok(addGraphicsStart > -1);
+  assert.ok(sequenceStart < addGraphicsStart);
+  assert.match(markup, /operator-collapsible-section--sequence/);
+  assert.match(markup, /operator-collapsible-section--add-graphics/);
+  assert.doesNotMatch(markup, /operator-sequence-tool--add/);
+  assert.doesNotMatch(sequenceMarkup, /data-operator-collapsible-section="addGraphics"/);
+  assert.doesNotMatch(sequenceMarkup, /data-add-rundown-graphic=/);
 });
 
 test('Operator layout keeps live controls below monitors without the old side rail', () => {
@@ -2453,7 +2471,7 @@ test('operator rundown management controls render', () => {
   assert.match(binMarkup, /aria-label="Add Second Graphic to Sequence"/);
 });
 
-test('operator sequence card presents one workflow with demoted add and manage controls', () => {
+test('operator sequence workflow presents sibling Sequence and Add Graphic controls', () => {
   const session = createDefaultSession('operator-layout-hierarchy');
   addSecondGraphic(session);
   const markup = renderOperatorGraphicBinMarkup(session, 'second-graphic');
@@ -2468,7 +2486,9 @@ test('operator sequence card presents one workflow with demoted add and manage c
   assert.doesNotMatch(markup, /operator-rundown-live-actions/);
   assert.doesNotMatch(markup, /Read Next to Preview/);
   assert.match(markup, /operator-rundown-primary/);
-  assert.match(markup, /operator-sequence-tool--add/);
+  assert.match(markup, /operator-collapsible-section--sequence/);
+  assert.match(markup, /operator-collapsible-section--add-graphics/);
+  assert.doesNotMatch(markup, /operator-sequence-tool--add/);
   assert.match(markup, /Add Graphic/);
   assert.match(markup, /aria-label="Saved Designer graphics"/);
   assert.match(markup, /data-add-rundown-graphic="second-graphic"/);

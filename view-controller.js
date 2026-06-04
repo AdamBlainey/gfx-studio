@@ -1526,7 +1526,7 @@ export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null
 
   return `
     ${renderOperatorRundownMarkup(session, { collapsed: sequenceCollapsed })}
-    <section class="operator-sequence-tool operator-sequence-tool--add${addGraphicsCollapsed ? ' is-collapsed' : ''}" data-surface-section="operator-fast-actions" data-operator-collapsible-section="addGraphics" aria-label="Add saved graphics to sequence">
+    <section class="operator-collapsible-section operator-collapsible-section--add-graphics${addGraphicsCollapsed ? ' is-collapsed' : ''}" data-surface-section="operator-fast-actions" data-operator-collapsible-section="addGraphics" aria-label="Add saved graphics to sequence">
       ${renderOperatorSectionHeaderMarkup({
         id: 'addGraphics',
         label: 'Add Graphic',

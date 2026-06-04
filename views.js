@@ -161,10 +161,7 @@ export function mountOperatorView(root, options = {}) {
             </div>
           </section>
         </section>
-        <section class="panel operator-sequence-panel" data-surface-section="operator-sequence-rundown">
-          <div class="operator-sequence-header">
-            <span class="operator-sequence-kicker">Sequence</span>
-          </div>
+        <section class="operator-sequence-panel" data-surface-section="operator-sequence-rundown" aria-label="Operator sequence workflow">
           <div class="graphic-bin" data-graphic-bin data-surface-section="operator-graphic-bin"></div>
         </section>
         <section class="panel operator-shortcuts-panel" data-surface-section="operator-shortcuts-card">
