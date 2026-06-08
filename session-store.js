@@ -93,6 +93,22 @@ export function createSessionStore(sessionId) {
     scheduleFlush();
   }
 
+  function replaceSessionSeed(sessionSeed) {
+    state = repairSessionState({
+      ...sessionSeed,
+      operatorPreviewGraphic: null,
+      programGraphic: null,
+      selectedOperatorRundownItemId: null,
+      lastLoadedPreviewRundownItemId: null,
+      lastTakenProgramRundownItemId: null
+    }, sessionId);
+    state.meta.updatedAt = Date.now();
+    cacheState();
+    notify();
+    scheduleFlush();
+    return true;
+  }
+
   async function dispatchAction(action) {
     try {
       const response = await fetch(actionsUrl(sessionId), {
@@ -186,6 +202,7 @@ export function createSessionStore(sessionId) {
     getRevision: () => currentRevision,
     hasLocalCache: () => localStorage.getItem(getSessionStorageKey(sessionId)) !== null,
     update,
+    replaceSessionSeed,
     dispatchAction,
     resetSession,
     subscribe

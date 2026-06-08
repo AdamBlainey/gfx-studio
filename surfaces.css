@@ -21,6 +21,29 @@ body.view-operator {
   border-bottom: 1px solid var(--line);
 }
 
+.topbar-actions,
+.project-file-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.project-file-controls {
+  justify-content: flex-end;
+}
+
+.project-file-status {
+  max-width: 260px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .surface-label {
   color: var(--muted);
   font-weight: 600;

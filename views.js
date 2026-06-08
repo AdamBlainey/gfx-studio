@@ -113,6 +113,10 @@ export function mountDesignerView(root, options = {}) {
     uploadImageInput: '[data-upload-image]',
     imageBin: '[data-designer-image-bin]',
     uploadStatus: '[data-upload-status]',
+    exportProjectButton: '[data-export-project]',
+    importProjectButton: '[data-import-project-trigger]',
+    importProjectInput: '[data-import-project-file]',
+    projectFileStatus: '[data-project-file-status]',
     resetButton: '[data-reset-session]',
     diagnostics: '[data-session-diagnostics]'
   });
@@ -189,6 +193,10 @@ export function mountOperatorView(root, options = {}) {
     clearPreviewButton: '[data-clear-preview]',
     clearProgramButton: '[data-clear-program]',
     clearBothButton: '[data-clear-both]',
+    exportProjectButton: '[data-export-project]',
+    importProjectButton: '[data-import-project-trigger]',
+    importProjectInput: '[data-import-project-file]',
+    projectFileStatus: '[data-project-file-status]',
     resetButton: '[data-reset-session]',
     diagnostics: '[data-session-diagnostics]',
     shortcuts: '[data-operator-shortcuts-host]',
@@ -216,11 +224,25 @@ function renderTopbar(surfaceLabel, viewLinks) {
         <div class="brand">GFX Studio</div>
         <div class="surface-label">${surfaceLabel}</div>
       </div>
-      <nav class="top-cluster" aria-label="Surfaces">
-        <a class="tool-btn" href="${viewLinks.designer || '#'}">Designer</a>
-        <a class="tool-btn" href="${viewLinks.operator || '#'}">Operator</a>
-        <a class="tool-btn" href="${viewLinks.output || '#'}" target="_blank" rel="noreferrer">Output</a>
-      </nav>
+      <div class="topbar-actions">
+        <div class="project-file-controls" data-project-file-controls>
+          <button class="tool-btn secondary" type="button" data-export-project>Export Project</button>
+          <button class="tool-btn secondary" type="button" data-import-project-trigger>Import Project</button>
+          <input
+            class="hidden-file-input"
+            type="file"
+            accept=".gfxproject.json,.json,application/json"
+            aria-label="Import Project file"
+            data-import-project-file
+          />
+          <span class="project-file-status" data-project-file-status aria-live="polite"></span>
+        </div>
+        <nav class="top-cluster" aria-label="Surfaces">
+          <a class="tool-btn" href="${viewLinks.designer || '#'}">Designer</a>
+          <a class="tool-btn" href="${viewLinks.operator || '#'}">Operator</a>
+          <a class="tool-btn" href="${viewLinks.output || '#'}" target="_blank" rel="noreferrer">Output</a>
+        </nav>
+      </div>
     </header>
   `;
 }

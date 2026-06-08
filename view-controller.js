@@ -1,5 +1,11 @@
 import { renderGraphic, renderGraphicById } from './graphics-renderer.js';
 import { createDesignerStarterGraphic, getDesignerStarterPresets } from './designer-starter-presets.js';
+import {
+  PROJECT_EXPORT_FILE_EXTENSION,
+  exportProjectFromSession,
+  importProjectToSessionSeed,
+  serializeProject
+} from './project-io.js';
 import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultStarLayer, createDefaultTextLayer, getBrandElementDefaults, getBrandTextDefaults, getGraphicById } from './session-model.js';
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountOperatorView, mountOutputView } from './views.js';
@@ -99,6 +105,107 @@ export function createViewController({ root, route, store, actions }) {
   }
 
   return createDesignerController({ root, route, store, actions });
+}
+
+export function getProjectExportFileName(session) {
+  const rawName = session?.meta?.projectName || session?.name || 'GFX Studio Project';
+  const safeName = String(rawName)
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+    || 'gfx-studio-project';
+
+  return `${safeName}${PROJECT_EXPORT_FILE_EXTENSION}`;
+}
+
+export function createProjectExportPayload(session) {
+  const project = exportProjectFromSession(session);
+  return {
+    project,
+    json: serializeProject(project),
+    fileName: getProjectExportFileName(session),
+    mimeType: 'application/json'
+  };
+}
+
+export async function applyProjectImportText(fileText, store) {
+  const result = importProjectToSessionSeed(fileText);
+  if (!result.ok) {
+    return {
+      ok: false,
+      message: `Import failed: ${result.error}`,
+      project: null
+    };
+  }
+
+  if (typeof store?.replaceSessionSeed !== 'function') {
+    return {
+      ok: false,
+      message: 'Import failed: Session replacement is unavailable.',
+      project: null
+    };
+  }
+
+  const replaced = await store.replaceSessionSeed(result.sessionSeed);
+  if (!replaced) {
+    return {
+      ok: false,
+      message: 'Import failed: Session replacement was rejected.',
+      project: null
+    };
+  }
+
+  return {
+    ok: true,
+    message: 'Project imported. Preview and Program were cleared.',
+    project: result.project
+  };
+}
+
+function bindProjectFileControls(refs, store, options = {}) {
+  if (!refs?.exportProjectButton || !refs.importProjectButton || !refs.importProjectInput) return;
+
+  refs.exportProjectButton.addEventListener('click', () => {
+    const payload = createProjectExportPayload(options.getSession?.() || store.getState());
+    triggerProjectDownload(payload);
+    setProjectFileStatus(refs.projectFileStatus, 'Project exported.');
+  });
+
+  refs.importProjectButton.addEventListener('click', () => refs.importProjectInput.click());
+  refs.importProjectInput.addEventListener('change', async () => {
+    const [file] = Array.from(refs.importProjectInput.files || []);
+    refs.importProjectInput.value = '';
+    if (!file) return;
+
+    try {
+      const result = await applyProjectImportText(await file.text(), store);
+      setProjectFileStatus(refs.projectFileStatus, result.message);
+      if (result.ok) options.onImported?.(result.project);
+    } catch (error) {
+      setProjectFileStatus(refs.projectFileStatus, `Import failed: ${error.message || 'Could not read project file.'}`);
+    }
+  });
+}
+
+function triggerProjectDownload(payload, doc = document) {
+  const blob = new Blob([payload.json], { type: payload.mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = doc.createElement('a');
+  link.href = url;
+  link.download = payload.fileName;
+  link.rel = 'noopener';
+  doc.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function setProjectFileStatus(root, message) {
+  if (!root) return;
+  root.textContent = message || '';
 }
 
 function createDesignerController({ root, route, store, actions }) {
@@ -350,6 +457,18 @@ function createDesignerController({ root, route, store, actions }) {
   window.addEventListener('pointermove', handlePointerMove);
   window.addEventListener('pointerup', endLayerDrag);
   refs.resetButton.addEventListener('click', () => store.resetSession());
+  bindProjectFileControls(refs, store, {
+    getSession: () => latestSession,
+    onImported: () => {
+      selectedLayerId = null;
+      editingTextLayerId = null;
+      copiedDesignerLayer = null;
+      dragState = null;
+      resizeState = null;
+      rotationState = null;
+      lastTextLayerPointerDown = null;
+    }
+  });
   refs.addTextButton.addEventListener('click', async () => {
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
     if (!graphic) return;
@@ -1119,6 +1238,12 @@ function createOperatorController({ root, route, store, actions }) {
   refs.clearProgramButton.addEventListener('click', () => actions.clearProgramGraphic());
   refs.clearBothButton.addEventListener('click', () => actions.clearBoth());
   refs.resetButton.addEventListener('click', () => store.resetSession());
+  bindProjectFileControls(refs, store, {
+    getSession: () => latestSession,
+    onImported: () => {
+      selectedOperatorGraphicId = null;
+    }
+  });
   window.addEventListener('keydown', (event) => {
     handleOperatorKeyboardShortcut(event, latestSession, actions, {
       rerender: () => controller.render(latestSession)

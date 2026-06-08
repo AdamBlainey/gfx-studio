@@ -7,6 +7,7 @@ import {
   getDesignerStarterPresets
 } from '../designer-starter-presets.js';
 import { applyGraphicsAction } from '../graphics-actions.js';
+import { serializeProject } from '../project-io.js';
 import { getRouteFromUrl, getValidViews, normalizeView } from '../router.js';
 import { isEmptyCanvasPointerTarget } from '../graphics-renderer.js';
 import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession as createDefaultSessionModel, createDefaultStarLayer, createDefaultTextLayer, getDefaultBrandSettings, getGraphicById, getRundownItemById, repairBrandSettings, repairSessionState } from '../session-model.js';
@@ -22,6 +23,9 @@ import {
   handleDesignerLayerRowDelete,
   handleDesignerLayerStackReorder,
   handleDesignerKeyboardShortcut,
+  applyProjectImportText,
+  createProjectExportPayload,
+  getProjectExportFileName,
   createPastedDesignerLayerPayload,
   handleDesignerBrandCommand,
   handleDesignerToolbarSwatchSelection,
@@ -463,6 +467,126 @@ test('Designer diagnostics and reset render in a demoted debug section', () => {
   assert.match(root.innerHTML, /data-surface-section="designer-elements"/);
   assert.match(root.innerHTML, /data-surface-section="designer-canvas"/);
   assert.doesNotMatch(root.innerHTML, /Live Preview and Program stay in Operator\./);
+});
+
+test('manual Project import export controls render on Designer and Operator only', () => {
+  const designerRoot = createMarkupRoot();
+  const operatorRoot = createMarkupRoot();
+  const outputRoot = createMarkupRoot();
+
+  mountDesignerView(designerRoot);
+  mountOperatorView(operatorRoot);
+  mountOutputView(outputRoot);
+
+  for (const markup of [designerRoot.innerHTML, operatorRoot.innerHTML]) {
+    assert.match(markup, /data-project-file-controls/);
+    assert.match(markup, /data-export-project/);
+    assert.match(markup, /data-import-project-trigger/);
+    assert.match(markup, /data-import-project-file/);
+    assert.match(markup, /accept="\.gfxproject\.json,\.json,application\/json"/);
+    assert.match(markup, /data-project-file-status/);
+    assert.match(markup, />Export Project<\/button>/);
+    assert.match(markup, />Import Project<\/button>/);
+  }
+
+  assert.doesNotMatch(outputRoot.innerHTML, /data-project-file-controls/);
+  assert.doesNotMatch(outputRoot.innerHTML, /data-export-project/);
+  assert.doesNotMatch(outputRoot.innerHTML, /data-import-project-trigger/);
+});
+
+test('project export payload uses repaired schema filename and excludes live state', () => {
+  const session = createDefaultSession('manual-export');
+  session.meta.projectName = 'Friday Show: Open / Close';
+  applyGraphicsAction(session, { type: 'takePreview' });
+  session.selectedLayerId = 'text-1';
+  session.activeTextEditLayerId = 'text-1';
+  session.clipboard = { layer: { id: 'copy' } };
+  session.hoverState = { row: 'x' };
+  session.outputRenderState = { graphic: session.programGraphic };
+
+  const payload = createProjectExportPayload(session);
+  const exported = JSON.parse(payload.json);
+
+  assert.equal(getProjectExportFileName(session), 'friday-show-open-close.gfxproject.json');
+  assert.equal(payload.fileName, 'friday-show-open-close.gfxproject.json');
+  assert.equal(payload.mimeType, 'application/json');
+  assert.equal(exported.schemaVersion, 1);
+  assert.equal(exported.savedGraphics.length >= 1, true);
+  assert.equal('operatorPreviewGraphic' in exported, false);
+  assert.equal('programGraphic' in exported, false);
+  assert.equal('outputRenderState' in exported, false);
+  assert.equal('selectedLayerId' in exported, false);
+  assert.equal('activeTextEditLayerId' in exported, false);
+  assert.equal('clipboard' in exported, false);
+  assert.equal('hoverState' in exported, false);
+});
+
+test('manual Project import applies safe session seed and clears live state', async () => {
+  const importedJson = serializeProject({
+    id: 'imported-show',
+    name: 'Imported Show',
+    savedGraphics: [{
+      id: 'graphic-one',
+      name: 'Graphic One',
+      layers: [{ id: 'imported-text', type: 'text', text: 'Imported' }]
+    }, {
+      id: 'graphic-two',
+      name: 'Graphic Two',
+      layers: [{ id: 'imported-rect', type: 'rectangle', fill: '#123456' }]
+    }],
+    operatorSequences: [{
+      id: 'main-sequence',
+      items: [
+        { id: 'sequence-one', graphicId: 'graphic-one', displayNameSnapshot: 'Graphic One' },
+        { id: 'sequence-two', graphicId: 'graphic-two', displayNameSnapshot: 'Graphic Two' }
+      ]
+    }],
+    operatorPreviewGraphic: { id: 'preview' },
+    programGraphic: { id: 'program' },
+    outputRenderState: { graphic: {} }
+  });
+  let state = createDefaultSession('manual-import');
+  applyGraphicsAction(state, { type: 'takePreview' });
+  const store = {
+    replaceSessionSeed(seed) {
+      state = repairSessionState(seed, 'manual-import');
+      return true;
+    }
+  };
+
+  const result = await applyProjectImportText(importedJson, store);
+
+  assert.equal(result.ok, true);
+  assert.equal(result.message, 'Project imported. Preview and Program were cleared.');
+  assert.deepEqual(state.graphics.map((graphic) => graphic.id), ['graphic-one', 'graphic-two']);
+  assert.deepEqual(state.operatorRundownItems.map((item) => item.id), ['sequence-one', 'sequence-two']);
+  assert.equal(state.operatorPreviewGraphic, null);
+  assert.equal(state.programGraphic, null);
+  assert.deepEqual(getOutputRenderState(state), { graphic: null, assets: null });
+  assert.equal('selectedLayerId' in state, false);
+  assert.equal('activeTextEditLayerId' in state, false);
+  assert.equal('clipboard' in state, false);
+});
+
+test('manual Project import failure reports status and does not mutate session', async () => {
+  let replaceCalls = 0;
+  const before = createDefaultSession('manual-import-fail');
+  const store = {
+    replaceSessionSeed() {
+      replaceCalls += 1;
+      return true;
+    }
+  };
+
+  const malformed = await applyProjectImportText('{bad json', store);
+  const nonObject = await applyProjectImportText('[]', store);
+
+  assert.equal(malformed.ok, false);
+  assert.equal(malformed.message, 'Import failed: Invalid project JSON.');
+  assert.equal(nonObject.ok, false);
+  assert.equal(nonObject.message, 'Import failed: Project JSON must contain an object.');
+  assert.equal(replaceCalls, 0);
+  assert.deepEqual(before, createDefaultSession('manual-import-fail'));
 });
 
 test('Designer left rail renders Brand Graphics Design Layers Elements Inspector in order', () => {
