@@ -152,13 +152,11 @@ body.view-operator {
   min-height: 0;
   padding: 24px;
   overflow: auto;
-}
-
-.canvas-workspace {
   display: flex;
   flex-direction: column;
+  gap: 14px;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 .canvas-help {
@@ -172,8 +170,48 @@ body.view-operator {
   width: min(1200px, 100%);
   min-width: 0;
   min-height: 74px;
-  margin: 0 0 8px;
   display: flex;
+}
+
+.designer-stage-area {
+  display: grid;
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  place-items: center;
+}
+
+.designer-graphics-tray {
+  width: min(1200px, 100%);
+  min-width: 0;
+  flex: 0 0 auto;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(17, 19, 26, 0.94);
+  box-shadow: 0 16px 36px rgba(0,0,0,0.22);
+}
+
+.designer-graphics-tray-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.designer-graphics-tray-header h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.designer-graphics-tray-body {
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 2px;
 }
 
 .designer-context-toolbar,
@@ -1207,6 +1245,13 @@ body.view-operator {
   gap: 8px;
 }
 
+.designer-graphics-tray .graphic-card-browser {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  min-width: max-content;
+}
+
 .designer-starter-presets {
   display: grid;
   gap: 6px;
@@ -1274,6 +1319,11 @@ body.view-operator {
   background: #171a22;
 }
 
+.designer-graphics-tray .graphic-card {
+  width: 220px;
+  min-width: 220px;
+}
+
 .graphic-card,
 .graphic-card-open {
   display: grid;
@@ -1306,6 +1356,10 @@ body.view-operator {
 .graphic-card.is-active {
   box-shadow: inset 3px 0 0 #7dd3fc;
   background: #102032;
+}
+
+.designer-graphics-tray .graphic-card.is-active {
+  box-shadow: inset 0 3px 0 #7dd3fc;
 }
 
 .graphic-card-actions {

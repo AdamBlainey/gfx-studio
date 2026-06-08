@@ -461,7 +461,8 @@ test('Designer diagnostics and reset render in a demoted debug section', () => {
   assert.match(root.innerHTML, /<summary>Development Debug<\/summary>/);
   assert.match(root.innerHTML, /data-session-diagnostics/);
   assert.match(root.innerHTML, /data-reset-session/);
-  assert.match(root.innerHTML, /data-surface-section="designer-library"/);
+  assert.doesNotMatch(root.innerHTML, /data-surface-section="designer-library"/);
+  assert.match(root.innerHTML, /data-surface-section="designer-graphics-tray"/);
   assert.match(root.innerHTML, /data-surface-section="designer-layer-controls"/);
   assert.match(root.innerHTML, /data-surface-section="designer-layers"/);
   assert.match(root.innerHTML, /data-surface-section="designer-elements"/);
@@ -589,14 +590,14 @@ test('manual Project import failure reports status and does not mutate session',
   assert.deepEqual(before, createDefaultSession('manual-import-fail'));
 });
 
-test('Designer left rail renders Brand Graphics Design Layers Elements Inspector in order', () => {
+test('Designer left rail renders tool and property sections without Graphics file management', () => {
   const root = createMarkupRoot();
 
   mountDesignerView(root);
 
   const sections = [
+    'designer-direction',
     'designer-brand',
-    'designer-library',
     'designer-layer-controls',
     'designer-layers',
     'designer-elements',
@@ -606,11 +607,33 @@ test('Designer left rail renders Brand Graphics Design Layers Elements Inspector
   assert.equal(positions.every((position) => position !== -1), true);
   assert.deepEqual([...positions].sort((a, b) => a - b), positions);
   assert.match(root.innerHTML, /data-designer-brand-card/);
-  assert.match(root.innerHTML, /<h2>Graphics<\/h2>/);
+  assert.doesNotMatch(root.innerHTML, /data-surface-section="designer-library"/);
+  assert.match(root.innerHTML, /data-surface-section="designer-graphics-tray"/);
   assert.doesNotMatch(root.innerHTML, /<h2>Saved Graphics<\/h2>/);
   assert.match(root.innerHTML, /<h2>Design<\/h2>/);
   assert.doesNotMatch(root.innerHTML, /<h2>Create<\/h2>/);
   assert.match(root.innerHTML, /<h2>Elements<\/h2>/);
+});
+
+test('Designer bottom Graphics tray contains the project graphic library target', () => {
+  const root = createMarkupRoot();
+
+  mountDesignerView(root);
+
+  const canvasStart = root.innerHTML.indexOf('data-surface-section="designer-canvas"');
+  const trayStart = root.innerHTML.indexOf('data-surface-section="designer-graphics-tray"');
+  const libraryStart = root.innerHTML.indexOf('data-graphic-library');
+  const operatorStart = root.innerHTML.indexOf('data-surface-section="operator-graphic-bin"');
+
+  assert.ok(canvasStart > -1);
+  assert.ok(trayStart > -1);
+  assert.ok(libraryStart > -1);
+  assert.equal(operatorStart, -1);
+  assert.ok(canvasStart < trayStart);
+  assert.ok(trayStart < libraryStart);
+  assert.match(root.innerHTML, /class="designer-graphics-tray"/);
+  assert.match(root.innerHTML, /class="designer-graphics-tray-body"/);
+  assert.match(root.innerHTML, /<h2>Graphics<\/h2>/);
 });
 
 test('Designer Brand card markup renders typography and element defaults', () => {
@@ -759,6 +782,13 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.surface-sidebar\s*\{[^}]*min-width:\s*0;/s);
   assert.match(css, /\.surface-sidebar,\s*\.surface-sidebar \*\s*\{[^}]*box-sizing:\s*border-box;/s);
   assert.match(css, /\.panel\s*\{[^}]*min-width:\s*0;/s);
+  assert.match(css, /\.canvas-workspace\s*\{[^}]*justify-content:\s*flex-start;/s);
+  assert.match(css, /\.designer-stage-area\s*\{[^}]*place-items:\s*center;/s);
+  assert.match(css, /\.designer-graphics-tray\s*\{[^}]*width:\s*min\(1200px,\s*100%\);/s);
+  assert.match(css, /\.designer-graphics-tray-body\s*\{[^}]*overflow-x:\s*auto;/s);
+  assert.match(css, /\.designer-graphics-tray \.graphic-card-browser\s*\{[^}]*display:\s*flex;/s);
+  assert.match(css, /\.designer-graphics-tray \.graphic-card-browser\s*\{[^}]*min-width:\s*max-content;/s);
+  assert.match(css, /\.designer-graphics-tray \.graphic-card\s*\{[^}]*width:\s*220px;/s);
   assert.match(css, /\.inspector-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/s);
   assert.match(css, /\.inspector-grid input,\s*\.inspector-grid select\s*\{[^}]*min-width:\s*0;/s);
   assert.doesNotMatch(css, /\.layer-delete-btn/);
@@ -1314,6 +1344,8 @@ test('Operator diagnostics and reset render outside core live controls', () => {
   assert.match(root.innerHTML, /<summary>Development Debug<\/summary>/);
   assert.match(root.innerHTML, /data-session-diagnostics/);
   assert.match(root.innerHTML, /data-reset-session/);
+  assert.doesNotMatch(root.innerHTML, /data-designer-graphics-tray/);
+  assert.doesNotMatch(root.innerHTML, /data-surface-section="designer-graphics-tray"/);
 
   const liveControlsStart = root.innerHTML.indexOf('data-surface-section="operator-live-controls"');
   const debugStart = root.innerHTML.indexOf('data-surface-section="session-diagnostics"');
@@ -1406,6 +1438,8 @@ test('Output view remains Program-only chrome-free markup', () => {
 
   assert.match(root.innerHTML, /data-output-root/);
   assert.match(root.innerHTML, /data-surface-section="output-program"/);
+  assert.doesNotMatch(root.innerHTML, /data-designer-graphics-tray/);
+  assert.doesNotMatch(root.innerHTML, /data-graphic-library/);
   assert.doesNotMatch(root.innerHTML, /data-session-diagnostics/);
   assert.doesNotMatch(root.innerHTML, /data-reset-session/);
   assert.doesNotMatch(root.innerHTML, /app-topbar/);

@@ -19,6 +19,8 @@ GFX Studio should preserve three permanent surfaces:
 
 Designer and Operator are both now strong checkpoint surfaces. Output remains Program-only for MVP.
 
+Designer uses a bottom Graphics tray for saved project graphics and file-management actions, keeping the left rail focused on tools and properties.
+
 The next major milestone is a real end-to-end rehearsal:
 
 ```txt

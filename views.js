@@ -14,10 +14,6 @@ export function mountDesignerView(root, options = {}) {
             <h2>Brand</h2>
             <div class="designer-brand-card" data-designer-brand-card></div>
           </section>
-          <section class="panel" data-surface-section="designer-library">
-            <h2>Graphics</h2>
-            <div class="graphic-library" data-graphic-library></div>
-          </section>
           <section class="panel" data-surface-section="designer-layer-controls">
             <h2>Design</h2>
             <div class="creative-tool-group" data-designer-creative-tools>
@@ -85,11 +81,21 @@ export function mountDesignerView(root, options = {}) {
         </aside>
         <section class="canvas-workspace" data-surface-section="designer-canvas">
           <div class="designer-context-toolbar" data-surface-section="designer-context-toolbar" data-designer-context-toolbar></div>
-          <div class="stage-preview stage-preview--large">
-            <div class="stage-scale-frame">
-              <div class="stage-render-root" data-designer-preview></div>
+          <div class="designer-stage-area">
+            <div class="stage-preview stage-preview--large">
+              <div class="stage-scale-frame">
+                <div class="stage-render-root" data-designer-preview></div>
+              </div>
             </div>
           </div>
+          <section class="designer-graphics-tray" data-designer-graphics-tray data-surface-section="designer-graphics-tray" aria-label="Project graphics">
+            <div class="designer-graphics-tray-header">
+              <h2>Graphics</h2>
+            </div>
+            <div class="designer-graphics-tray-body">
+              <div class="graphic-library" data-graphic-library></div>
+            </div>
+          </section>
         </section>
       </main>
     </div>
