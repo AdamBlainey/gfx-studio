@@ -230,29 +230,31 @@ function renderTopbar(surfaceLabel, viewLinks) {
         <div class="surface-label">${surfaceLabel}</div>
       </div>
       <div class="topbar-actions">
-        <div class="project-name-control" data-project-name-control>
-          <label class="project-name-label" for="project-name-input-${surfaceLabel.toLowerCase()}">Project</label>
-          <input
-            id="project-name-input-${surfaceLabel.toLowerCase()}"
-            class="project-name-input"
-            type="text"
-            value="GFX Studio Demo"
-            data-project-name-input
-            aria-label="Project name"
-          />
-          <button class="tool-btn secondary project-name-save" type="button" data-project-name-save>Rename</button>
-        </div>
-        <div class="project-file-controls" data-project-file-controls>
-          <button class="tool-btn secondary" type="button" data-export-project>Export Project</button>
-          <button class="tool-btn secondary" type="button" data-import-project-trigger>Import Project</button>
-          <input
-            class="hidden-file-input"
-            type="file"
-            accept=".gfxproject.json,.json,application/json"
-            aria-label="Import Project file"
-            data-import-project-file
-          />
-          <span class="project-file-status" data-project-file-status aria-live="polite"></span>
+        <div class="project-workflow-controls" data-project-workflow-controls>
+          <div class="project-name-control" data-project-name-control>
+            <label class="project-name-label" for="project-name-input-${surfaceLabel.toLowerCase()}">Project</label>
+            <input
+              id="project-name-input-${surfaceLabel.toLowerCase()}"
+              class="project-name-input"
+              type="text"
+              value="GFX Studio Demo"
+              data-project-name-input
+              aria-label="Project name"
+            />
+            <button class="tool-btn secondary project-name-save" type="button" data-project-name-save>Rename</button>
+          </div>
+          <div class="project-file-controls" data-project-file-controls>
+            <button class="tool-btn secondary" type="button" data-export-project>Export Project</button>
+            <button class="tool-btn secondary" type="button" data-import-project-trigger>Import Project</button>
+            <input
+              class="hidden-file-input"
+              type="file"
+              accept=".gfxproject.json,.json,application/json"
+              aria-label="Import Project file"
+              data-import-project-file
+            />
+            <span class="project-file-status" data-project-file-status role="status" aria-live="polite"></span>
+          </div>
         </div>
         <nav class="top-cluster" aria-label="Surfaces">
           <a class="tool-btn" href="${viewLinks.designer || '#'}">Designer</a>

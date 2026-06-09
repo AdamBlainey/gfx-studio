@@ -29,7 +29,7 @@ Designer -> Operator -> Output
 
 After rehearsal findings are captured, project management and persistence information architecture should be planned deliberately. Persistence, backend, auth, and billing are not implemented yet.
 
-Manual project import/export exists as explicit file-based portability through `.gfxproject.json` files. It is not autosave, localStorage persistence, backend storage, authentication, billing, or project management.
+Manual project import/export exists as explicit file-based portability through `.gfxproject.json` files. The project name can be edited in the Designer and Operator topbar, export filenames follow that project name, and importing a project restores the project name while clearing Preview and Program runtime state. This is not autosave, localStorage persistence, backend storage, authentication, billing, or a project management dashboard.
 
 ## Local Run
 

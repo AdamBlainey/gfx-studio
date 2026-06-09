@@ -474,6 +474,16 @@ test('Pass 10I project gateway plan documents future show management boundaries'
   assert.match(doc, /Output has no UI/);
 });
 
+test('README documents current manual project portability boundaries', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+
+  assert.match(readme, /Manual project import\/export exists as explicit file-based portability through `\.gfxproject\.json` files/);
+  assert.match(readme, /project name can be edited in the Designer and Operator topbar/);
+  assert.match(readme, /export filenames follow that project name/);
+  assert.match(readme, /importing a project restores the project name while clearing Preview and Program runtime state/);
+  assert.match(readme, /not autosave, localStorage persistence, backend storage, authentication, billing, or a project management dashboard/);
+});
+
 test('Designer diagnostics and reset render in a demoted debug section', () => {
   const root = createMarkupRoot();
 
@@ -504,6 +514,7 @@ test('manual Project import export controls render on Designer and Operator only
   mountOutputView(outputRoot);
 
   for (const markup of [designerRoot.innerHTML, operatorRoot.innerHTML]) {
+    assert.match(markup, /data-project-workflow-controls/);
     assert.match(markup, /data-project-name-control/);
     assert.match(markup, /data-project-name-input/);
     assert.match(markup, /data-project-name-save/);
@@ -516,19 +527,25 @@ test('manual Project import export controls render on Designer and Operator only
     assert.match(markup, /data-import-project-file/);
     assert.match(markup, /accept="\.gfxproject\.json,\.json,application\/json"/);
     assert.match(markup, /data-project-file-status/);
+    assert.match(markup, /role="status" aria-live="polite"/);
     assert.match(markup, />Export Project<\/button>/);
     assert.match(markup, />Import Project<\/button>/);
   }
 
   assert.doesNotMatch(outputRoot.innerHTML, /data-project-file-controls/);
+  assert.doesNotMatch(outputRoot.innerHTML, /data-project-workflow-controls/);
   assert.doesNotMatch(outputRoot.innerHTML, /data-project-name-control/);
+  assert.doesNotMatch(outputRoot.innerHTML, /data-project-file-status/);
   assert.doesNotMatch(outputRoot.innerHTML, /data-export-project/);
   assert.doesNotMatch(outputRoot.innerHTML, /data-import-project-trigger/);
 });
 
 test('project name view model and action update session metadata only', () => {
   const session = createDefaultSession('rename-project');
+  session.meta.updatedAt = 1;
+  session.assets = [createTestImageAsset()];
   const beforeGraphics = structuredClone(session.graphics);
+  const beforeAssets = structuredClone(session.assets);
   const beforeRundown = structuredClone(session.operatorRundownItems);
   const beforePreview = structuredClone(session.operatorPreviewGraphic);
   const beforeProgram = structuredClone(session.programGraphic);
@@ -540,8 +557,10 @@ test('project name view model and action update session metadata only', () => {
   }), true);
 
   assert.equal(session.meta.projectName, 'Friday Night Show');
+  assert.equal(session.meta.updatedAt > 1, true);
   assert.equal(getProjectNameViewModel(session).name, 'Friday Night Show');
   assert.deepEqual(session.graphics, beforeGraphics);
+  assert.deepEqual(session.assets, beforeAssets);
   assert.deepEqual(session.operatorRundownItems, beforeRundown);
   assert.deepEqual(session.operatorPreviewGraphic, beforePreview);
   assert.deepEqual(session.programGraphic, beforeProgram);
@@ -566,6 +585,22 @@ test('empty project rename normalizes to the existing project name', () => {
   assert.equal(session.meta.updatedAt, updatedAt);
 });
 
+test('project export filenames sanitize unsafe and long project names safely', () => {
+  const unsafeSession = createDefaultSession('unsafe-export-name');
+  unsafeSession.meta.projectName = '  Friday & Saturday / Open:Close?!  ';
+
+  assert.equal(getProjectExportFileName(unsafeSession), 'friday-and-saturday-open-close.gfxproject.json');
+
+  const longSession = createDefaultSession('long-export-name');
+  longSession.meta.projectName = `Show ${'Very Long Segment '.repeat(12)}`;
+  const fileName = getProjectExportFileName(longSession);
+  const baseName = fileName.replace(/\.gfxproject\.json$/, '');
+
+  assert.equal(fileName.endsWith('.gfxproject.json'), true);
+  assert.equal(baseName.length <= 80, true);
+  assert.doesNotMatch(fileName, /\s|\/|:|\?|!/);
+});
+
 test('project export payload uses repaired schema filename and excludes live state', () => {
   const session = createDefaultSession('manual-export');
   session.meta.projectName = 'Friday Show: Open / Close';
@@ -583,6 +618,7 @@ test('project export payload uses repaired schema filename and excludes live sta
   assert.equal(payload.fileName, 'friday-show-open-close.gfxproject.json');
   assert.equal(payload.mimeType, 'application/json');
   assert.equal(exported.schemaVersion, 1);
+  assert.equal(exported.name, 'Friday Show: Open / Close');
   assert.equal(exported.savedGraphics.length >= 1, true);
   assert.equal('operatorPreviewGraphic' in exported, false);
   assert.equal('programGraphic' in exported, false);

@@ -199,8 +199,9 @@ function bindProjectFileControls(refs, store, options = {}) {
 function bindProjectNameControls(refs, actions) {
   if (!refs?.projectNameInput || !refs.projectNameSaveButton) return;
 
-  const commitProjectName = () => {
-    actions.setProjectName?.(refs.projectNameInput.value);
+  const commitProjectName = async () => {
+    const renamed = await actions.setProjectName?.(refs.projectNameInput.value);
+    if (renamed) setProjectFileStatus(refs.projectFileStatus, 'Project renamed.');
   };
 
   refs.projectNameSaveButton.addEventListener('click', commitProjectName);
@@ -218,6 +219,7 @@ function renderProjectNameControls(refs, session) {
   const activeElement = refs.projectNameInput.ownerDocument?.activeElement || null;
   if (activeElement !== refs.projectNameInput) {
     refs.projectNameInput.value = model.name;
+    refs.projectNameInput.setAttribute('value', model.name);
   }
   refs.projectNameInput.title = model.name;
 }
