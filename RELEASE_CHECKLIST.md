@@ -53,11 +53,12 @@
 
 ## Rehearsal Checklist Before Online MVP
 
+- [ ] Run `PASS_10K_REHEARSAL_CHECKLIST_AND_BETA_GAPS.md`
 - [ ] Create graphics in Designer
 - [ ] Build a Sequence in Operator
 - [ ] Operate Preview / Program with live controls and keyboard shortcuts
 - [ ] Verify Output in Program-only mode
-- [ ] Capture findings before 10A project management / persistence IA
+- [ ] Capture findings before 11A Local Project/Show Gateway planning
 
 ## Documentation Checklist
 

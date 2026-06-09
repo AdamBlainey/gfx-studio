@@ -97,7 +97,7 @@ Mitigation:
 The current app state is session/local rather than production project storage. Designer saved graphics, image assets, Operator Sequence state, Preview, and Program all need deliberate information architecture before persistence is implemented.
 
 Mitigation:
-- Run a real Designer -> Operator -> Output rehearsal before 10A persistence/project management planning.
+- Run the `PASS_10K_REHEARSAL_CHECKLIST_AND_BETA_GAPS.md` Designer -> Operator -> Output rehearsal before 11A Local Project/Show Gateway planning.
 - Capture rehearsal findings into issues or a project list before designing persistence.
 - Decide what is saved project state versus live-only state.
 - Do not bolt backend persistence onto the current session model without a plan.

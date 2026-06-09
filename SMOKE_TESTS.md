@@ -8,7 +8,7 @@ GFX Studio is now a three-surface broadcast graphics studio:
 2. Operator / Live Control
 3. Clean Output / Renderer
 
-Use these smoke tests to validate the current app before larger milestones. The next major milestone is a real end-to-end rehearsal: Designer -> Operator -> Output. Rehearsal findings should be captured before 10A project management / persistence information architecture.
+Use these smoke tests to validate the current app before larger milestones. The repeatable pre-gateway rehearsal script now lives in `PASS_10K_REHEARSAL_CHECKLIST_AND_BETA_GAPS.md`.
 
 ## Repo / Archive Smoke
 
@@ -191,7 +191,7 @@ Badges and shortcuts:
 
 ## Full Rehearsal Smoke
 
-Run this before 10A project management / persistence information architecture:
+Run the fuller script in `PASS_10K_REHEARSAL_CHECKLIST_AND_BETA_GAPS.md` before 11A Local Project/Show Gateway planning. This shorter list is a quick smoke companion:
 
 - [ ] Create or edit multiple graphics in Designer.
 - [ ] Use Brand defaults and confirm new layers inherit them.
@@ -206,7 +206,7 @@ Run this before 10A project management / persistence information architecture:
 - [ ] Use Next, Take, Swap, Clear Preview, Clear Program, and Clear Both.
 - [ ] Confirm Preview/Program badges remain accurate.
 - [ ] Confirm Output follows Program only throughout.
-- [ ] Capture rehearsal findings into GitHub Project / issue list before 10A.
+- [ ] Capture rehearsal findings into GitHub Project / issue list before 11A.
 
 ## Deferred Smoke Areas
 

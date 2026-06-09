@@ -474,6 +474,23 @@ test('Pass 10I project gateway plan documents future show management boundaries'
   assert.match(doc, /Output has no UI/);
 });
 
+test('Pass 10K rehearsal checklist documents beta readiness coverage', () => {
+  const doc = readFileSync(new URL('../PASS_10K_REHEARSAL_CHECKLIST_AND_BETA_GAPS.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Designer -> Operator -> Output/);
+  assert.match(doc, /Manual `\.gfxproject\.json` import\/export/);
+  assert.match(doc, /Include in Show/);
+  assert.match(doc, /Project naming/);
+  assert.match(doc, /Known risks and UX gaps/);
+  assert.match(doc, /11A Local Project\/Show Gateway Plan/);
+  assert.match(doc, /11B Local Project\/Show Gateway UI prototype/);
+  assert.match(doc, /Confirm Output has no topbar\/chrome/);
+  assert.match(doc, /Preview and Program are snapshots/);
+  assert.match(doc, /Try malformed JSON import/);
+  assert.match(doc, /No sports widgets, chat widgets, leaderboards, goals, livestream widgets, or animations yet/);
+  assert.match(doc, /No OGraf adapter yet/);
+});
+
 test('README documents current manual project portability boundaries', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
