@@ -6,10 +6,6 @@ export function mountDesignerView(root, options = {}) {
       ${renderTopbar('Designer', viewLinks)}
       <main class="designer-workspace">
         <aside class="surface-sidebar">
-          <section class="panel" data-surface-section="designer-direction">
-            <h2>Designer</h2>
-            <p>Create and edit saved graphics.</p>
-          </section>
           <section class="panel brand-panel" data-surface-section="designer-brand">
             <h2>Brand</h2>
             <div class="designer-brand-card" data-designer-brand-card></div>
@@ -20,10 +16,6 @@ export function mountDesignerView(root, options = {}) {
               <button class="tool-btn creative-tool-btn primary" type="button" data-add-text-layer>
                 <span class="creative-tool-mark creative-tool-mark--text" aria-hidden="true">T</span>
                 <span>Add Text</span>
-              </button>
-              <button class="tool-btn creative-tool-btn" type="button" data-upload-image-trigger>
-                <span class="creative-tool-mark creative-tool-mark--image" aria-hidden="true"></span>
-                <span>Upload Image</span>
               </button>
               <div class="shape-tool-group" data-designer-shape-tools>
                 <div class="tool-group-label">Shapes</div>
@@ -48,6 +40,10 @@ export function mountDesignerView(root, options = {}) {
                   <span>Star</span>
                 </button>
               </div>
+              <button class="tool-btn creative-tool-btn" type="button" data-upload-image-trigger>
+                <span class="creative-tool-mark creative-tool-mark--image" aria-hidden="true"></span>
+                <span>Upload Image</span>
+              </button>
               <input class="hidden-file-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-upload-image />
             </div>
             <div class="upload-status" data-upload-status></div>

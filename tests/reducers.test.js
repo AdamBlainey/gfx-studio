@@ -461,6 +461,8 @@ test('Designer diagnostics and reset render in a demoted debug section', () => {
   assert.match(root.innerHTML, /<summary>Development Debug<\/summary>/);
   assert.match(root.innerHTML, /data-session-diagnostics/);
   assert.match(root.innerHTML, /data-reset-session/);
+  assert.doesNotMatch(root.innerHTML, /data-surface-section="designer-direction"/);
+  assert.doesNotMatch(root.innerHTML, /Create and edit saved graphics\./);
   assert.doesNotMatch(root.innerHTML, /data-surface-section="designer-library"/);
   assert.match(root.innerHTML, /data-surface-section="designer-graphics-tray"/);
   assert.match(root.innerHTML, /data-surface-section="designer-layer-controls"/);
@@ -596,7 +598,6 @@ test('Designer left rail renders tool and property sections without Graphics fil
   mountDesignerView(root);
 
   const sections = [
-    'designer-direction',
     'designer-brand',
     'designer-layer-controls',
     'designer-layers',
@@ -604,8 +605,13 @@ test('Designer left rail renders tool and property sections without Graphics fil
     'designer-inspector'
   ];
   const positions = sections.map((section) => root.innerHTML.indexOf(`data-surface-section="${section}"`));
+  const sidebarStart = root.innerHTML.indexOf('<aside class="surface-sidebar">');
+  const brandStart = root.innerHTML.indexOf('data-surface-section="designer-brand"');
   assert.equal(positions.every((position) => position !== -1), true);
   assert.deepEqual([...positions].sort((a, b) => a - b), positions);
+  assert.ok(sidebarStart > -1);
+  assert.ok(brandStart > sidebarStart);
+  assert.equal(root.innerHTML.indexOf('data-surface-section="designer-direction"'), -1);
   assert.match(root.innerHTML, /data-designer-brand-card/);
   assert.doesNotMatch(root.innerHTML, /data-surface-section="designer-library"/);
   assert.match(root.innerHTML, /data-surface-section="designer-graphics-tray"/);
@@ -698,6 +704,11 @@ test('Designer creative tools render as a focused creation group', () => {
 
   mountDesignerView(root);
 
+  const addTextStart = root.innerHTML.indexOf('data-add-text-layer');
+  const shapesStart = root.innerHTML.indexOf('data-designer-shape-tools');
+  const uploadStart = root.innerHTML.indexOf('data-upload-image-trigger');
+  const imageBinStart = root.innerHTML.indexOf('data-designer-image-bin');
+
   assert.match(root.innerHTML, /data-surface-section="designer-context-toolbar"/);
   assert.match(root.innerHTML, /data-designer-context-toolbar/);
   assert.match(root.innerHTML, /data-designer-creative-tools/);
@@ -726,6 +737,13 @@ test('Designer creative tools render as a focused creation group', () => {
   assert.match(root.innerHTML, /data-upload-image-trigger/);
   assert.match(root.innerHTML, /creative-tool-mark--image/);
   assert.match(root.innerHTML, /data-designer-image-bin/);
+  assert.ok(addTextStart > -1);
+  assert.ok(shapesStart > -1);
+  assert.ok(uploadStart > -1);
+  assert.ok(imageBinStart > -1);
+  assert.ok(addTextStart < shapesStart);
+  assert.ok(shapesStart < uploadStart);
+  assert.ok(uploadStart < imageBinStart);
   assert.match(root.innerHTML, /designer-layer-stack-heading">Layers/);
   assert.doesNotMatch(root.innerHTML, /data-delete-selected-layer/);
   assert.doesNotMatch(root.innerHTML, /Delete Layer/);
@@ -782,8 +800,12 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.surface-sidebar\s*\{[^}]*min-width:\s*0;/s);
   assert.match(css, /\.surface-sidebar,\s*\.surface-sidebar \*\s*\{[^}]*box-sizing:\s*border-box;/s);
   assert.match(css, /\.panel\s*\{[^}]*min-width:\s*0;/s);
+  assert.match(css, /\.canvas-workspace\s*\{[^}]*padding:\s*20px 24px;/s);
+  assert.match(css, /\.canvas-workspace\s*\{[^}]*gap:\s*10px;/s);
   assert.match(css, /\.canvas-workspace\s*\{[^}]*justify-content:\s*flex-start;/s);
+  assert.match(css, /\.designer-stage-area\s*\{[^}]*flex:\s*0 1 auto;/s);
   assert.match(css, /\.designer-stage-area\s*\{[^}]*place-items:\s*center;/s);
+  assert.doesNotMatch(css, /\.designer-stage-area\s*\{[^}]*flex:\s*1 1 auto;/s);
   assert.match(css, /\.designer-graphics-tray\s*\{[^}]*width:\s*min\(1200px,\s*100%\);/s);
   assert.match(css, /\.designer-graphics-tray-body\s*\{[^}]*overflow-x:\s*auto;/s);
   assert.match(css, /\.designer-graphics-tray \.graphic-card-browser\s*\{[^}]*display:\s*flex;/s);
