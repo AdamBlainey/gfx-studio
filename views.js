@@ -13,12 +13,11 @@ export function mountDesignerView(root, options = {}) {
           <section class="panel" data-surface-section="designer-layer-controls">
             <h2>Design</h2>
             <div class="creative-tool-group" data-designer-creative-tools>
-              <button class="tool-btn creative-tool-btn primary" type="button" data-add-text-layer>
-                <span class="creative-tool-mark creative-tool-mark--text" aria-hidden="true">T</span>
-                <span>Add Text</span>
-              </button>
               <div class="shape-tool-group" data-designer-shape-tools>
-                <div class="tool-group-label">Shapes</div>
+                <button class="tool-btn creative-tool-btn" type="button" data-add-text-layer>
+                  <span class="creative-tool-mark creative-tool-mark--text" aria-hidden="true">T</span>
+                  <span>Text</span>
+                </button>
                 <button class="tool-btn creative-tool-btn" type="button" data-add-rectangle-layer>
                   <span class="creative-tool-mark creative-tool-mark--rectangle" aria-hidden="true"></span>
                   <span>Rectangle</span>

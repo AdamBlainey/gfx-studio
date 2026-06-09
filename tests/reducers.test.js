@@ -705,6 +705,12 @@ test('Designer creative tools render as a focused creation group', () => {
   mountDesignerView(root);
 
   const addTextStart = root.innerHTML.indexOf('data-add-text-layer');
+  const textLabelStart = root.innerHTML.indexOf('>Text</span>');
+  const rectangleStart = root.innerHTML.indexOf('data-add-rectangle-layer');
+  const stripStart = root.innerHTML.indexOf('data-add-accent-strip-layer');
+  const pillStart = root.innerHTML.indexOf('data-add-pill-layer');
+  const badgeStart = root.innerHTML.indexOf('data-add-badge-layer');
+  const starStart = root.innerHTML.indexOf('data-add-star-layer');
   const shapesStart = root.innerHTML.indexOf('data-designer-shape-tools');
   const uploadStart = root.innerHTML.indexOf('data-upload-image-trigger');
   const imageBinStart = root.innerHTML.indexOf('data-designer-image-bin');
@@ -714,9 +720,12 @@ test('Designer creative tools render as a focused creation group', () => {
   assert.match(root.innerHTML, /data-designer-creative-tools/);
   assert.doesNotMatch(root.innerHTML, /Add creative elements with editable broadcast-friendly defaults\./);
   assert.match(root.innerHTML, /data-add-text-layer/);
+  assert.match(root.innerHTML, />Text<\/span>/);
+  assert.doesNotMatch(root.innerHTML, />Add Text<\/span>/);
   assert.match(root.innerHTML, /creative-tool-mark--text/);
   assert.match(root.innerHTML, /data-designer-shape-tools/);
-  assert.match(root.innerHTML, /Shapes/);
+  assert.doesNotMatch(root.innerHTML, /tool-group-label/);
+  assert.doesNotMatch(root.innerHTML, />Shapes<\/div>/);
   assert.match(root.innerHTML, /data-add-rectangle-layer/);
   assert.match(root.innerHTML, />Rectangle<\/span>/);
   assert.doesNotMatch(root.innerHTML, /Add Rectangle/);
@@ -738,11 +747,22 @@ test('Designer creative tools render as a focused creation group', () => {
   assert.match(root.innerHTML, /creative-tool-mark--image/);
   assert.match(root.innerHTML, /data-designer-image-bin/);
   assert.ok(addTextStart > -1);
+  assert.ok(textLabelStart > -1);
+  assert.ok(rectangleStart > -1);
+  assert.ok(stripStart > -1);
+  assert.ok(pillStart > -1);
+  assert.ok(badgeStart > -1);
+  assert.ok(starStart > -1);
   assert.ok(shapesStart > -1);
   assert.ok(uploadStart > -1);
   assert.ok(imageBinStart > -1);
-  assert.ok(addTextStart < shapesStart);
-  assert.ok(shapesStart < uploadStart);
+  assert.ok(shapesStart < addTextStart);
+  assert.ok(addTextStart < rectangleStart);
+  assert.ok(rectangleStart < stripStart);
+  assert.ok(stripStart < pillStart);
+  assert.ok(pillStart < badgeStart);
+  assert.ok(badgeStart < starStart);
+  assert.ok(starStart < uploadStart);
   assert.ok(uploadStart < imageBinStart);
   assert.match(root.innerHTML, /designer-layer-stack-heading">Layers/);
   assert.doesNotMatch(root.innerHTML, /data-delete-selected-layer/);
@@ -755,7 +775,8 @@ test('Designer Image Bin renders empty state and reusable image asset rows', () 
   const emptyMarkup = renderDesignerImageBinMarkup(emptySession);
 
   assert.match(emptyMarkup, /data-designer-image-bin-panel/);
-  assert.match(emptyMarkup, /Image Bin/);
+  assert.doesNotMatch(emptyMarkup, /designer-image-bin-heading/);
+  assert.doesNotMatch(emptyMarkup, />Image Bin</);
   assert.match(emptyMarkup, /Uploaded images will appear here\./);
   assert.doesNotMatch(emptyMarkup, /data-image-bin-add=/);
 
@@ -787,6 +808,12 @@ test('Designer Image Bin renders empty state and reusable image asset rows', () 
 test('Designer Image Bin uses compact row styling with safe filename truncation', () => {
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
+  assert.match(css, /\.shape-tool-group\s*\{[^}]*display:\s*grid;/s);
+  assert.match(css, /\.shape-tool-group\s*\{[^}]*grid-template-columns:\s*1fr 1fr;/s);
+  assert.match(css, /\.shape-tool-group\s*\{[^}]*gap:\s*8px;/s);
+  assert.doesNotMatch(css, /\.shape-tool-group\s*\{[^}]*border-top:/s);
+  assert.doesNotMatch(css, /\.tool-group-label\s*\{/s);
+  assert.doesNotMatch(css, /\.designer-image-bin-heading\s*\{/s);
   assert.match(css, /\.designer-image-bin-item\s*\{[^}]*grid-template-columns:\s*34px minmax\(0,\s*1fr\) 28px;/s);
   assert.match(css, /\.designer-image-bin-item\s*\{[^}]*min-height:\s*40px;/s);
   assert.match(css, /\.designer-image-bin-name span,\s*\.designer-image-bin-name small\s*\{[^}]*text-overflow:\s*ellipsis;/s);

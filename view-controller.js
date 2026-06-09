@@ -887,7 +887,6 @@ export function renderDesignerImageBinMarkup(session, options = {}) {
 
   return `
     <div class="designer-image-bin" data-designer-image-bin-panel>
-      <div class="designer-image-bin-heading">Image Bin</div>
       ${assets.length ? `
         <div class="designer-image-bin-list" role="list" data-designer-image-bin-list>
           ${assets.map((asset) => {
