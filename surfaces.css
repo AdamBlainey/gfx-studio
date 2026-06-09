@@ -1338,8 +1338,39 @@ body.view-operator {
   background: #102032;
 }
 
+.graphic-card.is-included:not(.is-active) {
+  border-color: rgba(125, 211, 252, 0.48);
+  background: rgba(125, 211, 252, 0.08);
+}
+
 .designer-graphics-tray .graphic-card.is-active {
   box-shadow: inset 0 3px 0 #7dd3fc;
+}
+
+.graphic-card-include {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-width: 0;
+  padding-top: 6px;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.graphic-card-include input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #7dd3fc;
+}
+
+.graphic-card-include:has(input:checked) {
+  color: #bfdbfe;
 }
 
 .graphic-card-actions {

@@ -59,6 +59,11 @@ function createExportSession() {
     }
   });
   applyGraphicsAction(session, {
+    type: 'setGraphicIncludeInShow',
+    graphicId: 'second-graphic',
+    includeInShow: true
+  });
+  applyGraphicsAction(session, {
     type: 'addGraphicToRundown',
     graphicId: 'lower-third-demo',
     item: { id: 'item-one', label: 'First' }
@@ -90,6 +95,7 @@ test('exportProjectFromSession returns schemaVersion and durable project data', 
   assert.equal(PROJECT_EXPORT_FILE_EXTENSION, '.gfxproject.json');
   assert.equal(project.schemaVersion, PROJECT_SCHEMA_VERSION);
   assert.deepEqual(project.savedGraphics.map((graphic) => graphic.id), ['lower-third-demo', 'second-graphic']);
+  assert.deepEqual(project.savedGraphics.map((graphic) => graphic.includeInShow), [false, true]);
   assert.equal(project.assets['asset-logo'].dataUrl, 'data:image/png;base64,abc123');
   assert.deepEqual(project.operatorSequences[0].items.map((item) => item.id), ['item-one', 'item-two']);
 });
@@ -183,6 +189,7 @@ test('importProjectToSessionSeed returns safe seed for valid JSON', () => {
   assert.equal(result.ok, true);
   assert.equal(result.project.schemaVersion, 1);
   assert.deepEqual(result.sessionSeed.graphics.map((graphic) => graphic.id), ['lower-third-demo', 'second-graphic']);
+  assert.deepEqual(result.sessionSeed.graphics.map((graphic) => graphic.includeInShow), [false, true]);
   assert.deepEqual(result.sessionSeed.operatorRundownItems.map((item) => item.id), ['item-one', 'item-two']);
   assert.equal(result.sessionSeed.assets[0].id, 'asset-logo');
   assert.equal(result.sessionSeed.graphics[1].layers.find((layer) => layer.type === 'image').assetId, 'asset-logo');

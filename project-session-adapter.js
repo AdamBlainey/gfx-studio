@@ -94,7 +94,6 @@ function getDefaultCanvasFromGraphics(graphics) {
 
 function projectGraphicToSessionGraphic(graphic) {
   const {
-    includeInShow,
     visualSummary,
     thumbnail,
     templateMetadata,

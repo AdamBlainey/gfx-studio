@@ -56,6 +56,11 @@ function createSessionWithDurableState() {
     }
   });
   applyGraphicsAction(session, {
+    type: 'setGraphicIncludeInShow',
+    graphicId: 'second-graphic',
+    includeInShow: true
+  });
+  applyGraphicsAction(session, {
     type: 'addGraphicToRundown',
     graphicId: 'lower-third-demo',
     item: { id: 'item-one', label: 'First' }
@@ -88,6 +93,7 @@ test('sessionToProject returns Project schema version and durable saved graphics
   assert.equal(project.id, 'adapter-session');
   assert.equal(project.name, 'GFX Studio Demo');
   assert.deepEqual(project.savedGraphics.map((graphic) => graphic.id), ['lower-third-demo', 'second-graphic']);
+  assert.deepEqual(project.savedGraphics.map((graphic) => graphic.includeInShow), [false, true]);
   assert.equal(project.savedGraphics[1].layers.some((layer) => layer.type === 'image'), true);
 });
 
@@ -137,6 +143,7 @@ test('projectToSessionSeed repairs malformed project input without live state', 
   assert.equal(seed.id, 'project-seed');
   assert.equal(seed.meta.projectName, 'Seed Project');
   assert.deepEqual(seed.graphics.map((graphic) => graphic.id), ['graphic-a']);
+  assert.equal(seed.graphics[0].includeInShow, false);
   assert.deepEqual(seed.operatorRundownItems.map((item) => item.id), ['item-a']);
   assert.equal(seed.operatorPreviewGraphic, null);
   assert.equal(seed.programGraphic, null);
@@ -149,6 +156,7 @@ test('projectToSessionSeed preserves saved graphic sequence order and asset refe
   const seed = projectToSessionSeed(project);
 
   assert.deepEqual(seed.graphics.map((graphic) => graphic.id), ['lower-third-demo', 'second-graphic']);
+  assert.deepEqual(seed.graphics.map((graphic) => graphic.includeInShow), [false, true]);
   assert.deepEqual(seed.operatorRundownItems.map((item) => item.id), ['item-one', 'item-two']);
   assert.equal(seed.assets[0].id, 'asset-logo');
   assert.equal(seed.graphics[1].layers.find((layer) => layer.type === 'image').assetId, 'asset-logo');

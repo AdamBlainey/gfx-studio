@@ -58,6 +58,10 @@ export function createGraphicsActions(store) {
       return store.dispatchAction({ type: 'renameGraphic', graphicId, name });
     },
 
+    setGraphicIncludeInShow(graphicId, includeInShow) {
+      return store.dispatchAction({ type: 'setGraphicIncludeInShow', graphicId, includeInShow });
+    },
+
     duplicateGraphic(graphicId) {
       return store.dispatchAction({ type: 'duplicateGraphic', graphicId });
     },
@@ -314,6 +318,16 @@ export function applyGraphicsAction(session, action) {
       if (!name) return false;
 
       graphic.name = name;
+      touch(session);
+      return true;
+    }
+    case 'setGraphicIncludeInShow': {
+      const graphic = getGraphicById(session, action.graphicId);
+      if (!graphic) return false;
+      const includeInShow = action.includeInShow === true;
+      if (graphic.includeInShow === includeInShow) return true;
+
+      graphic.includeInShow = includeInShow;
       touch(session);
       return true;
     }

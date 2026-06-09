@@ -749,6 +749,7 @@ export function getGraphicLibraryViewModel(session) {
       id: graphic.id,
       name: graphic.name || 'Untitled Graphic',
       active: graphic.id === activeGraphic?.id,
+      includeInShow: graphic.includeInShow === true,
       layerCount: Array.isArray(graphic.layers) ? graphic.layers.length : 0,
       thumbnail: getGraphicThumbnailViewModel(graphic)
     })),
@@ -938,7 +939,7 @@ export function renderGraphicLibraryMarkup(session) {
         </span>
       </button>
       ${model.graphics.map((graphic) => `
-        <div class="graphic-card${graphic.active ? ' is-active' : ''}" data-graphic-card-shell="${escapeAttribute(graphic.id)}">
+        <div class="graphic-card${graphic.active ? ' is-active' : ''}${graphic.includeInShow ? ' is-included' : ''}" data-graphic-card-shell="${escapeAttribute(graphic.id)}">
           <button
             class="graphic-card-open"
             type="button"
@@ -951,6 +952,17 @@ export function renderGraphicLibraryMarkup(session) {
               <span class="graphic-card-meta">${graphic.layerCount} ${graphic.layerCount === 1 ? 'layer' : 'layers'}</span>
             </span>
           </button>
+          <label class="graphic-card-include" data-graphic-card-include>
+            <input
+              type="checkbox"
+              data-graphic-card-include-in-show
+              data-graphic-id="${escapeAttribute(graphic.id)}"
+              aria-label="Include in Show: ${escapeAttribute(graphic.name)}"
+              title="Include in Show"
+              ${graphic.includeInShow ? ' checked' : ''}
+            />
+            <span>Include in Show</span>
+          </label>
           <div class="graphic-card-actions" aria-label="${escapeAttribute(graphic.name)} actions">
             <button class="graphic-card-action" type="button" data-graphic-card-action="rename" data-graphic-id="${escapeAttribute(graphic.id)}">Rename</button>
             <button class="graphic-card-action" type="button" data-graphic-card-action="duplicate" data-graphic-id="${escapeAttribute(graphic.id)}">Duplicate</button>
@@ -1016,6 +1028,11 @@ export function handleGraphicLibraryCommand(command, session, actions, options =
       if (!name || name === targetGraphic.name) return false;
       return actions.renameGraphic(targetGraphic.id, name);
     }
+    case 'setIncludeInShow': {
+      const graphic = getGraphicById(session, command.graphicId);
+      if (!graphic) return false;
+      return actions.setGraphicIncludeInShow?.(graphic.id, command.includeInShow === true) || false;
+    }
     case 'duplicate':
       if (!targetGraphic) return false;
       return actions.duplicateGraphic(targetGraphic.id);
@@ -1053,6 +1070,7 @@ function renderGraphicLibrary(root, session, actions, options = {}) {
   root.querySelectorAll('[data-graphic-card-shell]').forEach((card) => {
     card.addEventListener('click', (event) => {
       if (event.target.closest('[data-graphic-card-action]')) return;
+      if (event.target.closest('[data-graphic-card-include]')) return;
       handleGraphicLibraryCommand({ type: 'select', graphicId: card.dataset.graphicCardShell }, session, actions);
     });
   });
@@ -1079,6 +1097,16 @@ function renderGraphicLibrary(root, session, actions, options = {}) {
         type: action,
         graphicId,
         name
+      }, session, actions, options);
+    });
+  });
+  root.querySelectorAll('[data-graphic-card-include-in-show]').forEach((input) => {
+    input.addEventListener('click', (event) => event.stopPropagation());
+    input.addEventListener('change', () => {
+      handleGraphicLibraryCommand({
+        type: 'setIncludeInShow',
+        graphicId: input.dataset.graphicId,
+        includeInShow: input.checked
       }, session, actions, options);
     });
   });

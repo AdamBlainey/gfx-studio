@@ -257,6 +257,7 @@ export function createDefaultGraphic(overrides = {}, index = 0) {
     background: overrides.background === 'transparent'
       ? 'transparent'
       : String(overrides.background || 'transparent'),
+    includeInShow: overrides.includeInShow === true,
     layers: Array.isArray(overrides.layers)
       ? overrides.layers.map((layer) => normalizeLayer(layer, null)).filter(Boolean)
       : []
@@ -476,6 +477,7 @@ function createDemoGraphic() {
     width: 1920,
     height: 1080,
     background: 'transparent',
+    includeInShow: false,
     layers: [
       {
         id: 'text-1',
@@ -524,6 +526,7 @@ function normalizeGraphic(graphic, fallback) {
     width: clampPositiveInt(graphic.width, fallback?.width || 1920),
     height: clampPositiveInt(graphic.height, fallback?.height || 1080),
     background: graphic.background === 'transparent' ? 'transparent' : String(graphic.background || fallback?.background || 'transparent'),
+    includeInShow: graphic.includeInShow === true,
     layers: Array.isArray(graphic.layers)
       ? graphic.layers.map((layer, index) => normalizeLayer(layer, fallback?.layers?.[index])).filter(Boolean)
       : fallback?.layers || []

@@ -154,6 +154,11 @@ function createLibraryActions(session) {
   return {
     createGraphic: (graphic) => applyGraphicsAction(session, { type: 'createGraphic', graphic }),
     renameGraphic: (graphicId, name) => applyGraphicsAction(session, { type: 'renameGraphic', graphicId, name }),
+    setGraphicIncludeInShow: (graphicId, includeInShow) => applyGraphicsAction(session, {
+      type: 'setGraphicIncludeInShow',
+      graphicId,
+      includeInShow
+    }),
     duplicateGraphic: (graphicId) => applyGraphicsAction(session, { type: 'duplicateGraphic', graphicId }),
     deleteGraphic: (graphicId) => applyGraphicsAction(session, { type: 'deleteGraphic', graphicId }),
     setActiveDesignGraphic: (graphicId) => applyGraphicsAction(session, { type: 'setActiveDesignGraphic', graphicId })
@@ -574,6 +579,7 @@ test('manual Project import applies safe session seed and clears live state', as
 test('manual Project import failure reports status and does not mutate session', async () => {
   let replaceCalls = 0;
   const before = createDefaultSession('manual-import-fail');
+  const beforeSnapshot = structuredClone(before);
   const store = {
     replaceSessionSeed() {
       replaceCalls += 1;
@@ -589,7 +595,7 @@ test('manual Project import failure reports status and does not mutate session',
   assert.equal(nonObject.ok, false);
   assert.equal(nonObject.message, 'Import failed: Project JSON must contain an object.');
   assert.equal(replaceCalls, 0);
-  assert.deepEqual(before, createDefaultSession('manual-import-fail'));
+  assert.deepEqual(before, beforeSnapshot);
 });
 
 test('Designer left rail renders tool and property sections without Graphics file management', () => {
@@ -1506,6 +1512,8 @@ test('graphic library view model and markup render saved graphics', () => {
   assert.equal(model.canDelete, true);
   assert.equal(model.graphics[0].layerCount, 2);
   assert.equal(model.graphics[1].layerCount, 0);
+  assert.equal(model.graphics[0].includeInShow, false);
+  assert.equal(model.graphics[1].includeInShow, false);
   assert.equal(model.graphics[0].thumbnail.type, 'text');
   assert.equal(model.graphics[1].thumbnail.type, 'empty');
   assert.doesNotMatch(markup, /Open a graphic to edit it\. Live Preview\/Program stay unchanged\./);
@@ -1521,6 +1529,10 @@ test('graphic library view model and markup render saved graphics', () => {
   assert.match(markup, /data-graphic-card-action="rename"/);
   assert.match(markup, /data-graphic-card-action="duplicate"/);
   assert.match(markup, /data-graphic-card-action="delete"/);
+  assert.match(markup, /data-graphic-card-include/);
+  assert.match(markup, /data-graphic-card-include-in-show/);
+  assert.match(markup, /Include in Show/);
+  assert.match(markup, /aria-label="Include in Show: Demo Lower Third"/);
   assert.match(markup, /data-graphic-id="second-graphic"/);
   assert.match(markup, /class="graphic-card is-active"/);
   assert.match(markup, /data-generic-graphic-thumbnail/);
@@ -1536,6 +1548,50 @@ test('graphic library view model and markup render saved graphics', () => {
   assert.doesNotMatch(markup, />Details</);
   assert.doesNotMatch(markup, /data-graphic-library-select/);
   assert.doesNotMatch(markup, /data-graphic-library-action=/);
+});
+
+test('graphic library Include in Show control reflects and updates saved graphics only', () => {
+  const session = createDefaultSession('graphic-include-in-show');
+  addSecondGraphic(session);
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'second-rundown' }
+  });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  applyGraphicsAction(session, { type: 'setActiveDesignGraphic', graphicId: 'lower-third-demo' });
+  const activeBefore = session.activeDesignGraphicId;
+  const rundownBefore = structuredClone(session.operatorRundownItems);
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  assert.equal(getGraphicById(session, 'second-graphic').includeInShow, false);
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'setIncludeInShow',
+    graphicId: 'second-graphic',
+    includeInShow: true
+  }, session, createLibraryActions(session)), true);
+
+  assert.equal(getGraphicById(session, 'second-graphic').includeInShow, true);
+  assert.equal(session.activeDesignGraphicId, activeBefore);
+  assert.deepEqual(session.operatorRundownItems, rundownBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+  assert.match(renderGraphicLibraryMarkup(session), /data-graphic-card-shell="second-graphic"[\s\S]*class="graphic-card-include"[\s\S]*checked/);
+
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'setIncludeInShow',
+    graphicId: 'second-graphic',
+    includeInShow: false
+  }, session, createLibraryActions(session)), true);
+  assert.equal(getGraphicById(session, 'second-graphic').includeInShow, false);
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'setIncludeInShow',
+    graphicId: 'missing',
+    includeInShow: true
+  }, session, createLibraryActions(session)), false);
 });
 
 test('Designer Elements markup renders starter graphics outside Graphics', () => {
@@ -1566,6 +1622,7 @@ test('graphic browser New control uses existing safe create behavior', () => {
   assert.equal(session.graphics.length, 2);
   assert.equal(session.activeDesignGraphicId, 'browser-new-graphic');
   assert.equal(getGraphicById(session, 'browser-new-graphic').name, 'Untitled Graphic 2');
+  assert.equal(getGraphicById(session, 'browser-new-graphic').includeInShow, false);
   assert.equal(session.operatorPreviewGraphic, previewBefore);
   assert.equal(session.programGraphic, programBefore);
 });
@@ -1652,6 +1709,9 @@ test('graphic card open target spans the whole card for reliable browser selecti
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
   assert.match(css, /\.graphic-card-open\s*\{[^}]*grid-column:\s*1 \/ -1;/s);
+  assert.match(css, /\.graphic-card-include\s*\{[^}]*grid-column:\s*1 \/ -1;/s);
+  assert.match(css, /\.graphic-card-include input\s*\{[^}]*accent-color:\s*#7dd3fc;/s);
+  assert.match(css, /\.graphic-card\.is-included:not\(\.is-active\)\s*\{/s);
 });
 
 test('graphic library select updates Designer editing target', () => {
@@ -1803,6 +1863,7 @@ test('graphic library create command adds a saved graphic and makes it active', 
   assert.equal(session.graphics.length, 2);
   assert.equal(session.activeDesignGraphicId, 'new-library-graphic');
   assert.equal(getGraphicById(session, 'new-library-graphic').name, 'Untitled Graphic 2');
+  assert.equal(getGraphicById(session, 'new-library-graphic').includeInShow, false);
   assert.equal(session.operatorPreviewGraphic, previewBefore);
   assert.equal(session.programGraphic, programBefore);
 });
@@ -1880,6 +1941,7 @@ test('default session starts with blank Operator live state and saved graphics a
 
   assert.equal(session.graphics.length, 1);
   assert.equal(session.graphics[0].id, 'lower-third-demo');
+  assert.equal(session.graphics[0].includeInShow, false);
   assert.deepEqual(session.operatorRundownItems, []);
   assert.equal(session.selectedOperatorRundownItemId, null);
   assert.equal(session.lastLoadedPreviewRundownItemId, null);
@@ -1902,6 +1964,25 @@ test('default Operator Add Graphic list remains populated with a blank Sequence'
   assert.doesNotMatch(markup, /data-rundown-item-row=/);
   assert.match(markup, /data-add-rundown-graphic="lower-third-demo"/);
   assert.match(markup, /Demo Lower Third/);
+});
+
+test('Operator Add Graphic remains unfiltered by Include in Show', () => {
+  const session = createDefaultSessionModel('operator-include-unfiltered');
+  addSecondGraphic(session, {
+    name: 'Designer Draft',
+    includeInShow: true
+  });
+  assert.equal(applyGraphicsAction(session, {
+    type: 'setGraphicIncludeInShow',
+    graphicId: 'lower-third-demo',
+    includeInShow: false
+  }), true);
+  const markup = renderOperatorGraphicBinMarkup(session);
+
+  assert.match(markup, /data-add-rundown-graphic="lower-third-demo"/);
+  assert.match(markup, /data-add-rundown-graphic="second-graphic"/);
+  assert.match(markup, /Demo Lower Third/);
+  assert.match(markup, /Designer Draft/);
 });
 
 test('Operator Sequence and Add Graphic sections render collapsed states without mutating session data', () => {
@@ -8110,6 +8191,22 @@ test('repairSessionState allows explicit clear Operator Preview', () => {
   assert.equal(repaired.activeDesignGraphicId, 'lower-third-demo');
   assert.equal(repaired.operatorPreviewGraphic, null);
   assert.equal(repaired.graphics.length, 1);
+});
+
+test('repairSessionState adds safe Include in Show defaults to legacy graphics', () => {
+  const raw = createDefaultSession('legacy-include-in-show');
+  delete raw.graphics[0].includeInShow;
+  raw.graphics.push({
+    id: 'included-graphic',
+    name: 'Included Graphic',
+    includeInShow: true,
+    layers: []
+  });
+
+  const repaired = repairSessionState(raw, 'legacy-include-in-show');
+
+  assert.equal(getGraphicById(repaired, 'lower-third-demo').includeInShow, false);
+  assert.equal(getGraphicById(repaired, 'included-graphic').includeInShow, true);
 });
 
 test('repairSessionState adds safe defaults to legacy text font fields', () => {
