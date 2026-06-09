@@ -26,6 +26,7 @@ import {
   applyProjectImportText,
   createProjectExportPayload,
   getProjectExportFileName,
+  getProjectNameViewModel,
   createPastedDesignerLayerPayload,
   handleDesignerBrandCommand,
   handleDesignerToolbarSwatchSelection,
@@ -457,6 +458,22 @@ test('route parser detects reset requests', () => {
   assert.equal(route.reset, true);
 });
 
+test('Pass 10I project gateway plan documents future show management boundaries', () => {
+  const doc = readFileSync(new URL('../PASS_10I_PROJECT_GATEWAY_AND_SHOWS_PLAN.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Landing \/ Login -> Workspace \/ Team -> Projects or Shows list -> Project\/Show Detail -> Designer \/ Operator \/ Output/);
+  assert.match(doc, /Phase 0 - Current/);
+  assert.match(doc, /Phase 1 - Project naming and local\/project gateway prototype/);
+  assert.match(doc, /Phase 2 - Local project dashboard prototype/);
+  assert.match(doc, /Phase 3 - Backend storage planning/);
+  assert.match(doc, /Phase 4 - Auth\/workspaces\/multi-user/);
+  assert.match(doc, /Phase 5 - Production deployment workflow/);
+  assert.match(doc, /sports timers, clocks, scores, fouls, chat widgets, leaderboards, goals, livestream widgets, and animation runtime should remain deferred/i);
+  assert.match(doc, /Designer controls graphics and Include in Show/);
+  assert.match(doc, /Operator controls Sequence, Preview, and Program/);
+  assert.match(doc, /Output has no UI/);
+});
+
 test('Designer diagnostics and reset render in a demoted debug section', () => {
   const root = createMarkupRoot();
 
@@ -487,6 +504,12 @@ test('manual Project import export controls render on Designer and Operator only
   mountOutputView(outputRoot);
 
   for (const markup of [designerRoot.innerHTML, operatorRoot.innerHTML]) {
+    assert.match(markup, /data-project-name-control/);
+    assert.match(markup, /data-project-name-input/);
+    assert.match(markup, /data-project-name-save/);
+    assert.match(markup, />Project<\/label>/);
+    assert.match(markup, /value="GFX Studio Demo"/);
+    assert.match(markup, />Rename<\/button>/);
     assert.match(markup, /data-project-file-controls/);
     assert.match(markup, /data-export-project/);
     assert.match(markup, /data-import-project-trigger/);
@@ -498,8 +521,49 @@ test('manual Project import export controls render on Designer and Operator only
   }
 
   assert.doesNotMatch(outputRoot.innerHTML, /data-project-file-controls/);
+  assert.doesNotMatch(outputRoot.innerHTML, /data-project-name-control/);
   assert.doesNotMatch(outputRoot.innerHTML, /data-export-project/);
   assert.doesNotMatch(outputRoot.innerHTML, /data-import-project-trigger/);
+});
+
+test('project name view model and action update session metadata only', () => {
+  const session = createDefaultSession('rename-project');
+  const beforeGraphics = structuredClone(session.graphics);
+  const beforeRundown = structuredClone(session.operatorRundownItems);
+  const beforePreview = structuredClone(session.operatorPreviewGraphic);
+  const beforeProgram = structuredClone(session.programGraphic);
+
+  assert.equal(getProjectNameViewModel(session).name, 'GFX Studio Demo');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'setProjectName',
+    name: '  Friday Night Show  '
+  }), true);
+
+  assert.equal(session.meta.projectName, 'Friday Night Show');
+  assert.equal(getProjectNameViewModel(session).name, 'Friday Night Show');
+  assert.deepEqual(session.graphics, beforeGraphics);
+  assert.deepEqual(session.operatorRundownItems, beforeRundown);
+  assert.deepEqual(session.operatorPreviewGraphic, beforePreview);
+  assert.deepEqual(session.programGraphic, beforeProgram);
+  assert.deepEqual(getOutputRenderState(session), { graphic: null, assets: null });
+});
+
+test('empty project rename normalizes to the existing project name', () => {
+  const session = createDefaultSession('rename-empty-project');
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'setProjectName',
+    name: 'Broadcast Package'
+  }), true);
+  const updatedAt = session.meta.updatedAt;
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'setProjectName',
+    name: '   '
+  }), true);
+
+  assert.equal(session.meta.projectName, 'Broadcast Package');
+  assert.equal(session.meta.updatedAt, updatedAt);
 });
 
 test('project export payload uses repaired schema filename and excludes live state', () => {
@@ -566,6 +630,7 @@ test('manual Project import applies safe session seed and clears live state', as
 
   assert.equal(result.ok, true);
   assert.equal(result.message, 'Project imported. Preview and Program were cleared.');
+  assert.equal(state.meta.projectName, 'Imported Show');
   assert.deepEqual(state.graphics.map((graphic) => graphic.id), ['graphic-one', 'graphic-two']);
   assert.deepEqual(state.operatorRundownItems.map((item) => item.id), ['sequence-one', 'sequence-two']);
   assert.equal(state.operatorPreviewGraphic, null);

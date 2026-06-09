@@ -13,6 +13,7 @@ import {
   getBrandElementDefaults,
   getBrandTextDefaults,
   getGraphicById,
+  normalizeProjectName,
   repairBrandSettings
 } from './session-model.js';
 
@@ -48,6 +49,10 @@ export function createGraphicsActions(store) {
 
     loadGraphicToPreview(graphicId) {
       return store.dispatchAction({ type: 'loadGraphicToPreview', graphicId });
+    },
+
+    setProjectName(name) {
+      return store.dispatchAction({ type: 'setProjectName', name });
     },
 
     createGraphic(graphic) {
@@ -296,6 +301,18 @@ export function applyGraphicsAction(session, action) {
         assets: session.assets || []
       });
       session.lastLoadedPreviewRundownItemId = null;
+      touch(session);
+      return true;
+    }
+    case 'setProjectName': {
+      const currentName = normalizeProjectName(session.meta?.projectName || session.name);
+      const nextName = normalizeProjectName(action.name, currentName);
+      if (nextName === currentName) return true;
+
+      session.meta = {
+        ...(session.meta || {}),
+        projectName: nextName
+      };
       touch(session);
       return true;
     }

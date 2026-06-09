@@ -6,7 +6,7 @@ import {
   importProjectToSessionSeed,
   serializeProject
 } from './project-io.js';
-import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultStarLayer, createDefaultTextLayer, getBrandElementDefaults, getBrandTextDefaults, getGraphicById } from './session-model.js';
+import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultStarLayer, createDefaultTextLayer, getBrandElementDefaults, getBrandTextDefaults, getGraphicById, normalizeProjectName } from './session-model.js';
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountOperatorView, mountOutputView } from './views.js';
 
@@ -108,7 +108,7 @@ export function createViewController({ root, route, store, actions }) {
 }
 
 export function getProjectExportFileName(session) {
-  const rawName = session?.meta?.projectName || session?.name || 'GFX Studio Project';
+  const rawName = getProjectNameViewModel(session).name || 'GFX Studio Project';
   const safeName = String(rawName)
     .trim()
     .toLowerCase()
@@ -119,6 +119,12 @@ export function getProjectExportFileName(session) {
     || 'gfx-studio-project';
 
   return `${safeName}${PROJECT_EXPORT_FILE_EXTENSION}`;
+}
+
+export function getProjectNameViewModel(session) {
+  return {
+    name: normalizeProjectName(session?.meta?.projectName || session?.name)
+  };
 }
 
 export function createProjectExportPayload(session) {
@@ -188,6 +194,32 @@ function bindProjectFileControls(refs, store, options = {}) {
       setProjectFileStatus(refs.projectFileStatus, `Import failed: ${error.message || 'Could not read project file.'}`);
     }
   });
+}
+
+function bindProjectNameControls(refs, actions) {
+  if (!refs?.projectNameInput || !refs.projectNameSaveButton) return;
+
+  const commitProjectName = () => {
+    actions.setProjectName?.(refs.projectNameInput.value);
+  };
+
+  refs.projectNameSaveButton.addEventListener('click', commitProjectName);
+  refs.projectNameInput.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    commitProjectName();
+    refs.projectNameInput.blur();
+  });
+}
+
+function renderProjectNameControls(refs, session) {
+  if (!refs?.projectNameInput) return;
+  const model = getProjectNameViewModel(session);
+  const activeElement = refs.projectNameInput.ownerDocument?.activeElement || null;
+  if (activeElement !== refs.projectNameInput) {
+    refs.projectNameInput.value = model.name;
+  }
+  refs.projectNameInput.title = model.name;
 }
 
 function triggerProjectDownload(payload, doc = document) {
@@ -457,6 +489,7 @@ function createDesignerController({ root, route, store, actions }) {
   window.addEventListener('pointermove', handlePointerMove);
   window.addEventListener('pointerup', endLayerDrag);
   refs.resetButton.addEventListener('click', () => store.resetSession());
+  bindProjectNameControls(refs, actions);
   bindProjectFileControls(refs, store, {
     getSession: () => latestSession,
     onImported: () => {
@@ -621,6 +654,7 @@ function createDesignerController({ root, route, store, actions }) {
   const controller = {
     render(session) {
       latestSession = session;
+      renderProjectNameControls(refs, session);
       const graphic = getGraphicById(session, session.activeDesignGraphicId);
       const selectedLayer = graphic?.layers.find((layer) => layer.id === selectedLayerId) || null;
       if (selectedLayerId && !selectedLayer) selectedLayerId = null;
@@ -1265,6 +1299,7 @@ function createOperatorController({ root, route, store, actions }) {
   refs.clearProgramButton.addEventListener('click', () => actions.clearProgramGraphic());
   refs.clearBothButton.addEventListener('click', () => actions.clearBoth());
   refs.resetButton.addEventListener('click', () => store.resetSession());
+  bindProjectNameControls(refs, actions);
   bindProjectFileControls(refs, store, {
     getSession: () => latestSession,
     onImported: () => {
@@ -1280,6 +1315,7 @@ function createOperatorController({ root, route, store, actions }) {
   const controller = {
     render(session) {
       latestSession = session;
+      renderProjectNameControls(refs, session);
       const model = getOperatorGraphicBinViewModel(session, selectedOperatorGraphicId);
       selectedOperatorGraphicId = model.selectedGraphicId || null;
       renderGraphicBin(refs.graphicBin, session, actions, {

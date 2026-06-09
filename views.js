@@ -118,6 +118,8 @@ export function mountDesignerView(root, options = {}) {
     importProjectButton: '[data-import-project-trigger]',
     importProjectInput: '[data-import-project-file]',
     projectFileStatus: '[data-project-file-status]',
+    projectNameInput: '[data-project-name-input]',
+    projectNameSaveButton: '[data-project-name-save]',
     resetButton: '[data-reset-session]',
     diagnostics: '[data-session-diagnostics]'
   });
@@ -198,6 +200,8 @@ export function mountOperatorView(root, options = {}) {
     importProjectButton: '[data-import-project-trigger]',
     importProjectInput: '[data-import-project-file]',
     projectFileStatus: '[data-project-file-status]',
+    projectNameInput: '[data-project-name-input]',
+    projectNameSaveButton: '[data-project-name-save]',
     resetButton: '[data-reset-session]',
     diagnostics: '[data-session-diagnostics]',
     shortcuts: '[data-operator-shortcuts-host]',
@@ -226,6 +230,18 @@ function renderTopbar(surfaceLabel, viewLinks) {
         <div class="surface-label">${surfaceLabel}</div>
       </div>
       <div class="topbar-actions">
+        <div class="project-name-control" data-project-name-control>
+          <label class="project-name-label" for="project-name-input-${surfaceLabel.toLowerCase()}">Project</label>
+          <input
+            id="project-name-input-${surfaceLabel.toLowerCase()}"
+            class="project-name-input"
+            type="text"
+            value="GFX Studio Demo"
+            data-project-name-input
+            aria-label="Project name"
+          />
+          <button class="tool-btn secondary project-name-save" type="button" data-project-name-save>Rename</button>
+        </div>
         <div class="project-file-controls" data-project-file-controls>
           <button class="tool-btn secondary" type="button" data-export-project>Export Project</button>
           <button class="tool-btn secondary" type="button" data-import-project-trigger>Import Project</button>

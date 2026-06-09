@@ -1,4 +1,5 @@
 export const SESSION_VERSION = 2;
+export const DEFAULT_PROJECT_NAME = 'GFX Studio Demo';
 
 export function createDefaultSession(sessionId = 'demo') {
   const demoGraphic = createDemoGraphic();
@@ -7,7 +8,7 @@ export function createDefaultSession(sessionId = 'demo') {
     version: SESSION_VERSION,
     id: sanitizeSessionId(sessionId),
     meta: {
-      projectName: 'GFX Studio Demo',
+      projectName: DEFAULT_PROJECT_NAME,
       createdAt: Date.now(),
       updatedAt: Date.now()
     },
@@ -95,7 +96,8 @@ export function repairSessionState(raw, sessionId = 'demo') {
     id: sanitizeSessionId(sessionId || raw.id || defaults.id),
     meta: {
       ...defaults.meta,
-      ...(raw.meta || {})
+      ...(raw.meta || {}),
+      projectName: normalizeProjectName(raw.meta?.projectName || rawSession.name || raw.name, defaults.meta.projectName)
     },
     graphics: safeGraphics,
     assets,
@@ -108,6 +110,11 @@ export function repairSessionState(raw, sessionId = 'demo') {
     operatorPreviewGraphic,
     programGraphic
   };
+}
+
+export function normalizeProjectName(value, fallback = DEFAULT_PROJECT_NAME) {
+  const name = String(value || '').trim().replace(/\s+/g, ' ');
+  return name || fallback;
 }
 
 export function getDefaultBrandSettings() {
