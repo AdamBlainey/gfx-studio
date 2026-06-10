@@ -1,7 +1,130 @@
+body.view-gateway,
 body.view-designer,
 body.view-operator {
   overflow: hidden;
   background: var(--bg);
+}
+
+.gateway-shell {
+  min-height: 100vh;
+  width: 100vw;
+  overflow: auto;
+  background:
+    radial-gradient(circle at 20% 12%, rgba(45, 212, 191, 0.14), transparent 32%),
+    linear-gradient(135deg, #0b0d12 0%, #111827 48%, #0f172a 100%);
+  color: var(--text);
+}
+
+.gateway-main {
+  display: grid;
+  gap: 22px;
+  width: min(980px, calc(100vw - 48px));
+  margin: 0 auto;
+  padding: 56px 0;
+}
+
+.gateway-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px;
+}
+
+.gateway-hero .brand {
+  font-size: 30px;
+}
+
+.gateway-hero p {
+  max-width: 520px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.gateway-show-card {
+  display: grid;
+  gap: 18px;
+  padding: 22px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  border-radius: 8px;
+  background: rgba(16, 18, 24, 0.88);
+  box-shadow: 0 22px 70px rgba(0, 0, 0, 0.32);
+}
+
+.gateway-show-heading,
+.gateway-show-actions,
+.gateway-show-stats {
+  display: flex;
+  align-items: center;
+}
+
+.gateway-show-heading {
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.gateway-kicker,
+.gateway-file-format {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.gateway-show-card h1 {
+  margin: 4px 0 0;
+  font-size: 28px;
+  line-height: 1.12;
+}
+
+.gateway-show-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.gateway-stat {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.gateway-stat span {
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.gateway-stat label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.gateway-show-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gateway-show-actions--secondary {
+  padding-top: 2px;
+}
+
+.gateway-show-actions .tool-btn[disabled] {
+  cursor: not-allowed;
+  opacity: 0.54;
+}
+
+.gateway-status {
+  min-height: 18px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .app-shell {

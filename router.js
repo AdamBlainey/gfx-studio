@@ -1,4 +1,4 @@
-const VALID_VIEWS = new Set(['designer', 'operator', 'output']);
+const VALID_VIEWS = new Set(['gateway', 'designer', 'operator', 'output']);
 const LEGACY_VIEW_MAP = {
   editor: 'designer',
   scorekeeper: 'operator',
@@ -30,6 +30,7 @@ export function buildViewUrl(view, sessionId, baseHref = window.location.href) {
 
 export function getViewLinks(sessionId, baseHref = window.location.href) {
   return {
+    gateway: buildViewUrl('gateway', sessionId, baseHref),
     designer: buildViewUrl('designer', sessionId, baseHref),
     operator: buildViewUrl('operator', sessionId, baseHref),
     output: buildViewUrl('output', sessionId, baseHref)

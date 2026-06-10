@@ -6,9 +6,9 @@ import {
   importProjectToSessionSeed,
   serializeProject
 } from './project-io.js';
-import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultStarLayer, createDefaultTextLayer, getBrandElementDefaults, getBrandTextDefaults, getGraphicById, normalizeProjectName } from './session-model.js';
+import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession, createDefaultStarLayer, createDefaultTextLayer, getBrandElementDefaults, getBrandTextDefaults, getGraphicById, normalizeProjectName } from './session-model.js';
 import { getViewLinks } from './router.js';
-import { mountDesignerView, mountOperatorView, mountOutputView } from './views.js';
+import { mountDesignerView, mountGatewayView, mountOperatorView, mountOutputView } from './views.js';
 
 const FONT_FAMILY_OPTIONS = [
   ['Inter, system-ui, sans-serif', 'Inter / System'],
@@ -96,6 +96,10 @@ const SUPPORTED_IMAGE_EXTENSION_TYPES = {
 };
 
 export function createViewController({ root, route, store, actions }) {
+  if (route.view === 'gateway') {
+    return createGatewayController({ root, route, store });
+  }
+
   if (route.view === 'operator') {
     return createOperatorController({ root, route, store, actions });
   }
@@ -125,6 +129,39 @@ export function getProjectNameViewModel(session) {
   return {
     name: normalizeProjectName(session?.meta?.projectName || session?.name)
   };
+}
+
+export function getGatewayShowViewModel(session, options = {}) {
+  const graphics = Array.isArray(session?.graphics) ? session.graphics : [];
+  const assets = Array.isArray(session?.assets) ? session.assets : [];
+  const sequenceItems = Array.isArray(session?.operatorRundownItems) ? session.operatorRundownItems : [];
+  const sessionId = session?.id || options.sessionId || 'demo';
+  const baseHref = options.baseHref
+    || (typeof window !== 'undefined'
+      ? window.location.href
+      : `http://localhost:8000/?view=gateway&session=${sessionId}`);
+
+  return {
+    id: sessionId,
+    name: normalizeProjectName(session?.meta?.projectName || session?.name || 'Untitled Show'),
+    savedGraphicCount: graphics.length,
+    includedGraphicCount: graphics.filter((graphic) => graphic?.includeInShow === true).length,
+    sequenceItemCount: sequenceItems.length,
+    assetCount: assets.length,
+    updatedAt: session?.meta?.updatedAt || null,
+    links: getViewLinks(sessionId, baseHref)
+  };
+}
+
+export function createGatewayNewShowSeed(sessionId = 'demo') {
+  const seed = createDefaultSession(sessionId);
+  seed.meta.projectName = 'Untitled Show';
+  seed.operatorPreviewGraphic = null;
+  seed.programGraphic = null;
+  seed.selectedOperatorRundownItemId = null;
+  seed.lastLoadedPreviewRundownItemId = null;
+  seed.lastTakenProgramRundownItemId = null;
+  return seed;
 }
 
 export function createProjectExportPayload(session) {
@@ -177,7 +214,7 @@ function bindProjectFileControls(refs, store, options = {}) {
   refs.exportProjectButton.addEventListener('click', () => {
     const payload = createProjectExportPayload(options.getSession?.() || store.getState());
     triggerProjectDownload(payload);
-    setProjectFileStatus(refs.projectFileStatus, 'Project exported.');
+    setProjectFileStatus(refs.projectFileStatus, options.exportStatusMessage || 'Project exported.');
   });
 
   refs.importProjectButton.addEventListener('click', () => refs.importProjectInput.click());
@@ -188,7 +225,9 @@ function bindProjectFileControls(refs, store, options = {}) {
 
     try {
       const result = await applyProjectImportText(await file.text(), store);
-      setProjectFileStatus(refs.projectFileStatus, result.message);
+      setProjectFileStatus(refs.projectFileStatus, result.ok && options.importSuccessMessage
+        ? options.importSuccessMessage
+        : result.message);
       if (result.ok) options.onImported?.(result.project);
     } catch (error) {
       setProjectFileStatus(refs.projectFileStatus, `Import failed: ${error.message || 'Could not read project file.'}`);
@@ -240,6 +279,58 @@ function triggerProjectDownload(payload, doc = document) {
 function setProjectFileStatus(root, message) {
   if (!root) return;
   root.textContent = message || '';
+}
+
+function createGatewayController({ root, route, store }) {
+  const refs = mountGatewayView(root, {
+    viewLinks: getViewLinks(route.sessionId)
+  });
+  let latestSession = store.getState();
+
+  refs.createNewShowButton?.addEventListener('click', async () => {
+    if (typeof store.replaceSessionSeed !== 'function') {
+      setProjectFileStatus(refs.projectFileStatus, 'Create New Show failed: Session replacement is unavailable.');
+      return;
+    }
+
+    const created = await store.replaceSessionSeed(createGatewayNewShowSeed(route.sessionId));
+    setProjectFileStatus(refs.projectFileStatus, created
+      ? 'New show created. Preview and Program were cleared.'
+      : 'Create New Show failed.');
+  });
+
+  bindProjectFileControls(refs, store, {
+    getSession: () => latestSession,
+    exportStatusMessage: 'Show exported.',
+    importSuccessMessage: 'Show imported. Preview and Program were cleared.'
+  });
+
+  const controller = {
+    render(session) {
+      latestSession = session;
+      renderGatewayShow(refs, getGatewayShowViewModel(session, {
+        sessionId: route.sessionId,
+        baseHref: window.location.href
+      }));
+    }
+  };
+
+  return controller;
+}
+
+function renderGatewayShow(refs, model) {
+  if (!refs) return;
+  if (refs.showName) {
+    refs.showName.textContent = model.name;
+    refs.showName.title = model.name;
+  }
+  if (refs.savedGraphicsCount) refs.savedGraphicsCount.textContent = String(model.savedGraphicCount);
+  if (refs.includedGraphicsCount) refs.includedGraphicsCount.textContent = String(model.includedGraphicCount);
+  if (refs.sequenceItemCount) refs.sequenceItemCount.textContent = String(model.sequenceItemCount);
+  if (refs.assetCount) refs.assetCount.textContent = String(model.assetCount);
+  if (refs.openDesignerLink) refs.openDesignerLink.href = model.links.designer;
+  if (refs.openOperatorLink) refs.openOperatorLink.href = model.links.operator;
+  if (refs.openOutputLink) refs.openOutputLink.href = model.links.output;
 }
 
 function createDesignerController({ root, route, store, actions }) {

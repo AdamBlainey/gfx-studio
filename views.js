@@ -1,3 +1,85 @@
+export function mountGatewayView(root, options = {}) {
+  const viewLinks = options.viewLinks || {};
+
+  root.innerHTML = `
+    <div class="gateway-shell" data-gateway-root>
+      <main class="gateway-main">
+        <section class="gateway-hero">
+          <div>
+            <div class="brand">GFX Studio</div>
+            <div class="surface-label">Gateway / Shows</div>
+          </div>
+          <p>Local show gateway prototype for opening, importing, exporting, and rehearsing Shows before persistence, auth, backend storage, workspaces, or accounts.</p>
+        </section>
+        <section class="gateway-show-card" data-gateway-show-card aria-label="Current Show">
+          <div class="gateway-show-heading">
+            <div>
+              <div class="gateway-kicker">Current Show</div>
+              <h1 data-gateway-show-name>GFX Studio Demo</h1>
+            </div>
+            <span class="gateway-file-format">.gfxproject.json</span>
+          </div>
+          <div class="gateway-show-stats" data-gateway-show-stats>
+            <div class="gateway-stat">
+              <span data-gateway-saved-graphics-count>0</span>
+              <label>Saved graphics</label>
+            </div>
+            <div class="gateway-stat">
+              <span data-gateway-included-graphics-count>0</span>
+              <label>Included</label>
+            </div>
+            <div class="gateway-stat">
+              <span data-gateway-sequence-item-count>0</span>
+              <label>Sequence items</label>
+            </div>
+            <div class="gateway-stat">
+              <span data-gateway-asset-count>0</span>
+              <label>Assets</label>
+            </div>
+          </div>
+          <div class="gateway-show-actions">
+            <a class="tool-btn primary" href="${viewLinks.designer || '#'}" data-gateway-open-designer>Open Designer</a>
+            <a class="tool-btn" href="${viewLinks.operator || '#'}" data-gateway-open-operator>Open Operator</a>
+            <a class="tool-btn" href="${viewLinks.output || '#'}" target="_blank" rel="noreferrer" data-gateway-open-output>Open Output</a>
+          </div>
+          <div class="gateway-show-actions gateway-show-actions--secondary">
+            <button class="tool-btn secondary" type="button" data-create-new-show>Create New Show</button>
+            <button class="tool-btn secondary" type="button" data-import-project-trigger>Import Show / Project File</button>
+            <button class="tool-btn secondary" type="button" data-export-project>Export Show</button>
+            <button class="tool-btn secondary" type="button" disabled title="Duplicate Show is deferred until local show storage exists.">Duplicate Show</button>
+            <button class="tool-btn secondary" type="button" disabled title="Delete Show is deferred until local show storage exists.">Delete Show</button>
+            <input
+              class="hidden-file-input"
+              type="file"
+              accept=".gfxproject.json,.json,application/json"
+              aria-label="Import Show or Project file"
+              data-import-project-file
+            />
+          </div>
+          <div class="gateway-status" data-gateway-status data-project-file-status role="status" aria-live="polite"></div>
+        </section>
+      </main>
+    </div>
+  `;
+
+  return collectRefs(root, {
+    gatewayRoot: '[data-gateway-root]',
+    showName: '[data-gateway-show-name]',
+    savedGraphicsCount: '[data-gateway-saved-graphics-count]',
+    includedGraphicsCount: '[data-gateway-included-graphics-count]',
+    sequenceItemCount: '[data-gateway-sequence-item-count]',
+    assetCount: '[data-gateway-asset-count]',
+    openDesignerLink: '[data-gateway-open-designer]',
+    openOperatorLink: '[data-gateway-open-operator]',
+    openOutputLink: '[data-gateway-open-output]',
+    createNewShowButton: '[data-create-new-show]',
+    exportProjectButton: '[data-export-project]',
+    importProjectButton: '[data-import-project-trigger]',
+    importProjectInput: '[data-import-project-file]',
+    projectFileStatus: '[data-project-file-status]'
+  });
+}
+
 export function mountDesignerView(root, options = {}) {
   const viewLinks = options.viewLinks || {};
 

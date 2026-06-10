@@ -31,7 +31,9 @@ import {
   handleDesignerBrandCommand,
   handleDesignerToolbarSwatchSelection,
   handleDesignerToolbarFieldChange,
+  createGatewayNewShowSeed,
   getOperatorGraphicBinViewModel,
+  getGatewayShowViewModel,
   getOperatorRundownManagementViewModel,
   getOperatorRundownViewModel,
   getGraphicVisualSummary,
@@ -65,7 +67,7 @@ import {
   runOperatorRundownCommand,
   runOperatorRundownDragReorder
 } from '../view-controller.js';
-import { mountDesignerView, mountOperatorView, mountOutputView } from '../views.js';
+import { mountDesignerView, mountGatewayView, mountOperatorView, mountOutputView } from '../views.js';
 
 function getLayerIds(session, graphicId = 'lower-third-demo') {
   return getGraphicById(session, graphicId).layers.map((layer) => layer.id);
@@ -440,8 +442,8 @@ test('takePreview with clear Preview leaves Program unchanged', () => {
   assert.deepEqual(session.programGraphic, programBefore);
 });
 
-test('valid views include the new three surfaces', () => {
-  assert.deepEqual(getValidViews(), ['designer', 'operator', 'output']);
+test('valid views include the local Gateway and three product surfaces', () => {
+  assert.deepEqual(getValidViews(), ['gateway', 'designer', 'operator', 'output']);
 });
 
 test('legacy view names map to new surfaces', () => {
@@ -456,6 +458,17 @@ test('route parser detects reset requests', () => {
   assert.equal(route.view, 'operator');
   assert.equal(route.sessionId, 'smoke_001');
   assert.equal(route.reset, true);
+});
+
+test('route parser accepts the local Gateway view while preserving surface aliases', () => {
+  const route = getRouteFromUrl('http://localhost:8000/?view=gateway&session=Demo_Show');
+
+  assert.equal(route.view, 'gateway');
+  assert.equal(route.sessionId, 'demo_show');
+  assert.equal(normalizeView('gateway'), 'gateway');
+  assert.equal(normalizeView('editor'), 'designer');
+  assert.equal(normalizeView('scorekeeper'), 'operator');
+  assert.equal(normalizeView('display'), 'output');
 });
 
 test('Pass 10I project gateway plan documents future show management boundaries', () => {
@@ -533,6 +546,96 @@ test('README documents current manual project portability boundaries', () => {
   assert.match(readme, /not autosave, localStorage persistence, backend storage, authentication, billing, or a project management dashboard/);
   assert.match(readme, /PASS_11A_LOCAL_PROJECT_SHOW_GATEWAY_PLAN\.md/);
   assert.match(readme, /user-facing Show language should wrap the existing internal Project schema/);
+  assert.match(readme, /local Show Gateway prototype is available at `\/\?view=gateway&session=demo`/);
+  assert.match(readme, /current session as a Show/);
+  assert.match(readme, /not autosave, durable persistence, backend storage, authentication, billing, workspaces, accounts, or a full project dashboard/);
+});
+
+test('Gateway view model summarizes the current local Show safely', () => {
+  const session = createDefaultSessionModel('gateway-vm');
+  session.meta.projectName = 'Friday Night Football';
+  session.assets = [createTestImageAsset()];
+  session.graphics[0].includeInShow = true;
+  addSecondGraphic(session, {
+    includeInShow: false,
+    layers: [{ id: 'second-text', type: 'text', text: 'Second' }]
+  });
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'lower-third-demo',
+    item: { id: 'rundown-one' }
+  });
+
+  const model = getGatewayShowViewModel(session, {
+    sessionId: 'gateway-vm',
+    baseHref: 'http://localhost:8000/?view=gateway&session=gateway-vm'
+  });
+
+  assert.equal(model.id, 'gateway-vm');
+  assert.equal(model.name, 'Friday Night Football');
+  assert.equal(model.savedGraphicCount, 2);
+  assert.equal(model.includedGraphicCount, 1);
+  assert.equal(model.sequenceItemCount, 1);
+  assert.equal(model.assetCount, 1);
+  assert.match(model.links.designer, /view=designer/);
+  assert.match(model.links.operator, /view=operator/);
+  assert.match(model.links.output, /view=output/);
+
+  const safeModel = getGatewayShowViewModel({ id: 'partial', meta: { projectName: 'Partial' } }, {
+    baseHref: 'http://localhost:8000/?view=gateway&session=partial'
+  });
+  assert.equal(safeModel.savedGraphicCount, 0);
+  assert.equal(safeModel.includedGraphicCount, 0);
+  assert.equal(safeModel.sequenceItemCount, 0);
+  assert.equal(safeModel.assetCount, 0);
+});
+
+test('Gateway new Show seed resets runtime state without removing starter graphics', () => {
+  const seed = createGatewayNewShowSeed('new-show');
+
+  assert.equal(seed.meta.projectName, 'Untitled Show');
+  assert.equal(seed.graphics.length > 0, true);
+  assert.equal(seed.operatorPreviewGraphic, null);
+  assert.equal(seed.programGraphic, null);
+  assert.equal(seed.selectedOperatorRundownItemId, null);
+  assert.equal(seed.lastLoadedPreviewRundownItemId, null);
+  assert.equal(seed.lastTakenProgramRundownItemId, null);
+  assert.deepEqual(getOutputRenderState(seed), { graphic: null, assets: null });
+});
+
+test('Gateway renders local Show entry point without Designer Operator or Output chrome', () => {
+  const root = createMarkupRoot();
+
+  mountGatewayView(root, {
+    viewLinks: {
+      designer: 'http://localhost:8000/?view=designer&session=demo',
+      operator: 'http://localhost:8000/?view=operator&session=demo',
+      output: 'http://localhost:8000/?view=output&session=demo'
+    }
+  });
+
+  assert.match(root.innerHTML, /data-gateway-root/);
+  assert.match(root.innerHTML, /GFX Studio/);
+  assert.match(root.innerHTML, /Gateway \/ Shows/);
+  assert.match(root.innerHTML, /Local show gateway prototype/);
+  assert.match(root.innerHTML, /Current Show/);
+  assert.match(root.innerHTML, /data-gateway-show-card/);
+  assert.match(root.innerHTML, /Saved graphics/);
+  assert.match(root.innerHTML, /Included/);
+  assert.match(root.innerHTML, /Sequence items/);
+  assert.match(root.innerHTML, /Assets/);
+  assert.match(root.innerHTML, /data-gateway-open-designer/);
+  assert.match(root.innerHTML, /data-gateway-open-operator/);
+  assert.match(root.innerHTML, /data-gateway-open-output/);
+  assert.match(root.innerHTML, />Create New Show<\/button>/);
+  assert.match(root.innerHTML, />Import Show \/ Project File<\/button>/);
+  assert.match(root.innerHTML, />Export Show<\/button>/);
+  assert.match(root.innerHTML, /\.gfxproject\.json/);
+  assert.match(root.innerHTML, /data-project-file-status/);
+  assert.doesNotMatch(root.innerHTML, /designer-workspace/);
+  assert.doesNotMatch(root.innerHTML, /surface-sidebar/);
+  assert.doesNotMatch(root.innerHTML, /data-take/);
+  assert.doesNotMatch(root.innerHTML, /data-output-root/);
 });
 
 test('Designer diagnostics and reset render in a demoted debug section', () => {
