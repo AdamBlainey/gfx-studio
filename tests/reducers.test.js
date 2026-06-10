@@ -480,6 +480,11 @@ test('Pass 10K rehearsal checklist documents beta readiness coverage', () => {
   assert.match(doc, /Designer -> Operator -> Output/);
   assert.match(doc, /Manual `\.gfxproject\.json` import\/export/);
   assert.match(doc, /Include in Show/);
+  assert.match(doc, /Include in Show is currently saved graphic metadata only/);
+  assert.match(doc, /It does not currently mutate Operator Sequence or filter Add Graphics/);
+  assert.match(doc, /Use Operator Add Graphic to add it to Sequence/);
+  assert.match(doc, /Topbar project status must stay bounded/);
+  assert.match(doc, /Imported projects must restore an immediately operable Operator Sequence/);
   assert.match(doc, /Project naming/);
   assert.match(doc, /Known risks and UX gaps/);
   assert.match(doc, /11A Local Project\/Show Gateway Plan/);
@@ -532,6 +537,7 @@ test('manual Project import export controls render on Designer and Operator only
 
   for (const markup of [designerRoot.innerHTML, operatorRoot.innerHTML]) {
     assert.match(markup, /data-project-workflow-controls/);
+    assert.match(markup, /data-project-workflow-row/);
     assert.match(markup, /data-project-name-control/);
     assert.match(markup, /data-project-name-input/);
     assert.match(markup, /data-project-name-save/);
@@ -547,6 +553,7 @@ test('manual Project import export controls render on Designer and Operator only
     assert.match(markup, /role="status" aria-live="polite"/);
     assert.match(markup, />Export Project<\/button>/);
     assert.match(markup, />Import Project<\/button>/);
+    assert.match(markup, /aria-label="Surfaces"[\s\S]*>Designer<\/a>[\s\S]*>Operator<\/a>[\s\S]*>Output<\/a>/);
   }
 
   assert.doesNotMatch(outputRoot.innerHTML, /data-project-file-controls/);
@@ -555,6 +562,18 @@ test('manual Project import export controls render on Designer and Operator only
   assert.doesNotMatch(outputRoot.innerHTML, /data-project-file-status/);
   assert.doesNotMatch(outputRoot.innerHTML, /data-export-project/);
   assert.doesNotMatch(outputRoot.innerHTML, /data-import-project-trigger/);
+});
+
+test('project status topbar layout keeps status bounded away from surface navigation', () => {
+  const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+
+  assert.match(css, /\.project-workflow-controls\s*\{[^}]*display:\s*grid;/s);
+  assert.match(css, /\.project-workflow-controls\s*\{[^}]*width:\s*min\(560px,\s*48vw\);/s);
+  assert.match(css, /\.project-workflow-row\s*\{[^}]*justify-content:\s*flex-end;/s);
+  assert.match(css, /\.project-file-status\s*\{[^}]*width:\s*100%;/s);
+  assert.match(css, /\.project-file-status\s*\{[^}]*max-width:\s*100%;/s);
+  assert.match(css, /\.project-file-status\s*\{[^}]*text-overflow:\s*ellipsis;/s);
+  assert.match(css, /\.project-file-status\s*\{[^}]*white-space:\s*nowrap;/s);
 });
 
 test('project name view model and action update session metadata only', () => {
@@ -692,6 +711,107 @@ test('manual Project import applies safe session seed and clears live state', as
   assert.equal('selectedLayerId' in state, false);
   assert.equal('activeTextEditLayerId' in state, false);
   assert.equal('clipboard' in state, false);
+});
+
+test('imported Project restores an immediately operable Operator Sequence', async () => {
+  const source = createDefaultSession('source-export');
+  source.meta.projectName = 'Friday Rehearsal Package';
+  addSecondGraphic(source, {
+    name: 'Sponsor Bug',
+    layers: [{
+      id: 'sponsor-star',
+      type: 'star',
+      points: 5,
+      fill: '#facc15',
+      strokeColor: '#111827',
+      strokeWidth: 4,
+      skewX: 10,
+      rotation: 12
+    }]
+  });
+  assert.equal(applyGraphicsAction(source, {
+    type: 'setGraphicIncludeInShow',
+    graphicId: 'second-graphic',
+    includeInShow: true
+  }), true);
+  assert.equal(applyGraphicsAction(source, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'sequence-sponsor' }
+  }), true);
+  assert.equal(applyGraphicsAction(source, {
+    type: 'loadRundownItemToPreview',
+    rundownItemId: 'sequence-sponsor'
+  }), true);
+  assert.equal(applyGraphicsAction(source, { type: 'takePreview' }), true);
+
+  const importedJson = createProjectExportPayload(source).json;
+  let imported = createDefaultSession('target-import');
+  const store = {
+    replaceSessionSeed(seed) {
+      imported = repairSessionState(seed, 'target-import');
+      return true;
+    }
+  };
+
+  const result = await applyProjectImportText(importedJson, store);
+
+  assert.equal(result.ok, true);
+  assert.equal(imported.meta.projectName, 'Friday Rehearsal Package');
+  assert.deepEqual(imported.operatorRundownItems.map((item) => item.id), [
+    'rundown-item-lower-third-demo',
+    'sequence-sponsor'
+  ]);
+  assert.deepEqual(imported.operatorRundownItems.map((item) => item.sourceGraphicId), [
+    'lower-third-demo',
+    'second-graphic'
+  ]);
+  assert.equal(getGraphicById(imported, 'second-graphic').includeInShow, true);
+  assert.equal(imported.selectedOperatorRundownItemId, 'rundown-item-lower-third-demo');
+  assert.equal(imported.operatorPreviewGraphic, null);
+  assert.equal(imported.programGraphic, null);
+  assert.deepEqual(getOutputRenderState(imported), { graphic: null, assets: null });
+
+  assert.equal(applyGraphicsAction(imported, {
+    type: 'selectRundownItem',
+    rundownItemId: 'rundown-item-lower-third-demo'
+  }), true);
+  assert.equal(imported.selectedOperatorRundownItemId, 'rundown-item-lower-third-demo');
+  assert.equal(applyGraphicsAction(imported, {
+    type: 'loadRundownItemToPreview',
+    rundownItemId: 'rundown-item-lower-third-demo'
+  }), true);
+  assert.equal(imported.operatorPreviewGraphic.sourceGraphicId, 'lower-third-demo');
+  assert.equal(imported.operatorPreviewGraphic.sourceRundownItemId, 'rundown-item-lower-third-demo');
+  assert.equal(applyGraphicsAction(imported, { type: 'takePreview' }), true);
+  assert.equal(imported.programGraphic.sourceGraphicId, 'lower-third-demo');
+  assert.equal(getOutputRenderState(imported).graphic.id, 'lower-third-demo');
+  assert.equal(applyGraphicsAction(imported, { type: 'clearProgramGraphic' }), true);
+  assert.equal(imported.programGraphic, null);
+  assert.deepEqual(getOutputRenderState(imported), { graphic: null, assets: null });
+
+  assert.equal(applyGraphicsAction(imported, {
+    type: 'loadRundownItemToPreview',
+    rundownItemId: 'sequence-sponsor'
+  }), true);
+  assert.equal(imported.operatorPreviewGraphic.sourceGraphicId, 'second-graphic');
+  assert.equal(applyGraphicsAction(imported, { type: 'takePreview' }), true);
+  assert.equal(imported.programGraphic.sourceGraphicId, 'second-graphic');
+  assert.equal(applyGraphicsAction(imported, {
+    type: 'loadRundownItemToPreview',
+    rundownItemId: 'rundown-item-lower-third-demo'
+  }), true);
+  assert.equal(imported.operatorPreviewGraphic.sourceGraphicId, 'lower-third-demo');
+  assert.equal(applyGraphicsAction(imported, { type: 'swapPreviewProgram' }), true);
+  assert.equal(imported.operatorPreviewGraphic.sourceGraphicId, 'second-graphic');
+  assert.equal(imported.programGraphic.sourceGraphicId, 'lower-third-demo');
+  assert.equal(applyGraphicsAction(imported, { type: 'clearBoth' }), true);
+  assert.equal(imported.operatorPreviewGraphic, null);
+  assert.equal(imported.programGraphic, null);
+  assert.deepEqual(getOutputRenderState(imported), { graphic: null, assets: null });
+
+  assert.equal(applyGraphicsAction(imported, { type: 'readNextRundownItemToPreview' }), true);
+  assert.equal(imported.operatorPreviewGraphic.sourceGraphicId, 'second-graphic');
 });
 
 test('manual Project import failure reports status and does not mutate session', async () => {
@@ -1650,7 +1770,8 @@ test('graphic library view model and markup render saved graphics', () => {
   assert.match(markup, /data-graphic-card-include/);
   assert.match(markup, /data-graphic-card-include-in-show/);
   assert.match(markup, /Include in Show/);
-  assert.match(markup, /aria-label="Include in Show: Demo Lower Third"/);
+  assert.match(markup, /aria-label="Include in Show metadata only: Demo Lower Third"/);
+  assert.match(markup, /title="Include in Show metadata only; Operator filtering is deferred"/);
   assert.match(markup, /data-graphic-id="second-graphic"/);
   assert.match(markup, /class="graphic-card is-active"/);
   assert.match(markup, /data-generic-graphic-thumbnail/);
@@ -1829,6 +1950,8 @@ test('graphic card open target spans the whole card for reliable browser selecti
   assert.match(css, /\.graphic-card-open\s*\{[^}]*grid-column:\s*1 \/ -1;/s);
   assert.match(css, /\.graphic-card-include\s*\{[^}]*grid-column:\s*1 \/ -1;/s);
   assert.match(css, /\.graphic-card-include input\s*\{[^}]*accent-color:\s*#7dd3fc;/s);
+  assert.match(css, /\.graphic-card-include input\s*\{[^}]*width:\s*16px;/s);
+  assert.match(css, /\.graphic-card-include input\s*\{[^}]*height:\s*16px;/s);
   assert.match(css, /\.graphic-card\.is-included:not\(\.is-active\)\s*\{/s);
 });
 

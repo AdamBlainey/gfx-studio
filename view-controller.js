@@ -993,8 +993,8 @@ export function renderGraphicLibraryMarkup(session) {
               type="checkbox"
               data-graphic-card-include-in-show
               data-graphic-id="${escapeAttribute(graphic.id)}"
-              aria-label="Include in Show: ${escapeAttribute(graphic.name)}"
-              title="Include in Show"
+              aria-label="Include in Show metadata only: ${escapeAttribute(graphic.name)}"
+              title="Include in Show metadata only; Operator filtering is deferred"
               ${graphic.includeInShow ? ' checked' : ''}
             />
             <span>Include in Show</span>

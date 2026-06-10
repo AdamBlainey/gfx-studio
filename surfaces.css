@@ -22,7 +22,7 @@ body.view-operator {
 }
 
 .topbar-actions,
-.project-workflow-controls,
+.project-workflow-row,
 .project-file-controls {
   display: flex;
   align-items: center;
@@ -36,9 +36,20 @@ body.view-operator {
 }
 
 .project-workflow-controls {
-  justify-content: flex-end;
+  display: grid;
+  grid-template-rows: auto auto;
+  align-content: center;
+  justify-items: end;
+  gap: 2px;
+  width: min(560px, 48vw);
+  min-width: 0;
   padding-right: 10px;
   border-right: 1px solid var(--line);
+}
+
+.project-workflow-row {
+  width: 100%;
+  justify-content: flex-end;
 }
 
 .project-name-control {
@@ -57,7 +68,7 @@ body.view-operator {
 
 .project-name-input {
   width: min(220px, 24vw);
-  height: 30px;
+  height: 26px;
   min-width: 120px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -67,6 +78,13 @@ body.view-operator {
   font: inherit;
   font-size: 13px;
   font-weight: 700;
+}
+
+.project-workflow-controls .tool-btn {
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.1;
 }
 
 .project-name-input:focus {
@@ -80,12 +98,16 @@ body.view-operator {
 }
 
 .project-file-status {
-  max-width: 220px;
+  display: block;
+  width: 100%;
+  min-height: 12px;
+  max-width: 100%;
   overflow: hidden;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.1;
+  text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1409,10 +1431,11 @@ body.view-operator {
 }
 
 .graphic-card-include input {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   margin: 0;
   accent-color: #7dd3fc;
+  cursor: pointer;
 }
 
 .graphic-card-include:has(input:checked) {

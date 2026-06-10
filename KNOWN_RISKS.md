@@ -141,6 +141,16 @@ Mitigation:
 - Only share reorder interaction mechanics after browser smoke proves both surfaces remain reliable.
 - Validate Operator Sequence drag reorder again during full rehearsal.
 
+### Risk: Rehearsal UI And Runtime Recovery Gaps
+
+Recent rehearsal passes surfaced small but important hardening gaps around project status layout, imported-project Operator runtime recovery, native Include in Show checkbox polish, badge/circle constraints, graphics tray layout, and layer rename/duplicate polish.
+
+Mitigation:
+- Keep the topbar project status bounded so it cannot crowd Designer/Operator/Output navigation.
+- Re-test imported projects by selecting, loading, taking, swapping, and clearing Sequence items immediately after import.
+- Keep Include in Show as Designer metadata only until Operator filtering is explicitly scoped.
+- Treat badge/circle constraints, graphics tray wrap/bin behavior, and layer rename/duplicate as follow-up UI polish unless they block rehearsal.
+
 ### Risk: Thumbnail / Cache Overbuild Before Project Model
 
 Generic thumbnails/icons help visual recognition, but true rendered thumbnails and caching intersect with persistence, assets, and project storage.

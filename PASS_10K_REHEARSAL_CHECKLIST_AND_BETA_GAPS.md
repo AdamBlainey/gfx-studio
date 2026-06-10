@@ -117,8 +117,9 @@ Expected:
 
 Expected:
 
-- Include in Show is saved graphic metadata.
+- Include in Show is currently saved graphic metadata only.
 - It is preserved for export/import.
+- It does not currently mutate Operator Sequence or filter Add Graphics.
 - Operator filtering is intentionally deferred until beta feedback.
 - WIP graphics should not leak later, but no Operator filter exists in this current prototype.
 
@@ -164,16 +165,19 @@ Expected:
 ### H. Designer -> Operator -> Output handoff
 
 1. Design or edit a graphic.
-2. Add it to Operator Sequence.
-3. Load it to Preview.
-4. Take it to Program.
-5. Confirm Output renders Program.
-6. Return to Designer and edit the saved graphic.
-7. Confirm Output does not change until Operator reloads/takes a new snapshot.
+2. Optionally mark it Include in Show. This is metadata only in the current prototype.
+3. Switch to Operator.
+4. Use Operator Add Graphic to add it to Sequence.
+5. Load it to Preview.
+6. Take it to Program.
+7. Confirm Output renders Program.
+8. Return to Designer and edit the saved graphic.
+9. Confirm Output does not change until Operator reloads/takes a new snapshot.
 
 Expected:
 
 - Designer edits do not live-mutate Program.
+- Include in Show does not automatically add graphics to Sequence or filter Add Graphics yet.
 - Operator explicitly controls what reaches Output.
 - Output is Program-only.
 
@@ -232,11 +236,16 @@ Record observed gaps here. Seed list:
 - Direct canvas text edit focus edge case.
 - Text wrapping, line-height, and overflow may need polish.
 - Badge/circle constraints and pill distinction.
+- Topbar project status must stay bounded so it never crowds Designer/Operator/Output navigation.
+- Imported projects must restore an immediately operable Operator Sequence while clearing Preview/Program.
+- Include in Show checkbox visual polish remains native/minimal for now.
 - Drag/drop reorder consistency.
 - No undo/redo yet.
 - No arrow-key nudge yet.
 - No shift-select/multi-select yet.
 - No graphics tray drag reorder yet.
+- Graphics tray should eventually become a wrapping bin/grid or project file manager.
+- Layer rename/duplicate remains future polish.
 - No rendered thumbnails yet.
 - Image Bin delete not implemented.
 - No real persistence/autosave/backend/auth yet.
