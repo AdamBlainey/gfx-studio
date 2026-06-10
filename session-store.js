@@ -13,6 +13,8 @@ export function createSessionStore(sessionId) {
   let flushTimer = null;
   let pollTimer = null;
   let eventSource = null;
+  let localMutationToken = 0;
+  let hasPendingLocalState = false;
 
   function notify() {
     listeners.forEach((listener) => listener(state));
@@ -26,7 +28,8 @@ export function createSessionStore(sessionId) {
     localStorage.removeItem(getSessionStorageKey(sessionId));
   }
 
-  function applyRemoteSnapshot(nextState, revision) {
+  function applyRemoteSnapshot(nextState, revision, options = {}) {
+    if (hasPendingLocalState && !options.force) return;
     if (typeof revision === 'number' && revision < currentRevision) return;
     state = repairSessionState(nextState, sessionId);
     currentRevision = Math.max(currentRevision, revision || 0);
@@ -35,13 +38,17 @@ export function createSessionStore(sessionId) {
   }
 
   async function hydrateFromServer() {
+    const mutationToken = localMutationToken;
     try {
       const response = await fetch(sessionUrl(sessionId), { headers: { Accept: 'application/json' } });
       if (!response.ok) throw new Error(`Session fetch failed with ${response.status}`);
       const payload = await response.json();
+      if (mutationToken !== localMutationToken) return false;
       applyRemoteSnapshot(payload.state, payload.revision);
+      return true;
     } catch (error) {
       console.error(error);
+      return false;
     }
   }
 
@@ -49,32 +56,44 @@ export function createSessionStore(sessionId) {
     flushTimer = null;
 
     try {
-      const response = await fetch(statePatchUrl(sessionId), {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json'
-        },
-        body: JSON.stringify({
-          clientId,
-          revision: currentRevision,
-          state
-        })
-      });
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const response = await fetch(statePatchUrl(sessionId), {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json'
+          },
+          body: JSON.stringify({
+            clientId,
+            revision: currentRevision,
+            state
+          })
+        });
 
-      if (response.status === 409) {
+        if (response.status === 409) {
+          const payload = await response.json();
+          if (hasPendingLocalState) {
+            currentRevision = Number.isFinite(payload.revision) ? payload.revision : currentRevision;
+            continue;
+          }
+          applyRemoteSnapshot(payload.state, payload.revision);
+          return false;
+        }
+
+        if (!response.ok) throw new Error(`Session write failed with ${response.status}`);
+
         const payload = await response.json();
-        applyRemoteSnapshot(payload.state, payload.revision);
-        return;
+        hasPendingLocalState = false;
+        applyRemoteSnapshot(payload.state, payload.revision, { force: true });
+        return true;
       }
 
-      if (!response.ok) throw new Error(`Session write failed with ${response.status}`);
-
-      const payload = await response.json();
-      applyRemoteSnapshot(payload.state, payload.revision);
+      scheduleFlush();
+      return false;
     } catch (error) {
       console.error(error);
       scheduleFlush();
+      return false;
     }
   }
 
@@ -88,12 +107,15 @@ export function createSessionStore(sessionId) {
     updater(draft);
     state = repairSessionState(draft, sessionId);
     state.meta.updatedAt = Date.now();
+    localMutationToken += 1;
+    hasPendingLocalState = true;
     cacheState();
     notify();
     scheduleFlush();
   }
 
-  function replaceSessionSeed(sessionSeed) {
+  async function replaceSessionSeed(sessionSeed) {
+    localMutationToken += 1;
     state = repairSessionState({
       ...sessionSeed,
       operatorPreviewGraphic: null,
@@ -103,9 +125,10 @@ export function createSessionStore(sessionId) {
       lastTakenProgramRundownItemId: null
     }, sessionId);
     state.meta.updatedAt = Date.now();
+    hasPendingLocalState = true;
     cacheState();
     notify();
-    scheduleFlush();
+    await flushToServer();
     return true;
   }
 
@@ -136,6 +159,9 @@ export function createSessionStore(sessionId) {
   }
 
   async function resetSession() {
+    const mutationToken = localMutationToken + 1;
+    localMutationToken = mutationToken;
+    hasPendingLocalState = false;
     clearCache();
 
     try {
@@ -151,10 +177,12 @@ export function createSessionStore(sessionId) {
       if (!response.ok) throw new Error(`Session reset failed with ${response.status}`);
 
       const payload = await response.json();
-      applyRemoteSnapshot(payload.state, payload.revision);
+      if (mutationToken !== localMutationToken) return false;
+      applyRemoteSnapshot(payload.state, payload.revision, { force: true });
       return true;
     } catch (error) {
       console.error(error);
+      if (mutationToken !== localMutationToken) return false;
       state = createDefaultSession(sessionId);
       currentRevision = 0;
       cacheState();

@@ -127,6 +127,13 @@ body.view-operator {
   font-weight: 700;
 }
 
+.gateway-helper {
+  margin: -2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 .app-shell {
   display: grid;
   grid-template-rows: 60px 1fr;

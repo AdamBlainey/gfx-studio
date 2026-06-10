@@ -8,7 +8,7 @@ import {
 } from '../designer-starter-presets.js';
 import { applyGraphicsAction } from '../graphics-actions.js';
 import { serializeProject } from '../project-io.js';
-import { getRouteFromUrl, getValidViews, normalizeView } from '../router.js';
+import { getRouteFromUrl, getValidViews, getViewLinks, normalizeView } from '../router.js';
 import { isEmptyCanvasPointerTarget } from '../graphics-renderer.js';
 import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession as createDefaultSessionModel, createDefaultStarLayer, createDefaultTextLayer, getDefaultBrandSettings, getGraphicById, getRundownItemById, repairBrandSettings, repairSessionState } from '../session-model.js';
 import {
@@ -471,6 +471,21 @@ test('route parser accepts the local Gateway view while preserving surface alias
   assert.equal(normalizeView('display'), 'output');
 });
 
+test('Gateway surface links preserve session id and remove stale reset params', () => {
+  const links = getViewLinks('sync001', 'http://localhost:8000/?view=gateway&session=sync001&reset=1');
+
+  for (const href of Object.values(links)) {
+    const url = new URL(href);
+    assert.equal(url.searchParams.get('session'), 'sync001');
+    assert.equal(url.searchParams.has('reset'), false);
+  }
+
+  assert.equal(new URL(links.gateway).searchParams.get('view'), 'gateway');
+  assert.equal(new URL(links.designer).searchParams.get('view'), 'designer');
+  assert.equal(new URL(links.operator).searchParams.get('view'), 'operator');
+  assert.equal(new URL(links.output).searchParams.get('view'), 'output');
+});
+
 test('Pass 10I project gateway plan documents future show management boundaries', () => {
   const doc = readFileSync(new URL('../PASS_10I_PROJECT_GATEWAY_AND_SHOWS_PLAN.md', import.meta.url), 'utf8');
 
@@ -536,6 +551,18 @@ test('Pass 11A local gateway plan documents Show Project boundaries', () => {
   assert.match(doc, /real persistence/);
 });
 
+test('Pass 11D local multi-show list plan keeps storage deferred', () => {
+  const doc = readFileSync(new URL('../PASS_11D_LOCAL_MULTI_SHOW_LIST_PLAN.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /in-memory multi-show list/);
+  assert.match(doc, /not localStorage persistence/i);
+  assert.match(doc, /backend storage/i);
+  assert.match(doc, /without implementing durable persistence/i);
+  assert.match(doc, /should add a Show card/i);
+  assert.match(doc, /Preview, Program, and Output runtime state must never be stored/i);
+  assert.match(doc, /Output should remain empty until the Operator explicitly loads\/takes/i);
+});
+
 test('README documents current manual project portability boundaries', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
@@ -548,6 +575,8 @@ test('README documents current manual project portability boundaries', () => {
   assert.match(readme, /user-facing Show language should wrap the existing internal Project schema/);
   assert.match(readme, /local Show Gateway prototype is available at `\/\?view=gateway&session=demo`/);
   assert.match(readme, /current session as a Show/);
+  assert.match(readme, /Create New Show and Import Show replace the current session/);
+  assert.match(readme, /multi-show cards are planned next/);
   assert.match(readme, /not autosave, durable persistence, backend storage, authentication, billing, workspaces, accounts, or a full project dashboard/);
 });
 
@@ -591,16 +620,41 @@ test('Gateway view model summarizes the current local Show safely', () => {
 });
 
 test('Gateway new Show seed resets runtime state without removing starter graphics', () => {
-  const seed = createGatewayNewShowSeed('new-show');
+  const seed = repairSessionState(createGatewayNewShowSeed('new-show'), 'new-show');
 
   assert.equal(seed.meta.projectName, 'Untitled Show');
   assert.equal(seed.graphics.length > 0, true);
+  assert.equal(seed.activeDesignGraphicId, 'lower-third-demo');
+  assert.equal(getGraphicById(seed, seed.activeDesignGraphicId)?.id, 'lower-third-demo');
   assert.equal(seed.operatorPreviewGraphic, null);
   assert.equal(seed.programGraphic, null);
   assert.equal(seed.selectedOperatorRundownItemId, null);
   assert.equal(seed.lastLoadedPreviewRundownItemId, null);
   assert.equal(seed.lastTakenProgramRundownItemId, null);
   assert.deepEqual(getOutputRenderState(seed), { graphic: null, assets: null });
+});
+
+test('Designer add actions work immediately against a Gateway-created Show seed', () => {
+  const session = repairSessionState(createGatewayNewShowSeed('gateway-designer-sync'), 'gateway-designer-sync');
+  const activeGraphic = getGraphicById(session, session.activeDesignGraphicId);
+  const initialLayerCount = activeGraphic.layers.length;
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addTextLayer',
+    graphicId: session.activeDesignGraphicId,
+    layer: createDefaultTextLayer({ id: 'gateway-text-layer' })
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: session.activeDesignGraphicId,
+    layer: createDefaultRectangleLayer({ id: 'gateway-rectangle-layer' })
+  }), true);
+
+  const updatedGraphic = getGraphicById(session, session.activeDesignGraphicId);
+  assert.equal(updatedGraphic.layers.length, initialLayerCount + 2);
+  assert.equal(updatedGraphic.layers.some((layer) => layer.id === 'gateway-text-layer'), true);
+  assert.equal(updatedGraphic.layers.some((layer) => layer.id === 'gateway-rectangle-layer'), true);
+  assert.deepEqual(getOutputRenderState(session), { graphic: null, assets: null });
 });
 
 test('Gateway renders local Show entry point without Designer Operator or Output chrome', () => {
@@ -619,6 +673,9 @@ test('Gateway renders local Show entry point without Designer Operator or Output
   assert.match(root.innerHTML, /Gateway \/ Shows/);
   assert.match(root.innerHTML, /Local show gateway prototype/);
   assert.match(root.innerHTML, /Current Show/);
+  assert.match(root.innerHTML, /current Show before persistence/);
+  assert.match(root.innerHTML, /Create New Show and Import replace the current session/);
+  assert.match(root.innerHTML, /multi-show cards are next/);
   assert.match(root.innerHTML, /data-gateway-show-card/);
   assert.match(root.innerHTML, /Saved graphics/);
   assert.match(root.innerHTML, /Included/);

@@ -295,14 +295,14 @@ function createGatewayController({ root, route, store }) {
 
     const created = await store.replaceSessionSeed(createGatewayNewShowSeed(route.sessionId));
     setProjectFileStatus(refs.projectFileStatus, created
-      ? 'New show created. Preview and Program were cleared.'
+      ? 'New local show created. Current session was replaced. Preview and Program were cleared.'
       : 'Create New Show failed.');
   });
 
   bindProjectFileControls(refs, store, {
     getSession: () => latestSession,
     exportStatusMessage: 'Show exported.',
-    importSuccessMessage: 'Show imported. Preview and Program were cleared.'
+    importSuccessMessage: 'Show imported into current session. Preview and Program were cleared.'
   });
 
   const controller = {

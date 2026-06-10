@@ -9,7 +9,7 @@ export function mountGatewayView(root, options = {}) {
             <div class="brand">GFX Studio</div>
             <div class="surface-label">Gateway / Shows</div>
           </div>
-          <p>Local show gateway prototype for opening, importing, exporting, and rehearsing Shows before persistence, auth, backend storage, workspaces, or accounts.</p>
+          <p>Local show gateway prototype for opening, importing, exporting, and rehearsing the current Show before persistence, auth, backend storage, workspaces, or accounts.</p>
         </section>
         <section class="gateway-show-card" data-gateway-show-card aria-label="Current Show">
           <div class="gateway-show-heading">
@@ -56,6 +56,7 @@ export function mountGatewayView(root, options = {}) {
               data-import-project-file
             />
           </div>
+          <p class="gateway-helper">This prototype shows one current Show. Create New Show and Import replace the current session; multi-show cards are next.</p>
           <div class="gateway-status" data-gateway-status data-project-file-status role="status" aria-live="polite"></div>
         </section>
       </main>
