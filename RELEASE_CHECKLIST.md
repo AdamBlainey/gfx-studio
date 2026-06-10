@@ -58,7 +58,7 @@
 - [ ] Build a Sequence in Operator
 - [ ] Operate Preview / Program with live controls and keyboard shortcuts
 - [ ] Verify Output in Program-only mode
-- [ ] Capture findings before 11A Local Project/Show Gateway planning
+- [ ] Capture findings before 11B Local Project/Show Gateway UI prototype
 
 ## Documentation Checklist
 

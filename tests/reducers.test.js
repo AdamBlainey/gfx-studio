@@ -496,6 +496,33 @@ test('Pass 10K rehearsal checklist documents beta readiness coverage', () => {
   assert.match(doc, /No OGraf adapter yet/);
 });
 
+test('Pass 11A local gateway plan documents Show Project boundaries', () => {
+  const doc = readFileSync(new URL('../PASS_11A_LOCAL_PROJECT_SHOW_GATEWAY_PLAN.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Local Project\/Show Gateway/);
+  assert.match(doc, /Use \*\*Show\*\* as the user-facing term/);
+  assert.match(doc, /Use \*\*Project\*\* as the internal schema\/file-format term/);
+  assert.match(doc, /`\.gfxproject\.json`/);
+  assert.match(doc, /Create New Show/);
+  assert.match(doc, /Import Show \/ Project File/);
+  assert.match(doc, /Open Show/);
+  assert.match(doc, /Designer/);
+  assert.match(doc, /Operator/);
+  assert.match(doc, /Output/);
+  assert.match(doc, /Preview and Program are runtime-only/);
+  assert.match(doc, /Output is always Program-only/);
+  assert.match(doc, /auth/);
+  assert.match(doc, /backend/);
+  assert.match(doc, /Owner\/Admin/);
+  assert.match(doc, /Designer/);
+  assert.match(doc, /Operator/);
+  assert.match(doc, /Producer\/Viewer/);
+  assert.match(doc, /Backend Stack And Dev\/Staging\/Prod Fork/);
+  assert.match(doc, /Widgets And Modules Deferral/);
+  assert.match(doc, /11B - Local Project\/Show Gateway UI Prototype/);
+  assert.match(doc, /real persistence/);
+});
+
 test('README documents current manual project portability boundaries', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
@@ -504,6 +531,8 @@ test('README documents current manual project portability boundaries', () => {
   assert.match(readme, /export filenames follow that project name/);
   assert.match(readme, /importing a project restores the project name while clearing Preview and Program runtime state/);
   assert.match(readme, /not autosave, localStorage persistence, backend storage, authentication, billing, or a project management dashboard/);
+  assert.match(readme, /PASS_11A_LOCAL_PROJECT_SHOW_GATEWAY_PLAN\.md/);
+  assert.match(readme, /user-facing Show language should wrap the existing internal Project schema/);
 });
 
 test('Designer diagnostics and reset render in a demoted debug section', () => {

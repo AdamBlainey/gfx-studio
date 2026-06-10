@@ -191,7 +191,7 @@ Badges and shortcuts:
 
 ## Full Rehearsal Smoke
 
-Run the fuller script in `PASS_10K_REHEARSAL_CHECKLIST_AND_BETA_GAPS.md` before 11A Local Project/Show Gateway planning. This shorter list is a quick smoke companion:
+Run the fuller script in `PASS_10K_REHEARSAL_CHECKLIST_AND_BETA_GAPS.md` before 11B Local Project/Show Gateway UI prototype work. This shorter list is a quick smoke companion:
 
 - [ ] Create or edit multiple graphics in Designer.
 - [ ] Use Brand defaults and confirm new layers inherit them.
@@ -206,7 +206,7 @@ Run the fuller script in `PASS_10K_REHEARSAL_CHECKLIST_AND_BETA_GAPS.md` before 
 - [ ] Use Next, Take, Swap, Clear Preview, Clear Program, and Clear Both.
 - [ ] Confirm Preview/Program badges remain accurate.
 - [ ] Confirm Output follows Program only throughout.
-- [ ] Capture rehearsal findings into GitHub Project / issue list before 11A.
+- [ ] Capture rehearsal findings into GitHub Project / issue list before 11B.
 
 ## Deferred Smoke Areas
 

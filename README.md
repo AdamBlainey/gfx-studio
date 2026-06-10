@@ -31,6 +31,8 @@ After rehearsal findings are captured, project management and persistence inform
 
 Manual project import/export exists as explicit file-based portability through `.gfxproject.json` files. The project name can be edited in the Designer and Operator topbar, export filenames follow that project name, and importing a project restores the project name while clearing Preview and Program runtime state. This is not autosave, localStorage persistence, backend storage, authentication, billing, or a project management dashboard.
 
+The first local-only gateway plan is captured in `PASS_11A_LOCAL_PROJECT_SHOW_GATEWAY_PLAN.md`: user-facing Show language should wrap the existing internal Project schema before any backend/auth/dashboard implementation.
+
 ## Local Run
 
 ```bash
