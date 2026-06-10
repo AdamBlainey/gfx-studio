@@ -29,6 +29,29 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Designer, Operator, and Output remain visually distinct surfaces.
 - [ ] Output has no UI chrome.
 
+## Gateway Smoke
+
+- [ ] `/?view=gateway&session=shows002&reset=1` loads the local Show Gateway.
+- [ ] Multiple Show cards can exist in the in-memory list.
+- [ ] Create New Show adds a session-only Show card.
+- [ ] Rename updates the Show card name and export filename.
+- [ ] Duplicate creates a visually distinct Show card with separate project data.
+- [ ] Delete removes a Show card.
+- [ ] Deleting the last Show is blocked, or a fallback Show is created by an explicitly scoped future behavior.
+- [ ] Active/current badge is obvious.
+- [ ] Session-only / not-saved-after-refresh limitation is obvious.
+- [ ] Opening a Show makes clear that the current working session is replaced and Preview/Program are cleared.
+- [ ] Open Designer from a Show card works.
+- [ ] Open Operator from a Show card works.
+- [ ] Open Output from a Show card works.
+- [ ] Active card name and saved-graphics count sync after Designer edits.
+- [ ] Active card Included count syncs after Include in Show toggles.
+- [ ] Active card Sequence count syncs after Operator adds/deletes/reorders Sequence rows.
+- [ ] Non-active Show cards do not mutate when the active Show is edited.
+- [ ] Export from a non-active Show exports that Show's Project data.
+- [ ] Output remains chrome-free and Program-only.
+- [ ] Refresh loss of the in-memory list is expected until persistence is explicitly scoped.
+
 ## Designer Smoke
 
 Brand:

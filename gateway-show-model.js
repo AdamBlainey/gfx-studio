@@ -70,6 +70,7 @@ export function getGatewayShowsViewModel(gatewayState, options = {}) {
         isActive: show.id === gatewayState?.activeShowId,
         statusLabel: show.id === gatewayState?.activeShowId ? 'Current' : 'Local',
         storageLabel: 'Session-only',
+        persistenceLabel: 'Not saved after refresh',
         links: getShowLinks(sessionId, baseHref)
       };
     })
@@ -189,7 +190,8 @@ export function deleteGatewayShow(gatewayState, showId) {
   if (shows.length <= 1) {
     return {
       ...gatewayState,
-      deletionBlocked: true
+      deletionBlocked: true,
+      message: 'Keep at least one local Show in the gateway.'
     };
   }
 

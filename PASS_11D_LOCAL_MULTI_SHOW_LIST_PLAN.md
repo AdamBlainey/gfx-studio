@@ -134,6 +134,23 @@ Export Show:
 - Operator Sequence is saved Show order, but Preview and Program are runtime snapshots.
 - Output remains Program-only and UI-free.
 
+## Future Active Design Show / Active Live Show Boundary
+
+The 11D prototype intentionally uses one current working session. Gateway can hold multiple in-memory Shows, but opening a Show changes the active working session for Designer, Operator, and Output. Operator appears to sync instantly because it is looking at the same current session.
+
+That is acceptable for local rehearsal, but it is not necessarily the production live-show model. In production, Designer may need to work on Show B or draft graphics while Operator keeps running Show A. Operator should eventually be bound to an Active Live Show, and Output should follow only that Operator Program. Designer changes to another Show must not disturb the live Operator rundown.
+
+A future model may need distinct concepts:
+
+- Active Design Show
+- Active Live Show
+- Approved graphics / publish-to-live boundary
+- Set as Live Show
+- Open in Designer
+- Open Live Operator
+
+Do not implement that split in 11D or 11E. Capture the boundary now so the current shared-session prototype does not accidentally become the assumed production architecture.
+
 ## What Not To Implement In 11D
 
 Do not implement:

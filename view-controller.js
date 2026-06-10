@@ -14,7 +14,6 @@ import {
   deleteGatewayShow,
   duplicateGatewayShow,
   getGatewayShowSessionSeed,
-  getGatewayShowSummary,
   getGatewayShowsViewModel,
   renameGatewayShow,
   syncGatewayActiveShowFromSession
@@ -410,7 +409,7 @@ function createGatewayController({ root, route, store, navigate }) {
     if (action === 'delete') {
       const nextState = deleteGatewayShow(gatewayShowListState, showId);
       if (nextState.deletionBlocked) {
-        setProjectFileStatus(refs.projectFileStatus, 'Keep at least one local Show in the gateway.');
+        setProjectFileStatus(refs.projectFileStatus, nextState.message || 'Keep at least one local Show in the gateway.');
         return;
       }
       gatewayShowListState = nextState;
@@ -472,6 +471,7 @@ export function renderGatewayShowListMarkup(model) {
         <div class="gateway-show-badges">
           <span class="gateway-card-badge">${escapeHtml(show.statusLabel)}</span>
           <span class="gateway-card-badge">${escapeHtml(show.storageLabel)}</span>
+          <span class="gateway-card-badge gateway-card-badge--warning">${escapeHtml(show.persistenceLabel)}</span>
         </div>
       </div>
       <div class="gateway-show-stats">
@@ -492,16 +492,16 @@ export function renderGatewayShowListMarkup(model) {
           <label>Assets</label>
         </div>
       </div>
-      <div class="gateway-show-actions">
+      <div class="gateway-show-actions gateway-show-actions--primary" aria-label="Open Show surfaces">
         <a class="tool-btn primary" href="${escapeAttribute(show.links.designer)}" data-gateway-open-show="designer" data-show-id="${escapeAttribute(show.id)}">Open Designer</a>
         <a class="tool-btn" href="${escapeAttribute(show.links.operator)}" data-gateway-open-show="operator" data-show-id="${escapeAttribute(show.id)}">Open Operator</a>
         <a class="tool-btn" href="${escapeAttribute(show.links.output)}" target="_blank" rel="noreferrer" data-gateway-open-show="output" data-show-id="${escapeAttribute(show.id)}">Open Output</a>
       </div>
-      <div class="gateway-show-actions gateway-show-actions--secondary">
+      <div class="gateway-show-actions gateway-show-actions--management" aria-label="Manage Show card">
         <button class="tool-btn secondary" type="button" data-gateway-show-action="rename" data-show-id="${escapeAttribute(show.id)}">Rename</button>
         <button class="tool-btn secondary" type="button" data-gateway-show-action="duplicate" data-show-id="${escapeAttribute(show.id)}">Duplicate</button>
-        <button class="tool-btn secondary" type="button" data-gateway-show-action="export" data-show-id="${escapeAttribute(show.id)}">Export</button>
-        <button class="tool-btn secondary" type="button" data-gateway-show-action="delete" data-show-id="${escapeAttribute(show.id)}">Delete</button>
+        <button class="tool-btn secondary" type="button" title="Export this Show card as a .gfxproject.json file" data-gateway-show-action="export" data-show-id="${escapeAttribute(show.id)}">Export This Show</button>
+        <button class="tool-btn secondary danger-subtle" type="button" title="Delete this session-only Show card" data-gateway-show-action="delete" data-show-id="${escapeAttribute(show.id)}">Delete</button>
       </div>
     </article>
   `).join('');

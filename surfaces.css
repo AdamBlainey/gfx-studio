@@ -105,6 +105,11 @@ body.view-operator {
   text-transform: uppercase;
 }
 
+.gateway-card-badge--warning {
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+}
+
 .gateway-show-heading,
 .gateway-show-actions,
 .gateway-show-stats {
@@ -166,6 +171,20 @@ body.view-operator {
 
 .gateway-show-actions--secondary {
   padding-top: 2px;
+}
+
+.gateway-show-actions--primary {
+  padding-top: 2px;
+}
+
+.gateway-show-actions--management {
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.gateway-show-actions .danger-subtle {
+  border-color: rgba(239, 68, 68, 0.32);
+  color: #fecaca;
 }
 
 .gateway-show-actions .tool-btn[disabled] {

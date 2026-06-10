@@ -151,6 +151,17 @@ Mitigation:
 - Keep Include in Show as Designer metadata only until Operator filtering is explicitly scoped.
 - Treat badge/circle constraints, graphics tray wrap/bin behavior, and layer rename/duplicate as follow-up UI polish unless they block rehearsal.
 
+### Risk: Shared Working Show Becomes The Production Live Model By Accident
+
+The current Gateway can hold multiple in-memory Shows, but Designer, Operator, and Output still share one active working session. Opening a Show changes that active working session for all surfaces. This is acceptable for local UX rehearsal, but production may need Designer to work on one Show while Operator keeps another approved Show live.
+
+Mitigation:
+- Treat the current Gateway as a session-only prototype.
+- Keep Output bound only to Operator Program.
+- Plan an explicit Active Design Show / Active Live Show boundary before durable persistence or production live operation.
+- Future concepts may include Set as Live Show, Open in Designer, Open Live Operator, and an approved/publish-to-live boundary.
+- Do not implement the split until it is explicitly scoped.
+
 ### Risk: Thumbnail / Cache Overbuild Before Project Model
 
 Generic thumbnails/icons help visual recognition, but true rendered thumbnails and caching intersect with persistence, assets, and project storage.

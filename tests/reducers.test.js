@@ -574,6 +574,9 @@ test('Pass 11D local multi-show list plan keeps storage deferred', () => {
   assert.match(doc, /should add a Show card/i);
   assert.match(doc, /Preview, Program, and Output runtime state must never be stored/i);
   assert.match(doc, /Output should remain empty until the Operator explicitly loads\/takes/i);
+  assert.match(doc, /Future Active Design Show \/ Active Live Show Boundary/);
+  assert.match(doc, /Designer may need to work on Show B or draft graphics while Operator keeps running Show A/);
+  assert.match(doc, /Do not implement that split in 11D or 11E/);
 });
 
 test('README documents current manual project portability boundaries', () => {
@@ -590,7 +593,31 @@ test('README documents current manual project portability boundaries', () => {
   assert.match(readme, /in-memory multi-Show list for the current browser session/);
   assert.match(readme, /Create New Show, Duplicate, Rename, Delete, Import, and per-card Export/);
   assert.match(readme, /the list is lost on refresh/);
+  assert.match(readme, /opening a Show replaces the current working session and clears Preview and Program runtime state/);
+  assert.match(readme, /Designer and Operator currently share that active working Show/);
+  assert.match(readme, /future split between Active Design Show and Active Live Show may be needed/);
   assert.match(readme, /not autosave, durable persistence, localStorage persistence, backend storage, authentication, billing, workspaces, accounts, or a full project dashboard/);
+});
+
+test('Gateway smoke docs cover multi-show workflow and refresh boundary', () => {
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(smoke, /## Gateway Smoke/);
+  assert.match(smoke, /Multiple Show cards can exist in the in-memory list/);
+  assert.match(smoke, /Deleting the last Show is blocked/);
+  assert.match(smoke, /Active card Included count syncs after Include in Show toggles/);
+  assert.match(smoke, /Non-active Show cards do not mutate when the active Show is edited/);
+  assert.match(smoke, /Export from a non-active Show exports that Show's Project data/);
+  assert.match(smoke, /Refresh loss of the in-memory list is expected/);
+});
+
+test('Known risks document future Design Show and Live Show split', () => {
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+
+  assert.match(risks, /Shared Working Show Becomes The Production Live Model By Accident/);
+  assert.match(risks, /Designer, Operator, and Output still share one active working session/);
+  assert.match(risks, /Active Design Show \/ Active Live Show boundary/);
+  assert.match(risks, /Do not implement the split until it is explicitly scoped/);
 });
 
 test('Gateway view model summarizes the current local Show safely', () => {
@@ -661,16 +688,58 @@ test('Gateway show list stores durable Project data without runtime state', () =
 
 test('Gateway active Show syncs current session edits into the card summary', () => {
   const session = createDefaultSessionModel('gateway-sync-active');
-  let gatewayState = createGatewayShowListFromSession(session, { id: 'show-sync' });
+  let gatewayState = createGatewayShowListFromSession(session, { id: 'show-sync-a' });
+  gatewayState = addGatewayNewShow(gatewayState, { name: 'Quiet Non Active Show' });
+  gatewayState = {
+    ...gatewayState,
+    activeShowId: 'show-sync-a'
+  };
+  const nonActiveBefore = structuredClone(gatewayState.shows[1]);
+
   addSecondGraphic(session, {
     id: 'sync-second-graphic',
     includeInShow: true,
     layers: [{ id: 'sync-layer', type: 'text', text: 'Sync' }]
   });
+  assert.equal(applyGraphicsAction(session, {
+    type: 'createGraphic',
+    graphic: {
+      id: 'sync-created-graphic',
+      name: 'Created In Designer',
+      width: 1920,
+      height: 1080,
+      background: 'transparent',
+      includeInShow: false,
+      layers: []
+    }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'deleteGraphic',
+    graphicId: 'sync-created-graphic'
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'setGraphicIncludeInShow',
+    graphicId: 'lower-third-demo',
+    includeInShow: true
+  }), true);
   applyGraphicsAction(session, {
     type: 'addGraphicToRundown',
     graphicId: 'sync-second-graphic',
     item: { id: 'sync-rundown-item' }
+  });
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'lower-third-demo',
+    item: { id: 'sync-rundown-item-two' }
+  });
+  applyGraphicsAction(session, {
+    type: 'reorderRundownItem',
+    rundownItemId: 'sync-rundown-item-two',
+    direction: 'up'
+  });
+  applyGraphicsAction(session, {
+    type: 'removeRundownItem',
+    rundownItemId: 'sync-rundown-item'
   });
   session.meta.projectName = 'Synced Gateway Show';
 
@@ -682,8 +751,10 @@ test('Gateway active Show syncs current session edits into the card summary', ()
 
   assert.equal(model.shows[0].name, 'Synced Gateway Show');
   assert.equal(model.shows[0].savedGraphicCount, 2);
-  assert.equal(model.shows[0].includedGraphicCount, 1);
+  assert.equal(model.shows[0].includedGraphicCount, 2);
   assert.equal(model.shows[0].sequenceItemCount, 1);
+  assert.deepEqual(gatewayState.shows[1], nonActiveBefore);
+  assert.equal(model.shows[1].name, 'Quiet Non Active Show');
 });
 
 test('Gateway show list can create rename duplicate delete and open Shows in memory', () => {
@@ -717,7 +788,76 @@ test('Gateway show list can create rename duplicate delete and open Shows in mem
     activeShowId: gatewayState.shows[0].id
   }, gatewayState.shows[0].id);
   assert.equal(lastDelete.deletionBlocked, true);
+  assert.equal(lastDelete.message, 'Keep at least one local Show in the gateway.');
   assert.equal(lastDelete.shows.length, 1);
+});
+
+test('Gateway can preserve separate in-memory Shows while opening and editing A then B', () => {
+  let gatewayState = createGatewayShowListFromSession(createDefaultSessionModel('show-a'), { id: 'show-a' });
+  gatewayState = renameGatewayShow(gatewayState, 'show-a', 'Show A');
+  gatewayState = addGatewayNewShow(gatewayState, { name: 'Show B' });
+  const showBId = gatewayState.activeShowId;
+
+  const showASeed = repairSessionState(getGatewayShowSessionSeed(gatewayState, 'show-a'), 'demo');
+  addSecondGraphic(showASeed, {
+    id: 'show-a-graphic',
+    name: 'Show A Graphic',
+    includeInShow: true,
+    layers: []
+  });
+  applyGraphicsAction(showASeed, {
+    type: 'addGraphicToRundown',
+    graphicId: 'show-a-graphic',
+    item: { id: 'show-a-rundown' }
+  });
+  gatewayState = {
+    ...gatewayState,
+    activeShowId: 'show-a'
+  };
+  gatewayState = syncGatewayActiveShowFromSession(gatewayState, showASeed);
+
+  const showBSeed = repairSessionState(getGatewayShowSessionSeed(gatewayState, showBId), 'demo');
+  showBSeed.meta.projectName = 'Show B Edited';
+  assert.equal(applyGraphicsAction(showBSeed, {
+    type: 'createGraphic',
+    graphic: {
+      id: 'show-b-created',
+      name: 'Show B Created',
+      width: 1920,
+      height: 1080,
+      background: 'transparent',
+      includeInShow: false,
+      layers: []
+    }
+  }), true);
+  gatewayState = {
+    ...gatewayState,
+    activeShowId: showBId
+  };
+  gatewayState = syncGatewayActiveShowFromSession(gatewayState, showBSeed);
+
+  const model = getGatewayShowsViewModel(gatewayState, {
+    sessionId: 'demo',
+    baseHref: 'http://localhost:8000/?view=gateway&session=demo'
+  });
+  const showAModel = model.shows.find((show) => show.id === 'show-a');
+  const showBModel = model.shows.find((show) => show.id === showBId);
+
+  assert.equal(showAModel.name, 'Show A');
+  assert.equal(showAModel.savedGraphicCount, 2);
+  assert.equal(showAModel.includedGraphicCount, 1);
+  assert.equal(showAModel.sequenceItemCount, 1);
+  assert.equal(showBModel.name, 'Show B Edited');
+  assert.equal(showBModel.savedGraphicCount, 2);
+  assert.equal(showBModel.sequenceItemCount, 0);
+
+  const reopenedA = repairSessionState(getGatewayShowSessionSeed(gatewayState, 'show-a'), 'demo');
+  assert.equal(reopenedA.meta.projectName, 'Show A');
+  assert.equal(reopenedA.graphics.some((graphic) => graphic.id === 'show-a-graphic'), true);
+  assert.equal(reopenedA.graphics.some((graphic) => graphic.id === 'show-b-created'), false);
+  assert.equal(reopenedA.operatorRundownItems.length, 1);
+  assert.equal(reopenedA.operatorPreviewGraphic, null);
+  assert.equal(reopenedA.programGraphic, null);
 });
 
 test('Gateway import and export operate on card Projects without mutating invalid input', () => {
@@ -758,11 +898,18 @@ test('Gateway show card markup renders multiple card actions and session-only st
   assert.match(markup, /data-gateway-open-show="designer"/);
   assert.match(markup, /data-gateway-open-show="operator"/);
   assert.match(markup, /data-gateway-open-show="output"/);
+  assert.match(markup, /gateway-show-actions--primary/);
+  assert.match(markup, /gateway-show-actions--management/);
   assert.match(markup, /data-gateway-show-action="rename"/);
   assert.match(markup, /data-gateway-show-action="duplicate"/);
   assert.match(markup, /data-gateway-show-action="export"/);
   assert.match(markup, /data-gateway-show-action="delete"/);
+  assert.match(markup, /Export This Show/);
+  assert.match(markup, /title="Export this Show card as a \.gfxproject\.json file"/);
+  assert.match(markup, /title="Delete this session-only Show card"/);
+  assert.match(markup, /Current/);
   assert.match(markup, /Session-only/);
+  assert.match(markup, /Not saved after refresh/);
 });
 
 test('Gateway new Show seed resets runtime state without removing starter graphics', () => {
@@ -820,7 +967,8 @@ test('Gateway renders local Show entry point without Designer Operator or Output
   assert.match(root.innerHTML, /Local show gateway prototype/);
   assert.match(root.innerHTML, /Local Shows/);
   assert.match(root.innerHTML, /Shows in this browser session/);
-  assert.match(root.innerHTML, /This in-memory gateway can hold multiple local Shows until refresh/);
+  assert.match(root.innerHTML, /Opening a Show replaces the current working session and clears Preview\/Program/);
+  assert.match(root.innerHTML, /Export <code>\.gfxproject\.json<\/code> for a durable copy/);
   assert.match(root.innerHTML, /data-gateway-show-list/);
   assert.match(root.innerHTML, />Create New Show<\/button>/);
   assert.match(root.innerHTML, />Import Show \/ Project File<\/button>/);
