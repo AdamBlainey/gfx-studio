@@ -33,7 +33,7 @@ Manual project import/export exists as explicit file-based portability through `
 
 The first local-only gateway plan is captured in `PASS_11A_LOCAL_PROJECT_SHOW_GATEWAY_PLAN.md`: user-facing Show language should wrap the existing internal Project schema before any backend/auth/dashboard implementation.
 
-A local Show Gateway prototype is available at `/?view=gateway&session=demo`. It presents the current session as a Show, links to Designer / Operator / Output, and reuses the explicit `.gfxproject.json` import/export path. Create New Show and Import Show replace the current session in this prototype; multi-show cards are planned next. It is still local/session-only and is not autosave, durable persistence, backend storage, authentication, billing, workspaces, accounts, or a full project dashboard.
+A local Show Gateway prototype is available at `/?view=gateway&session=demo`. It presents an in-memory multi-Show list for the current browser session, links each Show to Designer / Operator / Output, and reuses the explicit `.gfxproject.json` import/export path. Create New Show, Duplicate, Rename, Delete, Import, and per-card Export are local gateway rehearsals only; the list is lost on refresh, and opening a Show clears Preview and Program runtime state. It is not autosave, durable persistence, localStorage persistence, backend storage, authentication, billing, workspaces, accounts, or a full project dashboard.
 
 ## Local Run
 

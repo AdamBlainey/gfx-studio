@@ -6,6 +6,19 @@ import {
   importProjectToSessionSeed,
   serializeProject
 } from './project-io.js';
+import {
+  addGatewayNewShow,
+  addImportedGatewayShow,
+  createGatewayShowExportPayload,
+  createGatewayShowListFromSession,
+  deleteGatewayShow,
+  duplicateGatewayShow,
+  getGatewayShowSessionSeed,
+  getGatewayShowSummary,
+  getGatewayShowsViewModel,
+  renameGatewayShow,
+  syncGatewayActiveShowFromSession
+} from './gateway-show-model.js';
 import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession, createDefaultStarLayer, createDefaultTextLayer, getBrandElementDefaults, getBrandTextDefaults, getGraphicById, normalizeProjectName } from './session-model.js';
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountGatewayView, mountOperatorView, mountOutputView } from './views.js';
@@ -95,9 +108,11 @@ const SUPPORTED_IMAGE_EXTENSION_TYPES = {
   '.webp': 'image/webp'
 };
 
-export function createViewController({ root, route, store, actions }) {
+let gatewayShowListState = null;
+
+export function createViewController({ root, route, store, actions, navigate }) {
   if (route.view === 'gateway') {
-    return createGatewayController({ root, route, store });
+    return createGatewayController({ root, route, store, navigate });
   }
 
   if (route.view === 'operator') {
@@ -281,34 +296,152 @@ function setProjectFileStatus(root, message) {
   root.textContent = message || '';
 }
 
-function createGatewayController({ root, route, store }) {
+function createGatewayController({ root, route, store, navigate }) {
   const refs = mountGatewayView(root, {
     viewLinks: getViewLinks(route.sessionId)
   });
   let latestSession = store.getState();
 
-  refs.createNewShowButton?.addEventListener('click', async () => {
-    if (typeof store.replaceSessionSeed !== 'function') {
-      setProjectFileStatus(refs.projectFileStatus, 'Create New Show failed: Session replacement is unavailable.');
-      return;
+  if (!gatewayShowListState) {
+    gatewayShowListState = createGatewayShowListFromSession(latestSession, {
+      id: route.sessionId
+    });
+  }
+
+  async function activateShow(showId, view = null) {
+    const seed = getGatewayShowSessionSeed(gatewayShowListState, showId);
+    if (!seed || typeof store.replaceSessionSeed !== 'function') {
+      setProjectFileStatus(refs.projectFileStatus, 'Open Show failed: Session replacement is unavailable.');
+      return false;
     }
 
-    const created = await store.replaceSessionSeed(createGatewayNewShowSeed(route.sessionId));
+    gatewayShowListState = {
+      ...gatewayShowListState,
+      activeShowId: showId
+    };
+    const replaced = await store.replaceSessionSeed(seed);
+    if (!replaced) {
+      setProjectFileStatus(refs.projectFileStatus, 'Open Show failed.');
+      return false;
+    }
+
+    renderGatewayShows(refs, getGatewayShowsViewModel(gatewayShowListState, {
+      sessionId: route.sessionId,
+      baseHref: window.location.href
+    }));
+    if (view) {
+      if (view === 'output') {
+        window.open(getViewLinks(route.sessionId, window.location.href).output, '_blank', 'noreferrer');
+      } else {
+        navigate?.(view);
+      }
+    }
+    return true;
+  }
+
+  refs.createNewShowButton?.addEventListener('click', async () => {
+    gatewayShowListState = addGatewayNewShow(gatewayShowListState);
+    const created = await activateShow(gatewayShowListState.activeShowId);
     setProjectFileStatus(refs.projectFileStatus, created
-      ? 'New local show created. Current session was replaced. Preview and Program were cleared.'
+      ? 'New local Show created. Preview and Program were cleared.'
       : 'Create New Show failed.');
   });
 
-  bindProjectFileControls(refs, store, {
-    getSession: () => latestSession,
-    exportStatusMessage: 'Show exported.',
-    importSuccessMessage: 'Show imported into current session. Preview and Program were cleared.'
+  refs.importProjectButton?.addEventListener('click', () => refs.importProjectInput?.click());
+  refs.importProjectInput?.addEventListener('change', async () => {
+    const [file] = Array.from(refs.importProjectInput.files || []);
+    refs.importProjectInput.value = '';
+    if (!file) return;
+    try {
+      const result = addImportedGatewayShow(gatewayShowListState, await file.text());
+      if (!result.ok) {
+        setProjectFileStatus(refs.projectFileStatus, `Import failed: ${result.error}`);
+        return;
+      }
+
+      gatewayShowListState = result.gatewayState;
+      const activated = await activateShow(result.show.id);
+      setProjectFileStatus(refs.projectFileStatus, activated
+        ? 'Show imported into local list. Preview and Program were cleared.'
+        : 'Import failed: Session replacement was rejected.');
+    } catch (error) {
+      setProjectFileStatus(refs.projectFileStatus, `Import failed: ${error.message || 'Could not read project file.'}`);
+    }
+  });
+
+  refs.showList?.addEventListener('click', async (event) => {
+    const openControl = event.target.closest('[data-gateway-open-show]');
+    const actionControl = event.target.closest('[data-gateway-show-action]');
+    const control = openControl || actionControl;
+    if (!control) return;
+
+    const showId = control.dataset.showId;
+    const show = gatewayShowListState?.shows?.find((item) => item.id === showId);
+    if (!show) return;
+
+    event.preventDefault();
+    const action = control.dataset.gatewayOpenShow || control.dataset.gatewayShowAction;
+
+    if (action === 'designer' || action === 'operator' || action === 'output') {
+      await activateShow(showId, action);
+      return;
+    }
+
+    if (action === 'rename') {
+      const nextName = window.prompt('Rename Show', show.name);
+      if (nextName === null) return;
+      gatewayShowListState = renameGatewayShow(gatewayShowListState, showId, nextName);
+      const activated = gatewayShowListState.activeShowId === showId
+        ? await activateShow(showId)
+        : true;
+      setProjectFileStatus(refs.projectFileStatus, activated ? 'Show renamed.' : 'Rename failed.');
+      return;
+    }
+
+    if (action === 'duplicate') {
+      gatewayShowListState = duplicateGatewayShow(gatewayShowListState, showId);
+      const activated = await activateShow(gatewayShowListState.activeShowId);
+      setProjectFileStatus(refs.projectFileStatus, activated
+        ? 'Show duplicated. Preview and Program were cleared.'
+        : 'Duplicate failed.');
+      return;
+    }
+
+    if (action === 'delete') {
+      const nextState = deleteGatewayShow(gatewayShowListState, showId);
+      if (nextState.deletionBlocked) {
+        setProjectFileStatus(refs.projectFileStatus, 'Keep at least one local Show in the gateway.');
+        return;
+      }
+      gatewayShowListState = nextState;
+      if (showId === gatewayShowListState.activeShowId) {
+        renderGatewayShows(refs, getGatewayShowsViewModel(gatewayShowListState, {
+          sessionId: route.sessionId,
+          baseHref: window.location.href
+        }));
+        return;
+      }
+      const activated = await activateShow(gatewayShowListState.activeShowId);
+      setProjectFileStatus(refs.projectFileStatus, activated ? 'Show deleted.' : 'Delete failed.');
+      return;
+    }
+
+    if (action === 'export') {
+      const payload = createGatewayShowExportPayload(show);
+      if (!payload) {
+        setProjectFileStatus(refs.projectFileStatus, 'Export failed.');
+        return;
+      }
+      triggerProjectDownload(payload);
+      setProjectFileStatus(refs.projectFileStatus, 'Show exported.');
+    }
   });
 
   const controller = {
     render(session) {
       latestSession = session;
-      renderGatewayShow(refs, getGatewayShowViewModel(session, {
+      gatewayShowListState = syncGatewayActiveShowFromSession(gatewayShowListState, session);
+      renderGatewayShows(refs, getGatewayShowsViewModel(gatewayShowListState, {
         sessionId: route.sessionId,
         baseHref: window.location.href
       }));
@@ -318,19 +451,60 @@ function createGatewayController({ root, route, store }) {
   return controller;
 }
 
-function renderGatewayShow(refs, model) {
-  if (!refs) return;
-  if (refs.showName) {
-    refs.showName.textContent = model.name;
-    refs.showName.title = model.name;
+function renderGatewayShows(refs, model) {
+  if (!refs?.showList) return;
+  refs.showList.innerHTML = renderGatewayShowListMarkup(model);
+}
+
+export function renderGatewayShowListMarkup(model) {
+  const shows = Array.isArray(model?.shows) ? model.shows : [];
+  if (!shows.length) {
+    return '<div class="empty-note">No local Shows yet.</div>';
   }
-  if (refs.savedGraphicsCount) refs.savedGraphicsCount.textContent = String(model.savedGraphicCount);
-  if (refs.includedGraphicsCount) refs.includedGraphicsCount.textContent = String(model.includedGraphicCount);
-  if (refs.sequenceItemCount) refs.sequenceItemCount.textContent = String(model.sequenceItemCount);
-  if (refs.assetCount) refs.assetCount.textContent = String(model.assetCount);
-  if (refs.openDesignerLink) refs.openDesignerLink.href = model.links.designer;
-  if (refs.openOperatorLink) refs.openOperatorLink.href = model.links.operator;
-  if (refs.openOutputLink) refs.openOutputLink.href = model.links.output;
+
+  return shows.map((show) => `
+    <article class="gateway-show-item${show.isActive ? ' is-active' : ''}" data-gateway-show-card data-show-id="${escapeAttribute(show.id)}">
+      <div class="gateway-show-item-heading">
+        <div>
+          <div class="gateway-kicker">${escapeHtml(show.isActive ? 'Current Show' : 'Local Show')}</div>
+          <h2>${escapeHtml(show.name)}</h2>
+        </div>
+        <div class="gateway-show-badges">
+          <span class="gateway-card-badge">${escapeHtml(show.statusLabel)}</span>
+          <span class="gateway-card-badge">${escapeHtml(show.storageLabel)}</span>
+        </div>
+      </div>
+      <div class="gateway-show-stats">
+        <div class="gateway-stat">
+          <span>${show.savedGraphicCount}</span>
+          <label>Saved graphics</label>
+        </div>
+        <div class="gateway-stat">
+          <span>${show.includedGraphicCount}</span>
+          <label>Included</label>
+        </div>
+        <div class="gateway-stat">
+          <span>${show.sequenceItemCount}</span>
+          <label>Sequence items</label>
+        </div>
+        <div class="gateway-stat">
+          <span>${show.assetCount}</span>
+          <label>Assets</label>
+        </div>
+      </div>
+      <div class="gateway-show-actions">
+        <a class="tool-btn primary" href="${escapeAttribute(show.links.designer)}" data-gateway-open-show="designer" data-show-id="${escapeAttribute(show.id)}">Open Designer</a>
+        <a class="tool-btn" href="${escapeAttribute(show.links.operator)}" data-gateway-open-show="operator" data-show-id="${escapeAttribute(show.id)}">Open Operator</a>
+        <a class="tool-btn" href="${escapeAttribute(show.links.output)}" target="_blank" rel="noreferrer" data-gateway-open-show="output" data-show-id="${escapeAttribute(show.id)}">Open Output</a>
+      </div>
+      <div class="gateway-show-actions gateway-show-actions--secondary">
+        <button class="tool-btn secondary" type="button" data-gateway-show-action="rename" data-show-id="${escapeAttribute(show.id)}">Rename</button>
+        <button class="tool-btn secondary" type="button" data-gateway-show-action="duplicate" data-show-id="${escapeAttribute(show.id)}">Duplicate</button>
+        <button class="tool-btn secondary" type="button" data-gateway-show-action="export" data-show-id="${escapeAttribute(show.id)}">Export</button>
+        <button class="tool-btn secondary" type="button" data-gateway-show-action="delete" data-show-id="${escapeAttribute(show.id)}">Delete</button>
+      </div>
+    </article>
+  `).join('');
 }
 
 function createDesignerController({ root, route, store, actions }) {
@@ -686,7 +860,7 @@ function createDesignerController({ root, route, store, actions }) {
     if (!file) return;
     await handleImageUpload(file);
   });
-  window.addEventListener('keydown', (event) => {
+  const handleDesignerWindowKeyDown = (event) => {
     if (editingTextLayerId && event.key === 'Escape') {
       event.preventDefault();
       endTextEditing();
@@ -709,7 +883,8 @@ function createDesignerController({ root, route, store, actions }) {
       },
       rerender: () => controller.render(latestSession)
     });
-  }, { capture: true });
+  };
+  window.addEventListener('keydown', handleDesignerWindowKeyDown, { capture: true });
 
   async function handleImageUpload(file) {
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
@@ -804,6 +979,11 @@ function createDesignerController({ root, route, store, actions }) {
       } else {
         renderGraphicOrEmpty(refs.previewRoot, null, 'No design graphic selected.');
       }
+    },
+    destroy() {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', endLayerDrag);
+      window.removeEventListener('keydown', handleDesignerWindowKeyDown, { capture: true });
     }
   };
 
@@ -1399,11 +1579,12 @@ function createOperatorController({ root, route, store, actions }) {
       selectedOperatorGraphicId = null;
     }
   });
-  window.addEventListener('keydown', (event) => {
+  const handleOperatorWindowKeyDown = (event) => {
     handleOperatorKeyboardShortcut(event, latestSession, actions, {
       rerender: () => controller.render(latestSession)
     });
-  });
+  };
+  window.addEventListener('keydown', handleOperatorWindowKeyDown);
 
   const controller = {
     render(session) {
@@ -1425,6 +1606,9 @@ function createOperatorController({ root, route, store, actions }) {
       renderSnapshotStatus(refs.programStatus, getProgramSnapshotStatus(session));
       renderGraphicOrEmpty(refs.previewRoot, session.operatorPreviewGraphic?.graphic, '', session.operatorPreviewGraphic?.assets);
       renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, '', session.programGraphic?.assets);
+    },
+    destroy() {
+      window.removeEventListener('keydown', handleOperatorWindowKeyDown);
     }
   };
 

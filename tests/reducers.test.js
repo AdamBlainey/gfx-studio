@@ -8,6 +8,18 @@ import {
 } from '../designer-starter-presets.js';
 import { applyGraphicsAction } from '../graphics-actions.js';
 import { serializeProject } from '../project-io.js';
+import {
+  addGatewayNewShow,
+  addImportedGatewayShow,
+  createGatewayShowExportPayload,
+  createGatewayShowListFromSession,
+  deleteGatewayShow,
+  duplicateGatewayShow,
+  getGatewayShowSessionSeed,
+  getGatewayShowsViewModel,
+  renameGatewayShow,
+  syncGatewayActiveShowFromSession
+} from '../gateway-show-model.js';
 import { getRouteFromUrl, getValidViews, getViewLinks, normalizeView } from '../router.js';
 import { isEmptyCanvasPointerTarget } from '../graphics-renderer.js';
 import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession as createDefaultSessionModel, createDefaultStarLayer, createDefaultTextLayer, getDefaultBrandSettings, getGraphicById, getRundownItemById, repairBrandSettings, repairSessionState } from '../session-model.js';
@@ -57,6 +69,7 @@ import {
   renderOperatorRundownManagementMarkup,
   renderOperatorRundownMarkup,
   renderOperatorShortcutHelpMarkup,
+  renderGatewayShowListMarkup,
   renderGraphicLibraryMarkup,
   renderDesignerElementsMarkup,
   renderDesignerBrandCardMarkup,
@@ -574,10 +587,10 @@ test('README documents current manual project portability boundaries', () => {
   assert.match(readme, /PASS_11A_LOCAL_PROJECT_SHOW_GATEWAY_PLAN\.md/);
   assert.match(readme, /user-facing Show language should wrap the existing internal Project schema/);
   assert.match(readme, /local Show Gateway prototype is available at `\/\?view=gateway&session=demo`/);
-  assert.match(readme, /current session as a Show/);
-  assert.match(readme, /Create New Show and Import Show replace the current session/);
-  assert.match(readme, /multi-show cards are planned next/);
-  assert.match(readme, /not autosave, durable persistence, backend storage, authentication, billing, workspaces, accounts, or a full project dashboard/);
+  assert.match(readme, /in-memory multi-Show list for the current browser session/);
+  assert.match(readme, /Create New Show, Duplicate, Rename, Delete, Import, and per-card Export/);
+  assert.match(readme, /the list is lost on refresh/);
+  assert.match(readme, /not autosave, durable persistence, localStorage persistence, backend storage, authentication, billing, workspaces, accounts, or a full project dashboard/);
 });
 
 test('Gateway view model summarizes the current local Show safely', () => {
@@ -617,6 +630,139 @@ test('Gateway view model summarizes the current local Show safely', () => {
   assert.equal(safeModel.includedGraphicCount, 0);
   assert.equal(safeModel.sequenceItemCount, 0);
   assert.equal(safeModel.assetCount, 0);
+});
+
+test('Gateway show list stores durable Project data without runtime state', () => {
+  const session = createDefaultSession('gateway-list-runtime');
+  session.meta.projectName = 'Friday Night Football';
+  session.assets = [createTestImageAsset()];
+
+  const gatewayState = createGatewayShowListFromSession(session, { id: 'show-one' });
+  const [show] = gatewayState.shows;
+  const model = getGatewayShowsViewModel(gatewayState, {
+    sessionId: 'demo',
+    baseHref: 'http://localhost:8000/?view=gateway&session=demo'
+  });
+
+  assert.equal(gatewayState.gatewayVersion, 1);
+  assert.equal(gatewayState.activeShowId, 'show-one');
+  assert.equal(show.name, 'Friday Night Football');
+  assert.equal('operatorPreviewGraphic' in show.project, false);
+  assert.equal('programGraphic' in show.project, false);
+  assert.equal('outputRenderState' in show.project, false);
+  assert.equal('selectedLayerId' in show.project, false);
+  assert.equal('clipboard' in show.project, false);
+  assert.equal(model.shows[0].isActive, true);
+  assert.equal(model.shows[0].storageLabel, 'Session-only');
+  assert.equal(model.shows[0].savedGraphicCount, session.graphics.length);
+  assert.equal(model.shows[0].sequenceItemCount, session.operatorRundownItems.length);
+  assert.match(model.shows[0].links.designer, /view=designer/);
+});
+
+test('Gateway active Show syncs current session edits into the card summary', () => {
+  const session = createDefaultSessionModel('gateway-sync-active');
+  let gatewayState = createGatewayShowListFromSession(session, { id: 'show-sync' });
+  addSecondGraphic(session, {
+    id: 'sync-second-graphic',
+    includeInShow: true,
+    layers: [{ id: 'sync-layer', type: 'text', text: 'Sync' }]
+  });
+  applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: 'sync-second-graphic',
+    item: { id: 'sync-rundown-item' }
+  });
+  session.meta.projectName = 'Synced Gateway Show';
+
+  gatewayState = syncGatewayActiveShowFromSession(gatewayState, session);
+  const model = getGatewayShowsViewModel(gatewayState, {
+    sessionId: 'demo',
+    baseHref: 'http://localhost:8000/?view=gateway&session=demo'
+  });
+
+  assert.equal(model.shows[0].name, 'Synced Gateway Show');
+  assert.equal(model.shows[0].savedGraphicCount, 2);
+  assert.equal(model.shows[0].includedGraphicCount, 1);
+  assert.equal(model.shows[0].sequenceItemCount, 1);
+});
+
+test('Gateway show list can create rename duplicate delete and open Shows in memory', () => {
+  let gatewayState = createGatewayShowListFromSession(createDefaultSessionModel('show-a'), { id: 'show-a' });
+
+  gatewayState = addGatewayNewShow(gatewayState);
+  assert.equal(gatewayState.shows.length, 2);
+  assert.equal(gatewayState.shows[1].name, 'Untitled Show');
+  assert.equal(gatewayState.activeShowId, gatewayState.shows[1].id);
+
+  gatewayState = renameGatewayShow(gatewayState, gatewayState.activeShowId, 'Saturday Show');
+  assert.equal(gatewayState.shows[1].name, 'Saturday Show');
+  assert.equal(gatewayState.shows[1].project.name, 'Saturday Show');
+
+  gatewayState = duplicateGatewayShow(gatewayState, gatewayState.activeShowId);
+  assert.equal(gatewayState.shows.length, 3);
+  assert.notEqual(gatewayState.shows[1].id, gatewayState.shows[2].id);
+  assert.notEqual(gatewayState.shows[1].project, gatewayState.shows[2].project);
+  assert.match(gatewayState.shows[2].name, /Saturday Show Copy/);
+
+  const seed = repairSessionState(getGatewayShowSessionSeed(gatewayState, gatewayState.activeShowId), 'demo');
+  assert.equal(seed.meta.projectName, gatewayState.shows[2].name);
+  assert.equal(seed.operatorPreviewGraphic, null);
+  assert.equal(seed.programGraphic, null);
+
+  gatewayState = deleteGatewayShow(gatewayState, gatewayState.activeShowId);
+  assert.equal(gatewayState.shows.length, 2);
+  const lastDelete = deleteGatewayShow({
+    gatewayVersion: 1,
+    shows: [gatewayState.shows[0]],
+    activeShowId: gatewayState.shows[0].id
+  }, gatewayState.shows[0].id);
+  assert.equal(lastDelete.deletionBlocked, true);
+  assert.equal(lastDelete.shows.length, 1);
+});
+
+test('Gateway import and export operate on card Projects without mutating invalid input', () => {
+  const session = createDefaultSessionModel('gateway-import-source');
+  session.meta.projectName = 'Imported Friday Show';
+  const json = createProjectExportPayload(session).json;
+  const originalState = createGatewayShowListFromSession(createDefaultSessionModel('gateway-import-current'), {
+    id: 'current-show'
+  });
+
+  const invalid = addImportedGatewayShow(originalState, '{bad json');
+  assert.equal(invalid.ok, false);
+  assert.equal(invalid.gatewayState, originalState);
+  assert.equal(invalid.gatewayState.shows.length, 1);
+
+  const imported = addImportedGatewayShow(originalState, json);
+  assert.equal(imported.ok, true);
+  assert.equal(imported.gatewayState.shows.length, 2);
+  assert.equal(imported.gatewayState.activeShowId, imported.show.id);
+  assert.equal(imported.show.name, 'Imported Friday Show');
+
+  const payload = createGatewayShowExportPayload(imported.show);
+  assert.equal(payload.fileName, 'imported-friday-show.gfxproject.json');
+  assert.equal(JSON.parse(payload.json).name, 'Imported Friday Show');
+  assert.equal('operatorPreviewGraphic' in JSON.parse(payload.json), false);
+});
+
+test('Gateway show card markup renders multiple card actions and session-only status', () => {
+  let gatewayState = createGatewayShowListFromSession(createDefaultSessionModel('gateway-markup-a'), { id: 'show-a' });
+  gatewayState = addGatewayNewShow(gatewayState);
+  const model = getGatewayShowsViewModel(gatewayState, {
+    sessionId: 'demo',
+    baseHref: 'http://localhost:8000/?view=gateway&session=demo'
+  });
+  const markup = renderGatewayShowListMarkup(model);
+
+  assert.equal((markup.match(/data-gateway-show-card/g) || []).length, 2);
+  assert.match(markup, /data-gateway-open-show="designer"/);
+  assert.match(markup, /data-gateway-open-show="operator"/);
+  assert.match(markup, /data-gateway-open-show="output"/);
+  assert.match(markup, /data-gateway-show-action="rename"/);
+  assert.match(markup, /data-gateway-show-action="duplicate"/);
+  assert.match(markup, /data-gateway-show-action="export"/);
+  assert.match(markup, /data-gateway-show-action="delete"/);
+  assert.match(markup, /Session-only/);
 });
 
 test('Gateway new Show seed resets runtime state without removing starter graphics', () => {
@@ -672,21 +818,12 @@ test('Gateway renders local Show entry point without Designer Operator or Output
   assert.match(root.innerHTML, /GFX Studio/);
   assert.match(root.innerHTML, /Gateway \/ Shows/);
   assert.match(root.innerHTML, /Local show gateway prototype/);
-  assert.match(root.innerHTML, /Current Show/);
-  assert.match(root.innerHTML, /current Show before persistence/);
-  assert.match(root.innerHTML, /Create New Show and Import replace the current session/);
-  assert.match(root.innerHTML, /multi-show cards are next/);
-  assert.match(root.innerHTML, /data-gateway-show-card/);
-  assert.match(root.innerHTML, /Saved graphics/);
-  assert.match(root.innerHTML, /Included/);
-  assert.match(root.innerHTML, /Sequence items/);
-  assert.match(root.innerHTML, /Assets/);
-  assert.match(root.innerHTML, /data-gateway-open-designer/);
-  assert.match(root.innerHTML, /data-gateway-open-operator/);
-  assert.match(root.innerHTML, /data-gateway-open-output/);
+  assert.match(root.innerHTML, /Local Shows/);
+  assert.match(root.innerHTML, /Shows in this browser session/);
+  assert.match(root.innerHTML, /This in-memory gateway can hold multiple local Shows until refresh/);
+  assert.match(root.innerHTML, /data-gateway-show-list/);
   assert.match(root.innerHTML, />Create New Show<\/button>/);
   assert.match(root.innerHTML, />Import Show \/ Project File<\/button>/);
-  assert.match(root.innerHTML, />Export Show<\/button>/);
   assert.match(root.innerHTML, /\.gfxproject\.json/);
   assert.match(root.innerHTML, /data-project-file-status/);
   assert.doesNotMatch(root.innerHTML, /designer-workspace/);
@@ -742,7 +879,7 @@ test('manual Project import export controls render on Designer and Operator only
     assert.match(markup, /role="status" aria-live="polite"/);
     assert.match(markup, />Export Project<\/button>/);
     assert.match(markup, />Import Project<\/button>/);
-    assert.match(markup, /aria-label="Surfaces"[\s\S]*>Designer<\/a>[\s\S]*>Operator<\/a>[\s\S]*>Output<\/a>/);
+    assert.match(markup, /aria-label="Surfaces"[\s\S]*>Gateway<\/a>[\s\S]*>Designer<\/a>[\s\S]*>Operator<\/a>[\s\S]*>Output<\/a>/);
   }
 
   assert.doesNotMatch(outputRoot.innerHTML, /data-project-file-controls/);

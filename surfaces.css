@@ -52,6 +52,59 @@ body.view-operator {
   box-shadow: 0 22px 70px rgba(0, 0, 0, 0.32);
 }
 
+.gateway-show-list {
+  display: grid;
+  gap: 14px;
+}
+
+.gateway-show-item {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.gateway-show-item.is-active {
+  border-color: rgba(45, 212, 191, 0.56);
+  box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.18);
+}
+
+.gateway-show-item-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.gateway-show-item h2 {
+  margin: 4px 0 0;
+  overflow: hidden;
+  font-size: 22px;
+  line-height: 1.16;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gateway-show-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.gateway-card-badge {
+  padding: 4px 7px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
 .gateway-show-heading,
 .gateway-show-actions,
 .gateway-show-stats {
