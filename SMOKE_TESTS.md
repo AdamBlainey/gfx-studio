@@ -29,9 +29,10 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Designer, Operator, and Output remain visually distinct surfaces.
 - [ ] Output has no UI chrome.
 
-## Gateway Smoke
+## Home Smoke
 
-- [ ] `/?view=gateway&session=shows002&reset=1` loads the local Show Gateway.
+- [ ] `/?view=gateway&session=shows002&reset=1` loads the local Home surface.
+- [ ] `/?view=home&session=shows002&reset=1` normalizes to the same Home surface.
 - [ ] Multiple Show cards can exist in the in-memory list.
 - [ ] Create New Show adds a session-only Show card.
 - [ ] Rename updates the Show card name and export filename.
@@ -40,6 +41,10 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Deleting the last Show is blocked, or a fallback Show is created by an explicitly scoped future behavior.
 - [ ] Active/current badge is obvious.
 - [ ] Temporary / Export-to-keep session limitation is obvious without overwhelming the card.
+- [ ] Home copy does not lead with test-bed Gateway language.
+- [ ] Template cards render: Blank Show, Lower Thirds, Sports, Live Chat, Scoreboard, and QR / Callout.
+- [ ] Blank Show creates a Show through the existing Create New Show path.
+- [ ] Future template cards are visibly disabled/inert.
 - [ ] Opening a Show makes clear that the current working session is replaced and Preview/Program are cleared.
 - [ ] Open Designer from a Show card works.
 - [ ] Open Operator from a Show card works.

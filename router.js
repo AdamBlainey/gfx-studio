@@ -1,5 +1,6 @@
 const VALID_VIEWS = new Set(['gateway', 'designer', 'operator', 'output']);
 const LEGACY_VIEW_MAP = {
+  home: 'gateway',
   editor: 'designer',
   scorekeeper: 'operator',
   display: 'output'

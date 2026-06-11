@@ -153,14 +153,24 @@ Mitigation:
 
 ### Risk: Shared Working Show Becomes The Production Live Model By Accident
 
-The current Gateway can hold multiple in-memory Shows, but Designer, Operator, and Output still share one active working session. Opening a Show changes that active working session for all surfaces. This is acceptable for local UX rehearsal, but production may need Designer to work on one Show while Operator keeps another approved Show live.
+The current Home/Gateway can hold multiple in-memory Shows, but Designer, Operator, and Output still share one active working session. Opening a Show changes that active working session for all surfaces. This is acceptable for local UX rehearsal, but production may need Designer to work on one Show while Operator keeps another approved Show live.
 
 Mitigation:
-- Treat the current Gateway as a session-only prototype.
+- Treat the current Home as a session-only prototype.
 - Keep Output bound only to Operator Program.
 - Plan an explicit Active Design Show / Active Live Show boundary before durable persistence or production live operation.
 - Future concepts may include Set as Live Show, Open in Designer, Open Live Operator, and an approved/publish-to-live boundary.
 - Do not implement the split until it is explicitly scoped.
+
+### Risk: Home Looks Like A Production Dashboard Before Persistence Exists
+
+The user-facing entry surface is becoming Home, with recent Shows and template placeholders. It should feel human and product-like, but it is still an in-memory rehearsal surface rather than a durable project dashboard.
+
+Mitigation:
+- Keep the Home copy honest with Temporary and Export-to-keep language.
+- Do not add autosave, localStorage, backend storage, auth, accounts, or workspaces without explicit scope.
+- Keep template cards as placeholders until real Elements/widgets/templates are deliberately planned.
+- Preserve `.gfxproject.json` export as the current way to keep a Show.
 
 ### Risk: Thumbnail / Cache Overbuild Before Project Model
 

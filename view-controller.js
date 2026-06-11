@@ -338,13 +338,16 @@ function createGatewayController({ root, route, store, navigate }) {
     return true;
   }
 
-  refs.createNewShowButton?.addEventListener('click', async () => {
+  async function createLocalShowFromHome() {
     gatewayShowListState = addGatewayNewShow(gatewayShowListState);
     const created = await activateShow(gatewayShowListState.activeShowId);
     setProjectFileStatus(refs.projectFileStatus, created
       ? 'New local Show created. Preview and Program were cleared.'
       : 'Create New Show failed.');
-  });
+  }
+
+  refs.createNewShowButton?.addEventListener('click', createLocalShowFromHome);
+  refs.templateCreateShowButton?.addEventListener('click', createLocalShowFromHome);
 
   refs.importProjectButton?.addEventListener('click', () => refs.importProjectInput?.click());
   refs.importProjectInput?.addEventListener('change', async () => {

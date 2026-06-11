@@ -7,15 +7,15 @@ export function mountGatewayView(root, options = {}) {
         <section class="gateway-hero">
           <div>
             <div class="brand">GFX Studio</div>
-            <div class="surface-label">Gateway / Shows</div>
+            <div class="surface-label">Home</div>
           </div>
-          <p>Local show gateway prototype for opening, importing, exporting, and rehearsing Shows before persistence, auth, backend storage, workspaces, or accounts.</p>
+          <p>Create a Show, reopen a local draft, or import a <code>.gfxproject.json</code> file. This Home is temporary for now, so export anything you want to keep.</p>
         </section>
         <section class="gateway-show-card" data-gateway-shell-card aria-label="Local Shows">
           <div class="gateway-show-heading">
             <div>
-              <div class="gateway-kicker">Local Shows</div>
-              <h1>Shows in this browser session</h1>
+              <div class="gateway-kicker">Recent Shows</div>
+              <h1>Your Shows</h1>
             </div>
             <span class="gateway-file-format">.gfxproject.json</span>
           </div>
@@ -34,6 +34,47 @@ export function mountGatewayView(root, options = {}) {
           <div class="gateway-status" data-gateway-status data-project-file-status role="status" aria-live="polite"></div>
           <div class="gateway-show-list" data-gateway-show-list></div>
         </section>
+        <section class="gateway-template-card" data-home-template-section aria-label="Show templates">
+          <div class="gateway-show-heading">
+            <div>
+              <div class="gateway-kicker">Templates</div>
+              <h1>Start from a format</h1>
+            </div>
+            <span class="gateway-file-format">Coming later</span>
+          </div>
+          <div class="home-template-grid">
+            <button class="home-template-card home-template-card--active" type="button" data-template-create-show>
+              <span class="home-template-icon" aria-hidden="true">+</span>
+              <strong>Blank Show</strong>
+              <small>Start clean</small>
+            </button>
+            <button class="home-template-card" type="button" disabled aria-disabled="true">
+              <span class="home-template-icon" aria-hidden="true">L3</span>
+              <strong>Lower Thirds</strong>
+              <small>Later</small>
+            </button>
+            <button class="home-template-card" type="button" disabled aria-disabled="true">
+              <span class="home-template-icon" aria-hidden="true">SP</span>
+              <strong>Sports</strong>
+              <small>Later</small>
+            </button>
+            <button class="home-template-card" type="button" disabled aria-disabled="true">
+              <span class="home-template-icon" aria-hidden="true">CH</span>
+              <strong>Live Chat</strong>
+              <small>Later</small>
+            </button>
+            <button class="home-template-card" type="button" disabled aria-disabled="true">
+              <span class="home-template-icon" aria-hidden="true">00</span>
+              <strong>Scoreboard</strong>
+              <small>Later</small>
+            </button>
+            <button class="home-template-card" type="button" disabled aria-disabled="true">
+              <span class="home-template-icon" aria-hidden="true">QR</span>
+              <strong>QR / Callout</strong>
+              <small>Later</small>
+            </button>
+          </div>
+        </section>
       </main>
     </div>
   `;
@@ -42,6 +83,7 @@ export function mountGatewayView(root, options = {}) {
     gatewayRoot: '[data-gateway-root]',
     showList: '[data-gateway-show-list]',
     createNewShowButton: '[data-create-new-show]',
+    templateCreateShowButton: '[data-template-create-show]',
     importProjectButton: '[data-import-project-trigger]',
     importProjectInput: '[data-import-project-file]',
     projectFileStatus: '[data-project-file-status]'
@@ -280,9 +322,9 @@ function renderTopbar(surfaceLabel, viewLinks) {
         <div class="surface-label">${surfaceLabel}</div>
       </div>
       <nav class="surface-nav" aria-label="Surfaces">
-        <a class="tool-btn" href="${viewLinks.gateway || '#'}">Gateway</a>
-        <a class="tool-btn" href="${viewLinks.designer || '#'}">Designer</a>
-        <a class="tool-btn" href="${viewLinks.operator || '#'}">Operator</a>
+        <a class="tool-btn" href="${viewLinks.gateway || '#'}">Home</a>
+        <a class="tool-btn" href="${viewLinks.designer || '#'}">Design</a>
+        <a class="tool-btn" href="${viewLinks.operator || '#'}">Operate</a>
         <a class="tool-btn" href="${viewLinks.output || '#'}" target="_blank" rel="noreferrer">Output</a>
       </nav>
       <div class="topbar-actions">

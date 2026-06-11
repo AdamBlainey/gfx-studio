@@ -462,6 +462,7 @@ test('valid views include the local Gateway and three product surfaces', () => {
 });
 
 test('legacy view names map to new surfaces', () => {
+  assert.equal(normalizeView('home'), 'gateway');
   assert.equal(normalizeView('editor'), 'designer');
   assert.equal(normalizeView('scorekeeper'), 'operator');
   assert.equal(normalizeView('display'), 'output');
@@ -477,10 +478,14 @@ test('route parser detects reset requests', () => {
 
 test('route parser accepts the local Gateway view while preserving surface aliases', () => {
   const route = getRouteFromUrl('http://localhost:8000/?view=gateway&session=Demo_Show');
+  const homeRoute = getRouteFromUrl('http://localhost:8000/?view=home&session=Demo_Show');
 
   assert.equal(route.view, 'gateway');
   assert.equal(route.sessionId, 'demo_show');
+  assert.equal(homeRoute.view, 'gateway');
+  assert.equal(homeRoute.sessionId, 'demo_show');
   assert.equal(normalizeView('gateway'), 'gateway');
+  assert.equal(normalizeView('home'), 'gateway');
   assert.equal(normalizeView('editor'), 'designer');
   assert.equal(normalizeView('scorekeeper'), 'operator');
   assert.equal(normalizeView('display'), 'output');
@@ -591,10 +596,11 @@ test('README documents current manual project portability boundaries', () => {
   assert.match(readme, /not autosave, localStorage persistence, backend storage, authentication, billing, or a project management dashboard/);
   assert.match(readme, /PASS_11A_LOCAL_PROJECT_SHOW_GATEWAY_PLAN\.md/);
   assert.match(readme, /user-facing Show language should wrap the existing internal Project schema/);
-  assert.match(readme, /local Show Gateway prototype is available at `\/\?view=gateway&session=demo`/);
+  assert.match(readme, /local Home prototype is available at `\/\?view=gateway&session=demo` and `\/\?view=home&session=demo`/);
   assert.match(readme, /in-memory multi-Show list for the current browser session/);
   assert.match(readme, /Create New Show, Duplicate, Rename, Delete, Import, and per-card Export/);
   assert.match(readme, /the list is lost on refresh/);
+  assert.match(readme, /Template cards are visible as future direction, but only Blank Show is active/);
   assert.match(readme, /opening a Show replaces the current working session and clears Preview and Program runtime state/);
   assert.match(readme, /Designer and Operator currently share that active working Show/);
   assert.match(readme, /future split between Active Design Show and Active Live Show may be needed/);
@@ -607,10 +613,14 @@ test('README documents current manual project portability boundaries', () => {
 test('Gateway smoke docs cover multi-show workflow and refresh boundary', () => {
   const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
 
-  assert.match(smoke, /## Gateway Smoke/);
+  assert.match(smoke, /## Home Smoke/);
+  assert.match(smoke, /view=home/);
   assert.match(smoke, /Multiple Show cards can exist in the in-memory list/);
   assert.match(smoke, /Deleting the last Show is blocked/);
   assert.match(smoke, /Temporary \/ Export-to-keep session limitation is obvious/);
+  assert.match(smoke, /Home copy does not lead with test-bed Gateway language/);
+  assert.match(smoke, /Template cards render: Blank Show, Lower Thirds, Sports, Live Chat, Scoreboard, and QR \/ Callout/);
+  assert.match(smoke, /Future template cards are visibly disabled\/inert/);
   assert.match(smoke, /Active card Included count syncs after Include in Show toggles/);
   assert.match(smoke, /Non-active Show cards do not mutate when the active Show is edited/);
   assert.match(smoke, /Export from a non-active Show exports that Show's Project data/);
@@ -624,9 +634,12 @@ test('Known risks document future Design Show and Live Show split', () => {
   const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
 
   assert.match(risks, /Shared Working Show Becomes The Production Live Model By Accident/);
-  assert.match(risks, /Designer, Operator, and Output still share one active working session/);
+  assert.match(risks, /Home\/Gateway can hold multiple in-memory Shows/);
   assert.match(risks, /Active Design Show \/ Active Live Show boundary/);
   assert.match(risks, /Do not implement the split until it is explicitly scoped/);
+  assert.match(risks, /Home Looks Like A Production Dashboard Before Persistence Exists/);
+  assert.match(risks, /template cards as placeholders/);
+  assert.match(risks, /\.gfxproject\.json` export as the current way to keep a Show/);
 });
 
 test('future multi-select and FAK plans document larger deferred UX work', () => {
@@ -945,12 +958,14 @@ test('Gateway card styling keeps cards compact and actions grouped', () => {
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
   assert.match(css, /\.gateway-main\s*\{[^}]*padding:\s*40px 0;/s);
-  assert.match(css, /\.gateway-show-card\s*\{[^}]*gap:\s*14px;/s);
+  assert.match(css, /\.gateway-show-card,\s*\.gateway-template-card\s*\{[^}]*gap:\s*14px;/s);
   assert.match(css, /\.gateway-show-item\s*\{[^}]*padding:\s*13px;/s);
   assert.match(css, /\.gateway-show-item h2\s*\{[^}]*font-size:\s*18px;/s);
   assert.match(css, /\.gateway-stat\s*\{[^}]*display:\s*flex;/s);
   assert.match(css, /\.gateway-stat\s*\{[^}]*padding:\s*8px 10px;/s);
   assert.match(css, /\.gateway-show-actions--management\s*\{[^}]*border-top:\s*1px solid rgba\(148,\s*163,\s*184,\s*0\.16\);/s);
+  assert.match(css, /\.home-template-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/s);
+  assert.match(css, /\.home-template-card\[disabled\]\s*\{[^}]*cursor:\s*not-allowed;/s);
 });
 
 test('Gateway new Show seed resets runtime state without removing starter graphics', () => {
@@ -991,7 +1006,7 @@ test('Designer add actions work immediately against a Gateway-created Show seed'
   assert.deepEqual(getOutputRenderState(session), { graphic: null, assets: null });
 });
 
-test('Gateway renders local Show entry point without Designer Operator or Output chrome', () => {
+test('Home renders local Show entry point without Designer Operator or Output chrome', () => {
   const root = createMarkupRoot();
 
   mountGatewayView(root, {
@@ -1004,15 +1019,27 @@ test('Gateway renders local Show entry point without Designer Operator or Output
 
   assert.match(root.innerHTML, /data-gateway-root/);
   assert.match(root.innerHTML, /GFX Studio/);
-  assert.match(root.innerHTML, /Gateway \/ Shows/);
-  assert.match(root.innerHTML, /Local show gateway prototype/);
-  assert.match(root.innerHTML, /Local Shows/);
-  assert.match(root.innerHTML, /Shows in this browser session/);
+  assert.match(root.innerHTML, />Home<\/div>/);
+  assert.doesNotMatch(root.innerHTML, /Gateway \/ Shows/);
+  assert.doesNotMatch(root.innerHTML, /Local show gateway prototype/);
+  assert.match(root.innerHTML, /Recent Shows/);
+  assert.match(root.innerHTML, /Your Shows/);
+  assert.match(root.innerHTML, /Create a Show, reopen a local draft/);
   assert.match(root.innerHTML, /Opening a Show replaces the current working session and clears Preview\/Program/);
   assert.match(root.innerHTML, /Export <code>\.gfxproject\.json<\/code> for a durable copy/);
   assert.match(root.innerHTML, /data-gateway-show-list/);
   assert.match(root.innerHTML, />Create New Show<\/button>/);
   assert.match(root.innerHTML, />Import Show \/ Project File<\/button>/);
+  assert.match(root.innerHTML, /data-home-template-section/);
+  assert.match(root.innerHTML, /Start from a format/);
+  assert.match(root.innerHTML, /data-template-create-show/);
+  assert.match(root.innerHTML, /Blank Show/);
+  assert.match(root.innerHTML, /Lower Thirds/);
+  assert.match(root.innerHTML, /Sports/);
+  assert.match(root.innerHTML, /Live Chat/);
+  assert.match(root.innerHTML, /Scoreboard/);
+  assert.match(root.innerHTML, /QR \/ Callout/);
+  assert.equal((root.innerHTML.match(/disabled aria-disabled="true"/g) || []).length, 5);
   assert.match(root.innerHTML, /\.gfxproject\.json/);
   assert.match(root.innerHTML, /data-project-file-status/);
   assert.doesNotMatch(root.innerHTML, /designer-workspace/);
@@ -1068,7 +1095,8 @@ test('manual Project import export controls render on Designer and Operator only
     assert.match(markup, /role="status" aria-live="polite"/);
     assert.match(markup, />Export Project<\/button>/);
     assert.match(markup, />Import Project<\/button>/);
-    assert.match(markup, /<nav class="surface-nav" aria-label="Surfaces">[\s\S]*>Gateway<\/a>[\s\S]*>Designer<\/a>[\s\S]*>Operator<\/a>[\s\S]*>Output<\/a>/);
+    assert.match(markup, /<nav class="surface-nav" aria-label="Surfaces">[\s\S]*>Home<\/a>[\s\S]*>Design<\/a>[\s\S]*>Operate<\/a>[\s\S]*>Output<\/a>/);
+    assert.doesNotMatch(markup, />Gateway<\/a>/);
   }
 
   assert.doesNotMatch(outputRoot.innerHTML, /data-project-file-controls/);
