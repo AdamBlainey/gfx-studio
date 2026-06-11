@@ -39,7 +39,7 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Delete removes a Show card.
 - [ ] Deleting the last Show is blocked, or a fallback Show is created by an explicitly scoped future behavior.
 - [ ] Active/current badge is obvious.
-- [ ] Session-only / not-saved-after-refresh limitation is obvious.
+- [ ] Temporary / Export-to-keep session limitation is obvious without overwhelming the card.
 - [ ] Opening a Show makes clear that the current working session is replaced and Preview/Program are cleared.
 - [ ] Open Designer from a Show card works.
 - [ ] Open Operator from a Show card works.
@@ -51,6 +51,8 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Export from a non-active Show exports that Show's Project data.
 - [ ] Output remains chrome-free and Program-only.
 - [ ] Refresh loss of the in-memory list is expected until persistence is explicitly scoped.
+- [ ] Designer multi-select remains documented in `PASS_12A_DESIGNER_MULTI_SELECT_PLAN.md` and is not implemented as a quick patch.
+- [ ] Operator Fast Access Keys remain documented in `PASS_12B_OPERATOR_FAST_ACCESS_KEYS_PLAN.md`; current 1-9 shortcuts are known row-index shortcuts only.
 
 ## Designer Smoke
 
@@ -104,6 +106,7 @@ Image Bin / Asset Bin:
 - [ ] Deleted image layer's asset remains available in Image Bin.
 - [ ] Image Bin plus/add creates a new image layer from the existing asset.
 - [ ] Reused image layer references the existing asset rather than duplicating it unnecessarily.
+- [ ] Reused image layer appears visibly sized and centered enough to notice.
 
 Canvas editing:
 

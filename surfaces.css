@@ -17,10 +17,10 @@ body.view-operator {
 
 .gateway-main {
   display: grid;
-  gap: 22px;
+  gap: 18px;
   width: min(980px, calc(100vw - 48px));
   margin: 0 auto;
-  padding: 56px 0;
+  padding: 40px 0;
 }
 
 .gateway-hero {
@@ -44,8 +44,8 @@ body.view-operator {
 
 .gateway-show-card {
   display: grid;
-  gap: 18px;
-  padding: 22px;
+  gap: 14px;
+  padding: 18px;
   border: 1px solid rgba(148, 163, 184, 0.26);
   border-radius: 8px;
   background: rgba(16, 18, 24, 0.88);
@@ -54,13 +54,13 @@ body.view-operator {
 
 .gateway-show-list {
   display: grid;
-  gap: 14px;
+  gap: 10px;
 }
 
 .gateway-show-item {
   display: grid;
-  gap: 14px;
-  padding: 16px;
+  gap: 10px;
+  padding: 13px;
   border: 1px solid rgba(148, 163, 184, 0.22);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.035);
@@ -79,9 +79,9 @@ body.view-operator {
 }
 
 .gateway-show-item h2 {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   overflow: hidden;
-  font-size: 22px;
+  font-size: 18px;
   line-height: 1.16;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -106,8 +106,8 @@ body.view-operator {
 }
 
 .gateway-card-badge--warning {
-  border-color: rgba(245, 158, 11, 0.35);
-  color: #fbbf24;
+  border-color: rgba(125, 211, 252, 0.32);
+  color: #bae6fd;
 }
 
 .gateway-show-heading,
@@ -133,7 +133,7 @@ body.view-operator {
 
 .gateway-show-card h1 {
   margin: 4px 0 0;
-  font-size: 28px;
+  font-size: 24px;
   line-height: 1.12;
 }
 
@@ -144,23 +144,24 @@ body.view-operator {
 }
 
 .gateway-stat {
-  display: grid;
-  gap: 4px;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
   min-width: 0;
-  padding: 12px;
+  padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.035);
 }
 
 .gateway-stat span {
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 900;
 }
 
 .gateway-stat label {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -174,12 +175,18 @@ body.view-operator {
 }
 
 .gateway-show-actions--primary {
-  padding-top: 2px;
+  padding-top: 0;
 }
 
 .gateway-show-actions--management {
-  padding-top: 6px;
+  gap: 6px;
+  padding-top: 7px;
   border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.gateway-show-actions--management .tool-btn {
+  padding: 6px 9px;
+  font-size: 12px;
 }
 
 .gateway-show-actions .danger-subtle {
@@ -208,16 +215,16 @@ body.view-operator {
 
 .app-shell {
   display: grid;
-  grid-template-rows: 60px 1fr;
+  grid-template-rows: 58px 1fr;
   width: 100vw;
   height: 100vh;
 }
 
 .app-topbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(170px, 0.7fr) auto minmax(360px, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   padding: 0 16px;
   background: #101218;
   border-bottom: 1px solid var(--line);
@@ -233,8 +240,31 @@ body.view-operator {
 }
 
 .topbar-actions {
-  flex: 1;
   justify-content: flex-end;
+}
+
+.topbar-identity {
+  min-width: 0;
+}
+
+.surface-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.surface-nav .tool-btn {
+  padding: 7px 10px;
+  border-color: transparent;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 12px;
 }
 
 .project-workflow-controls {
@@ -243,10 +273,9 @@ body.view-operator {
   align-content: center;
   justify-items: end;
   gap: 2px;
-  width: min(560px, 48vw);
+  width: min(520px, 42vw);
   min-width: 0;
   padding-right: 10px;
-  border-right: 1px solid var(--line);
 }
 
 .project-workflow-row {
@@ -269,7 +298,7 @@ body.view-operator {
 }
 
 .project-name-input {
-  width: min(220px, 24vw);
+  width: min(190px, 18vw);
   height: 26px;
   min-width: 120px;
   border: 1px solid var(--line);

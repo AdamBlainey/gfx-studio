@@ -25,7 +25,9 @@ import { isEmptyCanvasPointerTarget } from '../graphics-renderer.js';
 import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession as createDefaultSessionModel, createDefaultStarLayer, createDefaultTextLayer, getDefaultBrandSettings, getGraphicById, getRundownItemById, repairBrandSettings, repairSessionState } from '../session-model.js';
 import {
   createGraphicLibraryCreatePayload,
+  createImageLayerFromAsset,
   getDesignerBrandViewModel,
+  getDefaultImageLayerBounds,
   getDesignerStarterPresetViewModel,
   getDesignerLayerStackLayers,
   getDesignerLayerStackPointerDropTarget,
@@ -597,6 +599,9 @@ test('README documents current manual project portability boundaries', () => {
   assert.match(readme, /Designer and Operator currently share that active working Show/);
   assert.match(readme, /future split between Active Design Show and Active Live Show may be needed/);
   assert.match(readme, /not autosave, durable persistence, localStorage persistence, backend storage, authentication, billing, workspaces, accounts, or a full project dashboard/);
+  assert.match(readme, /PASS_12A_DESIGNER_MULTI_SELECT_PLAN\.md/);
+  assert.match(readme, /PASS_12B_OPERATOR_FAST_ACCESS_KEYS_PLAN\.md/);
+  assert.match(readme, /planned future passes, not current behavior/);
 });
 
 test('Gateway smoke docs cover multi-show workflow and refresh boundary', () => {
@@ -605,10 +610,14 @@ test('Gateway smoke docs cover multi-show workflow and refresh boundary', () => 
   assert.match(smoke, /## Gateway Smoke/);
   assert.match(smoke, /Multiple Show cards can exist in the in-memory list/);
   assert.match(smoke, /Deleting the last Show is blocked/);
+  assert.match(smoke, /Temporary \/ Export-to-keep session limitation is obvious/);
   assert.match(smoke, /Active card Included count syncs after Include in Show toggles/);
   assert.match(smoke, /Non-active Show cards do not mutate when the active Show is edited/);
   assert.match(smoke, /Export from a non-active Show exports that Show's Project data/);
   assert.match(smoke, /Refresh loss of the in-memory list is expected/);
+  assert.match(smoke, /PASS_12A_DESIGNER_MULTI_SELECT_PLAN\.md/);
+  assert.match(smoke, /PASS_12B_OPERATOR_FAST_ACCESS_KEYS_PLAN\.md/);
+  assert.match(smoke, /Reused image layer appears visibly sized and centered enough to notice/);
 });
 
 test('Known risks document future Design Show and Live Show split', () => {
@@ -618,6 +627,25 @@ test('Known risks document future Design Show and Live Show split', () => {
   assert.match(risks, /Designer, Operator, and Output still share one active working session/);
   assert.match(risks, /Active Design Show \/ Active Live Show boundary/);
   assert.match(risks, /Do not implement the split until it is explicitly scoped/);
+});
+
+test('future multi-select and FAK plans document larger deferred UX work', () => {
+  const multiSelect = readFileSync(new URL('../PASS_12A_DESIGNER_MULTI_SELECT_PLAN.md', import.meta.url), 'utf8');
+  const fak = readFileSync(new URL('../PASS_12B_OPERATOR_FAST_ACCESS_KEYS_PLAN.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+
+  assert.match(multiSelect, /shift-click/i);
+  assert.match(multiSelect, /marquee select/i);
+  assert.match(multiSelect, /group delete/i);
+  assert.match(multiSelect, /copy\/paste multiple layers/i);
+  assert.match(multiSelect, /Inspector mixed-state/i);
+  assert.match(multiSelect, /not build multi-select before the next beta rehearsal/i);
+  assert.match(fak, /row-index shortcuts/i);
+  assert.match(fak, /Fast Access Keys/i);
+  assert.match(fak, /load the assigned target to Preview, not directly Program/i);
+  assert.match(fak, /Output changes only when Program changes/i);
+  assert.match(risks, /Designer Multi-Select Becomes A Quick Patch/);
+  assert.match(risks, /Operator Row-Index Shortcuts Do Not Scale/);
 });
 
 test('Gateway view model summarizes the current local Show safely', () => {
@@ -680,7 +708,8 @@ test('Gateway show list stores durable Project data without runtime state', () =
   assert.equal('selectedLayerId' in show.project, false);
   assert.equal('clipboard' in show.project, false);
   assert.equal(model.shows[0].isActive, true);
-  assert.equal(model.shows[0].storageLabel, 'Session-only');
+  assert.equal(model.shows[0].storageLabel, 'Temporary');
+  assert.equal(model.shows[0].persistenceLabel, 'Export to keep');
   assert.equal(model.shows[0].savedGraphicCount, session.graphics.length);
   assert.equal(model.shows[0].sequenceItemCount, session.operatorRundownItems.length);
   assert.match(model.shows[0].links.designer, /view=designer/);
@@ -908,8 +937,20 @@ test('Gateway show card markup renders multiple card actions and session-only st
   assert.match(markup, /title="Export this Show card as a \.gfxproject\.json file"/);
   assert.match(markup, /title="Delete this session-only Show card"/);
   assert.match(markup, /Current/);
-  assert.match(markup, /Session-only/);
-  assert.match(markup, /Not saved after refresh/);
+  assert.match(markup, /Temporary/);
+  assert.match(markup, /Export to keep/);
+});
+
+test('Gateway card styling keeps cards compact and actions grouped', () => {
+  const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+
+  assert.match(css, /\.gateway-main\s*\{[^}]*padding:\s*40px 0;/s);
+  assert.match(css, /\.gateway-show-card\s*\{[^}]*gap:\s*14px;/s);
+  assert.match(css, /\.gateway-show-item\s*\{[^}]*padding:\s*13px;/s);
+  assert.match(css, /\.gateway-show-item h2\s*\{[^}]*font-size:\s*18px;/s);
+  assert.match(css, /\.gateway-stat\s*\{[^}]*display:\s*flex;/s);
+  assert.match(css, /\.gateway-stat\s*\{[^}]*padding:\s*8px 10px;/s);
+  assert.match(css, /\.gateway-show-actions--management\s*\{[^}]*border-top:\s*1px solid rgba\(148,\s*163,\s*184,\s*0\.16\);/s);
 });
 
 test('Gateway new Show seed resets runtime state without removing starter graphics', () => {
@@ -1027,7 +1068,7 @@ test('manual Project import export controls render on Designer and Operator only
     assert.match(markup, /role="status" aria-live="polite"/);
     assert.match(markup, />Export Project<\/button>/);
     assert.match(markup, />Import Project<\/button>/);
-    assert.match(markup, /aria-label="Surfaces"[\s\S]*>Gateway<\/a>[\s\S]*>Designer<\/a>[\s\S]*>Operator<\/a>[\s\S]*>Output<\/a>/);
+    assert.match(markup, /<nav class="surface-nav" aria-label="Surfaces">[\s\S]*>Gateway<\/a>[\s\S]*>Designer<\/a>[\s\S]*>Operator<\/a>[\s\S]*>Output<\/a>/);
   }
 
   assert.doesNotMatch(outputRoot.innerHTML, /data-project-file-controls/);
@@ -1041,8 +1082,13 @@ test('manual Project import export controls render on Designer and Operator only
 test('project status topbar layout keeps status bounded away from surface navigation', () => {
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
+  assert.match(css, /\.app-topbar\s*\{[^}]*display:\s*grid;/s);
+  assert.match(css, /\.app-topbar\s*\{[^}]*grid-template-columns:\s*minmax\(170px,\s*0\.7fr\) auto minmax\(360px,\s*1fr\);/s);
+  assert.match(css, /\.surface-nav\s*\{[^}]*display:\s*inline-flex;/s);
+  assert.match(css, /\.surface-nav\s*\{[^}]*justify-self:\s*center;/s);
+  assert.match(css, /\.surface-nav \.tool-btn\s*\{[^}]*border-radius:\s*999px;/s);
   assert.match(css, /\.project-workflow-controls\s*\{[^}]*display:\s*grid;/s);
-  assert.match(css, /\.project-workflow-controls\s*\{[^}]*width:\s*min\(560px,\s*48vw\);/s);
+  assert.match(css, /\.project-workflow-controls\s*\{[^}]*width:\s*min\(520px,\s*42vw\);/s);
   assert.match(css, /\.project-workflow-row\s*\{[^}]*justify-content:\s*flex-end;/s);
   assert.match(css, /\.project-file-status\s*\{[^}]*width:\s*100%;/s);
   assert.match(css, /\.project-file-status\s*\{[^}]*max-width:\s*100%;/s);
@@ -7350,6 +7396,55 @@ test('addImageLayerFromAsset reuses existing image asset without duplicating it'
   assert.equal(reused.height, 180);
   assert.equal(reused.rotation, 0);
   assert.equal(reused.objectFit, 'contain');
+});
+
+test('Image Bin default reuse layer is visible and centered on the active graphic', () => {
+  const session = createDefaultSession('image-bin-visible-reuse');
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const asset = createTestImageAsset({ width: 1200, height: 600 });
+  const layer = createImageLayerFromAsset(asset, graphic.layers.length, graphic);
+
+  assert.equal(layer.assetId, 'asset-logo');
+  assert.equal(layer.width, 806);
+  assert.equal(layer.height, 403);
+  assert.equal(layer.x, 557);
+  assert.equal(layer.y, 339);
+  assert.equal(Math.abs((layer.x + layer.width / 2) - graphic.width / 2) <= 1, true);
+  assert.equal(Math.abs((layer.y + layer.height / 2) - graphic.height / 2) <= 1, true);
+});
+
+test('Image Bin tiny source images are not inserted invisibly small', () => {
+  const session = createDefaultSession('image-bin-tiny-visible');
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const asset = createTestImageAsset({ width: 12, height: 12 });
+  const bounds = getDefaultImageLayerBounds(asset, graphic);
+
+  assert.equal(bounds.width >= 160, true);
+  assert.equal(bounds.height >= 129, true);
+  assert.equal(bounds.x, Math.round((graphic.width - bounds.width) / 2));
+  assert.equal(bounds.y, Math.round((graphic.height - bounds.height) / 2));
+});
+
+test('Image Bin reuse action can add a visible centered layer from existing asset', () => {
+  const session = createDefaultSession('image-bin-action-visible');
+  session.assets = [createTestImageAsset({ width: 1200, height: 600 })];
+  const graphic = getGraphicById(session, 'lower-third-demo');
+  const layer = createImageLayerFromAsset(session.assets[0], graphic.layers.length, graphic);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addImageLayerFromAsset',
+    graphicId: 'lower-third-demo',
+    assetId: 'asset-logo',
+    layer
+  }), true);
+
+  const reused = getGraphicById(session, 'lower-third-demo').layers.at(-1);
+  assert.equal(session.assets.length, 1);
+  assert.equal(reused.assetId, 'asset-logo');
+  assert.equal(reused.width, 806);
+  assert.equal(reused.height, 403);
+  assert.equal(reused.x, 557);
+  assert.equal(reused.y, 339);
 });
 
 test('addImageLayerFromAsset rejects missing graphics and assets cleanly', () => {

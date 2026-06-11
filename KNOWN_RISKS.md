@@ -170,3 +170,23 @@ Mitigation:
 - Keep current generic thumbnail/icon approach.
 - Do not add canvas snapshot caching or rendered thumbnail architecture before project management IA.
 - Let persistence planning define where thumbnails live, when they regenerate, and what data they represent.
+
+### Risk: Designer Multi-Select Becomes A Quick Patch
+
+Designer should eventually support selecting and moving multiple layers, but this affects the selection model, group bounding boxes, shift-click, marquee selection, group delete, multi-layer copy/paste, future alignment/distribution, and Inspector mixed states.
+
+Mitigation:
+- Treat `PASS_12A_DESIGNER_MULTI_SELECT_PLAN.md` as the planning boundary.
+- Do not bolt multi-select onto the current single-layer state model as a small UI tweak.
+- Keep direct text editing, layer reorder, Preview/Program isolation, and Program-only Output safe.
+- Multi-select is not required before the next beta rehearsal unless single-layer editing becomes a severe blocker.
+
+### Risk: Operator Row-Index Shortcuts Do Not Scale
+
+Current 1-9 shortcuts are row-index shortcuts. They help early rehearsal but do not scale to longer shows, filtered Sequence views, or real Deko-style operator muscle memory.
+
+Mitigation:
+- Treat `PASS_12B_OPERATOR_FAST_ACCESS_KEYS_PLAN.md` as the future direction.
+- Plan assigned Fast Access Keys for specific graphics or Sequence items.
+- FAK should load to Preview by default, not directly Program.
+- Keep Output safety and Preview/Program discipline ahead of speed.

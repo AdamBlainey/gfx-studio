@@ -35,6 +35,8 @@ The first local-only gateway plan is captured in `PASS_11A_LOCAL_PROJECT_SHOW_GA
 
 A local Show Gateway prototype is available at `/?view=gateway&session=demo`. It presents an in-memory multi-Show list for the current browser session, links each Show to Designer / Operator / Output, and reuses the explicit `.gfxproject.json` import/export path. Create New Show, Duplicate, Rename, Delete, Import, and per-card Export are local gateway rehearsals only; the list is lost on refresh, and opening a Show replaces the current working session and clears Preview and Program runtime state. Designer and Operator currently share that active working Show; a future split between Active Design Show and Active Live Show may be needed before production live use. This is not autosave, durable persistence, localStorage persistence, backend storage, authentication, billing, workspaces, accounts, or a full project dashboard.
 
+Recent rehearsal UX notes are captured in `PASS_12A_DESIGNER_MULTI_SELECT_PLAN.md` and `PASS_12B_OPERATOR_FAST_ACCESS_KEYS_PLAN.md`. Multi-select and Deko-style Fast Access Keys are planned future passes, not current behavior.
+
 ## Local Run
 
 ```bash

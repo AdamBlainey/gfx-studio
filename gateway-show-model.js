@@ -69,8 +69,8 @@ export function getGatewayShowsViewModel(gatewayState, options = {}) {
         ...summary,
         isActive: show.id === gatewayState?.activeShowId,
         statusLabel: show.id === gatewayState?.activeShowId ? 'Current' : 'Local',
-        storageLabel: 'Session-only',
-        persistenceLabel: 'Not saved after refresh',
+        storageLabel: 'Temporary',
+        persistenceLabel: 'Export to keep',
         links: getShowLinks(sessionId, baseHref)
       };
     })

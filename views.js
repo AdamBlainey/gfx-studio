@@ -275,10 +275,16 @@ export function mountOutputView(root) {
 function renderTopbar(surfaceLabel, viewLinks) {
   return `
     <header class="app-topbar">
-      <div class="top-cluster">
+      <div class="top-cluster topbar-identity">
         <div class="brand">GFX Studio</div>
         <div class="surface-label">${surfaceLabel}</div>
       </div>
+      <nav class="surface-nav" aria-label="Surfaces">
+        <a class="tool-btn" href="${viewLinks.gateway || '#'}">Gateway</a>
+        <a class="tool-btn" href="${viewLinks.designer || '#'}">Designer</a>
+        <a class="tool-btn" href="${viewLinks.operator || '#'}">Operator</a>
+        <a class="tool-btn" href="${viewLinks.output || '#'}" target="_blank" rel="noreferrer">Output</a>
+      </nav>
       <div class="topbar-actions">
         <div class="project-workflow-controls" data-project-workflow-controls>
           <div class="project-workflow-row" data-project-workflow-row>
@@ -308,12 +314,6 @@ function renderTopbar(surfaceLabel, viewLinks) {
           </div>
           <span class="project-file-status" data-project-file-status role="status" aria-live="polite"></span>
         </div>
-        <nav class="top-cluster" aria-label="Surfaces">
-          <a class="tool-btn" href="${viewLinks.gateway || '#'}">Gateway</a>
-          <a class="tool-btn" href="${viewLinks.designer || '#'}">Designer</a>
-          <a class="tool-btn" href="${viewLinks.operator || '#'}">Operator</a>
-          <a class="tool-btn" href="${viewLinks.output || '#'}" target="_blank" rel="noreferrer">Output</a>
-        </nav>
       </div>
     </header>
   `;

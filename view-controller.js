@@ -892,7 +892,7 @@ function createDesignerController({ root, route, store, actions }) {
 
     try {
       setUploadStatus(refs.uploadStatus, '');
-      const { asset, layer } = await createImageUploadPayload(file, graphic.layers.length);
+      const { asset, layer } = await createImageUploadPayload(file, graphic.layers.length, graphic);
       const added = await actions.addImageAssetAndLayer(graphic.id, asset, layer);
       if (!added) {
         setUploadStatus(refs.uploadStatus, 'Image upload was rejected.');
@@ -911,7 +911,7 @@ function createDesignerController({ root, route, store, actions }) {
     const asset = getAssetById(latestSession.assets, assetId);
     if (!graphic || !asset || asset.type !== 'image') return;
 
-    const layer = createImageLayerFromAsset(asset, graphic.layers.length);
+    const layer = createImageLayerFromAsset(asset, graphic.layers.length, graphic);
     const added = await actions.addImageLayerFromAsset(graphic.id, asset.id, layer);
     if (!added) return;
 
@@ -3434,7 +3434,7 @@ function getLayerLabel(layer, assets, visualType = getLayerVisualType(layer)) {
 }
 
 function createLayerId(prefix = 'text') {
-  if (window.crypto?.randomUUID) return `${prefix}-${window.crypto.randomUUID()}`;
+  if (typeof window !== 'undefined' && window.crypto?.randomUUID) return `${prefix}-${window.crypto.randomUUID()}`;
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
@@ -3458,7 +3458,7 @@ function renderSelectOptions(options, selectedValue) {
   `).join('');
 }
 
-async function createImageUploadPayload(file, layerIndex) {
+async function createImageUploadPayload(file, layerIndex, graphic = null) {
   if (file.size > MAX_IMAGE_FILE_SIZE) {
     throw new Error('Image is too large. Maximum size is 5 MB.');
   }
@@ -3477,15 +3477,15 @@ async function createImageUploadPayload(file, layerIndex) {
   const rawDataUrl = await readFileAsDataUrl(file);
   const dataUrl = normalizeImageDataUrl(rawDataUrl, mimeType);
   const dimensions = await readImageDimensions(dataUrl);
-  const scale = Math.min(600 / dimensions.width, 400 / dimensions.height, 1);
-  const width = Math.max(20, Math.round(dimensions.width * scale));
-  const height = Math.max(20, Math.round(dimensions.height * scale));
   const assetId = createLayerId('asset');
+  const bounds = getDefaultImageLayerBounds({
+    width: dimensions.width,
+    height: dimensions.height
+  }, graphic);
   const layer = createDefaultImageLayer({
     id: createLayerId('image-layer'),
     assetId,
-    width,
-    height
+    ...bounds
   }, layerIndex);
 
   return {
@@ -3503,19 +3503,43 @@ async function createImageUploadPayload(file, layerIndex) {
   };
 }
 
-function createImageLayerFromAsset(asset, layerIndex) {
-  const sourceWidth = Math.max(1, Number(asset?.width) || 600);
-  const sourceHeight = Math.max(1, Number(asset?.height) || 400);
-  const scale = Math.min(600 / sourceWidth, 400 / sourceHeight, 1);
-  const width = Math.max(20, Math.round(sourceWidth * scale));
-  const height = Math.max(20, Math.round(sourceHeight * scale));
-
+export function createImageLayerFromAsset(asset, layerIndex, graphic = null) {
+  const bounds = getDefaultImageLayerBounds(asset, graphic);
   return createDefaultImageLayer({
     id: createLayerId('image-layer'),
     assetId: asset.id,
+    ...bounds
+  }, layerIndex);
+}
+
+export function getDefaultImageLayerBounds(asset, graphic = null) {
+  const canvasWidth = Math.max(1, Number(graphic?.width) || 1920);
+  const canvasHeight = Math.max(1, Number(graphic?.height) || 1080);
+  const sourceWidth = Math.max(1, Number(asset?.width) || 600);
+  const sourceHeight = Math.max(1, Number(asset?.height) || 400);
+  const maxWidth = Math.round(canvasWidth * 0.42);
+  const maxHeight = Math.round(canvasHeight * 0.42);
+  const minWidth = Math.min(maxWidth, Math.max(160, Math.round(canvasWidth * 0.12)));
+  const minHeight = Math.min(maxHeight, Math.max(96, Math.round(canvasHeight * 0.12)));
+  const scale = Math.min(maxWidth / sourceWidth, maxHeight / sourceHeight);
+  let width = Math.round(sourceWidth * scale);
+  let height = Math.round(sourceHeight * scale);
+
+  if (width < minWidth || height < minHeight) {
+    const minScale = Math.max(minWidth / Math.max(width, 1), minHeight / Math.max(height, 1));
+    width = Math.min(maxWidth, Math.round(width * minScale));
+    height = Math.min(maxHeight, Math.round(height * minScale));
+  }
+
+  width = Math.max(1, width);
+  height = Math.max(1, height);
+
+  return {
+    x: Math.round((canvasWidth - width) / 2),
+    y: Math.round((canvasHeight - height) / 2),
     width,
     height
-  }, layerIndex);
+  };
 }
 
 function getFileExtension(fileName) {
