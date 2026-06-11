@@ -42,13 +42,17 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Active/current badge is obvious.
 - [ ] Temporary / Export-to-keep session limitation is obvious without overwhelming the card.
 - [ ] Home copy does not lead with test-bed Gateway language.
+- [ ] Home copy feels acceptable for a public/staging shell while still saying local drafts require export to keep.
 - [ ] Template cards render: Blank Show, Lower Thirds, Sports, Live Chat, Scoreboard, and QR / Callout.
 - [ ] Blank Show creates a Show through the existing Create New Show path.
 - [ ] Future template cards are visibly disabled/inert.
+- [ ] Future template cards read as Coming later placeholders, not broken buttons.
 - [ ] Opening a Show makes clear that the current working session is replaced and Preview/Program are cleared.
 - [ ] Open Designer from a Show card works.
 - [ ] Open Operator from a Show card works.
 - [ ] Open Output from a Show card works.
+- [ ] Designer and Operator topbars use user-facing Show terminology: Show, Show name, Export Show, Import Show.
+- [ ] Topbar navigation remains readable and import/export controls remain usable at 1440, 1280, 1100, and 1024 desktop widths.
 - [ ] Active card name and saved-graphics count sync after Designer edits.
 - [ ] Active card Included count syncs after Include in Show toggles.
 - [ ] Active card Sequence count syncs after Operator adds/deletes/reorders Sequence rows.

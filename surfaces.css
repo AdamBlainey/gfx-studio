@@ -17,8 +17,8 @@ body.view-operator {
 
 .gateway-main {
   display: grid;
-  gap: 18px;
-  width: min(980px, calc(100vw - 48px));
+  gap: 16px;
+  width: min(1000px, calc(100vw - 48px));
   margin: 0 auto;
   padding: 40px 0;
 }
@@ -45,7 +45,7 @@ body.view-operator {
 .gateway-show-card,
 .gateway-template-card {
   display: grid;
-  gap: 14px;
+  gap: 13px;
   padding: 18px;
   border: 1px solid rgba(148, 163, 184, 0.26);
   border-radius: 8px;
@@ -65,7 +65,7 @@ body.view-operator {
 
 .gateway-show-item {
   display: grid;
-  gap: 10px;
+  gap: 9px;
   padding: 13px;
   border: 1px solid rgba(148, 163, 184, 0.22);
   border-radius: 8px;
@@ -178,6 +178,7 @@ body.view-operator {
 
 .gateway-show-actions--secondary {
   padding-top: 2px;
+  padding-bottom: 1px;
 }
 
 .gateway-show-actions--primary {
@@ -222,12 +223,12 @@ body.view-operator {
 .home-template-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 9px;
 }
 
 .home-template-card {
   min-width: 0;
-  min-height: 76px;
+  min-height: 78px;
   display: grid;
   grid-template-columns: 34px 1fr;
   grid-template-rows: 1fr 1fr;
@@ -246,11 +247,16 @@ body.view-operator {
   cursor: pointer;
   border-color: rgba(45, 212, 191, 0.42);
   background: rgba(45, 212, 191, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.16);
 }
 
 .home-template-card[disabled] {
   cursor: not-allowed;
   opacity: 0.58;
+}
+
+.home-template-card[disabled] .home-template-icon {
+  color: var(--muted);
 }
 
 .home-template-icon {
@@ -296,10 +302,10 @@ body.view-operator {
 
 .app-topbar {
   display: grid;
-  grid-template-columns: minmax(170px, 0.7fr) auto minmax(360px, 1fr);
+  grid-template-columns: minmax(150px, 0.6fr) auto minmax(330px, 1fr);
   align-items: center;
-  gap: 14px;
-  padding: 0 16px;
+  gap: 12px;
+  padding: 0 14px;
   background: #101218;
   border-bottom: 1px solid var(--line);
 }
@@ -334,7 +340,7 @@ body.view-operator {
 }
 
 .surface-nav .tool-btn {
-  padding: 7px 10px;
+  padding: 7px 9px;
   border-color: transparent;
   border-radius: 999px;
   background: transparent;
@@ -347,7 +353,7 @@ body.view-operator {
   align-content: center;
   justify-items: end;
   gap: 2px;
-  width: min(520px, 42vw);
+  width: min(470px, 40vw);
   min-width: 0;
   padding-right: 10px;
 }
@@ -372,9 +378,9 @@ body.view-operator {
 }
 
 .project-name-input {
-  width: min(190px, 18vw);
+  width: min(170px, 15vw);
   height: 26px;
-  min-width: 120px;
+  min-width: 110px;
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 0 9px;
@@ -386,10 +392,47 @@ body.view-operator {
 }
 
 .project-workflow-controls .tool-btn {
-  padding: 6px 9px;
+  padding: 6px 8px;
   border-radius: 8px;
   font-size: 12px;
   line-height: 1.1;
+}
+
+@media (max-width: 1180px) {
+  .app-topbar {
+    grid-template-columns: minmax(130px, 0.5fr) auto minmax(300px, 1fr);
+    gap: 10px;
+    padding: 0 12px;
+  }
+
+  .surface-nav .tool-btn {
+    padding: 6px 8px;
+  }
+
+  .project-workflow-controls {
+    width: min(390px, 38vw);
+    padding-right: 4px;
+  }
+
+  .project-name-control,
+  .project-file-controls {
+    gap: 6px;
+  }
+
+  .project-name-label {
+    font-size: 11px;
+  }
+
+  .project-name-input {
+    width: min(145px, 13vw);
+    min-width: 96px;
+    padding: 0 7px;
+  }
+
+  .project-workflow-controls .tool-btn {
+    padding: 6px 7px;
+    font-size: 11px;
+  }
 }
 
 .project-name-input:focus {

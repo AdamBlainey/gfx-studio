@@ -9,7 +9,7 @@ export function mountGatewayView(root, options = {}) {
             <div class="brand">GFX Studio</div>
             <div class="surface-label">Home</div>
           </div>
-          <p>Create a Show, reopen a local draft, or import a <code>.gfxproject.json</code> file. This Home is temporary for now, so export anything you want to keep.</p>
+          <p>Create and operate broadcast Shows. Local drafts live in this browser session for now; export a <code>.gfxproject.json</code> copy to keep them.</p>
         </section>
         <section class="gateway-show-card" data-gateway-shell-card aria-label="Local Shows">
           <div class="gateway-show-heading">
@@ -30,7 +30,7 @@ export function mountGatewayView(root, options = {}) {
               data-import-project-file
             />
           </div>
-          <p class="gateway-helper">Opening a Show replaces the current working session and clears Preview/Program. Export <code>.gfxproject.json</code> for a durable copy.</p>
+          <p class="gateway-helper">Temporary local drafts. Open a Show to work, or export <code>.gfxproject.json</code> when you want a durable copy.</p>
           <div class="gateway-status" data-gateway-status data-project-file-status role="status" aria-live="polite"></div>
           <div class="gateway-show-list" data-gateway-show-list></div>
         </section>
@@ -38,40 +38,40 @@ export function mountGatewayView(root, options = {}) {
           <div class="gateway-show-heading">
             <div>
               <div class="gateway-kicker">Templates</div>
-              <h1>Start from a format</h1>
+              <h1>Start from a template</h1>
             </div>
-            <span class="gateway-file-format">Coming later</span>
+            <span class="gateway-file-format">Placeholders</span>
           </div>
           <div class="home-template-grid">
             <button class="home-template-card home-template-card--active" type="button" data-template-create-show>
               <span class="home-template-icon" aria-hidden="true">+</span>
               <strong>Blank Show</strong>
-              <small>Start clean</small>
+              <small>Create a new Show</small>
             </button>
             <button class="home-template-card" type="button" disabled aria-disabled="true">
               <span class="home-template-icon" aria-hidden="true">L3</span>
               <strong>Lower Thirds</strong>
-              <small>Later</small>
+              <small>Coming later</small>
             </button>
             <button class="home-template-card" type="button" disabled aria-disabled="true">
               <span class="home-template-icon" aria-hidden="true">SP</span>
               <strong>Sports</strong>
-              <small>Later</small>
+              <small>Coming later</small>
             </button>
             <button class="home-template-card" type="button" disabled aria-disabled="true">
               <span class="home-template-icon" aria-hidden="true">CH</span>
               <strong>Live Chat</strong>
-              <small>Later</small>
+              <small>Coming later</small>
             </button>
             <button class="home-template-card" type="button" disabled aria-disabled="true">
               <span class="home-template-icon" aria-hidden="true">00</span>
               <strong>Scoreboard</strong>
-              <small>Later</small>
+              <small>Coming later</small>
             </button>
             <button class="home-template-card" type="button" disabled aria-disabled="true">
               <span class="home-template-icon" aria-hidden="true">QR</span>
               <strong>QR / Callout</strong>
-              <small>Later</small>
+              <small>Coming later</small>
             </button>
           </div>
         </section>
@@ -331,25 +331,25 @@ function renderTopbar(surfaceLabel, viewLinks) {
         <div class="project-workflow-controls" data-project-workflow-controls>
           <div class="project-workflow-row" data-project-workflow-row>
             <div class="project-name-control" data-project-name-control>
-              <label class="project-name-label" for="project-name-input-${surfaceLabel.toLowerCase()}">Project</label>
+              <label class="project-name-label" for="project-name-input-${surfaceLabel.toLowerCase()}">Show</label>
               <input
                 id="project-name-input-${surfaceLabel.toLowerCase()}"
                 class="project-name-input"
                 type="text"
                 value="GFX Studio Demo"
                 data-project-name-input
-                aria-label="Project name"
+                aria-label="Show name"
               />
               <button class="tool-btn secondary project-name-save" type="button" data-project-name-save>Rename</button>
             </div>
             <div class="project-file-controls" data-project-file-controls>
-              <button class="tool-btn secondary" type="button" data-export-project>Export Project</button>
-              <button class="tool-btn secondary" type="button" data-import-project-trigger>Import Project</button>
+              <button class="tool-btn secondary" type="button" data-export-project>Export Show</button>
+              <button class="tool-btn secondary" type="button" data-import-project-trigger>Import Show</button>
               <input
                 class="hidden-file-input"
                 type="file"
                 accept=".gfxproject.json,.json,application/json"
-                aria-label="Import Project file"
+                aria-label="Import Show file"
                 data-import-project-file
               />
             </div>

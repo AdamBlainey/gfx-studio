@@ -586,21 +586,22 @@ test('Pass 11D local multi-show list plan keeps storage deferred', () => {
   assert.match(doc, /Do not implement that split in 11D or 11E/);
 });
 
-test('README documents current manual project portability boundaries', () => {
+test('README documents current manual show portability boundaries', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
-  assert.match(readme, /Manual project import\/export exists as explicit file-based portability through `\.gfxproject\.json` files/);
-  assert.match(readme, /project name can be edited in the Designer and Operator topbar/);
-  assert.match(readme, /export filenames follow that project name/);
-  assert.match(readme, /importing a project restores the project name while clearing Preview and Program runtime state/);
+  assert.match(readme, /Manual Show import\/export exists as explicit file-based portability through `\.gfxproject\.json` files/);
+  assert.match(readme, /Show name can be edited in the Designer and Operator topbar/);
+  assert.match(readme, /export filenames follow that Show name/);
+  assert.match(readme, /importing a Show restores the internal Project name while clearing Preview and Program runtime state/);
+  assert.match(readme, /file remains the GFX Studio Project format/);
   assert.match(readme, /not autosave, localStorage persistence, backend storage, authentication, billing, or a project management dashboard/);
   assert.match(readme, /PASS_11A_LOCAL_PROJECT_SHOW_GATEWAY_PLAN\.md/);
   assert.match(readme, /user-facing Show language should wrap the existing internal Project schema/);
   assert.match(readme, /local Home prototype is available at `\/\?view=gateway&session=demo` and `\/\?view=home&session=demo`/);
   assert.match(readme, /in-memory multi-Show list for the current browser session/);
-  assert.match(readme, /Create New Show, Duplicate, Rename, Delete, Import, and per-card Export/);
+  assert.match(readme, /Create New Show, Duplicate, Rename, Delete, Import Show, Export Show, and per-card Export/);
   assert.match(readme, /the list is lost on refresh/);
-  assert.match(readme, /Template cards are visible as future direction, but only Blank Show is active/);
+  assert.match(readme, /Template cards are visible as future direction, but only Blank Show is active; future templates are disabled placeholders/);
   assert.match(readme, /opening a Show replaces the current working session and clears Preview and Program runtime state/);
   assert.match(readme, /Designer and Operator currently share that active working Show/);
   assert.match(readme, /future split between Active Design Show and Active Live Show may be needed/);
@@ -619,8 +620,12 @@ test('Gateway smoke docs cover multi-show workflow and refresh boundary', () => 
   assert.match(smoke, /Deleting the last Show is blocked/);
   assert.match(smoke, /Temporary \/ Export-to-keep session limitation is obvious/);
   assert.match(smoke, /Home copy does not lead with test-bed Gateway language/);
+  assert.match(smoke, /Home copy feels acceptable for a public\/staging shell/);
   assert.match(smoke, /Template cards render: Blank Show, Lower Thirds, Sports, Live Chat, Scoreboard, and QR \/ Callout/);
   assert.match(smoke, /Future template cards are visibly disabled\/inert/);
+  assert.match(smoke, /Future template cards read as Coming later placeholders/);
+  assert.match(smoke, /Show, Show name, Export Show, Import Show/);
+  assert.match(smoke, /1440, 1280, 1100, and 1024 desktop widths/);
   assert.match(smoke, /Active card Included count syncs after Include in Show toggles/);
   assert.match(smoke, /Non-active Show cards do not mutate when the active Show is edited/);
   assert.match(smoke, /Export from a non-active Show exports that Show's Project data/);
@@ -958,7 +963,7 @@ test('Gateway card styling keeps cards compact and actions grouped', () => {
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
   assert.match(css, /\.gateway-main\s*\{[^}]*padding:\s*40px 0;/s);
-  assert.match(css, /\.gateway-show-card,\s*\.gateway-template-card\s*\{[^}]*gap:\s*14px;/s);
+  assert.match(css, /\.gateway-show-card,\s*\.gateway-template-card\s*\{[^}]*gap:\s*13px;/s);
   assert.match(css, /\.gateway-show-item\s*\{[^}]*padding:\s*13px;/s);
   assert.match(css, /\.gateway-show-item h2\s*\{[^}]*font-size:\s*18px;/s);
   assert.match(css, /\.gateway-stat\s*\{[^}]*display:\s*flex;/s);
@@ -1024,21 +1029,25 @@ test('Home renders local Show entry point without Designer Operator or Output ch
   assert.doesNotMatch(root.innerHTML, /Local show gateway prototype/);
   assert.match(root.innerHTML, /Recent Shows/);
   assert.match(root.innerHTML, /Your Shows/);
-  assert.match(root.innerHTML, /Create a Show, reopen a local draft/);
-  assert.match(root.innerHTML, /Opening a Show replaces the current working session and clears Preview\/Program/);
-  assert.match(root.innerHTML, /Export <code>\.gfxproject\.json<\/code> for a durable copy/);
+  assert.match(root.innerHTML, /Create and operate broadcast Shows/);
+  assert.match(root.innerHTML, /Local drafts live in this browser session for now/);
+  assert.match(root.innerHTML, /Temporary local drafts/);
+  assert.match(root.innerHTML, /export <code>\.gfxproject\.json<\/code> when you want a durable copy/);
   assert.match(root.innerHTML, /data-gateway-show-list/);
   assert.match(root.innerHTML, />Create New Show<\/button>/);
   assert.match(root.innerHTML, />Import Show \/ Project File<\/button>/);
   assert.match(root.innerHTML, /data-home-template-section/);
-  assert.match(root.innerHTML, /Start from a format/);
+  assert.match(root.innerHTML, /Start from a template/);
+  assert.match(root.innerHTML, />Placeholders<\/span>/);
   assert.match(root.innerHTML, /data-template-create-show/);
   assert.match(root.innerHTML, /Blank Show/);
+  assert.match(root.innerHTML, /Create a new Show/);
   assert.match(root.innerHTML, /Lower Thirds/);
   assert.match(root.innerHTML, /Sports/);
   assert.match(root.innerHTML, /Live Chat/);
   assert.match(root.innerHTML, /Scoreboard/);
   assert.match(root.innerHTML, /QR \/ Callout/);
+  assert.equal((root.innerHTML.match(/Coming later/g) || []).length, 5);
   assert.equal((root.innerHTML.match(/disabled aria-disabled="true"/g) || []).length, 5);
   assert.match(root.innerHTML, /\.gfxproject\.json/);
   assert.match(root.innerHTML, /data-project-file-status/);
@@ -1068,7 +1077,7 @@ test('Designer diagnostics and reset render in a demoted debug section', () => {
   assert.doesNotMatch(root.innerHTML, /Live Preview and Program stay in Operator\./);
 });
 
-test('manual Project import export controls render on Designer and Operator only', () => {
+test('manual Show import export controls render on Designer and Operator only', () => {
   const designerRoot = createMarkupRoot();
   const operatorRoot = createMarkupRoot();
   const outputRoot = createMarkupRoot();
@@ -1083,7 +1092,8 @@ test('manual Project import export controls render on Designer and Operator only
     assert.match(markup, /data-project-name-control/);
     assert.match(markup, /data-project-name-input/);
     assert.match(markup, /data-project-name-save/);
-    assert.match(markup, />Project<\/label>/);
+    assert.match(markup, />Show<\/label>/);
+    assert.match(markup, /aria-label="Show name"/);
     assert.match(markup, /value="GFX Studio Demo"/);
     assert.match(markup, />Rename<\/button>/);
     assert.match(markup, /data-project-file-controls/);
@@ -1093,10 +1103,14 @@ test('manual Project import export controls render on Designer and Operator only
     assert.match(markup, /accept="\.gfxproject\.json,\.json,application\/json"/);
     assert.match(markup, /data-project-file-status/);
     assert.match(markup, /role="status" aria-live="polite"/);
-    assert.match(markup, />Export Project<\/button>/);
-    assert.match(markup, />Import Project<\/button>/);
+    assert.match(markup, />Export Show<\/button>/);
+    assert.match(markup, />Import Show<\/button>/);
+    assert.match(markup, /aria-label="Import Show file"/);
     assert.match(markup, /<nav class="surface-nav" aria-label="Surfaces">[\s\S]*>Home<\/a>[\s\S]*>Design<\/a>[\s\S]*>Operate<\/a>[\s\S]*>Output<\/a>/);
     assert.doesNotMatch(markup, />Gateway<\/a>/);
+    assert.doesNotMatch(markup, />Project<\/label>/);
+    assert.doesNotMatch(markup, />Export Project<\/button>/);
+    assert.doesNotMatch(markup, />Import Project<\/button>/);
   }
 
   assert.doesNotMatch(outputRoot.innerHTML, /data-project-file-controls/);
@@ -1111,13 +1125,15 @@ test('project status topbar layout keeps status bounded away from surface naviga
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
   assert.match(css, /\.app-topbar\s*\{[^}]*display:\s*grid;/s);
-  assert.match(css, /\.app-topbar\s*\{[^}]*grid-template-columns:\s*minmax\(170px,\s*0\.7fr\) auto minmax\(360px,\s*1fr\);/s);
+  assert.match(css, /\.app-topbar\s*\{[^}]*grid-template-columns:\s*minmax\(150px,\s*0\.6fr\) auto minmax\(330px,\s*1fr\);/s);
   assert.match(css, /\.surface-nav\s*\{[^}]*display:\s*inline-flex;/s);
   assert.match(css, /\.surface-nav\s*\{[^}]*justify-self:\s*center;/s);
   assert.match(css, /\.surface-nav \.tool-btn\s*\{[^}]*border-radius:\s*999px;/s);
   assert.match(css, /\.project-workflow-controls\s*\{[^}]*display:\s*grid;/s);
-  assert.match(css, /\.project-workflow-controls\s*\{[^}]*width:\s*min\(520px,\s*42vw\);/s);
+  assert.match(css, /\.project-workflow-controls\s*\{[^}]*width:\s*min\(470px,\s*40vw\);/s);
   assert.match(css, /\.project-workflow-row\s*\{[^}]*justify-content:\s*flex-end;/s);
+  assert.match(css, /@media \(max-width:\s*1180px\)/);
+  assert.match(css, /@media \(max-width:\s*1180px\)\s*\{[\s\S]*\.project-workflow-controls\s*\{[^}]*width:\s*min\(390px,\s*38vw\);/s);
   assert.match(css, /\.project-file-status\s*\{[^}]*width:\s*100%;/s);
   assert.match(css, /\.project-file-status\s*\{[^}]*max-width:\s*100%;/s);
   assert.match(css, /\.project-file-status\s*\{[^}]*text-overflow:\s*ellipsis;/s);
