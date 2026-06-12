@@ -63,6 +63,29 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Designer multi-select remains documented in `PASS_12A_DESIGNER_MULTI_SELECT_PLAN.md` and is not implemented as a quick patch.
 - [ ] Operator Fast Access Keys remain documented in `PASS_12B_OPERATOR_FAST_ACCESS_KEYS_PLAN.md`; current 1-9 shortcuts are known row-index shortcuts only.
 
+## Staging / Online Preview Smoke
+
+- [ ] Public/staging URL loads without local-only assumptions.
+- [ ] `?view=home&session=staging-smoke&reset=1` loads Home.
+- [ ] `?view=gateway&session=staging-smoke` loads the same Home surface.
+- [ ] `?view=designer&session=staging-smoke` loads Designer.
+- [ ] `?view=operator&session=staging-smoke` loads Operator.
+- [ ] `?view=output&session=staging-smoke` loads Output.
+- [ ] Create New Show works.
+- [ ] Blank Show template creates a local Show.
+- [ ] Import Show accepts a `.gfxproject.json` file.
+- [ ] Export Show downloads a `.gfxproject.json` file.
+- [ ] Designer can create Text, Rectangle, and Image layers.
+- [ ] Operator can add a graphic to Sequence, Load it to Preview, and Take it to Program.
+- [ ] Output is chrome-free and Program-only.
+- [ ] Preview changes do not change Output.
+- [ ] Take changes Output because Program changes.
+- [ ] Clear Program and Clear Both blank Output.
+- [ ] Refresh loss is expected until persistence exists.
+- [ ] Different session ids should not collide under the current session architecture.
+- [ ] Two browser windows with the same session id share updates if Server-Sent Events are supported by the host.
+- [ ] Archive untouched remains part of repo smoke, not runtime smoke.
+
 ## Designer Smoke
 
 Brand:

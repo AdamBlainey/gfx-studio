@@ -45,6 +45,14 @@ npm start
 
 The app and shared session transport run together on [http://localhost:8000](http://localhost:8000).
 
+## Deployment Status
+
+Online staging is being planned, not deployed yet. The current app should be treated as a Node-served preview shell: `npm start` serves both the frontend and the shared session API/Server-Sent Events transport.
+
+Current Home/Show data is temporary and session-local. There is no production persistence, backend storage, authentication, accounts, workspaces, or billing yet. Export a `.gfxproject.json` file to keep work beyond the current preview session.
+
+See `PASS_11I_DEPLOYMENT_READINESS_PLAN.md` for the current deployment-readiness plan, safe exposure boundaries, and staging smoke checklist.
+
 ## Archive
 
 The previous sports timer/widget prototype has been preserved under:

@@ -586,6 +586,26 @@ test('Pass 11D local multi-show list plan keeps storage deferred', () => {
   assert.match(doc, /Do not implement that split in 11D or 11E/);
 });
 
+test('Pass 11I deployment readiness plan documents runtime and staging boundaries', () => {
+  const doc = readFileSync(new URL('../PASS_11I_DEPLOYMENT_READINESS_PLAN.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Deployment Readiness and Online Staging Plan/);
+  assert.match(doc, /single Node web service/i);
+  assert.match(doc, /serves static frontend files/i);
+  assert.match(doc, /\/api\/sessions\/:sessionId/);
+  assert.match(doc, /Server-Sent Events/);
+  assert.match(doc, /process\.env\.PORT/);
+  assert.match(doc, /not a static-only bundle/i);
+  assert.match(doc, /no durable server persistence/i);
+  assert.match(doc, /no user accounts exist/i);
+  assert.match(doc, /no production persistence, auth, accounts, workspaces, billing, or production asset storage/i);
+  assert.match(doc, /Staging Smoke Checklist/);
+  assert.match(doc, /Home loads at `\?view=home&session=staging-smoke`/);
+  assert.match(doc, /two browser windows with the same `session` id share updates/i);
+  assert.match(doc, /different `session` ids do not collide/i);
+  assert.match(doc, /Do not pursue static-only hosting for the first staging pass/i);
+});
+
 test('README documents current manual show portability boundaries', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
@@ -609,6 +629,13 @@ test('README documents current manual show portability boundaries', () => {
   assert.match(readme, /PASS_12A_DESIGNER_MULTI_SELECT_PLAN\.md/);
   assert.match(readme, /PASS_12B_OPERATOR_FAST_ACCESS_KEYS_PLAN\.md/);
   assert.match(readme, /planned future passes, not current behavior/);
+  assert.match(readme, /## Deployment Status/);
+  assert.match(readme, /Online staging is being planned, not deployed yet/);
+  assert.match(readme, /Node-served preview shell/);
+  assert.match(readme, /shared session API\/Server-Sent Events transport/);
+  assert.match(readme, /no production persistence, backend storage, authentication, accounts, workspaces, or billing yet/i);
+  assert.match(readme, /Export a `\.gfxproject\.json` file to keep work/);
+  assert.match(readme, /PASS_11I_DEPLOYMENT_READINESS_PLAN\.md/);
 });
 
 test('Gateway smoke docs cover multi-show workflow and refresh boundary', () => {
@@ -635,6 +662,24 @@ test('Gateway smoke docs cover multi-show workflow and refresh boundary', () => 
   assert.match(smoke, /Reused image layer appears visibly sized and centered enough to notice/);
 });
 
+test('Staging smoke docs cover online preview route and Output boundaries', () => {
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(smoke, /## Staging \/ Online Preview Smoke/);
+  assert.match(smoke, /Public\/staging URL loads without local-only assumptions/);
+  assert.match(smoke, /\?view=home&session=staging-smoke&reset=1/);
+  assert.match(smoke, /\?view=gateway&session=staging-smoke/);
+  assert.match(smoke, /\?view=designer&session=staging-smoke/);
+  assert.match(smoke, /\?view=operator&session=staging-smoke/);
+  assert.match(smoke, /\?view=output&session=staging-smoke/);
+  assert.match(smoke, /Import Show accepts a `\.gfxproject\.json` file/);
+  assert.match(smoke, /Export Show downloads a `\.gfxproject\.json` file/);
+  assert.match(smoke, /Output is chrome-free and Program-only/);
+  assert.match(smoke, /Refresh loss is expected until persistence exists/);
+  assert.match(smoke, /Different session ids should not collide/);
+  assert.match(smoke, /Two browser windows with the same session id share updates/);
+});
+
 test('Known risks document future Design Show and Live Show split', () => {
   const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
 
@@ -645,6 +690,10 @@ test('Known risks document future Design Show and Live Show split', () => {
   assert.match(risks, /Home Looks Like A Production Dashboard Before Persistence Exists/);
   assert.match(risks, /template cards as placeholders/);
   assert.match(risks, /\.gfxproject\.json` export as the current way to keep a Show/);
+  assert.match(risks, /Staging Looks Like A Real Hosted Product Before Persistence\/Auth Exists/);
+  assert.match(risks, /no production persistence, auth, accounts, workspaces, billing, or production asset storage/);
+  assert.match(risks, /Use staging for workflow demos and preview feedback, not production shows/);
+  assert.match(risks, /Do not upload sensitive customer assets to staging/);
 });
 
 test('future multi-select and FAK plans document larger deferred UX work', () => {

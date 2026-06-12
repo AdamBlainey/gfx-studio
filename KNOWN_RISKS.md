@@ -172,6 +172,18 @@ Mitigation:
 - Keep template cards as placeholders until real Elements/widgets/templates are deliberately planned.
 - Preserve `.gfxproject.json` export as the current way to keep a Show.
 
+### Risk: Staging Looks Like A Real Hosted Product Before Persistence/Auth Exists
+
+An online staging or public-preview URL can make GFX Studio feel more durable than it is. The current app has no production persistence, auth, accounts, workspaces, billing, or production asset storage. Server session state can disappear, browser cache can be cleared, and `.gfxproject.json` export remains the only explicit keep-your-work path.
+
+Mitigation:
+- Keep staging copy honest about temporary/session-local work.
+- Use staging for workflow demos and preview feedback, not production shows.
+- Tell testers to export `.gfxproject.json` before relying on any work.
+- Do not upload sensitive customer assets to staging.
+- Avoid inviting beta testers until staging limitations, session isolation, and data-loss expectations are understood.
+- Do not add persistence, auth, accounts, or storage as side effects of deployment readiness.
+
 ### Risk: Thumbnail / Cache Overbuild Before Project Model
 
 Generic thumbnails/icons help visual recognition, but true rendered thumbnails and caching intersect with persistence, assets, and project storage.
