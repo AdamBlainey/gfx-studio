@@ -647,6 +647,28 @@ test('Pass 11K Render staging deployment records live URL and smoke results', ()
   assert.match(doc, /Manual verification required before treating staging as beta-ready/);
 });
 
+test('Pass 11L MixUp landing handoff plan documents safe CTA posture', () => {
+  const doc = readFileSync(new URL('../PASS_11L_MIXUP_LANDING_HANDOFF_PLAN.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /MixUp Landing Page CTA Handoff Plan/);
+  assert.match(doc, /https:\/\/mixup\.live\/gfx-studio\//);
+  assert.match(doc, /https:\/\/gfx-studio\.onrender\.com/);
+  assert.match(doc, /https:\/\/gfx-studio\.onrender\.com\/api\/health/);
+  assert.match(doc, /Open Studio Preview/);
+  assert.match(doc, /Launch GFX Studio Preview/);
+  assert.match(doc, /Try the Staging Preview/);
+  assert.match(doc, /Avoid:/);
+  assert.match(doc, /Log in/);
+  assert.match(doc, /Sign up/);
+  assert.match(doc, /auth exists/i);
+  assert.match(doc, /\.gfxproject\.json/);
+  assert.match(doc, /session-local/i);
+  assert.match(doc, /do not put the CTA live for broad public traffic/i);
+  assert.match(doc, /trusted testers/i);
+  assert.match(doc, /Will \/ H2R/);
+  assert.match(doc, /Do not overpromise features that are not implemented/);
+});
+
 test('README documents current manual show portability boundaries', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
@@ -681,6 +703,11 @@ test('README documents current manual show portability boundaries', () => {
   assert.match(readme, /https:\/\/gfx-studio\.onrender\.com/);
   assert.match(readme, /Render's free instance may sleep after inactivity/);
   assert.match(readme, /PASS_11K_RENDER_STAGING_DEPLOYMENT\.md/);
+  assert.match(readme, /### Landing Page Handoff/);
+  assert.match(readme, /https:\/\/mixup\.live\/gfx-studio\//);
+  assert.match(readme, /preview\/staging CTA language, not login\/signup language yet/);
+  assert.match(readme, /Recommended CTA copy is `Open Studio Preview`/);
+  assert.match(readme, /PASS_11L_MIXUP_LANDING_HANDOFF_PLAN\.md/);
   assert.match(readme, /### Render Staging Prep/);
   assert.match(readme, /single Render Node Web Service/);
   assert.match(readme, /Use `npm start` as the start command and `\/api\/health` as the health check path/);
@@ -735,6 +762,13 @@ test('Staging smoke docs cover online preview route and Output boundaries', () =
   assert.match(smoke, /Session state loss after service sleep\/restart\/deploy is expected/);
   assert.match(smoke, /Different session ids should not collide/);
   assert.match(smoke, /Two browser windows with the same session id share updates/);
+  assert.match(smoke, /## Landing Page Handoff Smoke/);
+  assert.match(smoke, /https:\/\/mixup\.live\/gfx-studio\//);
+  assert.match(smoke, /Landing page CTA points to the intended Render staging URL/);
+  assert.match(smoke, /Open Studio Preview/);
+  assert.match(smoke, /does not imply login, signup, accounts, billing, or production use/);
+  assert.match(smoke, /does not promise persistence, accounts, workspaces, billing, or production-safe storage/);
+  assert.match(smoke, /exporting `\.gfxproject\.json` files/);
 });
 
 test('Known risks document future Design Show and Live Show split', () => {
@@ -755,6 +789,11 @@ test('Known risks document future Design Show and Live Show split', () => {
   assert.match(risks, /current server stores sessions in process memory/);
   assert.match(risks, /Tell testers to export `\.gfxproject\.json`/);
   assert.match(risks, /Use a single instance until persistence\/session storage is designed/);
+  assert.match(risks, /Landing Page Overpromises Before Beta Infrastructure Exists/);
+  assert.match(risks, /MixUp landing page can make the Render staging app feel like a finished hosted product/);
+  assert.match(risks, /Use preview\/staging CTA language such as `Open Studio Preview`/);
+  assert.match(risks, /Avoid login, signup, account, billing, or production-use wording/);
+  assert.match(risks, /Do not invite broad beta traffic until access posture is decided/);
 });
 
 test('future multi-select and FAK plans document larger deferred UX work', () => {

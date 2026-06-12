@@ -92,6 +92,17 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Two browser windows with the same session id share updates if Server-Sent Events are supported by the host.
 - [ ] Archive untouched remains part of repo smoke, not runtime smoke.
 
+## Landing Page Handoff Smoke
+
+- [ ] Landing page exists at [https://mixup.live/gfx-studio/](https://mixup.live/gfx-studio/).
+- [ ] Landing page CTA points to the intended Render staging URL or documented target.
+- [ ] CTA copy says preview/staging, such as `Open Studio Preview`.
+- [ ] CTA copy does not imply login, signup, accounts, billing, or production use before those features exist.
+- [ ] Landing page says preview/staging if it points to Render.
+- [ ] Landing page does not promise persistence, accounts, workspaces, billing, or production-safe storage.
+- [ ] Safety note mentions exporting `.gfxproject.json` files or equivalent tester keep-work guidance.
+- [ ] Render app health still passes after the landing link is added.
+
 ## Designer Smoke
 
 Brand:

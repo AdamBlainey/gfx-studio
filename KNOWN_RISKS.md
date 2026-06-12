@@ -196,6 +196,17 @@ Mitigation:
 - Use a single instance until persistence/session storage is designed.
 - Keep multi-instance scaling deferred until shared session storage or sticky routing exists.
 
+### Risk: Landing Page Overpromises Before Beta Infrastructure Exists
+
+The MixUp landing page can make the Render staging app feel like a finished hosted product. GFX Studio does not yet have auth, accounts, workspaces, billing, durable persistence, production storage, or production asset guarantees.
+
+Mitigation:
+- Use preview/staging CTA language such as `Open Studio Preview`.
+- Avoid login, signup, account, billing, or production-use wording until those systems exist.
+- Do not invite broad beta traffic until access posture is decided.
+- Tell testers to export `.gfxproject.json` files to keep Shows.
+- Do not promise persistence, accounts, workspaces, billing, or production-safe storage.
+
 ### Risk: Thumbnail / Cache Overbuild Before Project Model
 
 Generic thumbnails/icons help visual recognition, but true rendered thumbnails and caching intersect with persistence, assets, and project storage.

@@ -61,6 +61,12 @@ This is a staging/public-preview deployment, not production infrastructure. Rend
 
 See `PASS_11K_RENDER_STAGING_DEPLOYMENT.md` for the recorded deployment details and public smoke results.
 
+### Landing Page Handoff
+
+The intended marketing and entry page is [https://mixup.live/gfx-studio/](https://mixup.live/gfx-studio/). That landing page should hand trusted testers to the Render staging app with preview/staging CTA language, not login/signup language yet.
+
+Recommended CTA copy is `Open Studio Preview`. Keep the `.gfxproject.json` export note visible because persistence, auth, accounts, workspaces, billing, and production storage are not implemented. See `PASS_11L_MIXUP_LANDING_HANDOFF_PLAN.md`.
+
 ### Render Staging Prep
 
 The first staging target is a single Render Node Web Service. Use `npm start` as the start command and `/api/health` as the health check path. No required environment variables or secrets are needed; Render supplies `PORT`.
