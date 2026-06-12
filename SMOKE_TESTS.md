@@ -66,6 +66,8 @@ Use these smoke tests to validate the current app before larger milestones. The 
 ## Staging / Online Preview Smoke
 
 - [ ] Public/staging URL loads without local-only assumptions.
+- [ ] Render `/api/health` returns `{"ok":true}`.
+- [ ] Render free-tier cold start wakes successfully if the service slept.
 - [ ] `?view=home&session=staging-smoke&reset=1` loads Home.
 - [ ] `?view=gateway&session=staging-smoke` loads the same Home surface.
 - [ ] `?view=designer&session=staging-smoke` loads Designer.
@@ -82,6 +84,7 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Take changes Output because Program changes.
 - [ ] Clear Program and Clear Both blank Output.
 - [ ] Refresh loss is expected until persistence exists.
+- [ ] Session state loss after service sleep/restart/deploy is expected until persistence exists.
 - [ ] Different session ids should not collide under the current session architecture.
 - [ ] Two browser windows with the same session id share updates if Server-Sent Events are supported by the host.
 - [ ] Archive untouched remains part of repo smoke, not runtime smoke.

@@ -184,6 +184,18 @@ Mitigation:
 - Avoid inviting beta testers until staging limitations, session isolation, and data-loss expectations are understood.
 - Do not add persistence, auth, accounts, or storage as side effects of deployment readiness.
 
+### Risk: Free Staging Host Sleep/Restart Loses In-Memory Sessions
+
+The first Render staging target may run on a free or low-cost instance that sleeps, restarts, redeploys, or is replaced. Because the current server stores sessions in process memory, those events can clear server-side session state. Browser cache may recover some local state for a user, but it is not a production persistence guarantee.
+
+Mitigation:
+- Treat staging as demo/preview only.
+- Tell testers to export `.gfxproject.json`.
+- Do not operate production shows from staging.
+- Do not promise persistence before storage exists.
+- Use a single instance until persistence/session storage is designed.
+- Keep multi-instance scaling deferred until shared session storage or sticky routing exists.
+
 ### Risk: Thumbnail / Cache Overbuild Before Project Model
 
 Generic thumbnails/icons help visual recognition, but true rendered thumbnails and caching intersect with persistence, assets, and project storage.

@@ -53,6 +53,12 @@ Current Home/Show data is temporary and session-local. There is no production pe
 
 See `PASS_11I_DEPLOYMENT_READINESS_PLAN.md` for the current deployment-readiness plan, safe exposure boundaries, and staging smoke checklist.
 
+### Render Staging Prep
+
+The first staging target is a single Render Node Web Service. Use `npm start` as the start command and `/api/health` as the health check path. No required environment variables or secrets are needed; Render supplies `PORT`.
+
+Current data remains temporary/session-local on staging. Export `.gfxproject.json` to keep work. See `PASS_11J_RENDER_STAGING_PREP.md`.
+
 ## Archive
 
 The previous sports timer/widget prototype has been preserved under:

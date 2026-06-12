@@ -606,6 +606,25 @@ test('Pass 11I deployment readiness plan documents runtime and staging boundarie
   assert.match(doc, /Do not pursue static-only hosting for the first staging pass/i);
 });
 
+test('Pass 11J Render staging prep documents first hosted preview setup', () => {
+  const doc = readFileSync(new URL('../PASS_11J_RENDER_STAGING_PREP.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Render Staging Prep/);
+  assert.match(doc, /single Node web service/i);
+  assert.match(doc, /GitHub-connected Node Web Service/i);
+  assert.match(doc, /npm start/);
+  assert.match(doc, /\/api\/health/);
+  assert.match(doc, /PORT/);
+  assert.match(doc, /no required secrets or environment variables/i);
+  assert.match(doc, /same-origin frontend, API, and SSE behavior/i);
+  assert.match(doc, /https:\/\/<render-service>\.onrender\.com/);
+  assert.match(doc, /No `render\.yaml` is added in this pass/);
+  assert.match(doc, /in-memory server state is lost on restart/i);
+  assert.match(doc, /\.gfxproject\.json` export is the current keep-your-work path/);
+  assert.match(doc, /two browser windows with `session=render-smoke` receive same-session updates/);
+  assert.match(doc, /different `session=render-smoke-other` does not collide/);
+});
+
 test('README documents current manual show portability boundaries', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
@@ -636,6 +655,12 @@ test('README documents current manual show portability boundaries', () => {
   assert.match(readme, /no production persistence, backend storage, authentication, accounts, workspaces, or billing yet/i);
   assert.match(readme, /Export a `\.gfxproject\.json` file to keep work/);
   assert.match(readme, /PASS_11I_DEPLOYMENT_READINESS_PLAN\.md/);
+  assert.match(readme, /### Render Staging Prep/);
+  assert.match(readme, /single Render Node Web Service/);
+  assert.match(readme, /Use `npm start` as the start command and `\/api\/health` as the health check path/);
+  assert.match(readme, /No required environment variables or secrets are needed/);
+  assert.match(readme, /Render supplies `PORT`/);
+  assert.match(readme, /PASS_11J_RENDER_STAGING_PREP\.md/);
 });
 
 test('Gateway smoke docs cover multi-show workflow and refresh boundary', () => {
@@ -667,6 +692,8 @@ test('Staging smoke docs cover online preview route and Output boundaries', () =
 
   assert.match(smoke, /## Staging \/ Online Preview Smoke/);
   assert.match(smoke, /Public\/staging URL loads without local-only assumptions/);
+  assert.match(smoke, /Render `\/api\/health` returns `\{"ok":true\}`/);
+  assert.match(smoke, /Render free-tier cold start wakes successfully/);
   assert.match(smoke, /\?view=home&session=staging-smoke&reset=1/);
   assert.match(smoke, /\?view=gateway&session=staging-smoke/);
   assert.match(smoke, /\?view=designer&session=staging-smoke/);
@@ -676,6 +703,7 @@ test('Staging smoke docs cover online preview route and Output boundaries', () =
   assert.match(smoke, /Export Show downloads a `\.gfxproject\.json` file/);
   assert.match(smoke, /Output is chrome-free and Program-only/);
   assert.match(smoke, /Refresh loss is expected until persistence exists/);
+  assert.match(smoke, /Session state loss after service sleep\/restart\/deploy is expected/);
   assert.match(smoke, /Different session ids should not collide/);
   assert.match(smoke, /Two browser windows with the same session id share updates/);
 });
@@ -694,6 +722,10 @@ test('Known risks document future Design Show and Live Show split', () => {
   assert.match(risks, /no production persistence, auth, accounts, workspaces, billing, or production asset storage/);
   assert.match(risks, /Use staging for workflow demos and preview feedback, not production shows/);
   assert.match(risks, /Do not upload sensitive customer assets to staging/);
+  assert.match(risks, /Free Staging Host Sleep\/Restart Loses In-Memory Sessions/);
+  assert.match(risks, /current server stores sessions in process memory/);
+  assert.match(risks, /Tell testers to export `\.gfxproject\.json`/);
+  assert.match(risks, /Use a single instance until persistence\/session storage is designed/);
 });
 
 test('future multi-select and FAK plans document larger deferred UX work', () => {
