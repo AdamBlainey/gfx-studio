@@ -65,9 +65,12 @@ Use these smoke tests to validate the current app before larger milestones. The 
 
 ## Staging / Online Preview Smoke
 
+- [ ] Current staging URL is [https://gfx-studio.onrender.com](https://gfx-studio.onrender.com).
+- [ ] Health URL [https://gfx-studio.onrender.com/api/health](https://gfx-studio.onrender.com/api/health) returns `{"ok":true}`.
 - [ ] Public/staging URL loads without local-only assumptions.
 - [ ] Render `/api/health` returns `{"ok":true}`.
 - [ ] Render free-tier cold start wakes successfully if the service slept.
+- [ ] `https://gfx-studio.onrender.com/?view=home&session=staging-smoke&reset=1` loads Home.
 - [ ] `?view=home&session=staging-smoke&reset=1` loads Home.
 - [ ] `?view=gateway&session=staging-smoke` loads the same Home surface.
 - [ ] `?view=designer&session=staging-smoke` loads Designer.

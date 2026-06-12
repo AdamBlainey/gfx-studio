@@ -47,11 +47,19 @@ The app and shared session transport run together on [http://localhost:8000](htt
 
 ## Deployment Status
 
-Online staging is being planned, not deployed yet. The current app should be treated as a Node-served preview shell: `npm start` serves both the frontend and the shared session API/Server-Sent Events transport.
+Online staging is live as a Render public-preview service. The current app should be treated as a Node-served preview shell: `npm start` serves both the frontend and the shared session API/Server-Sent Events transport.
 
 Current Home/Show data is temporary and session-local. There is no production persistence, backend storage, authentication, accounts, workspaces, or billing yet. Export a `.gfxproject.json` file to keep work beyond the current preview session.
 
 See `PASS_11I_DEPLOYMENT_READINESS_PLAN.md` for the current deployment-readiness plan, safe exposure boundaries, and staging smoke checklist.
+
+### Current Staging URL
+
+Render staging is available at [https://gfx-studio.onrender.com](https://gfx-studio.onrender.com).
+
+This is a staging/public-preview deployment, not production infrastructure. Render's free instance may sleep after inactivity, so first requests can cold-start slowly. Current data remains temporary/session-local on staging; export `.gfxproject.json` to keep work.
+
+See `PASS_11K_RENDER_STAGING_DEPLOYMENT.md` for the recorded deployment details and public smoke results.
 
 ### Render Staging Prep
 

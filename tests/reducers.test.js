@@ -625,6 +625,28 @@ test('Pass 11J Render staging prep documents first hosted preview setup', () => 
   assert.match(doc, /different `session=render-smoke-other` does not collide/);
 });
 
+test('Pass 11K Render staging deployment records live URL and smoke results', () => {
+  const doc = readFileSync(new URL('../PASS_11K_RENDER_STAGING_DEPLOYMENT.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Render Staging Deployment/);
+  assert.match(doc, /https:\/\/gfx-studio\.onrender\.com/);
+  assert.match(doc, /https:\/\/gfx-studio\.onrender\.com\/api\/health/);
+  assert.match(doc, /7ec234b7d176198d8a19efc8f44889265e50af64/);
+  assert.match(doc, /Node\.js runtime observed in Render logs: `24\.14\.1`/);
+  assert.match(doc, /WEB_CONCURRENCY=1/);
+  assert.match(doc, /free instance spins down with inactivity/i);
+  assert.match(doc, /delay requests by 50\+ seconds/i);
+  assert.match(doc, /No `render\.yaml` was added/);
+  assert.match(doc, /No package `engines` field was added/);
+  assert.match(doc, /no durable persistence/i);
+  assert.match(doc, /no auth, accounts, workspaces, teams, or billing/i);
+  assert.match(doc, /\.gfxproject\.json` export\/import remains the way to keep work/);
+  assert.match(doc, /\/api\/health`: PASS/);
+  assert.match(doc, /Browser Home route: PASS/);
+  assert.match(doc, /Browser Output route: PASS/);
+  assert.match(doc, /Manual verification required before treating staging as beta-ready/);
+});
+
 test('README documents current manual show portability boundaries', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
@@ -649,12 +671,16 @@ test('README documents current manual show portability boundaries', () => {
   assert.match(readme, /PASS_12B_OPERATOR_FAST_ACCESS_KEYS_PLAN\.md/);
   assert.match(readme, /planned future passes, not current behavior/);
   assert.match(readme, /## Deployment Status/);
-  assert.match(readme, /Online staging is being planned, not deployed yet/);
+  assert.match(readme, /Online staging is live as a Render public-preview service/);
   assert.match(readme, /Node-served preview shell/);
   assert.match(readme, /shared session API\/Server-Sent Events transport/);
   assert.match(readme, /no production persistence, backend storage, authentication, accounts, workspaces, or billing yet/i);
   assert.match(readme, /Export a `\.gfxproject\.json` file to keep work/);
   assert.match(readme, /PASS_11I_DEPLOYMENT_READINESS_PLAN\.md/);
+  assert.match(readme, /### Current Staging URL/);
+  assert.match(readme, /https:\/\/gfx-studio\.onrender\.com/);
+  assert.match(readme, /Render's free instance may sleep after inactivity/);
+  assert.match(readme, /PASS_11K_RENDER_STAGING_DEPLOYMENT\.md/);
   assert.match(readme, /### Render Staging Prep/);
   assert.match(readme, /single Render Node Web Service/);
   assert.match(readme, /Use `npm start` as the start command and `\/api\/health` as the health check path/);
@@ -691,6 +717,9 @@ test('Staging smoke docs cover online preview route and Output boundaries', () =
   const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
 
   assert.match(smoke, /## Staging \/ Online Preview Smoke/);
+  assert.match(smoke, /https:\/\/gfx-studio\.onrender\.com/);
+  assert.match(smoke, /https:\/\/gfx-studio\.onrender\.com\/api\/health/);
+  assert.match(smoke, /https:\/\/gfx-studio\.onrender\.com\/\?view=home&session=staging-smoke&reset=1/);
   assert.match(smoke, /Public\/staging URL loads without local-only assumptions/);
   assert.match(smoke, /Render `\/api\/health` returns `\{"ok":true\}`/);
   assert.match(smoke, /Render free-tier cold start wakes successfully/);
