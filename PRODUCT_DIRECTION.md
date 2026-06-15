@@ -115,6 +115,8 @@ Recent H2R user feedback validates live operator needs, multi-output interest, c
 
 This feedback should shape the roadmap, but GFX Studio should not become an H2R clone. The near-term path remains trusted preview stabilization and auth/access posture before a wider beta cohort.
 
+The wider beta path should use controlled access before broad signup. Invite/referral loops may become useful growth mechanics later, but they belong after basic auth, billing/entitlements, and abuse-prevention planning.
+
 ### Avid/Pinnacle Deko
 
 Useful reference for broadcast character generator concepts, especially:

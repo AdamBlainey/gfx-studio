@@ -87,6 +87,7 @@ Stop and ask before:
 - Starting persistence or project management implementation
 - Introducing a backend
 - Adding authentication
+- Adding referral or invite-reward loops
 - Adding billing
 - Adding direct-to-Program behavior
 - Making broad architectural changes

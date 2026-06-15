@@ -761,6 +761,32 @@ test('Pass 11Q H2R feedback bridge keeps auth access before wider beta', () => {
   assert.match(doc, /\.gfxproject\.json` remains the internal authoring source of truth/);
 });
 
+test('Pass 11R auth access posture plan keeps beta access scoped', () => {
+  const doc = readFileSync(new URL('../PASS_11R_AUTH_ACCESS_POSTURE_PLAN.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Auth Access Posture Plan/);
+  assert.match(doc, /controlled access, tester identity, privacy\/telemetry posture/);
+  assert.match(doc, /Trusted preview -> auth\/access posture -> wider beta cohort -> telemetry\/dashboard -> paid\/referral loops later/);
+  assert.match(doc, /dash\.mixup\.live/);
+  assert.match(doc, /What Auth Must Solve First/);
+  assert.match(doc, /invite-only/);
+  assert.match(doc, /Candidate Access Models/);
+  assert.match(doc, /Shared Preview Link Only/);
+  assert.match(doc, /Password-Protected Preview/);
+  assert.match(doc, /Invite-Code Access/);
+  assert.match(doc, /Account Login With Invite Allowlist/);
+  assert.match(doc, /Favor Model D for wider beta planning/);
+  assert.match(doc, /keep `\.gfxproject\.json` export as fallback/);
+  assert.match(doc, /Do we require durable project storage before inviting a wider beta cohort/);
+  assert.match(doc, /Do not promise durable work unless it exists/);
+  assert.match(doc, /referral loop/);
+  assert.match(doc, /free month or credit/);
+  assert.match(doc, /billing\/Stripe exists/);
+  assert.match(doc, /fraud\/abuse rules exist/);
+  assert.match(doc, /do not implement auth in this pass/i);
+  assert.match(doc, /do not implement billing\/referrals/i);
+});
+
 test('README documents current manual show portability boundaries', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
@@ -798,6 +824,9 @@ test('README documents current manual show portability boundaries', () => {
   assert.match(readme, /Will\/H2R feedback has been captured as roadmap evidence/);
   assert.match(readme, /auth\/access posture comes before a wider beta cohort and advanced roadmap modules/);
   assert.match(readme, /PASS_11Q_H2R_FEEDBACK_AND_BETA_AUTH_ROADMAP\.md/);
+  assert.match(readme, /Auth\/access posture is planned before a wider beta cohort/);
+  assert.match(readme, /Invite\/referral rewards such as free-month credits are future growth and billing mechanics/);
+  assert.match(readme, /PASS_11R_AUTH_ACCESS_POSTURE_PLAN\.md/);
   assert.match(readme, /## Deployment Status/);
   assert.match(readme, /Online staging is live as a Render public-preview service/);
   assert.match(readme, /Node-served preview shell/);
@@ -917,6 +946,12 @@ test('Known risks document future Design Show and Live Show split', () => {
   assert.match(risks, /Capture Will\/H2R feedback as roadmap evidence/);
   assert.match(risks, /Separate auth\/beta prerequisites from feature modules/);
   assert.match(risks, /Use broader beta feedback to prioritize roadmap modules/);
+  assert.match(risks, /Invite\/Referral Growth Loop Arrives Before Auth\/Billing Foundations/);
+  assert.match(risks, /free-month credits require auth, billing, entitlements, attribution, privacy, and abuse-prevention foundations/);
+  assert.match(risks, /Keep initial beta invite-only and controlled/);
+  assert.match(risks, /Auth Implies Persistence Before Persistence Exists/);
+  assert.match(risks, /Do not promise saved accounts\/projects unless implemented/);
+  assert.match(risks, /session URLs as convenience routing, not security boundaries/);
   assert.match(risks, /Telemetry Captures Creative Or Personal Content Too Early/);
   assert.match(risks, /accidentally capture private creative work or personal data/);
   assert.match(risks, /Track counts, workflow actions, routes, and error categories, not content/);
@@ -946,6 +981,9 @@ test('future multi-select and FAK plans document larger deferred UX work', () =>
   assert.match(direction, /multi-output interest, comment workflows, hardware control, imported WebM motion graphics, and instant lower-third text corrections/);
   assert.match(direction, /should not become an H2R clone/);
   assert.match(direction, /auth\/access posture before a wider beta cohort/);
+  assert.match(direction, /controlled access before broad signup/);
+  assert.match(direction, /Invite\/referral loops may become useful growth mechanics later/);
+  assert.match(direction, /after basic auth, billing\/entitlements, and abuse-prevention planning/);
 });
 
 test('Workflow documents two-week sprint discipline after staging deploy', () => {
@@ -960,6 +998,7 @@ test('Workflow documents two-week sprint discipline after staging deploy', () =>
   assert.match(workflow, /Trusted-preview feedback should be captured manually until telemetry is deliberately scoped/);
   assert.match(workflow, /Absence of telemetry is not a blocker for the first trusted preview/);
   assert.match(workflow, /do not add analytics as a side effect of unrelated work/);
+  assert.match(workflow, /Adding referral or invite-reward loops/);
 });
 
 test('Gateway view model summarizes the current local Show safely', () => {

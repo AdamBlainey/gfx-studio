@@ -45,6 +45,8 @@ Telemetry is planned, not implemented. Trusted preview currently relies on smoke
 
 Will/H2R feedback has been captured as roadmap evidence for live operation, instant lower-third text updates, comments, multi-output, WebM, and hardware control. It does not change the near-term path: auth/access posture comes before a wider beta cohort and advanced roadmap modules. See `PASS_11Q_H2R_FEEDBACK_AND_BETA_AUTH_ROADMAP.md`.
 
+Auth/access posture is planned before a wider beta cohort. Invite/referral rewards such as free-month credits are future growth and billing mechanics, not current beta scope. See `PASS_11R_AUTH_ACCESS_POSTURE_PLAN.md`.
+
 ## Local Run
 
 ```bash

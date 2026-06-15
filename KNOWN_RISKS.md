@@ -229,6 +229,28 @@ Mitigation:
 - Avoid building comments, multi-output, WebM, hardware, NDI, or FAK until scoped.
 - Use broader beta feedback to prioritize roadmap modules.
 
+### Risk: Invite/Referral Growth Loop Arrives Before Auth/Billing Foundations
+
+A Gmail-style invite/referral loop could help beta growth later, but referral rewards or free-month credits require auth, billing, entitlements, attribution, privacy, and abuse-prevention foundations.
+
+Mitigation:
+- Build basic auth/access first.
+- Defer free-month/referral rewards until billing/entitlements exist.
+- Prevent invite sharing/abuse before public growth loops.
+- Keep initial beta invite-only and controlled.
+- Do not use referral language on the landing page until ready.
+
+### Risk: Auth Implies Persistence Before Persistence Exists
+
+Adding login can make testers assume their Shows are durably saved. Current staging work remains temporary/session-local unless explicit persistence is implemented.
+
+Mitigation:
+- Keep export-to-keep language visible.
+- Do not promise saved accounts/projects unless implemented.
+- Decide whether wider beta requires account-owned persistence.
+- Treat session URLs as convenience routing, not security boundaries.
+- Keep `.gfxproject.json` export as the honest keep-work path until persistence exists.
+
 ### Risk: Telemetry Captures Creative Or Personal Content Too Early
 
 Telemetry can help trusted preview learning, but it can also accidentally capture private creative work or personal data if it is added before the privacy posture is deliberate.
