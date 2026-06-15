@@ -740,6 +740,27 @@ test('Pass 11P lightweight telemetry plan protects trusted-preview content', () 
   assert.match(doc, /Do we need telemetry before 3-5 trusted testers/);
 });
 
+test('Pass 11Q H2R feedback bridge keeps auth access before wider beta', () => {
+  const doc = readFileSync(new URL('../PASS_11Q_H2R_FEEDBACK_AND_BETA_AUTH_ROADMAP.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /H2R Feedback And Beta Auth Roadmap/);
+  assert.match(doc, /Will Johnson's H2R feedback validates/);
+  assert.match(doc, /Trusted preview -> auth\/access posture -> wider beta cohort -> roadmap modules/);
+  assert.match(doc, /Do not let exciting H2R feature requests derail beta infrastructure/);
+  assert.match(doc, /second-person live text correction matters/);
+  assert.match(doc, /Program and Preview monitoring matter/);
+  assert.match(doc, /WebM motion graphics matter/);
+  assert.match(doc, /YouTube, Facebook, and Rumble/);
+  assert.match(doc, /Structural Design Edits Vs Bound Live Fields/);
+  assert.match(doc, /instant lower-third update requirement/);
+  assert.match(doc, /GDD-style editable fields/);
+  assert.match(doc, /metrics destination: `dash\.mixup\.live`/);
+  assert.match(doc, /auth\/access posture/);
+  assert.match(doc, /wider beta cohort/);
+  assert.match(doc, /Do not implement all 4 outputs yet/);
+  assert.match(doc, /\.gfxproject\.json` remains the internal authoring source of truth/);
+});
+
 test('README documents current manual show portability boundaries', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
@@ -774,6 +795,9 @@ test('README documents current manual show portability boundaries', () => {
   assert.match(readme, /structured tester feedback, and GitHub issue capture/);
   assert.match(readme, /workflow counts and errors, not creative content/);
   assert.match(readme, /PASS_11P_LIGHTWEIGHT_TELEMETRY_PLAN\.md/);
+  assert.match(readme, /Will\/H2R feedback has been captured as roadmap evidence/);
+  assert.match(readme, /auth\/access posture comes before a wider beta cohort and advanced roadmap modules/);
+  assert.match(readme, /PASS_11Q_H2R_FEEDBACK_AND_BETA_AUTH_ROADMAP\.md/);
   assert.match(readme, /## Deployment Status/);
   assert.match(readme, /Online staging is live as a Render public-preview service/);
   assert.match(readme, /Node-served preview shell/);
@@ -888,6 +912,11 @@ test('Known risks document future Design Show and Live Show split', () => {
   assert.match(risks, /lower-third field updates, comment highlighting, multi-output, hardware control, OGraf\/GDD, WebM imports, auth, telemetry, and persistence/);
   assert.match(risks, /Sort each item into sprint now, roadmap later, or parked/);
   assert.match(risks, /Prioritize staging reliability and tester blockers first/);
+  assert.match(risks, /H2R Feedback Pulls Advanced Features Ahead Of Beta Readiness/);
+  assert.match(risks, /comment highlights, multi-output, WebM imports, hardware control, NDI, or FAK assignment before auth\/access posture/);
+  assert.match(risks, /Capture Will\/H2R feedback as roadmap evidence/);
+  assert.match(risks, /Separate auth\/beta prerequisites from feature modules/);
+  assert.match(risks, /Use broader beta feedback to prioritize roadmap modules/);
   assert.match(risks, /Telemetry Captures Creative Or Personal Content Too Early/);
   assert.match(risks, /accidentally capture private creative work or personal data/);
   assert.match(risks, /Track counts, workflow actions, routes, and error categories, not content/);
@@ -899,6 +928,7 @@ test('future multi-select and FAK plans document larger deferred UX work', () =>
   const multiSelect = readFileSync(new URL('../PASS_12A_DESIGNER_MULTI_SELECT_PLAN.md', import.meta.url), 'utf8');
   const fak = readFileSync(new URL('../PASS_12B_OPERATOR_FAST_ACCESS_KEYS_PLAN.md', import.meta.url), 'utf8');
   const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const direction = readFileSync(new URL('../PRODUCT_DIRECTION.md', import.meta.url), 'utf8');
 
   assert.match(multiSelect, /shift-click/i);
   assert.match(multiSelect, /marquee select/i);
@@ -912,6 +942,10 @@ test('future multi-select and FAK plans document larger deferred UX work', () =>
   assert.match(fak, /Output changes only when Program changes/i);
   assert.match(risks, /Designer Multi-Select Becomes A Quick Patch/);
   assert.match(risks, /Operator Row-Index Shortcuts Do Not Scale/);
+  assert.match(direction, /H2R Graphics/);
+  assert.match(direction, /multi-output interest, comment workflows, hardware control, imported WebM motion graphics, and instant lower-third text corrections/);
+  assert.match(direction, /should not become an H2R clone/);
+  assert.match(direction, /auth\/access posture before a wider beta cohort/);
 });
 
 test('Workflow documents two-week sprint discipline after staging deploy', () => {

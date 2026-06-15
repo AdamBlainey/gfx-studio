@@ -43,6 +43,8 @@ Keyboard shortcuts are intentionally simple for trusted preview: Designer copy/p
 
 Telemetry is planned, not implemented. Trusted preview currently relies on smoke tests, structured tester feedback, and GitHub issue capture; future telemetry should track workflow counts and errors, not creative content. See `PASS_11P_LIGHTWEIGHT_TELEMETRY_PLAN.md`.
 
+Will/H2R feedback has been captured as roadmap evidence for live operation, instant lower-third text updates, comments, multi-output, WebM, and hardware control. It does not change the near-term path: auth/access posture comes before a wider beta cohort and advanced roadmap modules. See `PASS_11Q_H2R_FEEDBACK_AND_BETA_AUTH_ROADMAP.md`.
+
 ## Local Run
 
 ```bash

@@ -109,6 +109,12 @@ It should avoid UI chrome and preserve clean broadcast output.
 
 Useful reference for live graphics creation and operation.
 
+### H2R Graphics
+
+Recent H2R user feedback validates live operator needs, multi-output interest, comment workflows, hardware control, imported WebM motion graphics, and instant lower-third text corrections.
+
+This feedback should shape the roadmap, but GFX Studio should not become an H2R clone. The near-term path remains trusted preview stabilization and auth/access posture before a wider beta cohort.
+
 ### Avid/Pinnacle Deko
 
 Useful reference for broadcast character generator concepts, especially:

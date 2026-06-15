@@ -218,6 +218,17 @@ Mitigation:
 - Keep advanced features planned until explicitly scoped.
 - Protect Output safety, Preview/Program snapshot isolation, and session-local data honesty.
 
+### Risk: H2R Feedback Pulls Advanced Features Ahead Of Beta Readiness
+
+Will/H2R feedback validates important roadmap directions, but building comment highlights, multi-output, WebM imports, hardware control, NDI, or FAK assignment before auth/access posture could delay a manageable wider beta.
+
+Mitigation:
+- Capture Will/H2R feedback as roadmap evidence.
+- Separate auth/beta prerequisites from feature modules.
+- Keep Sprint 1 focused on stabilization and beta access.
+- Avoid building comments, multi-output, WebM, hardware, NDI, or FAK until scoped.
+- Use broader beta feedback to prioritize roadmap modules.
+
 ### Risk: Telemetry Captures Creative Or Personal Content Too Early
 
 Telemetry can help trusted preview learning, but it can also accidentally capture private creative work or personal data if it is added before the privacy posture is deliberate.
