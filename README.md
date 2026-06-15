@@ -37,6 +37,8 @@ A local Home prototype is available at `/?view=gateway&session=demo` and `/?view
 
 Recent rehearsal UX notes are captured in `PASS_12A_DESIGNER_MULTI_SELECT_PLAN.md` and `PASS_12B_OPERATOR_FAST_ACCESS_KEYS_PLAN.md`. Multi-select and Deko-style Fast Access Keys are planned future passes, not current behavior.
 
+The current operating phase is trusted preview stabilization. The first two-week sprint should prioritize public-path smoke, trusted tester feedback, H2R/Will roadmap capture, telemetry planning, and auth/access posture before broad feature work. See `PASS_11N_FIRST_TWO_WEEK_SPRINT_PLAN.md`.
+
 ## Local Run
 
 ```bash

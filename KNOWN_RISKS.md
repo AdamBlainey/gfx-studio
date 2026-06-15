@@ -207,6 +207,17 @@ Mitigation:
 - Tell testers to export `.gfxproject.json` files to keep Shows.
 - Do not promise persistence, accounts, workspaces, billing, or production-safe storage.
 
+### Risk: Trusted Preview Feedback Causes Roadmap Whiplash
+
+Trusted preview feedback can surface many valuable directions at once: lower-third field updates, comment highlighting, multi-output, hardware control, OGraf/GDD, WebM imports, auth, telemetry, and persistence. Implementing all of them immediately would risk destabilizing the public preview before the core workflow is reliable.
+
+Mitigation:
+- Capture feedback into issues or sprint notes.
+- Sort each item into sprint now, roadmap later, or parked.
+- Prioritize staging reliability and tester blockers first.
+- Keep advanced features planned until explicitly scoped.
+- Protect Output safety, Preview/Program snapshot isolation, and session-local data honesty.
+
 ### Risk: Thumbnail / Cache Overbuild Before Project Model
 
 Generic thumbnails/icons help visual recognition, but true rendered thumbnails and caching intersect with persistence, assets, and project storage.

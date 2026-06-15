@@ -669,6 +669,31 @@ test('Pass 11L MixUp landing handoff plan documents safe CTA posture', () => {
   assert.match(doc, /Do not overpromise features that are not implemented/);
 });
 
+test('Pass 11N first sprint plan prioritizes trusted preview stabilization', () => {
+  const doc = readFileSync(new URL('../PASS_11N_FIRST_TWO_WEEK_SPRINT_PLAN.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /First Two-Week Sprint Plan/);
+  assert.match(doc, /Sprint 1 - Trusted Preview Stabilization/);
+  assert.match(doc, /June 15, 2026 through June 29, 2026/);
+  assert.match(doc, /Oscar trusted-preview feedback/);
+  assert.match(doc, /H2R \/ Will feedback/);
+  assert.match(doc, /instant lower-third field updates/i);
+  assert.match(doc, /telemetry plan before broader beta/i);
+  assert.match(doc, /auth\/access posture before public beta/i);
+  assert.match(doc, /OGraf\/GDD export compatibility planning/);
+  assert.match(doc, /OGraf and GDD belong in roadmap planning, not immediate Sprint 1 implementation/);
+  assert.match(doc, /Google Search Console/);
+  assert.match(doc, /browser-based broadcast graphics studio/);
+  assert.match(doc, /H2R alternatives \/ comparison, only if honest and researched later/);
+  assert.match(doc, /#34/);
+  assert.match(doc, /#35/);
+  assert.match(doc, /#40/);
+  assert.match(doc, /#42/);
+  assert.match(doc, /#43/);
+  assert.match(doc, /Do not implement unless explicitly re-scoped/);
+  assert.match(doc, /\.gfxproject\.json/);
+});
+
 test('README documents current manual show portability boundaries', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
@@ -692,6 +717,9 @@ test('README documents current manual show portability boundaries', () => {
   assert.match(readme, /PASS_12A_DESIGNER_MULTI_SELECT_PLAN\.md/);
   assert.match(readme, /PASS_12B_OPERATOR_FAST_ACCESS_KEYS_PLAN\.md/);
   assert.match(readme, /planned future passes, not current behavior/);
+  assert.match(readme, /trusted preview stabilization/);
+  assert.match(readme, /public-path smoke, trusted tester feedback, H2R\/Will roadmap capture, telemetry planning, and auth\/access posture/);
+  assert.match(readme, /PASS_11N_FIRST_TWO_WEEK_SPRINT_PLAN\.md/);
   assert.match(readme, /## Deployment Status/);
   assert.match(readme, /Online staging is live as a Render public-preview service/);
   assert.match(readme, /Node-served preview shell/);
@@ -794,6 +822,10 @@ test('Known risks document future Design Show and Live Show split', () => {
   assert.match(risks, /Use preview\/staging CTA language such as `Open Studio Preview`/);
   assert.match(risks, /Avoid login, signup, account, billing, or production-use wording/);
   assert.match(risks, /Do not invite broad beta traffic until access posture is decided/);
+  assert.match(risks, /Trusted Preview Feedback Causes Roadmap Whiplash/);
+  assert.match(risks, /lower-third field updates, comment highlighting, multi-output, hardware control, OGraf\/GDD, WebM imports, auth, telemetry, and persistence/);
+  assert.match(risks, /Sort each item into sprint now, roadmap later, or parked/);
+  assert.match(risks, /Prioritize staging reliability and tester blockers first/);
 });
 
 test('future multi-select and FAK plans document larger deferred UX work', () => {
@@ -813,6 +845,17 @@ test('future multi-select and FAK plans document larger deferred UX work', () =>
   assert.match(fak, /Output changes only when Program changes/i);
   assert.match(risks, /Designer Multi-Select Becomes A Quick Patch/);
   assert.match(risks, /Operator Row-Index Shortcuts Do Not Scale/);
+});
+
+test('Workflow documents two-week sprint discipline after staging deploy', () => {
+  const workflow = readFileSync(new URL('../WORKFLOW.md', import.meta.url), 'utf8');
+
+  assert.match(workflow, /Trusted Preview Sprint Practice/);
+  assert.match(workflow, /scoped two-week sprints/);
+  assert.match(workflow, /tested public-preview feedback/);
+  assert.match(workflow, /trusted tester notes/);
+  assert.match(workflow, /sprint now \/ roadmap later \/ parked/);
+  assert.match(workflow, /protect staging reliability, Output safety, and the session-local data boundary/);
 });
 
 test('Gateway view model summarizes the current local Show safely', () => {
