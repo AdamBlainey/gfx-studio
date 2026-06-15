@@ -39,6 +39,8 @@ Recent rehearsal UX notes are captured in `PASS_12A_DESIGNER_MULTI_SELECT_PLAN.m
 
 The current operating phase is trusted preview stabilization. The first two-week sprint should prioritize public-path smoke, trusted tester feedback, H2R/Will roadmap capture, telemetry planning, and auth/access posture before broad feature work. See `PASS_11N_FIRST_TWO_WEEK_SPRINT_PLAN.md`.
 
+Keyboard shortcuts are intentionally simple for trusted preview: Designer copy/paste supports macOS Command and Windows/Linux Control, while Operator `1-9` shortcuts are row-index shortcuts. Assigned Fast Access Keys remain future roadmap work. See `PASS_11O_CROSS_PLATFORM_SHORTCUT_AUDIT.md`.
+
 ## Local Run
 
 ```bash

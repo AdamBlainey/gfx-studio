@@ -2153,7 +2153,7 @@ export function renderOperatorShortcutHelpMarkup() {
   const shortcuts = [
     ['1-9', 'Select sequence row'],
     ['Arrow Up / Down', 'Move selection'],
-    ['L', 'Load to Preview'],
+    ['L', 'Load selected row to Preview'],
     ['N', 'Next to Preview'],
     ['Enter', 'Take to Program'],
     ['S', 'Swap'],

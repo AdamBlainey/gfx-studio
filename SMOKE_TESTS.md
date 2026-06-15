@@ -103,6 +103,27 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Safety note mentions exporting `.gfxproject.json` files or equivalent tester keep-work guidance.
 - [ ] Render app health still passes after the landing link is added.
 
+## Cross-Platform Shortcut Smoke
+
+- [ ] macOS `Cmd+C` copies the selected Designer layer.
+- [ ] macOS `Cmd+V` pastes the copied Designer layer with a visible offset.
+- [ ] Windows/Linux `Ctrl+C` copy behavior is logic-audited and should copy the selected Designer layer.
+- [ ] Windows/Linux `Ctrl+V` paste behavior is logic-audited and should paste with a visible offset.
+- [ ] `Delete` / `Backspace` delete the selected Designer layer only when not editing text.
+- [ ] Designer shortcuts are suppressed in inputs, selects, textareas, contenteditable elements, and direct canvas text editing.
+- [ ] Operator `1-9` selects visible Sequence rows by row index.
+- [ ] Operator `Arrow Up / Down` moves Sequence selection.
+- [ ] Operator `L` loads the selected row to Preview.
+- [ ] Operator `N` loads Next to Preview.
+- [ ] Operator `Enter` Takes Preview to Program.
+- [ ] Operator `S` swaps Preview and Program.
+- [ ] Operator `Esc` clears Preview.
+- [ ] Operator `Shift+Delete / Shift+Backspace` clears Program.
+- [ ] Operator `Shift+Esc` clears Both.
+- [ ] Operator shortcuts are suppressed while typing or editing.
+- [ ] Windows manual smoke is pending until a Windows test machine is available.
+- [ ] Assigned Fast Access Keys remain future roadmap, not current behavior.
+
 ## Designer Smoke
 
 Brand:

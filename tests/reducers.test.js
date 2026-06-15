@@ -694,6 +694,27 @@ test('Pass 11N first sprint plan prioritizes trusted preview stabilization', () 
   assert.match(doc, /\.gfxproject\.json/);
 });
 
+test('Pass 11O cross-platform shortcut audit documents current Mac Windows behavior', () => {
+  const doc = readFileSync(new URL('../PASS_11O_CROSS_PLATFORM_SHORTCUT_AUDIT.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Cross-Platform Shortcut Audit/);
+  assert.match(doc, /Public staging smoke passed/);
+  assert.match(doc, /Cmd\+C/);
+  assert.match(doc, /Ctrl\+C/);
+  assert.match(doc, /Cmd\+V/);
+  assert.match(doc, /Ctrl\+V/);
+  assert.match(doc, /Delete/);
+  assert.match(doc, /Backspace/);
+  assert.match(doc, /input`, `textarea`, `select`, and `contenteditable` contexts/);
+  assert.match(doc, /1-9` selects visible Sequence rows by row index/);
+  assert.match(doc, /Digit1` through `Digit9`/);
+  assert.match(doc, /Windows manual smoke is pending/);
+  assert.match(doc, /PASS_12B_OPERATOR_FAST_ACCESS_KEYS_PLAN\.md/);
+  assert.match(doc, /Do not implement in this pass/);
+  assert.match(doc, /Fast Access Key assignment/);
+  assert.match(doc, /Output should remain Program-only/);
+});
+
 test('README documents current manual show portability boundaries', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
@@ -720,6 +741,10 @@ test('README documents current manual show portability boundaries', () => {
   assert.match(readme, /trusted preview stabilization/);
   assert.match(readme, /public-path smoke, trusted tester feedback, H2R\/Will roadmap capture, telemetry planning, and auth\/access posture/);
   assert.match(readme, /PASS_11N_FIRST_TWO_WEEK_SPRINT_PLAN\.md/);
+  assert.match(readme, /Keyboard shortcuts are intentionally simple for trusted preview/);
+  assert.match(readme, /macOS Command and Windows\/Linux Control/);
+  assert.match(readme, /Operator `1-9` shortcuts are row-index shortcuts/);
+  assert.match(readme, /PASS_11O_CROSS_PLATFORM_SHORTCUT_AUDIT\.md/);
   assert.match(readme, /## Deployment Status/);
   assert.match(readme, /Online staging is live as a Render public-preview service/);
   assert.match(readme, /Node-served preview shell/);
@@ -797,6 +822,14 @@ test('Staging smoke docs cover online preview route and Output boundaries', () =
   assert.match(smoke, /does not imply login, signup, accounts, billing, or production use/);
   assert.match(smoke, /does not promise persistence, accounts, workspaces, billing, or production-safe storage/);
   assert.match(smoke, /exporting `\.gfxproject\.json` files/);
+  assert.match(smoke, /## Cross-Platform Shortcut Smoke/);
+  assert.match(smoke, /macOS `Cmd\+C` copies the selected Designer layer/);
+  assert.match(smoke, /Windows\/Linux `Ctrl\+C` copy behavior is logic-audited/);
+  assert.match(smoke, /Designer shortcuts are suppressed in inputs, selects, textareas, contenteditable elements, and direct canvas text editing/);
+  assert.match(smoke, /Operator `1-9` selects visible Sequence rows by row index/);
+  assert.match(smoke, /Operator `Shift\+Delete \/ Shift\+Backspace` clears Program/);
+  assert.match(smoke, /Windows manual smoke is pending until a Windows test machine is available/);
+  assert.match(smoke, /Assigned Fast Access Keys remain future roadmap/);
 });
 
 test('Known risks document future Design Show and Live Show split', () => {
@@ -4426,7 +4459,7 @@ test('operator shortcut help renders current safe shortcuts', () => {
   assert.match(helpMarkup, /data-operator-shortcut-help/);
   assert.match(helpMarkup, /1-9[\s\S]*Select sequence row/);
   assert.match(helpMarkup, /Arrow Up \/ Down[\s\S]*Move selection/);
-  assert.match(helpMarkup, />L<[\s\S]*Load to Preview/);
+  assert.match(helpMarkup, />L<[\s\S]*Load selected row to Preview/);
   assert.match(helpMarkup, />N<[\s\S]*Next to Preview/);
   assert.match(helpMarkup, /Enter[\s\S]*Take to Program/);
   assert.match(helpMarkup, />S<[\s\S]*Swap/);
@@ -6349,6 +6382,39 @@ test('Designer copy paste keyboard shortcut duplicates selected text layer with 
   assert.equal(pasted.rotation, textLayer.rotation);
   assert.equal(pasted.x, textLayer.x + 24);
   assert.equal(pasted.y, textLayer.y + 24);
+});
+
+test('Designer Ctrl copy paste shortcut duplicates selected layer for Windows Linux logic', () => {
+  const session = createDefaultSession('designer-key-copy-paste-ctrl');
+  let copiedLayer = null;
+  let selectedLayerId = null;
+  const actions = createDesignerKeyboardActions(session);
+  const copyEvent = createKeyboardEvent('c', { ctrlKey: true });
+  const pasteEvent = createKeyboardEvent('v', { ctrlKey: true });
+
+  assert.equal(handleDesignerKeyboardShortcut(copyEvent, session, 'text-1', actions, {
+    setCopiedLayer: (layer) => {
+      copiedLayer = structuredClone(layer);
+    }
+  }), true);
+  assert.equal(copyEvent.defaultPrevented, true);
+  assert.equal(copiedLayer.id, 'text-1');
+
+  assert.equal(handleDesignerKeyboardShortcut(pasteEvent, session, 'text-1', actions, {
+    getCopiedLayer: () => copiedLayer,
+    createPastedLayerId: () => 'ctrl-text-copy',
+    selectLayer: (layerId) => {
+      selectedLayerId = layerId;
+    }
+  }), true);
+
+  const sourceLayer = getGraphicById(session, 'lower-third-demo').layers.find((layer) => layer.id === 'text-1');
+  const pastedLayer = getGraphicById(session, 'lower-third-demo').layers.find((layer) => layer.id === 'ctrl-text-copy');
+  assert.equal(pasteEvent.defaultPrevented, true);
+  assert.equal(selectedLayerId, 'ctrl-text-copy');
+  assert.equal(pastedLayer.text, sourceLayer.text);
+  assert.equal(pastedLayer.x, sourceLayer.x + 24);
+  assert.equal(pastedLayer.y, sourceLayer.y + 24);
 });
 
 test('Designer copy paste no-ops safely without selection or copied layer', () => {
