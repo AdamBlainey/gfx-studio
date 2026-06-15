@@ -50,6 +50,8 @@ After staging deploy, organize work into scoped two-week sprints. Select sprint 
 
 Do not pull broad roadmap features into implementation just because they are exciting. Capture them, triage them into sprint now / roadmap later / parked, and protect staging reliability, Output safety, and the session-local data boundary first.
 
+Trusted-preview feedback should be captured manually until telemetry is deliberately scoped. Absence of telemetry is not a blocker for the first trusted preview; do not add analytics as a side effect of unrelated work.
+
 ## Bug Report Intake
 
 When handling a bug report, capture:

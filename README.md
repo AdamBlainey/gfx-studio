@@ -41,6 +41,8 @@ The current operating phase is trusted preview stabilization. The first two-week
 
 Keyboard shortcuts are intentionally simple for trusted preview: Designer copy/paste supports macOS Command and Windows/Linux Control, while Operator `1-9` shortcuts are row-index shortcuts. Assigned Fast Access Keys remain future roadmap work. See `PASS_11O_CROSS_PLATFORM_SHORTCUT_AUDIT.md`.
 
+Telemetry is planned, not implemented. Trusted preview currently relies on smoke tests, structured tester feedback, and GitHub issue capture; future telemetry should track workflow counts and errors, not creative content. See `PASS_11P_LIGHTWEIGHT_TELEMETRY_PLAN.md`.
+
 ## Local Run
 
 ```bash

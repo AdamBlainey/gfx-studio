@@ -218,6 +218,17 @@ Mitigation:
 - Keep advanced features planned until explicitly scoped.
 - Protect Output safety, Preview/Program snapshot isolation, and session-local data honesty.
 
+### Risk: Telemetry Captures Creative Or Personal Content Too Early
+
+Telemetry can help trusted preview learning, but it can also accidentally capture private creative work or personal data if it is added before the privacy posture is deliberate.
+
+Mitigation:
+- Plan event names and safe properties before implementation.
+- Track counts, workflow actions, routes, and error categories, not content.
+- Do not capture graphic text, project JSON, uploaded assets, data URLs, lower-third names, show names, chat contents, raw inputs, or keystrokes.
+- Tell trusted testers if telemetry is added.
+- Avoid broad third-party analytics until consent, storage, retention, and privacy-policy implications are decided.
+
 ### Risk: Thumbnail / Cache Overbuild Before Project Model
 
 Generic thumbnails/icons help visual recognition, but true rendered thumbnails and caching intersect with persistence, assets, and project storage.

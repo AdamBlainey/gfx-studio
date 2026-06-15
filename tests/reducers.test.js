@@ -715,6 +715,31 @@ test('Pass 11O cross-platform shortcut audit documents current Mac Windows behav
   assert.match(doc, /Output should remain Program-only/);
 });
 
+test('Pass 11P lightweight telemetry plan protects trusted-preview content', () => {
+  const doc = readFileSync(new URL('../PASS_11P_LIGHTWEIGHT_TELEMETRY_PLAN.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Lightweight Telemetry Plan/);
+  assert.match(doc, /trusted preview/i);
+  assert.match(doc, /does not implement telemetry instrumentation/i);
+  assert.match(doc, /workflow validation, not surveillance or content capture/i);
+  assert.match(doc, /Did they open Designer, Operator, and Output/);
+  assert.match(doc, /Did they export a `\.gfxproject\.json` file/);
+  assert.match(doc, /Did they Load to Preview/);
+  assert.match(doc, /Did they Take to Program/);
+  assert.match(doc, /Do not capture:/);
+  assert.match(doc, /graphic text contents/);
+  assert.match(doc, /exported project JSON contents/);
+  assert.match(doc, /uploaded image contents or data URLs/);
+  assert.match(doc, /keystrokes or raw input/);
+  assert.match(doc, /app_loaded/);
+  assert.match(doc, /program_taken/);
+  assert.match(doc, /trusted_feedback_submitted/);
+  assert.match(doc, /structured tester feedback/);
+  assert.match(doc, /Do not add an analytics SDK yet/);
+  assert.match(doc, /Trusted testers should be told if telemetry is added/);
+  assert.match(doc, /Do we need telemetry before 3-5 trusted testers/);
+});
+
 test('README documents current manual show portability boundaries', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
@@ -745,6 +770,10 @@ test('README documents current manual show portability boundaries', () => {
   assert.match(readme, /macOS Command and Windows\/Linux Control/);
   assert.match(readme, /Operator `1-9` shortcuts are row-index shortcuts/);
   assert.match(readme, /PASS_11O_CROSS_PLATFORM_SHORTCUT_AUDIT\.md/);
+  assert.match(readme, /Telemetry is planned, not implemented/);
+  assert.match(readme, /structured tester feedback, and GitHub issue capture/);
+  assert.match(readme, /workflow counts and errors, not creative content/);
+  assert.match(readme, /PASS_11P_LIGHTWEIGHT_TELEMETRY_PLAN\.md/);
   assert.match(readme, /## Deployment Status/);
   assert.match(readme, /Online staging is live as a Render public-preview service/);
   assert.match(readme, /Node-served preview shell/);
@@ -859,6 +888,11 @@ test('Known risks document future Design Show and Live Show split', () => {
   assert.match(risks, /lower-third field updates, comment highlighting, multi-output, hardware control, OGraf\/GDD, WebM imports, auth, telemetry, and persistence/);
   assert.match(risks, /Sort each item into sprint now, roadmap later, or parked/);
   assert.match(risks, /Prioritize staging reliability and tester blockers first/);
+  assert.match(risks, /Telemetry Captures Creative Or Personal Content Too Early/);
+  assert.match(risks, /accidentally capture private creative work or personal data/);
+  assert.match(risks, /Track counts, workflow actions, routes, and error categories, not content/);
+  assert.match(risks, /Do not capture graphic text, project JSON, uploaded assets, data URLs, lower-third names, show names, chat contents, raw inputs, or keystrokes/);
+  assert.match(risks, /Tell trusted testers if telemetry is added/);
 });
 
 test('future multi-select and FAK plans document larger deferred UX work', () => {
@@ -889,6 +923,9 @@ test('Workflow documents two-week sprint discipline after staging deploy', () =>
   assert.match(workflow, /trusted tester notes/);
   assert.match(workflow, /sprint now \/ roadmap later \/ parked/);
   assert.match(workflow, /protect staging reliability, Output safety, and the session-local data boundary/);
+  assert.match(workflow, /Trusted-preview feedback should be captured manually until telemetry is deliberately scoped/);
+  assert.match(workflow, /Absence of telemetry is not a blocker for the first trusted preview/);
+  assert.match(workflow, /do not add analytics as a side effect of unrelated work/);
 });
 
 test('Gateway view model summarizes the current local Show safely', () => {
