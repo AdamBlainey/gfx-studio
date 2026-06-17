@@ -848,6 +848,35 @@ test('Pass 11T minimal auth project persistence plan preserves runtime boundarie
   assert.match(doc, /11U - Supabase Environment And Schema Prep/);
 });
 
+test('Pass 11U Supabase prep documents schema RLS and smoke boundaries', () => {
+  const doc = readFileSync(new URL('../PASS_11U_SUPABASE_ENVIRONMENT_AND_SCHEMA_PREP.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Supabase Environment And Schema Prep/);
+  assert.match(doc, /Supabase Auth \+ invite allowlist \+ account-owned Project JSON persistence \+ export remains available/);
+  assert.match(doc, /Create Supabase project/);
+  assert.match(doc, /http:\/\/localhost:8000/);
+  assert.match(doc, /https:\/\/gfx-studio\.onrender\.com/);
+  assert.match(doc, /SUPABASE_URL/);
+  assert.match(doc, /SUPABASE_ANON_KEY/);
+  assert.match(doc, /SUPABASE_PUBLISHABLE_KEY/);
+  assert.match(doc, /SUPABASE_SERVICE_ROLE_KEY/);
+  assert.match(doc, /Browser bundle must never receive service-role\/secret key/);
+  assert.match(doc, /beta_invites/);
+  assert.match(doc, /projects/);
+  assert.match(doc, /project_json jsonb not null/);
+  assert.match(doc, /schema_version text not null/);
+  assert.match(doc, /enable row level security/i);
+  assert.match(doc, /owner_user_id = auth\.uid\(\)/);
+  assert.match(doc, /Do not expose full invite list to clients/);
+  assert.match(doc, /Magic-Link \/ Passwordless/);
+  assert.match(doc, /Email Allowlist/);
+  assert.match(doc, /\.gfxproject\.json/);
+  assert.match(doc, /Preview\/Program runtime remains separate and unsaved/);
+  assert.match(doc, /Smoke Plan For Future Implementation/);
+  assert.match(doc, /RLS blocks cross-user project access/);
+  assert.match(doc, /Keep public staging export-only path working until auth branch is proven/);
+});
+
 test('README documents current manual show portability boundaries', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
@@ -896,6 +925,10 @@ test('README documents current manual show portability boundaries', () => {
   assert.match(readme, /PASS_11T_MINIMAL_AUTH_AND_PROJECT_PERSISTENCE_IMPLEMENTATION_PLAN\.md/);
   assert.match(readme, /Supabase Auth, invite allowlist, account-owned Project JSON persistence/);
   assert.match(readme, /no auth or persistence is implemented yet/);
+  assert.match(readme, /Supabase environment and schema prep/);
+  assert.match(readme, /PASS_11U_SUPABASE_ENVIRONMENT_AND_SCHEMA_PREP\.md/);
+  assert.match(readme, /setup, environment variables, draft tables, RLS posture, smoke tests, and rollback planning/);
+  assert.match(readme, /no Supabase\/auth\/persistence code is implemented yet/);
   assert.match(readme, /## Deployment Status/);
   assert.match(readme, /Online staging is live as a Render public-preview service/);
   assert.match(readme, /Node-served preview shell/);
@@ -1031,6 +1064,12 @@ test('Known risks document future Design Show and Live Show split', () => {
   assert.match(risks, /Persist editable Project\/Show source only/);
   assert.match(risks, /Clear runtime on import\/open where appropriate/);
   assert.match(risks, /Test Output isolation after persistence/);
+  assert.match(risks, /RLS Mistake Exposes Private Projects/);
+  assert.match(risks, /creative Project JSON as user data/);
+  assert.match(risks, /Enable RLS before storing real tester Projects/);
+  assert.match(risks, /Test cross-user access/);
+  assert.match(risks, /Never expose service-role\/secret keys client-side/);
+  assert.match(risks, /Use staging\/test data first/);
   assert.match(risks, /Telemetry Captures Creative Or Personal Content Too Early/);
   assert.match(risks, /accidentally capture private creative work or personal data/);
   assert.match(risks, /Track counts, workflow actions, routes, and error categories, not content/);
@@ -1069,6 +1108,9 @@ test('future multi-select and FAK plans document larger deferred UX work', () =>
   assert.match(direction, /Persist editable Project\/Show source/);
   assert.match(direction, /keep `\.gfxproject\.json` as the portable source format/);
   assert.match(direction, /Preview\/Program runtime snapshots separate from saved source/);
+  assert.match(direction, /Supabase prep should preserve the same boundary/);
+  assert.match(direction, /account-owned Project JSON is saved source/);
+  assert.match(direction, /Preview\/Program remain runtime state/);
 });
 
 test('Workflow documents two-week sprint discipline after staging deploy', () => {

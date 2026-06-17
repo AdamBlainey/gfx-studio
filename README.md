@@ -51,6 +51,8 @@ The auth provider and persistence decision matrix is captured in `PASS_11S_AUTH_
 
 The minimal auth plus Project persistence implementation plan is captured in `PASS_11T_MINIMAL_AUTH_AND_PROJECT_PERSISTENCE_IMPLEMENTATION_PLAN.md`. The recommended path is Supabase Auth, invite allowlist, account-owned Project JSON persistence, and continued `.gfxproject.json` export; no auth or persistence is implemented yet.
 
+Supabase environment and schema prep is captured in `PASS_11U_SUPABASE_ENVIRONMENT_AND_SCHEMA_PREP.md`. It documents setup, environment variables, draft tables, RLS posture, smoke tests, and rollback planning; no Supabase/auth/persistence code is implemented yet.
+
 ## Local Run
 
 ```bash

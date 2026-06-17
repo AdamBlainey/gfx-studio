@@ -273,6 +273,17 @@ Mitigation:
 - Test Output isolation after persistence.
 - Do not auto-restore Program without an explicit future live-state design.
 
+### Risk: RLS Mistake Exposes Private Projects
+
+Supabase Project persistence will store creative Project JSON as user data. A mistaken Row Level Security policy or leaked server key could expose private Projects across testers.
+
+Mitigation:
+- Enable RLS before storing real tester Projects.
+- Test cross-user access.
+- Never expose service-role/secret keys client-side.
+- Keep public URLs from acting as security boundaries.
+- Use staging/test data first.
+
 ### Risk: Telemetry Captures Creative Or Personal Content Too Early
 
 Telemetry can help trusted preview learning, but it can also accidentally capture private creative work or personal data if it is added before the privacy posture is deliberate.

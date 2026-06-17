@@ -121,6 +121,8 @@ Account-owned persistence may be the bridge from preview to beta. Keep `.gfxproj
 
 Wider beta likely needs controlled access and minimal account-owned Project persistence. Persist editable Project/Show source, keep `.gfxproject.json` as the portable source format, and keep Preview/Program runtime snapshots separate from saved source.
 
+Supabase prep should preserve the same boundary: account-owned Project JSON is saved source, while Preview/Program remain runtime state and `.gfxproject.json` remains portable.
+
 ### Avid/Pinnacle Deko
 
 Useful reference for broadcast character generator concepts, especially:
