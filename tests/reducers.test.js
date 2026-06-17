@@ -787,6 +787,36 @@ test('Pass 11R auth access posture plan keeps beta access scoped', () => {
   assert.match(doc, /do not implement billing\/referrals/i);
 });
 
+test('Pass 11S auth provider decision matrix compares access and persistence paths', () => {
+  const doc = readFileSync(new URL('../PASS_11S_AUTH_PROVIDER_AND_PERSISTENCE_DECISION_MATRIX.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Auth Provider And Persistence Decision Matrix/);
+  assert.match(doc, /minimum auth \+ storage architecture/);
+  assert.match(doc, /Trusted preview -> auth\/access posture -> wider beta cohort -> telemetry\/dashboard -> paid\/referral loops later/);
+  assert.match(doc, /Firebase/);
+  assert.match(doc, /Supabase/);
+  assert.match(doc, /Clerk/);
+  assert.match(doc, /Auth0/);
+  assert.match(doc, /Custom Magic-Link Auth/);
+  assert.match(doc, /Temporary Password Gate \/ Invite Code Bridge/);
+  assert.match(doc, /Export-Only Beta/);
+  assert.match(doc, /Account-Owned Project Metadata \+ JSON Blob/);
+  assert.match(doc, /Full Relational Project Model/);
+  assert.match(doc, /Object\/File Storage For Assets/);
+  assert.match(doc, /Auth \+ Minimal Account-Owned Project Persistence/);
+  assert.match(doc, /Chosen first candidate:/);
+  assert.match(doc, /Supabase, if account-owned project persistence is near-term important/);
+  assert.match(doc, /Runner-up:/);
+  assert.match(doc, /Clerk, if the fastest polished auth layer is more important/);
+  assert.match(doc, /dash\.mixup\.live/);
+  assert.match(doc, /free-month mechanics/);
+  assert.match(doc, /billing\/Stripe exists/);
+  assert.match(doc, /Preview and Program runtime state should probably remain runtime\/session state/);
+  assert.match(doc, /\.gfxproject\.json` remains the portable source format/);
+  assert.match(doc, /session ids are not security boundaries/);
+  assert.match(doc, /11T - Minimal Auth \+ Account-Owned Project Persistence Implementation Plan/);
+});
+
 test('README documents current manual show portability boundaries', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
@@ -827,6 +857,10 @@ test('README documents current manual show portability boundaries', () => {
   assert.match(readme, /Auth\/access posture is planned before a wider beta cohort/);
   assert.match(readme, /Invite\/referral rewards such as free-month credits are future growth and billing mechanics/);
   assert.match(readme, /PASS_11R_AUTH_ACCESS_POSTURE_PLAN\.md/);
+  assert.match(readme, /auth provider and persistence decision matrix/);
+  assert.match(readme, /PASS_11S_AUTH_PROVIDER_AND_PERSISTENCE_DECISION_MATRIX\.md/);
+  assert.match(readme, /Wider beta likely requires account identity and may require minimal account-owned Project\/Show persistence/);
+  assert.match(readme, /do not promise durable projects until that storage exists/);
   assert.match(readme, /## Deployment Status/);
   assert.match(readme, /Online staging is live as a Render public-preview service/);
   assert.match(readme, /Node-served preview shell/);
@@ -952,6 +986,11 @@ test('Known risks document future Design Show and Live Show split', () => {
   assert.match(risks, /Auth Implies Persistence Before Persistence Exists/);
   assert.match(risks, /Do not promise saved accounts\/projects unless implemented/);
   assert.match(risks, /session URLs as convenience routing, not security boundaries/);
+  assert.match(risks, /Choosing Auth Without A Persistence Decision/);
+  assert.match(risks, /Evaluate auth and project ownership together/);
+  assert.match(risks, /Decide whether export-only is acceptable for beta/);
+  assert.match(risks, /Choose a path that can support account-owned Shows soon/);
+  assert.match(risks, /minimal account-owned Project JSON persistence/);
   assert.match(risks, /Telemetry Captures Creative Or Personal Content Too Early/);
   assert.match(risks, /accidentally capture private creative work or personal data/);
   assert.match(risks, /Track counts, workflow actions, routes, and error categories, not content/);
@@ -984,6 +1023,8 @@ test('future multi-select and FAK plans document larger deferred UX work', () =>
   assert.match(direction, /controlled access before broad signup/);
   assert.match(direction, /Invite\/referral loops may become useful growth mechanics later/);
   assert.match(direction, /after basic auth, billing\/entitlements, and abuse-prevention planning/);
+  assert.match(direction, /Account-owned persistence may be the bridge from preview to beta/);
+  assert.match(direction, /do not promise durable Projects\/Shows until account-owned storage is implemented/);
 });
 
 test('Workflow documents two-week sprint discipline after staging deploy', () => {

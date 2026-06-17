@@ -251,6 +251,17 @@ Mitigation:
 - Treat session URLs as convenience routing, not security boundaries.
 - Keep `.gfxproject.json` export as the honest keep-work path until persistence exists.
 
+### Risk: Choosing Auth Without A Persistence Decision
+
+Choosing an auth provider without deciding the Project/Show ownership boundary could create login without useful account-owned work, or persistence without a clear security model.
+
+Mitigation:
+- Evaluate auth and project ownership together.
+- Decide whether export-only is acceptable for beta.
+- Keep session ids out of any security role.
+- Choose a path that can support account-owned Shows soon.
+- Prefer minimal account-owned Project JSON persistence over full schema normalization if it unlocks wider beta safely.
+
 ### Risk: Telemetry Captures Creative Or Personal Content Too Early
 
 Telemetry can help trusted preview learning, but it can also accidentally capture private creative work or personal data if it is added before the privacy posture is deliberate.

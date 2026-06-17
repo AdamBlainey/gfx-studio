@@ -47,6 +47,8 @@ Will/H2R feedback has been captured as roadmap evidence for live operation, inst
 
 Auth/access posture is planned before a wider beta cohort. Invite/referral rewards such as free-month credits are future growth and billing mechanics, not current beta scope. See `PASS_11R_AUTH_ACCESS_POSTURE_PLAN.md`.
 
+The auth provider and persistence decision matrix is captured in `PASS_11S_AUTH_PROVIDER_AND_PERSISTENCE_DECISION_MATRIX.md`. Wider beta likely requires account identity and may require minimal account-owned Project/Show persistence; do not promise durable projects until that storage exists.
+
 ## Local Run
 
 ```bash

@@ -117,6 +117,8 @@ This feedback should shape the roadmap, but GFX Studio should not become an H2R 
 
 The wider beta path should use controlled access before broad signup. Invite/referral loops may become useful growth mechanics later, but they belong after basic auth, billing/entitlements, and abuse-prevention planning.
 
+Account-owned persistence may be the bridge from preview to beta. Keep `.gfxproject.json` export visible, and do not promise durable Projects/Shows until account-owned storage is implemented.
+
 ### Avid/Pinnacle Deko
 
 Useful reference for broadcast character generator concepts, especially:
