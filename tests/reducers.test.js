@@ -817,6 +817,37 @@ test('Pass 11S auth provider decision matrix compares access and persistence pat
   assert.match(doc, /11T - Minimal Auth \+ Account-Owned Project Persistence Implementation Plan/);
 });
 
+test('Pass 11T minimal auth project persistence plan preserves runtime boundaries', () => {
+  const doc = readFileSync(
+    new URL('../PASS_11T_MINIMAL_AUTH_AND_PROJECT_PERSISTENCE_IMPLEMENTATION_PLAN.md', import.meta.url),
+    'utf8'
+  );
+
+  assert.match(doc, /Minimal Auth And Project Persistence Implementation Plan/);
+  assert.match(doc, /Supabase Auth \+ invite allowlist \+ account-owned Project JSON persistence \+ export remains available/);
+  assert.match(doc, /Supabase Auth creates tester\/account identity/);
+  assert.match(doc, /Persist current Project JSON for each account-owned Show/);
+  assert.match(doc, /Preserve Export Show \/ Import Show/);
+  assert.match(doc, /Preview\/Program runtime state remains runtime-only/);
+  assert.match(doc, /SUPABASE_URL/);
+  assert.match(doc, /SUPABASE_ANON_KEY/);
+  assert.match(doc, /SUPABASE_SERVICE_ROLE_KEY/);
+  assert.match(doc, /The client should never receive the service-role\/secret key/);
+  assert.match(doc, /magic-link\/passwordless email/);
+  assert.match(doc, /beta_invites/);
+  assert.match(doc, /projects/);
+  assert.match(doc, /project_json/);
+  assert.match(doc, /Row Level Security/);
+  assert.match(doc, /Users can select\/insert\/update\/delete only their own Projects/);
+  assert.match(doc, /Project JSON may contain creative content/);
+  assert.match(doc, /opening Project loads `project_json` into active working session/);
+  assert.match(doc, /Preview\/Program runtime state should be cleared on Project load\/import/);
+  assert.match(doc, /start explicit Save or controlled autosave with visible saved state/);
+  assert.match(doc, /Existing `\.gfxproject\.json` remains compatible/);
+  assert.match(doc, /dash\.mixup\.live/);
+  assert.match(doc, /11U - Supabase Environment And Schema Prep/);
+});
+
 test('README documents current manual show portability boundaries', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
@@ -861,6 +892,10 @@ test('README documents current manual show portability boundaries', () => {
   assert.match(readme, /PASS_11S_AUTH_PROVIDER_AND_PERSISTENCE_DECISION_MATRIX\.md/);
   assert.match(readme, /Wider beta likely requires account identity and may require minimal account-owned Project\/Show persistence/);
   assert.match(readme, /do not promise durable projects until that storage exists/);
+  assert.match(readme, /minimal auth plus Project persistence implementation plan/);
+  assert.match(readme, /PASS_11T_MINIMAL_AUTH_AND_PROJECT_PERSISTENCE_IMPLEMENTATION_PLAN\.md/);
+  assert.match(readme, /Supabase Auth, invite allowlist, account-owned Project JSON persistence/);
+  assert.match(readme, /no auth or persistence is implemented yet/);
   assert.match(readme, /## Deployment Status/);
   assert.match(readme, /Online staging is live as a Render public-preview service/);
   assert.match(readme, /Node-served preview shell/);
@@ -991,6 +1026,11 @@ test('Known risks document future Design Show and Live Show split', () => {
   assert.match(risks, /Decide whether export-only is acceptable for beta/);
   assert.match(risks, /Choose a path that can support account-owned Shows soon/);
   assert.match(risks, /minimal account-owned Project JSON persistence/);
+  assert.match(risks, /Saving Runtime State As Project Source/);
+  assert.match(risks, /Keep Preview\/Program runtime snapshots separate/);
+  assert.match(risks, /Persist editable Project\/Show source only/);
+  assert.match(risks, /Clear runtime on import\/open where appropriate/);
+  assert.match(risks, /Test Output isolation after persistence/);
   assert.match(risks, /Telemetry Captures Creative Or Personal Content Too Early/);
   assert.match(risks, /accidentally capture private creative work or personal data/);
   assert.match(risks, /Track counts, workflow actions, routes, and error categories, not content/);
@@ -1025,6 +1065,10 @@ test('future multi-select and FAK plans document larger deferred UX work', () =>
   assert.match(direction, /after basic auth, billing\/entitlements, and abuse-prevention planning/);
   assert.match(direction, /Account-owned persistence may be the bridge from preview to beta/);
   assert.match(direction, /do not promise durable Projects\/Shows until account-owned storage is implemented/);
+  assert.match(direction, /Wider beta likely needs controlled access and minimal account-owned Project persistence/);
+  assert.match(direction, /Persist editable Project\/Show source/);
+  assert.match(direction, /keep `\.gfxproject\.json` as the portable source format/);
+  assert.match(direction, /Preview\/Program runtime snapshots separate from saved source/);
 });
 
 test('Workflow documents two-week sprint discipline after staging deploy', () => {

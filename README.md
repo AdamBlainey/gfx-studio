@@ -49,6 +49,8 @@ Auth/access posture is planned before a wider beta cohort. Invite/referral rewar
 
 The auth provider and persistence decision matrix is captured in `PASS_11S_AUTH_PROVIDER_AND_PERSISTENCE_DECISION_MATRIX.md`. Wider beta likely requires account identity and may require minimal account-owned Project/Show persistence; do not promise durable projects until that storage exists.
 
+The minimal auth plus Project persistence implementation plan is captured in `PASS_11T_MINIMAL_AUTH_AND_PROJECT_PERSISTENCE_IMPLEMENTATION_PLAN.md`. The recommended path is Supabase Auth, invite allowlist, account-owned Project JSON persistence, and continued `.gfxproject.json` export; no auth or persistence is implemented yet.
+
 ## Local Run
 
 ```bash

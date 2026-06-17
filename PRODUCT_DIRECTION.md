@@ -119,6 +119,8 @@ The wider beta path should use controlled access before broad signup. Invite/ref
 
 Account-owned persistence may be the bridge from preview to beta. Keep `.gfxproject.json` export visible, and do not promise durable Projects/Shows until account-owned storage is implemented.
 
+Wider beta likely needs controlled access and minimal account-owned Project persistence. Persist editable Project/Show source, keep `.gfxproject.json` as the portable source format, and keep Preview/Program runtime snapshots separate from saved source.
+
 ### Avid/Pinnacle Deko
 
 Useful reference for broadcast character generator concepts, especially:

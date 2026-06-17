@@ -262,6 +262,17 @@ Mitigation:
 - Choose a path that can support account-owned Shows soon.
 - Prefer minimal account-owned Project JSON persistence over full schema normalization if it unlocks wider beta safely.
 
+### Risk: Saving Runtime State As Project Source
+
+Account-owned persistence could accidentally save Operator Preview or Program runtime state as if it were editable Project source. That would weaken the Designer/Operator/Output doctrine and could make Output restoration unsafe.
+
+Mitigation:
+- Keep Preview/Program runtime snapshots separate.
+- Persist editable Project/Show source only.
+- Clear runtime on import/open where appropriate.
+- Test Output isolation after persistence.
+- Do not auto-restore Program without an explicit future live-state design.
+
 ### Risk: Telemetry Captures Creative Or Personal Content Too Early
 
 Telemetry can help trusted preview learning, but it can also accidentally capture private creative work or personal data if it is added before the privacy posture is deliberate.
