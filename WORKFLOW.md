@@ -91,3 +91,5 @@ Stop and ask before:
 - Adding billing
 - Adding direct-to-Program behavior
 - Making broad architectural changes
+
+Auth planning may happen in docs, and narrow auth spikes may happen only when explicitly scoped. Before committing auth or persistence work, verify that no real secrets are printed, logged, committed, screenshotted, or exposed to browser JavaScript.

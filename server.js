@@ -5,6 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 import { applyGraphicsAction } from './graphics-actions.js';
 import { createDefaultSession, repairSessionState } from './session-model.js';
+import {
+  getDisabledProjectPersistencePayload,
+  getPublicSupabaseConfig
+} from './supabase-config.js';
 
 const HOST = '0.0.0.0';
 const PORT = Number(process.env.PORT || 8000);
@@ -27,6 +31,18 @@ const server = http.createServer(async (request, response) => {
 
     if (url.pathname === '/api/health') {
       return sendJson(response, 200, { ok: true });
+    }
+
+    if (url.pathname === '/api/auth/config' && request.method === 'GET') {
+      return sendJson(response, 200, getPublicSupabaseConfig());
+    }
+
+    if (url.pathname === '/api/beta-invites/check') {
+      return sendJson(response, 501, getDisabledProjectPersistencePayload());
+    }
+
+    if (url.pathname === '/api/projects' || url.pathname.startsWith('/api/projects/')) {
+      return sendJson(response, 501, getDisabledProjectPersistencePayload());
     }
 
     if (url.pathname.startsWith('/api/sessions/')) {

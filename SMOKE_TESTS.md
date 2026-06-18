@@ -92,6 +92,22 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Two browser windows with the same session id share updates if Server-Sent Events are supported by the host.
 - [ ] Archive untouched remains part of repo smoke, not runtime smoke.
 
+## Future Auth / Persistence Smoke
+
+- [ ] `/api/auth/config` returns only public auth configuration and never returns `SUPABASE_SECRET_KEY`.
+- [ ] Public preview still loads without auth when `AUTH_REQUIRED=false`.
+- [ ] Missing Supabase env vars do not break public preview when auth is disabled.
+- [ ] `AUTH_REQUIRED=true` with missing config shows a safe auth-not-configured state.
+- [ ] Auth-required mode blocks unauthenticated users before Designer / Operator / Output are shown.
+- [ ] Invited tester can request a magic link once the auth flow is explicitly implemented.
+- [ ] Non-invited tester is blocked when invite allowlist is enabled.
+- [ ] Authenticated tester can create, save, open, rename, export, and import a Project/Show once persistence is explicitly implemented.
+- [ ] Cross-user Project access is blocked by server validation and Supabase RLS.
+- [ ] Export still downloads a portable `.gfxproject.json` file.
+- [ ] Opening/importing a persisted Project clears Preview and Program runtime state.
+- [ ] Output remains chrome-free and Program-only.
+- [ ] No real Supabase keys appear in source, docs, tests, logs, screenshots, or final reports.
+
 ## Landing Page Handoff Smoke
 
 - [ ] Landing page exists at [https://mixup.live/gfx-studio/](https://mixup.live/gfx-studio/).

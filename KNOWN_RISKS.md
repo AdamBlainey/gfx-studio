@@ -296,6 +296,17 @@ Mitigation:
 - Keep public URLs from acting as security boundaries.
 - Use staging/test data first.
 
+### Risk: Auth/Persistence Spike Leaks Secrets Or Fakes Security
+
+The Supabase spike introduces environment variables, a server-side dependency, and early API routes. Accidentally committing real keys or adding routes that trust client-supplied identity would create a dangerous false sense of beta readiness.
+
+Mitigation:
+- Commit only placeholder values in `.env.example`; keep real `.env` files ignored.
+- Never expose `SUPABASE_SECRET_KEY` in browser JavaScript, docs, tests, logs, screenshots, or `/api/auth/config`.
+- Keep project persistence routes disabled until server-side Supabase identity validation is implemented.
+- Do not accept `owner_user_id` from clients as authority.
+- Keep `AUTH_REQUIRED=false` as the public-preview default until local auth smoke passes.
+
 ### Risk: Telemetry Captures Creative Or Personal Content Too Early
 
 Telemetry can help trusted preview learning, but it can also accidentally capture private creative work or personal data if it is added before the privacy posture is deliberate.

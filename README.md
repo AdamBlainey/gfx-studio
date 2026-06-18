@@ -51,7 +51,9 @@ The auth provider and persistence decision matrix is captured in `PASS_11S_AUTH_
 
 The minimal auth plus Project persistence implementation plan is captured in `PASS_11T_MINIMAL_AUTH_AND_PROJECT_PERSISTENCE_IMPLEMENTATION_PLAN.md`. The recommended path is Supabase Auth, invite allowlist, account-owned Project JSON persistence, and continued `.gfxproject.json` export; no auth or persistence is implemented yet.
 
-Supabase environment and schema prep is captured in `PASS_11U_SUPABASE_ENVIRONMENT_AND_SCHEMA_PREP.md`. It documents setup, environment variables, draft tables, RLS posture, smoke tests, and rollback planning; no Supabase/auth/persistence code is implemented yet.
+Supabase environment and schema prep is captured in `PASS_11U_SUPABASE_ENVIRONMENT_AND_SCHEMA_PREP.md`. It documents setup, environment variables, draft tables, RLS posture, smoke tests, and rollback planning.
+
+The first Supabase auth and Project persistence spike is intentionally feature-gated. It adds placeholder-only `.env.example`, a manual SQL schema draft, safe server config helpers, `/api/auth/config`, disabled project/invite persistence stubs, and an auth-required shell that only appears when `AUTH_REQUIRED=true`. No real secrets are committed, browser code must never receive `SUPABASE_SECRET_KEY`, and public preview remains export-only unless auth is explicitly enabled.
 
 ## Local Run
 
@@ -65,7 +67,7 @@ The app and shared session transport run together on [http://localhost:8000](htt
 
 Online staging is live as a Render public-preview service. The current app should be treated as a Node-served preview shell: `npm start` serves both the frontend and the shared session API/Server-Sent Events transport.
 
-Current Home/Show data is temporary and session-local. There is no production persistence, backend storage, authentication, accounts, workspaces, or billing yet. Export a `.gfxproject.json` file to keep work beyond the current preview session.
+Current Home/Show data is temporary and session-local unless the gated Supabase spike is explicitly configured for local testing. There is no production persistence, backend storage, authentication, accounts, workspaces, or billing enabled on the public preview yet. Export a `.gfxproject.json` file to keep work beyond the current preview session.
 
 See `PASS_11I_DEPLOYMENT_READINESS_PLAN.md` for the current deployment-readiness plan, safe exposure boundaries, and staging smoke checklist.
 
