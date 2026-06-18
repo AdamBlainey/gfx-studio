@@ -3,10 +3,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
+  evaluateInviteForUser,
+  getAuthContext,
+  getBearerToken,
   getDisabledProjectPersistencePayload,
   getPublicSupabaseConfig,
   getSupabaseServerConfig,
-  isSupabaseConfigured
+  isSupabaseConfigured,
+  normalizeInviteEmail
 } from '../supabase-config.js';
 
 test('Supabase public config never exposes server-only secret key', () => {
@@ -108,4 +112,151 @@ test('Server and client auth spike stay gated and do not expose secrets', () => 
   assert.match(smoke, /Cross-user Project access is blocked/);
   assert.doesNotMatch(serverSource, /SUPABASE_SECRET_KEY.*sendJson/);
   assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
+});
+
+test('Bearer token extraction accepts only Authorization bearer tokens', () => {
+  assert.equal(getBearerToken({ headers: {} }), null);
+  assert.equal(getBearerToken({ headers: { authorization: 'Basic abc' } }), null);
+  assert.equal(getBearerToken({ headers: { authorization: 'Bearer   ' } }), null);
+  assert.equal(getBearerToken({ headers: { authorization: 'Bearer abc' } }), 'abc');
+  assert.equal(getBearerToken({ headers: new Headers({ Authorization: 'Bearer token-123' }) }), 'token-123');
+});
+
+test('Auth context fails safely for missing token and missing Supabase config', async () => {
+  const missingToken = await getAuthContext({ headers: {} }, { env: { AUTH_REQUIRED: 'true' } });
+  const missingConfig = await getAuthContext(
+    { headers: { authorization: 'Bearer test-token' } },
+    { env: { AUTH_REQUIRED: 'true' } }
+  );
+
+  assert.equal(missingToken.ok, false);
+  assert.equal(missingToken.status, 401);
+  assert.equal(missingToken.code, 'auth_required');
+  assert.equal(JSON.stringify(missingToken).includes('test-token'), false);
+  assert.equal(missingConfig.ok, false);
+  assert.equal(missingConfig.status, 503);
+  assert.equal(missingConfig.code, 'auth_unconfigured');
+});
+
+test('Auth context uses mocked Supabase validation and returns only safe user identity', async () => {
+  const env = {
+    SUPABASE_URL: 'https://your-project-ref.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_placeholder',
+    SUPABASE_SECRET_KEY: 'sb_secret_your_server_only_secret_key',
+    AUTH_REQUIRED: 'true'
+  };
+  const supabaseClient = {
+    auth: {
+      async getUser(token) {
+        assert.equal(token, 'valid-token');
+        return {
+          data: {
+            user: {
+              id: 'user-123',
+              email: 'TESTER@Example.COM'
+            }
+          },
+          error: null
+        };
+      }
+    }
+  };
+
+  const context = await getAuthContext(
+    { headers: { authorization: 'Bearer valid-token' } },
+    { env, supabaseClient }
+  );
+
+  assert.equal(context.ok, true);
+  assert.deepEqual(context.user, {
+    id: 'user-123',
+    email: 'tester@example.com'
+  });
+  assert.equal(JSON.stringify(context).includes('valid-token'), false);
+  assert.equal('owner_user_id' in context, false);
+});
+
+test('Auth context rejects failed Supabase validation without returning raw token data', async () => {
+  const env = {
+    SUPABASE_URL: 'https://your-project-ref.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_placeholder',
+    SUPABASE_SECRET_KEY: 'sb_secret_your_server_only_secret_key',
+    AUTH_REQUIRED: 'true'
+  };
+  const supabaseClient = {
+    auth: {
+      async getUser() {
+        return {
+          data: { user: null },
+          error: { message: 'invalid' }
+        };
+      }
+    }
+  };
+
+  const context = await getAuthContext(
+    { headers: { authorization: 'Bearer invalid-token' } },
+    { env, supabaseClient }
+  );
+
+  assert.equal(context.ok, false);
+  assert.equal(context.status, 401);
+  assert.equal(context.code, 'invalid_token');
+  assert.equal(JSON.stringify(context).includes('invalid-token'), false);
+});
+
+test('Invite gate normalizes email and allows only active matching invite rows', () => {
+  const now = Date.parse('2026-06-18T12:00:00Z');
+  const user = { email: 'OSCAR@Example.COM' };
+
+  assert.equal(normalizeInviteEmail('  Oscar@Example.COM  '), 'oscar@example.com');
+  assert.equal(evaluateInviteForUser(user, {
+    email: 'oscar@example.com',
+    status: 'invited'
+  }, now).allowed, true);
+  assert.equal(evaluateInviteForUser(user, {
+    email: 'oscar@example.com',
+    status: 'accepted',
+    expires_at: '2026-06-19T12:00:00Z'
+  }, now).allowed, true);
+  assert.equal(evaluateInviteForUser(user, {
+    email: 'other@example.com',
+    status: 'invited'
+  }, now).allowed, false);
+  assert.equal(evaluateInviteForUser(user, {
+    email: 'oscar@example.com',
+    status: 'revoked'
+  }, now).allowed, false);
+  assert.equal(evaluateInviteForUser(user, {
+    email: 'oscar@example.com',
+    status: 'invited',
+    expires_at: '2026-06-17T12:00:00Z'
+  }, now).code, 'invite_expired');
+});
+
+test('Pass 11Y docs and route boundary keep persistence disabled until secure validation', () => {
+  const passDoc = readFileSync(
+    new URL('../PASS_11Y_SUPABASE_JWT_VALIDATION_AND_INVITE_GATE.md', import.meta.url),
+    'utf8'
+  );
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const workflow = readFileSync(new URL('../WORKFLOW.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const helperSource = readFileSync(new URL('../supabase-config.js', import.meta.url), 'utf8');
+
+  assert.match(passDoc, /Authorization: Bearer <supabase access token>/);
+  assert.match(passDoc, /auth\.getUser\(token\)/);
+  assert.match(passDoc, /Never accept `owner_user_id` from the client/);
+  assert.match(passDoc, /Project persistence remains disabled/);
+  assert.match(passDoc, /Live Supabase testing has not yet been performed/);
+  assert.match(readme, /PASS_11Y_SUPABASE_JWT_VALIDATION_AND_INVITE_GATE\.md/);
+  assert.match(workflow, /must not trust client-supplied ownership fields/);
+  assert.match(risks, /Fake Auth Validation Enables Private Data Exposure/);
+  assert.match(smoke, /Auth-required Project routes reject missing or malformed bearer tokens/);
+  assert.match(serverSource, /getAuthContext/);
+  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(helperSource, /auth\.getUser\(token\)/);
+  assert.doesNotMatch(helperSource, /owner_user_id/);
 });

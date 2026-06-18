@@ -64,7 +64,77 @@ export function createSupabaseServerClient(env = process.env) {
   });
 }
 
-export function getDisabledProjectPersistencePayload(env = process.env) {
+export function getBearerToken(request) {
+  const authorization = getHeaderValue(request, 'authorization');
+  if (!authorization) return null;
+
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
+  if (!match) return null;
+
+  const token = match[1].trim();
+  return token || null;
+}
+
+export async function getAuthContext(request, options = {}) {
+  const env = options.env || process.env;
+  const token = getBearerToken(request);
+  if (!token) return createAuthFailure(401, 'auth_required', 'Authentication required.');
+
+  const config = getSupabaseServerConfig(env);
+  if (!config.configured) {
+    return createAuthFailure(503, 'auth_unconfigured', 'Authentication is not configured.');
+  }
+
+  const supabase = options.supabaseClient || createSupabaseServerClient(env);
+  if (!supabase?.auth?.getUser) {
+    return createAuthFailure(503, 'auth_unavailable', 'Authentication is unavailable.');
+  }
+
+  try {
+    const { data, error } = await supabase.auth.getUser(token);
+    const user = data?.user;
+    if (error || !user?.id) {
+      return createAuthFailure(401, 'invalid_token', 'Authentication token is invalid.');
+    }
+
+    return {
+      ok: true,
+      user: {
+        id: String(user.id),
+        email: normalizeInviteEmail(user.email)
+      }
+    };
+  } catch {
+    return createAuthFailure(401, 'invalid_token', 'Authentication token is invalid.');
+  }
+}
+
+export function normalizeInviteEmail(email) {
+  return typeof email === 'string' ? email.trim().toLowerCase() : '';
+}
+
+export function evaluateInviteForUser(user, invite, now = Date.now()) {
+  const userEmail = normalizeInviteEmail(user?.email);
+  const inviteEmail = normalizeInviteEmail(invite?.email);
+  const status = typeof invite?.status === 'string' ? invite.status.trim().toLowerCase() : '';
+  const expiresAt = invite?.expires_at || invite?.expiresAt || null;
+
+  if (!userEmail || !inviteEmail || userEmail !== inviteEmail) {
+    return createInviteFailure('invite_required');
+  }
+
+  if (!['invited', 'accepted'].includes(status)) {
+    return createInviteFailure('invite_required');
+  }
+
+  if (expiresAt && Date.parse(expiresAt) <= now) {
+    return createInviteFailure('invite_expired');
+  }
+
+  return { ok: true, allowed: true };
+}
+
+export function getDisabledProjectPersistencePayload(env = process.env, options = {}) {
   const config = getSupabaseServerConfig(env);
 
   return {
@@ -74,7 +144,9 @@ export function getDisabledProjectPersistencePayload(env = process.env) {
       ? 'Authenticated project persistence is not enabled in this spike.'
       : 'Project persistence is disabled for the public preview.',
     authRequired: config.authRequired,
-    authConfigured: config.publicConfigured
+    authConfigured: config.publicConfigured,
+    authenticated: Boolean(options.authenticated),
+    inviteRequired: config.betaInviteRequired
   };
 }
 
@@ -91,4 +163,28 @@ function normalizeBoolean(value, fallback) {
 
 function normalizeEnvValue(value) {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+function getHeaderValue(request, name) {
+  const headers = request?.headers;
+  if (!headers) return '';
+  if (typeof headers.get === 'function') return headers.get(name) || '';
+  return headers[name] || headers[name.toLowerCase()] || headers[name.toUpperCase()] || '';
+}
+
+function createAuthFailure(status, code, message) {
+  return {
+    ok: false,
+    status,
+    code,
+    message
+  };
+}
+
+function createInviteFailure(code) {
+  return {
+    ok: false,
+    allowed: false,
+    code
+  };
 }

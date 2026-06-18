@@ -55,6 +55,8 @@ Supabase environment and schema prep is captured in `PASS_11U_SUPABASE_ENVIRONME
 
 The first Supabase auth and Project persistence spike is intentionally feature-gated. It adds placeholder-only `.env.example`, a manual SQL schema draft, safe server config helpers, `/api/auth/config`, disabled project/invite persistence stubs, and an auth-required shell that only appears when `AUTH_REQUIRED=true`. No real secrets are committed, browser code must never receive `SUPABASE_SECRET_KEY`, and public preview remains export-only unless auth is explicitly enabled.
 
+The Supabase JWT validation and invite-gate boundary is captured in `PASS_11Y_SUPABASE_JWT_VALIDATION_AND_INVITE_GATE.md`. The branch now documents and scaffolds server-side bearer-token validation and invite allowlist behavior, but Project persistence remains disabled until real Supabase token validation, invite checks, and RLS smoke pass.
+
 ## Local Run
 
 ```bash

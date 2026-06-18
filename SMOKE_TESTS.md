@@ -99,6 +99,10 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Missing Supabase env vars do not break public preview when auth is disabled.
 - [ ] `AUTH_REQUIRED=true` with missing config shows a safe auth-not-configured state.
 - [ ] Auth-required mode blocks unauthenticated users before Designer / Operator / Output are shown.
+- [ ] Auth-required Project routes reject missing or malformed bearer tokens.
+- [ ] Server-side auth validation uses Supabase user id/email and does not trust client `owner_user_id`.
+- [ ] Invite allowlist checks use the authenticated email and do not expose the invite list.
+- [ ] Project persistence remains disabled until explicitly enabled after JWT, invite, and RLS smoke.
 - [ ] Invited tester can request a magic link once the auth flow is explicitly implemented.
 - [ ] Non-invited tester is blocked when invite allowlist is enabled.
 - [ ] Authenticated tester can create, save, open, rename, export, and import a Project/Show once persistence is explicitly implemented.

@@ -307,6 +307,17 @@ Mitigation:
 - Do not accept `owner_user_id` from clients as authority.
 - Keep `AUTH_REQUIRED=false` as the public-preview default until local auth smoke passes.
 
+### Risk: Fake Auth Validation Enables Private Data Exposure
+
+Auth-required routes must not become a cosmetic gate that lets client-provided ownership decide access. A route that trusts `owner_user_id`, raw email input, or an unverified token could expose private Project data once persistence is enabled.
+
+Mitigation:
+- Validate Supabase access tokens server-side before any account-owned Project route is enabled.
+- Resolve user id and email from the validated Supabase user, not from client payloads.
+- Keep Project persistence disabled until missing, malformed, and invalid bearer tokens fail safely in tests and live smoke.
+- Use Supabase RLS as a second guard after server validation.
+- Keep invite checks non-enumerating and based on authenticated identity.
+
 ### Risk: Telemetry Captures Creative Or Personal Content Too Early
 
 Telemetry can help trusted preview learning, but it can also accidentally capture private creative work or personal data if it is added before the privacy posture is deliberate.
