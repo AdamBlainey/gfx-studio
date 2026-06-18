@@ -218,6 +218,18 @@ Mitigation:
 - Keep advanced features planned until explicitly scoped.
 - Protect Output safety, Preview/Program snapshot isolation, and session-local data honesty.
 
+### Risk: Designer Layout Assumes Too Much Viewport Space
+
+Trusted-preview feedback from Oscar suggests the Designer can compress or hide key controls at common desktop viewport heights and zoom levels. The context toolbar, canvas, left rail, graphics tray, and diagnostics compete for space more than Operator or Output.
+
+Mitigation:
+- Test common desktop heights and zoom levels.
+- Use viewport-constrained flex/grid layout.
+- Allow independent panel scrolling.
+- Scale canvas to available width and height.
+- Keep Output rendering independent from Designer canvas scaling.
+- Do not rely on browser zoom to make the Designer usable.
+
 ### Risk: H2R Feedback Pulls Advanced Features Ahead Of Beta Readiness
 
 Will/H2R feedback validates important roadmap directions, but building comment highlights, multi-output, WebM imports, hardware control, NDI, or FAK assignment before auth/access posture could delay a manageable wider beta.

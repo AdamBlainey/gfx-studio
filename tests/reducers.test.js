@@ -877,6 +877,29 @@ test('Pass 11U Supabase prep documents schema RLS and smoke boundaries', () => {
   assert.match(doc, /Keep public staging export-only path working until auth branch is proven/);
 });
 
+test('Pass 11V Designer responsive layout diagnosis captures trusted-preview viewport issue', () => {
+  const doc = readFileSync(new URL('../PASS_11V_DESIGNER_RESPONSIVE_LAYOUT_DIAGNOSIS.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Designer Responsive Layout Diagnosis/);
+  assert.match(doc, /Oscar's trusted-preview feedback/);
+  assert.match(doc, /1280x800 Windows Edge VM/);
+  assert.match(doc, /1920x1080 Mac Chrome at 100% zoom/);
+  assert.match(doc, /context toolbar compression\/overlap/);
+  assert.match(doc, /Size control appears missing or crowded/);
+  assert.match(doc, /Trusted-Preview Target Viewport Support/);
+  assert.match(doc, /1366x768 at 100% zoom/);
+  assert.match(doc, /21:9 ultrawide with 1080px height/);
+  assert.match(doc, /body\.view-designer` uses `overflow: hidden/);
+  assert.match(doc, /\.designer-workspace` is a two-column grid/);
+  assert.match(doc, /\.context-toolbar-group` is a single flex row/);
+  assert.match(doc, /canvas needs scale-to-fit available width and height/i);
+  assert.match(doc, /No new library is likely needed/);
+  assert.match(doc, /CSS `aspect-ratio`/);
+  assert.match(doc, /ResizeObserver/);
+  assert.match(doc, /11W - Designer Responsive Layout Fix/);
+  assert.match(doc, /Do not copy overlays\.uno/);
+});
+
 test('README documents current manual show portability boundaries', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
@@ -975,6 +998,18 @@ test('Gateway smoke docs cover multi-show workflow and refresh boundary', () => 
   assert.match(smoke, /PASS_12A_DESIGNER_MULTI_SELECT_PLAN\.md/);
   assert.match(smoke, /PASS_12B_OPERATOR_FAST_ACCESS_KEYS_PLAN\.md/);
   assert.match(smoke, /Reused image layer appears visibly sized and centered enough to notice/);
+  assert.match(smoke, /## Responsive Designer Smoke/);
+  assert.match(smoke, /Designer usable at 1280x800 100% zoom/);
+  assert.match(smoke, /Designer usable at 1366x768 100% zoom/);
+  assert.match(smoke, /Designer usable at 1920x1080 100% zoom/);
+  assert.match(smoke, /Designer usable at 1920x1080 90% zoom/);
+  assert.match(smoke, /Designer usable at 1920x1080 110% zoom/);
+  assert.match(smoke, /21:9 ultrawide with 1080px height/);
+  assert.match(smoke, /Context toolbar does not overlap/);
+  assert.match(smoke, /Font \/ Size \/ Style \/ Text \/ Stroke \/ Width remain visible or reachable/);
+  assert.match(smoke, /Graphics tray remains visible or reachable/);
+  assert.match(smoke, /Canvas scales to available area without hiding controls/);
+  assert.match(smoke, /Output remains unaffected by Designer canvas scaling/);
 });
 
 test('Staging smoke docs cover online preview route and Output boundaries', () => {
@@ -1043,6 +1078,13 @@ test('Known risks document future Design Show and Live Show split', () => {
   assert.match(risks, /lower-third field updates, comment highlighting, multi-output, hardware control, OGraf\/GDD, WebM imports, auth, telemetry, and persistence/);
   assert.match(risks, /Sort each item into sprint now, roadmap later, or parked/);
   assert.match(risks, /Prioritize staging reliability and tester blockers first/);
+  assert.match(risks, /Designer Layout Assumes Too Much Viewport Space/);
+  assert.match(risks, /Trusted-preview feedback from Oscar suggests the Designer can compress or hide key controls/);
+  assert.match(risks, /Test common desktop heights and zoom levels/);
+  assert.match(risks, /Use viewport-constrained flex\/grid layout/);
+  assert.match(risks, /Allow independent panel scrolling/);
+  assert.match(risks, /Scale canvas to available width and height/);
+  assert.match(risks, /Keep Output rendering independent from Designer canvas scaling/);
   assert.match(risks, /H2R Feedback Pulls Advanced Features Ahead Of Beta Readiness/);
   assert.match(risks, /comment highlights, multi-output, WebM imports, hardware control, NDI, or FAK assignment before auth\/access posture/);
   assert.match(risks, /Capture Will\/H2R feedback as roadmap evidence/);

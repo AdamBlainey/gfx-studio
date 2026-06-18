@@ -211,6 +211,21 @@ Output isolation:
 - [ ] Designer edits do not change Output.
 - [ ] Designer layer reorder does not mutate Preview, Program, or Output.
 
+## Responsive Designer Smoke
+
+- [ ] Designer usable at 1280x800 100% zoom.
+- [ ] Designer usable at 1366x768 100% zoom.
+- [ ] Designer usable at 1920x1080 100% zoom.
+- [ ] Designer usable at 1920x1080 90% zoom.
+- [ ] Designer usable at 1920x1080 110% zoom.
+- [ ] 21:9 ultrawide with 1080px height does not hide core Designer controls.
+- [ ] Context toolbar does not overlap.
+- [ ] Font / Size / Style / Text / Stroke / Width remain visible or reachable.
+- [ ] Left rail scrolls independently if content exceeds height.
+- [ ] Graphics tray remains visible or reachable.
+- [ ] Canvas scales to available area without hiding controls.
+- [ ] Output remains unaffected by Designer canvas scaling.
+
 ## Operator Smoke
 
 Live layout:
