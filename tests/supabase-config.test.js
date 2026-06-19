@@ -12,6 +12,16 @@ import {
   isSupabaseConfigured,
   normalizeInviteEmail
 } from '../supabase-config.js';
+import {
+  checkDisabledProjectPersistence,
+  createBrowserSupabaseClient,
+  getAccessToken,
+  getAuthConfig,
+  getCurrentSession,
+  normalizeAuthEmail,
+  requestMagicLink,
+  signOut
+} from '../supabase-client.js';
 
 test('Supabase public config never exposes server-only secret key', () => {
   const env = {
@@ -101,8 +111,8 @@ test('Server and client auth spike stay gated and do not expose secrets', () => 
   assert.match(serverSource, /\/api\/auth\/config/);
   assert.match(serverSource, /\/api\/projects/);
   assert.match(serverSource, /getDisabledProjectPersistencePayload/);
-  assert.match(appSource, /fetch\('\/api\/auth\/config'/);
-  assert.match(appSource, /authConfig\.authRequired/);
+  assert.match(appSource, /getAuthConfig/);
+  assert.match(appSource, /if \(authConfig\.authRequired\)/);
   assert.match(appSource, /view-auth/);
   assert.match(readme, /auth and Project persistence spike is intentionally feature-gated/);
   assert.match(readme, /No real secrets are committed/);
@@ -286,4 +296,170 @@ test('Pass 11Z records local Supabase auth smoke without secrets or persistence 
   assert.match(smoke, /Local Supabase Auth Smoke Status/);
   assert.match(smoke, /Project persistence remains disabled/);
   assert.doesNotMatch(passDoc, /sb_secret_(?!your_server_only_secret_key)/);
+});
+
+test('Browser Supabase helper creates client only from public config', async () => {
+  const missingClient = await createBrowserSupabaseClient({ authConfigured: false });
+  const createdClient = { auth: {} };
+  const configuredClient = await createBrowserSupabaseClient({
+    authConfigured: true,
+    publicSupabaseUrl: 'https://your-project-ref.supabase.co',
+    publicSupabaseKey: 'sb_publishable_placeholder'
+  }, {
+    createClient(url, key, options) {
+      assert.equal(url, 'https://your-project-ref.supabase.co');
+      assert.equal(key, 'sb_publishable_placeholder');
+      assert.equal(options.auth.detectSessionInUrl, true);
+      return createdClient;
+    }
+  });
+
+  assert.equal(missingClient, null);
+  assert.equal(configuredClient, createdClient);
+});
+
+test('Magic-link request normalizes email and never calls Supabase for empty email', async () => {
+  let calls = 0;
+  const client = {
+    auth: {
+      async signInWithOtp(payload) {
+        calls += 1;
+        assert.deepEqual(payload, {
+          email: 'tester@example.com',
+          options: {
+            emailRedirectTo: 'http://localhost:8000/?view=designer'
+          }
+        });
+        return { error: null };
+      }
+    }
+  };
+
+  const empty = await requestMagicLink(client, '   ', 'http://localhost:8000');
+  const success = await requestMagicLink(
+    client,
+    ' Tester@Example.COM ',
+    'http://localhost:8000/?view=designer'
+  );
+
+  assert.equal(normalizeAuthEmail(' Tester@Example.COM '), 'tester@example.com');
+  assert.equal(empty.ok, false);
+  assert.equal(empty.code, 'email_required');
+  assert.equal(success.ok, true);
+  assert.equal(success.email, 'tester@example.com');
+  assert.equal(calls, 1);
+});
+
+test('Magic-link request reports generic failure without exposing provider details', async () => {
+  const client = {
+    auth: {
+      async signInWithOtp() {
+        return { error: { message: 'provider secret-ish detail' } };
+      }
+    }
+  };
+
+  const result = await requestMagicLink(client, 'tester@example.com', 'http://localhost:8000');
+
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'magic_link_failed');
+  assert.equal(result.message, 'Could not send magic link.');
+  assert.equal(JSON.stringify(result).includes('provider secret-ish detail'), false);
+});
+
+test('Browser session helpers expose safe session state sign out and disabled persistence smoke', async () => {
+  const session = {
+    access_token: 'mock-access-token',
+    user: {
+      email: 'tester@example.com'
+    }
+  };
+  const client = {
+    auth: {
+      async getSession() {
+        return { data: { session }, error: null };
+      },
+      async signOut() {
+        return { error: null };
+      }
+    }
+  };
+  const current = await getCurrentSession(client);
+  const signedOut = await signOut(client);
+  const smoke = await checkDisabledProjectPersistence('mock-access-token', async (url, options) => {
+    assert.equal(url, '/api/projects');
+    assert.equal(options.headers.Authorization, 'Bearer mock-access-token');
+    return {
+      ok: false,
+      status: 501,
+      async json() {
+        return {
+          ok: false,
+          status: 'not_implemented',
+          authenticated: true,
+          message: 'Authenticated project persistence is not enabled in this spike.'
+        };
+      }
+    };
+  });
+
+  assert.equal(current.ok, true);
+  assert.equal(current.user.email, 'tester@example.com');
+  assert.equal(getAccessToken(current.session), 'mock-access-token');
+  assert.equal(signedOut.ok, true);
+  assert.equal(smoke.authenticated, true);
+  assert.equal(smoke.status, 'not_implemented');
+  assert.equal(JSON.stringify(smoke).includes('mock-access-token'), false);
+});
+
+test('Auth config helper fetches only safe public config shape', async () => {
+  const config = await getAuthConfig(async (url, options) => {
+    assert.equal(url, '/api/auth/config');
+    assert.equal(options.headers.Accept, 'application/json');
+    return {
+      ok: true,
+      async json() {
+        return {
+          authConfigured: true,
+          authRequired: true,
+          publicSupabaseUrl: 'https://your-project-ref.supabase.co',
+          publicSupabaseKey: 'sb_publishable_placeholder',
+          status: 'auth-required'
+        };
+      }
+    };
+  });
+
+  assert.equal(config.authConfigured, true);
+  assert.equal(config.status, 'auth-required');
+  assert.equal('SUPABASE_SECRET_KEY' in config, false);
+});
+
+test('Pass 12A docs and app wiring keep magic-link auth smoke scoped', () => {
+  const passDoc = readFileSync(
+    new URL('../PASS_12A_SUPABASE_MAGIC_LINK_AND_CALLBACK.md', import.meta.url),
+    'utf8'
+  );
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const clientSource = readFileSync(new URL('../supabase-client.js', import.meta.url), 'utf8');
+
+  assert.match(passDoc, /minimal Supabase magic-link request and callback\/session handling/);
+  assert.match(passDoc, /Project persistence remains disabled/);
+  assert.match(passDoc, /SUPABASE_SECRET_KEY` stays server-only/);
+  assert.match(passDoc, /node --env-file=\.env server\.js/);
+  assert.match(passDoc, /Do not claim live smoke passed unless it is manually performed/);
+  assert.match(readme, /PASS_12A_SUPABASE_MAGIC_LINK_AND_CALLBACK\.md/);
+  assert.match(readme, /Project persistence remains disabled/);
+  assert.match(risks, /Magic-Link UX Implies Durable Saved Projects Too Early/);
+  assert.match(smoke, /Local Supabase Magic-Link Smoke/);
+  assert.match(appSource, /requestMagicLink/);
+  assert.match(appSource, /data-authenticated-shell/);
+  assert.match(appSource, /checkDisabledProjectPersistence/);
+  assert.match(clientSource, /signInWithOtp/);
+  assert.match(clientSource, /detectSessionInUrl: true/);
+  assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
+  assert.doesNotMatch(clientSource, /SUPABASE_SECRET_KEY/);
 });

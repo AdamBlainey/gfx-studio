@@ -319,6 +319,16 @@ Mitigation:
 - Use Supabase RLS as a second guard after server validation.
 - Keep invite checks non-enumerating and based on authenticated identity.
 
+### Risk: Magic-Link UX Implies Durable Saved Projects Too Early
+
+Signing in can make testers assume their Shows are now durably stored in an account. In the current spike, the auth shell may prove identity locally, but Project persistence is still disabled.
+
+Mitigation:
+- Keep auth copy explicit that `.gfxproject.json` export remains the keep-work path.
+- Do not claim saved account Projects until persistence routes are implemented and smoked.
+- Keep `/api/projects` returning authenticated-but-disabled persistence status after auth succeeds.
+- Do not add account library language to the public preview before durable storage exists.
+
 ### Risk: Telemetry Captures Creative Or Personal Content Too Early
 
 Telemetry can help trusted preview learning, but it can also accidentally capture private creative work or personal data if it is added before the privacy posture is deliberate.

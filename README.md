@@ -59,6 +59,8 @@ The Supabase JWT validation and invite-gate boundary is captured in `PASS_11Y_SU
 
 Local Supabase auth smoke results are recorded in `PASS_11Z_LOCAL_SUPABASE_AUTH_SMOKE.md`. Adam confirmed that private `.env` values can load the auth-required shell and safe `/api/auth/config` response locally; magic-link handling and Project persistence are still deferred.
 
+Supabase magic-link request and callback/session handling is captured in `PASS_12A_SUPABASE_MAGIC_LINK_AND_CALLBACK.md`. The auth shell can request a magic link and show a signed-in state for local smoke, but Project persistence remains disabled and no Render env/deploy changes have been made.
+
 ## Local Run
 
 ```bash

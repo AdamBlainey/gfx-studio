@@ -1,6 +1,15 @@
 import { createGraphicsActions } from './graphics-actions.js';
 import { buildViewUrl, getRoute, getRouteFromUrl, removeResetParam } from './router.js';
 import { createSessionStore } from './session-store.js';
+import {
+  checkDisabledProjectPersistence,
+  createBrowserSupabaseClient,
+  getAccessToken,
+  getAuthConfig,
+  getCurrentSession,
+  requestMagicLink,
+  signOut
+} from './supabase-client.js';
 import { createViewController } from './view-controller.js';
 
 const root = document.getElementById('appRoot');
@@ -15,7 +24,7 @@ async function bootApp() {
   const authConfig = await fetchAuthConfig();
 
   if (authConfig.authRequired) {
-    renderAuthGate(authConfig);
+    await renderAuthGate(authConfig);
     return;
   }
 
@@ -48,9 +57,7 @@ function startPublicPreviewApp() {
 
 async function fetchAuthConfig() {
   try {
-    const response = await fetch('/api/auth/config', { headers: { Accept: 'application/json' } });
-    if (!response.ok) throw new Error(`Auth config failed with ${response.status}`);
-    return await response.json();
+    return await getAuthConfig();
   } catch (error) {
     console.error(error);
     return {
@@ -63,11 +70,36 @@ async function fetchAuthConfig() {
   }
 }
 
-function renderAuthGate(authConfig) {
+async function renderAuthGate(authConfig) {
   document.body.className = 'view-auth';
   const configured = authConfig.authConfigured === true;
+  let authClient = null;
+  let sessionState = { ok: false, session: null, user: null };
+
+  if (configured) {
+    try {
+      authClient = await createBrowserSupabaseClient(authConfig);
+      sessionState = authClient
+        ? await getCurrentSession(authClient)
+        : sessionState;
+    } catch {
+      authClient = null;
+      sessionState = { ok: false, session: null, user: null };
+    }
+  }
+
+  if (sessionState.session) {
+    renderAuthenticatedGate(authClient, sessionState);
+    return;
+  }
+
+  renderSignInGate(authConfig, authClient);
+}
+
+function renderSignInGate(authConfig, authClient) {
+  const configured = authConfig.authConfigured === true && authClient;
   const statusText = configured
-    ? 'Sign-in is enabled for this environment. Magic-link handling is intentionally deferred in this spike.'
+    ? 'Sign in with the email invited to the trusted preview.'
     : 'Authentication is required but Supabase is not configured for this environment.';
 
   root.innerHTML = `
@@ -80,14 +112,88 @@ function renderAuthGate(authConfig) {
         <form class="auth-form" data-auth-form>
           <label>
             <span>Email</span>
-            <input type="email" autocomplete="email" placeholder="name@example.com" ${configured ? '' : 'disabled'} />
+            <input type="email" autocomplete="email" placeholder="name@example.com" data-auth-email ${configured ? '' : 'disabled'} />
           </label>
-          <button class="tool-btn primary" type="button" disabled>Send magic link</button>
+          <button class="tool-btn primary" type="submit" data-auth-submit ${configured ? '' : 'disabled'}>Send magic link</button>
         </form>
+        <p class="auth-status" data-auth-status role="status" aria-live="polite"></p>
         <p class="auth-note">Exported <code>.gfxproject.json</code> files remain the portable keep-work path until authenticated Project saving is explicitly enabled.</p>
       </section>
     </main>
   `;
+
+  if (!configured) return;
+
+  const form = root.querySelector('[data-auth-form]');
+  const emailInput = root.querySelector('[data-auth-email]');
+  const submitButton = root.querySelector('[data-auth-submit]');
+  const status = root.querySelector('[data-auth-status]');
+
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    status.textContent = '';
+    submitButton.disabled = true;
+    submitButton.textContent = 'Sending...';
+
+    const result = await requestMagicLink(authClient, emailInput.value, window.location.href);
+    if (result.ok) {
+      status.textContent = 'Magic link sent. Check your email.';
+    } else {
+      status.textContent = result.message || 'Could not send magic link.';
+    }
+
+    submitButton.disabled = false;
+    submitButton.textContent = 'Send magic link';
+  });
+}
+
+function renderAuthenticatedGate(authClient, sessionState) {
+  const email = sessionState.user?.email || 'trusted preview tester';
+
+  root.innerHTML = `
+    <main class="auth-shell" data-auth-shell data-authenticated-shell>
+      <section class="auth-card">
+        <div class="brand">GFX Studio</div>
+        <div class="surface-label">Beta Access</div>
+        <h1>Signed in</h1>
+        <p data-auth-user>Signed in as ${escapeHtml(email)}.</p>
+        <p class="auth-note">Authenticated Project saving is still disabled. Exported <code>.gfxproject.json</code> files remain the portable keep-work path.</p>
+        <div class="auth-actions">
+          <button class="tool-btn primary" type="button" data-auth-continue>Continue to Studio</button>
+          <button class="tool-btn secondary" type="button" data-auth-sign-out>Sign out</button>
+        </div>
+        <p class="auth-status" data-auth-status role="status" aria-live="polite"></p>
+      </section>
+    </main>
+  `;
+
+  const status = root.querySelector('[data-auth-status]');
+  smokeAuthenticatedProjectRoute(sessionState.session, status);
+
+  root.querySelector('[data-auth-continue]')?.addEventListener('click', () => {
+    startPublicPreviewApp();
+  });
+
+  root.querySelector('[data-auth-sign-out]')?.addEventListener('click', async () => {
+    await signOut(authClient);
+    await renderAuthGate(await fetchAuthConfig());
+  });
+}
+
+async function smokeAuthenticatedProjectRoute(session, status) {
+  const accessToken = getAccessToken(session);
+  if (!accessToken || !status) return;
+
+  try {
+    const result = await checkDisabledProjectPersistence(accessToken);
+    if (result.authenticated && result.status === 'not_implemented') {
+      status.textContent = 'Server auth boundary passed. Project persistence is still disabled.';
+      return;
+    }
+    status.textContent = 'Signed in. Project persistence is still disabled.';
+  } catch {
+    status.textContent = 'Signed in. Project persistence is still disabled.';
+  }
 }
 
 function handleInternalNavigation(event) {

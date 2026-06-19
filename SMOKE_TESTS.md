@@ -126,11 +126,28 @@ Passed locally with private `.env` values:
 
 Pending:
 
-- [ ] Magic-link delivery and callback/session handling.
+- [ ] Magic-link delivery and callback/session handling live smoke.
 - [ ] Real bearer-token validation against Supabase.
 - [ ] Invite allowlist database check.
 - [ ] RLS live smoke.
 - [ ] Account-owned Project save/open persistence.
+
+### Local Supabase Magic-Link Smoke
+
+Implementation exists for local smoke, but manual email-link verification must be recorded separately:
+
+- [ ] `node --env-file=.env server.js` starts with private local config.
+- [ ] Auth shell appears at the Designer URL when `AUTH_REQUIRED=true`.
+- [ ] Send magic link accepts a valid tester email.
+- [ ] Success state says `Magic link sent. Check your email.`
+- [ ] Email callback returns to localhost.
+- [ ] Signed-in state appears without rendering raw tokens.
+- [ ] Server auth boundary status says Project persistence remains disabled.
+- [ ] Continue to Studio renders Designer.
+- [ ] Sign out returns to the auth shell.
+- [ ] `/api/projects` without token returns `401 auth_required`.
+- [ ] Browser bearer-token call returns authenticated-but-disabled persistence state.
+- [ ] No response includes `SUPABASE_SECRET_KEY`.
 
 ## Landing Page Handoff Smoke
 
