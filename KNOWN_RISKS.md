@@ -303,6 +303,7 @@ The Supabase spike introduces environment variables, a server-side dependency, a
 Mitigation:
 - Commit only placeholder values in `.env.example`; keep real `.env` files ignored.
 - Never expose `SUPABASE_SECRET_KEY` in browser JavaScript, docs, tests, logs, screenshots, or `/api/auth/config`.
+- Treat public Supabase URL and publishable key as client-visible config by design, but keep actual values out of repo docs and final reports.
 - Keep project persistence routes disabled until server-side Supabase identity validation is implemented.
 - Do not accept `owner_user_id` from clients as authority.
 - Keep `AUTH_REQUIRED=false` as the public-preview default until local auth smoke passes.

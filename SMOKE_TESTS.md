@@ -112,6 +112,26 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Output remains chrome-free and Program-only.
 - [ ] No real Supabase keys appear in source, docs, tests, logs, screenshots, or final reports.
 
+### Local Supabase Auth Smoke Status
+
+Passed locally with private `.env` values:
+
+- [x] `node --env-file=.env server.js` loads local Supabase auth config.
+- [x] `/api/auth/config` can return `authConfigured: true`, `authRequired: true`, and `status: auth-required`.
+- [x] Public Supabase URL and publishable key are present in auth config when configured, with values redacted in docs.
+- [x] `SUPABASE_SECRET_KEY` is not present in `/api/auth/config`.
+- [x] Designer URL shows the auth-required invite-only shell.
+- [x] The auth shell states magic-link handling is intentionally deferred.
+- [x] Project persistence remains disabled.
+
+Pending:
+
+- [ ] Magic-link delivery and callback/session handling.
+- [ ] Real bearer-token validation against Supabase.
+- [ ] Invite allowlist database check.
+- [ ] RLS live smoke.
+- [ ] Account-owned Project save/open persistence.
+
 ## Landing Page Handoff Smoke
 
 - [ ] Landing page exists at [https://mixup.live/gfx-studio/](https://mixup.live/gfx-studio/).

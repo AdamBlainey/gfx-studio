@@ -260,3 +260,30 @@ test('Pass 11Y docs and route boundary keep persistence disabled until secure va
   assert.match(helperSource, /auth\.getUser\(token\)/);
   assert.doesNotMatch(helperSource, /owner_user_id/);
 });
+
+test('Pass 11Z records local Supabase auth smoke without secrets or persistence claims', () => {
+  const passDoc = readFileSync(
+    new URL('../PASS_11Z_LOCAL_SUPABASE_AUTH_SMOKE.md', import.meta.url),
+    'utf8'
+  );
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(passDoc, /node --env-file=\.env server\.js/);
+  assert.match(passDoc, /curl \/api\/auth\/config/);
+  assert.match(passDoc, /authConfigured`: `true/);
+  assert.match(passDoc, /status`: `auth-required/);
+  assert.match(passDoc, /value redacted/);
+  assert.match(passDoc, /No real Supabase URL or key values are recorded/);
+  assert.match(passDoc, /Magic-link delivery/);
+  assert.match(passDoc, /Real bearer-token validation/);
+  assert.match(passDoc, /Project persistence remained disabled/);
+  assert.match(passDoc, /12A - Supabase Magic Link Request And Callback/);
+  assert.match(readme, /PASS_11Z_LOCAL_SUPABASE_AUTH_SMOKE\.md/);
+  assert.match(readme, /magic-link handling and Project persistence are still deferred/);
+  assert.match(risks, /public Supabase URL and publishable key as client-visible config by design/);
+  assert.match(smoke, /Local Supabase Auth Smoke Status/);
+  assert.match(smoke, /Project persistence remains disabled/);
+  assert.doesNotMatch(passDoc, /sb_secret_(?!your_server_only_secret_key)/);
+});
