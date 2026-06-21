@@ -330,6 +330,17 @@ Mitigation:
 - Send authenticated users to Home/Gateway after sign-in so Show import/export messaging remains visible.
 - Do not add account library language to the public preview before durable storage exists.
 
+### Risk: Invite Gate Leaks Tester Emails Or Enables Enumeration
+
+An invite allowlist route could become an email-enumeration endpoint if it accepts arbitrary email checks or returns detailed invite row information.
+
+Mitigation:
+- Require authenticated Supabase identity before invite decisions.
+- Check only the authenticated user's normalized email.
+- Return generic blocked responses without echoing email values.
+- Never expose the invite list or invite row data to the browser.
+- Do not add unauthenticated public invite precheck behavior without a separate abuse-prevention plan.
+
 ### Risk: Telemetry Captures Creative Or Personal Content Too Early
 
 Telemetry can help trusted preview learning, but it can also accidentally capture private creative work or personal data if it is added before the privacy posture is deliberate.

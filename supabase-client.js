@@ -115,6 +115,30 @@ export async function checkDisabledProjectPersistence(accessToken, fetchImpl = g
   };
 }
 
+export async function checkBetaInviteStatus(accessToken, fetchImpl = globalThis.fetch) {
+  if (!accessToken) {
+    return {
+      ok: false,
+      allowed: false,
+      code: 'auth_required'
+    };
+  }
+
+  const response = await fetchImpl('/api/beta-invites/check', {
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${accessToken}`
+    }
+  });
+  const payload = await response.json();
+
+  return {
+    ok: response.ok,
+    httpStatus: response.status,
+    ...payload
+  };
+}
+
 export function normalizeAuthEmail(email) {
   return typeof email === 'string' ? email.trim().toLowerCase() : '';
 }

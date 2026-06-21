@@ -2,6 +2,7 @@ import { createGraphicsActions } from './graphics-actions.js';
 import { buildViewUrl, getRoute, getRouteFromUrl, removeResetParam } from './router.js';
 import { createSessionStore } from './session-store.js';
 import {
+  checkBetaInviteStatus,
   checkDisabledProjectPersistence,
   createBrowserSupabaseClient,
   getAccessToken,
@@ -93,7 +94,7 @@ async function renderAuthGate(authConfig) {
   }
 
   if (sessionState.session) {
-    renderAuthenticatedGate(authClient, sessionState);
+    await renderAuthenticatedGate(authClient, sessionState, authConfig);
     return;
   }
 
@@ -151,8 +152,17 @@ function renderSignInGate(authConfig, authClient) {
   });
 }
 
-function renderAuthenticatedGate(authClient, sessionState) {
+async function renderAuthenticatedGate(authClient, sessionState, authConfig = {}) {
   const email = sessionState.user?.email || 'trusted preview tester';
+
+  if (authConfig.betaInviteRequired) {
+    renderInviteCheckingGate(authClient, email);
+    const inviteResult = await checkAuthenticatedInvite(sessionState.session);
+    if (!inviteResult.allowed) {
+      renderInviteBlockedGate(authClient, email);
+      return;
+    }
+  }
 
   root.innerHTML = `
     <main class="auth-shell" data-auth-shell data-authenticated-shell>
@@ -189,6 +199,60 @@ function renderAuthenticatedGate(authClient, sessionState) {
     await signOut(authClient);
     await renderAuthGate(await fetchAuthConfig());
   });
+}
+
+function renderInviteCheckingGate(authClient, email) {
+  root.innerHTML = `
+    <main class="auth-shell" data-auth-shell data-auth-invite-checking>
+      <section class="auth-card">
+        <div class="brand">GFX Studio</div>
+        <div class="surface-label">Beta Access</div>
+        <h1>Checking access</h1>
+        <p data-auth-user>Signed in as ${escapeHtml(email)}.</p>
+        <p class="auth-status" role="status" aria-live="polite">Checking invite access...</p>
+        <div class="auth-actions">
+          <button class="tool-btn secondary" type="button" data-auth-sign-out>Sign out</button>
+        </div>
+      </section>
+    </main>
+  `;
+  root.querySelector('[data-auth-sign-out]')?.addEventListener('click', async () => {
+    await signOut(authClient);
+    await renderAuthGate(await fetchAuthConfig());
+  });
+}
+
+function renderInviteBlockedGate(authClient, email) {
+  root.innerHTML = `
+    <main class="auth-shell" data-auth-shell data-auth-invite-blocked>
+      <section class="auth-card">
+        <div class="brand">GFX Studio</div>
+        <div class="surface-label">Beta Access</div>
+        <h1>Invite required</h1>
+        <p data-auth-user>Signed in as ${escapeHtml(email)}.</p>
+        <p class="auth-note">This trusted preview is invite-only. Project persistence is still disabled.</p>
+        <div class="auth-actions">
+          <button class="tool-btn secondary" type="button" data-auth-sign-out>Sign out</button>
+        </div>
+        <p class="auth-status" role="status" aria-live="polite">Invite required.</p>
+      </section>
+    </main>
+  `;
+  root.querySelector('[data-auth-sign-out]')?.addEventListener('click', async () => {
+    await signOut(authClient);
+    await renderAuthGate(await fetchAuthConfig());
+  });
+}
+
+async function checkAuthenticatedInvite(session) {
+  const accessToken = getAccessToken(session);
+  if (!accessToken) return { allowed: false };
+
+  try {
+    return await checkBetaInviteStatus(accessToken);
+  } catch {
+    return { allowed: false };
+  }
 }
 
 async function smokeAuthenticatedProjectRoute(session, status) {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
+  checkInviteForAuthenticatedUser,
   evaluateInviteForUser,
   getAuthContext,
   getBearerToken,
@@ -13,6 +14,7 @@ import {
   normalizeInviteEmail
 } from '../supabase-config.js';
 import {
+  checkBetaInviteStatus,
   checkDisabledProjectPersistence,
   createBrowserSupabaseClient,
   getAccessToken,
@@ -244,6 +246,90 @@ test('Invite gate normalizes email and allows only active matching invite rows',
   }, now).code, 'invite_expired');
 });
 
+test('Invite DB helper checks only authenticated email and returns safe allow block status', async () => {
+  const now = Date.parse('2026-06-18T12:00:00Z');
+  const requestedEmails = [];
+  const createMockInviteClient = (row, error = null) => ({
+    from(table) {
+      assert.equal(table, 'beta_invites');
+      return {
+        select(columns) {
+          assert.equal(columns, 'email,status,expires_at,accepted_at');
+          return {
+            eq(column, value) {
+              assert.equal(column, 'email');
+              requestedEmails.push(value);
+              return {
+                async maybeSingle() {
+                  return { data: row, error };
+                }
+              };
+            }
+          };
+        }
+      };
+    }
+  });
+
+  const invited = await checkInviteForAuthenticatedUser(
+    { email: ' TESTER@Example.COM ' },
+    createMockInviteClient({ email: 'tester@example.com', status: 'invited' }),
+    now
+  );
+  const accepted = await checkInviteForAuthenticatedUser(
+    { email: 'tester@example.com' },
+    createMockInviteClient({ email: 'tester@example.com', status: 'accepted' }),
+    now
+  );
+  const revoked = await checkInviteForAuthenticatedUser(
+    { email: 'tester@example.com' },
+    createMockInviteClient({ email: 'tester@example.com', status: 'revoked' }),
+    now
+  );
+  const expiredStatus = await checkInviteForAuthenticatedUser(
+    { email: 'tester@example.com' },
+    createMockInviteClient({ email: 'tester@example.com', status: 'expired' }),
+    now
+  );
+  const expiredTimestamp = await checkInviteForAuthenticatedUser(
+    { email: 'tester@example.com' },
+    createMockInviteClient({
+      email: 'tester@example.com',
+      status: 'invited',
+      expires_at: '2026-06-17T12:00:00Z'
+    }),
+    now
+  );
+  const missing = await checkInviteForAuthenticatedUser(
+    { email: 'tester@example.com' },
+    createMockInviteClient(null),
+    now
+  );
+  const mismatched = await checkInviteForAuthenticatedUser(
+    { email: 'tester@example.com' },
+    createMockInviteClient({ email: 'other@example.com', status: 'invited' }),
+    now
+  );
+
+  assert.equal(invited.allowed, true);
+  assert.equal(accepted.allowed, true);
+  assert.equal(revoked.allowed, false);
+  assert.equal(expiredStatus.allowed, false);
+  assert.equal(expiredTimestamp.code, 'invite_expired');
+  assert.equal(missing.allowed, false);
+  assert.equal(mismatched.allowed, false);
+  assert.deepEqual(requestedEmails, [
+    'tester@example.com',
+    'tester@example.com',
+    'tester@example.com',
+    'tester@example.com',
+    'tester@example.com',
+    'tester@example.com',
+    'tester@example.com'
+  ]);
+  assert.equal(JSON.stringify(revoked).includes('tester@example.com'), false);
+});
+
 test('Pass 11Y docs and route boundary keep persistence disabled until secure validation', () => {
   const passDoc = readFileSync(
     new URL('../PASS_11Y_SUPABASE_JWT_VALIDATION_AND_INVITE_GATE.md', import.meta.url),
@@ -412,6 +498,45 @@ test('Browser session helpers expose safe session state sign out and disabled pe
   assert.equal(JSON.stringify(smoke).includes('mock-access-token'), false);
 });
 
+test('Browser invite status helper sends bearer token without rendering token details', async () => {
+  const missing = await checkBetaInviteStatus('');
+  const allowed = await checkBetaInviteStatus('mock-access-token', async (url, options) => {
+    assert.equal(url, '/api/beta-invites/check');
+    assert.equal(options.headers.Authorization, 'Bearer mock-access-token');
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          ok: true,
+          allowed: true,
+          inviteRequired: true
+        };
+      }
+    };
+  });
+  const blocked = await checkBetaInviteStatus('mock-access-token', async () => ({
+    ok: false,
+    status: 403,
+    async json() {
+      return {
+        ok: false,
+        allowed: false,
+        code: 'invite_required',
+        message: 'Invite required.'
+      };
+    }
+  }));
+
+  assert.equal(missing.code, 'auth_required');
+  assert.equal(allowed.allowed, true);
+  assert.equal(allowed.inviteRequired, true);
+  assert.equal(blocked.allowed, false);
+  assert.equal(blocked.code, 'invite_required');
+  assert.equal(JSON.stringify(blocked).includes('mock-access-token'), false);
+  assert.equal(JSON.stringify(blocked).includes('tester@example.com'), false);
+});
+
 test('Auth config helper fetches only safe public config shape', async () => {
   const config = await getAuthConfig(async (url, options) => {
     assert.equal(url, '/api/auth/config');
@@ -494,4 +619,42 @@ test('Pass 12B records live auth smoke and keeps post-auth UX scoped', () => {
   assert.match(css, /\.topbar-auth-controls\s*\{/);
   assert.doesNotMatch(passDoc, /sb_secret_(?!your_server_only_secret_key)/);
   assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
+});
+
+test('Pass 12C invite allowlist docs and route keep Project persistence disabled', () => {
+  const passDoc = readFileSync(
+    new URL('../PASS_12C_SUPABASE_INVITE_ALLOWLIST_DB_CHECK.md', import.meta.url),
+    'utf8'
+  );
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const helperSource = readFileSync(new URL('../supabase-config.js', import.meta.url), 'utf8');
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const clientSource = readFileSync(new URL('../supabase-client.js', import.meta.url), 'utf8');
+
+  assert.match(passDoc, /authenticated Supabase user email/);
+  assert.match(passDoc, /Client-supplied email is ignored/);
+  assert.match(passDoc, /Project persistence remains disabled/);
+  assert.match(passDoc, /Live DB smoke has not been performed/);
+  assert.match(readme, /PASS_12C_SUPABASE_INVITE_ALLOWLIST_DB_CHECK\.md/);
+  assert.match(readme, /uses the authenticated Supabase user email/);
+  assert.match(risks, /Invite Gate Leaks Tester Emails Or Enables Enumeration/);
+  assert.match(smoke, /Local Supabase Invite Allowlist Smoke/);
+  assert.match(smoke, /Live invite allowlist database smoke/);
+  assert.match(serverSource, /sendBetaInviteCheckResponse/);
+  assert.match(serverSource, /checkInviteForAuthenticatedUser\(authContext\.user, supabaseClient\)/);
+  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(helperSource, /from\('beta_invites'\)/);
+  assert.match(helperSource, /eq\('email', email\)/);
+  assert.match(helperSource, /select\('email,status,expires_at,accepted_at'\)/);
+  assert.match(appSource, /checkBetaInviteStatus/);
+  assert.match(appSource, /data-auth-invite-blocked/);
+  assert.match(appSource, /Invite required/);
+  assert.match(clientSource, /\/api\/beta-invites\/check/);
+  assert.doesNotMatch(serverSource, /owner_user_id/);
+  assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
+  assert.doesNotMatch(clientSource, /SUPABASE_SECRET_KEY/);
+  assert.doesNotMatch(passDoc, /sb_secret_(?!your_server_only_secret_key)/);
 });

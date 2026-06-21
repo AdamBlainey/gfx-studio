@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { applyGraphicsAction } from './graphics-actions.js';
 import { createDefaultSession, repairSessionState } from './session-model.js';
 import {
+  checkInviteForAuthenticatedUser,
+  createSupabaseServerClient,
   getAuthContext,
   getDisabledProjectPersistencePayload,
   getPublicSupabaseConfig,
@@ -40,7 +42,7 @@ const server = http.createServer(async (request, response) => {
     }
 
     if (url.pathname === '/api/beta-invites/check') {
-      return sendDisabledProjectPersistenceResponse(request, response);
+      return sendBetaInviteCheckResponse(request, response);
     }
 
     if (url.pathname === '/api/projects' || url.pathname.startsWith('/api/projects/')) {
@@ -77,6 +79,53 @@ async function sendDisabledProjectPersistenceResponse(request, response) {
   }
 
   return sendJson(response, 501, getDisabledProjectPersistencePayload());
+}
+
+async function sendBetaInviteCheckResponse(request, response) {
+  const config = getSupabaseServerConfig();
+
+  if (!config.authRequired) {
+    return sendJson(response, 200, {
+      ok: true,
+      allowed: true,
+      inviteRequired: false,
+      status: 'public-preview'
+    });
+  }
+
+  const supabaseClient = createSupabaseServerClient();
+  const authContext = await getAuthContext(request, { supabaseClient });
+  if (!authContext.ok) {
+    return sendJson(response, authContext.status, authContext);
+  }
+
+  if (!config.betaInviteRequired) {
+    return sendJson(response, 200, {
+      ok: true,
+      allowed: true,
+      inviteRequired: false,
+      authenticated: true
+    });
+  }
+
+  const inviteResult = await checkInviteForAuthenticatedUser(authContext.user, supabaseClient);
+  if (inviteResult.allowed) {
+    return sendJson(response, 200, {
+      ok: true,
+      allowed: true,
+      inviteRequired: true,
+      authenticated: true
+    });
+  }
+
+  const code = inviteResult.code === 'invite_expired' ? 'invite_expired' : 'invite_required';
+  return sendJson(response, 403, {
+    ok: false,
+    allowed: false,
+    inviteRequired: true,
+    code,
+    message: 'Invite required.'
+  });
 }
 
 async function handleSessionRequest(request, response, url) {

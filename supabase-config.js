@@ -109,6 +109,24 @@ export async function getAuthContext(request, options = {}) {
   }
 }
 
+export async function checkInviteForAuthenticatedUser(user, supabaseClient, now = Date.now()) {
+  const email = normalizeInviteEmail(user?.email);
+  if (!email || !supabaseClient?.from) return createInviteFailure('invite_required');
+
+  try {
+    const { data, error } = await supabaseClient
+      .from('beta_invites')
+      .select('email,status,expires_at,accepted_at')
+      .eq('email', email)
+      .maybeSingle();
+
+    if (error || !data) return createInviteFailure('invite_required');
+    return evaluateInviteForUser({ email }, data, now);
+  } catch {
+    return createInviteFailure('invite_required');
+  }
+}
+
 export function normalizeInviteEmail(email) {
   return typeof email === 'string' ? email.trim().toLowerCase() : '';
 }

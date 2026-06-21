@@ -128,7 +128,8 @@ Pending:
 
 - [ ] Magic-link delivery and callback/session handling live smoke.
 - [ ] Real bearer-token validation against Supabase.
-- [ ] Invite allowlist database check.
+- [x] Invite allowlist database check route implemented with authenticated email.
+- [ ] Live invite allowlist database smoke.
 - [ ] RLS live smoke.
 - [ ] Account-owned Project save/open persistence.
 
@@ -155,6 +156,22 @@ Live local email-link verification has passed with private `.env` values:
 - [ ] Server auth boundary status says Project persistence remains disabled.
 - [ ] `/api/projects` without token returns `401 auth_required`.
 - [ ] Browser bearer-token call returns authenticated-but-disabled persistence state.
+- [ ] No response includes `SUPABASE_SECRET_KEY`.
+
+### Local Supabase Invite Allowlist Smoke
+
+Code and mocked tests cover the invite route. Live DB smoke requires applying the Supabase schema and adding a private test invite row.
+
+- [ ] Apply `supabase/migrations/0001_auth_projects.sql` in Supabase.
+- [ ] Add private tester email to `beta_invites` with `status = 'invited'`.
+- [ ] Set `AUTH_REQUIRED=true`.
+- [ ] Set `BETA_INVITE_REQUIRED=true`.
+- [ ] Invited signed-in tester can continue to Home/Gateway.
+- [ ] Non-invited signed-in tester is blocked if a second account is available.
+- [ ] Blocked response does not expose the invite list or tester email.
+- [ ] Sign out works from invite-blocked state.
+- [ ] `/api/beta-invites/check` without token returns `401`.
+- [ ] `/api/projects` still returns persistence disabled after valid auth.
 - [ ] No response includes `SUPABASE_SECRET_KEY`.
 
 ## Landing Page Handoff Smoke
