@@ -61,6 +61,8 @@ Local Supabase auth smoke results are recorded in `PASS_11Z_LOCAL_SUPABASE_AUTH_
 
 Supabase magic-link request and callback/session handling is captured in `PASS_12A_SUPABASE_MAGIC_LINK_AND_CALLBACK.md`. The auth shell can request a magic link and show a signed-in state for local smoke, but Project persistence remains disabled and no Render env/deploy changes have been made.
 
+Supabase auth UX smoke polish is captured in `PASS_12B_SUPABASE_AUTH_UX_SMOKE_POLISH.md`. Adam's live local magic-link smoke passed with private `.env` values, post-auth Continue now defaults to Home, and authenticated Designer/Operator shells expose Sign out; Project persistence remains disabled.
+
 ## Local Run
 
 ```bash

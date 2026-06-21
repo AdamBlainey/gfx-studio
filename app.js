@@ -17,6 +17,7 @@ let route = null;
 let store = null;
 let actions = null;
 let viewController = null;
+let authenticatedAppContext = null;
 
 bootApp();
 
@@ -31,7 +32,8 @@ async function bootApp() {
   startPublicPreviewApp();
 }
 
-function startPublicPreviewApp() {
+function startPublicPreviewApp(options = {}) {
+  authenticatedAppContext = options.authenticatedAppContext || null;
   route = getRoute();
   store = createSessionStore(route.sessionId);
   actions = createGraphicsActions(store);
@@ -47,9 +49,11 @@ function startPublicPreviewApp() {
 
   store.subscribe((session) => {
     viewController.render(session);
+    renderAuthenticatedAppControls();
   });
 
   viewController.render(store.getState());
+  renderAuthenticatedAppControls();
 
   root.addEventListener('click', handleInternalNavigation);
   window.addEventListener('popstate', handlePopState);
@@ -171,7 +175,14 @@ function renderAuthenticatedGate(authClient, sessionState) {
   smokeAuthenticatedProjectRoute(sessionState.session, status);
 
   root.querySelector('[data-auth-continue]')?.addEventListener('click', () => {
-    startPublicPreviewApp();
+    const gatewayUrl = buildAuthenticatedGatewayUrl();
+    window.history.replaceState({}, '', gatewayUrl);
+    startPublicPreviewApp({
+      authenticatedAppContext: {
+        client: authClient,
+        user: sessionState.user
+      }
+    });
   });
 
   root.querySelector('[data-auth-sign-out]')?.addEventListener('click', async () => {
@@ -194,6 +205,39 @@ async function smokeAuthenticatedProjectRoute(session, status) {
   } catch {
     status.textContent = 'Signed in. Project persistence is still disabled.';
   }
+}
+
+function renderAuthenticatedAppControls() {
+  if (!authenticatedAppContext || !['designer', 'operator'].includes(route?.view)) return;
+
+  const topbarActions = root.querySelector('.topbar-actions');
+  if (!topbarActions || topbarActions.querySelector('[data-auth-app-controls]')) return;
+
+  const email = authenticatedAppContext.user?.email || 'Signed in';
+  const controls = document.createElement('div');
+  controls.className = 'topbar-auth-controls';
+  controls.dataset.authAppControls = '';
+  controls.innerHTML = `
+    <span class="topbar-auth-user" data-auth-app-user>${escapeHtml(email)}</span>
+    <button class="tool-btn secondary" type="button" data-auth-app-sign-out>Sign out</button>
+  `;
+
+  controls.querySelector('[data-auth-app-sign-out]')?.addEventListener('click', async () => {
+    await signOut(authenticatedAppContext.client);
+    authenticatedAppContext = null;
+    viewController?.destroy?.();
+    store = null;
+    actions = null;
+    viewController = null;
+    await renderAuthGate(await fetchAuthConfig());
+  });
+
+  topbarActions.appendChild(controls);
+}
+
+function buildAuthenticatedGatewayUrl() {
+  const currentRoute = getRoute();
+  return buildViewUrl('gateway', currentRoute.sessionId || 'auth-smoke');
 }
 
 function handleInternalNavigation(event) {
@@ -239,6 +283,7 @@ function renderRoute(nextRoute) {
   document.body.className = `view-${route.view}`;
   viewController = createRouteController(route);
   viewController.render(store.getState());
+  renderAuthenticatedAppControls();
 }
 
 function escapeHtml(value) {

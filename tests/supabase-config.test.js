@@ -463,3 +463,35 @@ test('Pass 12A docs and app wiring keep magic-link auth smoke scoped', () => {
   assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
   assert.doesNotMatch(clientSource, /SUPABASE_SECRET_KEY/);
 });
+
+test('Pass 12B records live auth smoke and keeps post-auth UX scoped', () => {
+  const passDoc = readFileSync(
+    new URL('../PASS_12B_SUPABASE_AUTH_UX_SMOKE_POLISH.md', import.meta.url),
+    'utf8'
+  );
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+
+  assert.match(passDoc, /Adam performed live local smoke with private `\.env` values/);
+  assert.match(passDoc, /Magic link sent\. Check your email/);
+  assert.match(passDoc, /Signed-in state appeared/);
+  assert.match(passDoc, /No secret key exposure was reported/);
+  assert.match(passDoc, /Project persistence remained disabled/);
+  assert.match(passDoc, /Continue to Studio opens Home\/Gateway/);
+  assert.match(readme, /PASS_12B_SUPABASE_AUTH_UX_SMOKE_POLISH\.md/);
+  assert.match(readme, /post-auth Continue now defaults to Home/);
+  assert.match(risks, /Send authenticated users to Home\/Gateway after sign-in/);
+  assert.match(smoke, /Live local email-link verification has passed/);
+  assert.match(smoke, /Continue to Studio opens Home\/Gateway after auth/);
+  assert.match(appSource, /buildAuthenticatedGatewayUrl/);
+  assert.match(appSource, /buildViewUrl\('gateway', currentRoute\.sessionId \|\| 'auth-smoke'\)/);
+  assert.match(appSource, /\['designer', 'operator'\]\.includes\(route\?\.view\)/);
+  assert.match(appSource, /data-auth-app-sign-out/);
+  assert.match(appSource, /await signOut\(authenticatedAppContext\.client\)/);
+  assert.match(css, /\.topbar-auth-controls\s*\{/);
+  assert.doesNotMatch(passDoc, /sb_secret_(?!your_server_only_secret_key)/);
+  assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
+});

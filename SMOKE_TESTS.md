@@ -134,17 +134,25 @@ Pending:
 
 ### Local Supabase Magic-Link Smoke
 
-Implementation exists for local smoke, but manual email-link verification must be recorded separately:
+Live local email-link verification has passed with private `.env` values:
 
-- [ ] `node --env-file=.env server.js` starts with private local config.
-- [ ] Auth shell appears at the Designer URL when `AUTH_REQUIRED=true`.
-- [ ] Send magic link accepts a valid tester email.
-- [ ] Success state says `Magic link sent. Check your email.`
-- [ ] Email callback returns to localhost.
-- [ ] Signed-in state appears without rendering raw tokens.
-- [ ] Server auth boundary status says Project persistence remains disabled.
-- [ ] Continue to Studio renders Designer.
+- [x] `node --env-file=.env server.js` starts with private local config.
+- [x] Auth shell appears at the Designer URL when `AUTH_REQUIRED=true`.
+- [x] Send magic link accepts a valid tester email.
+- [x] Success state says `Magic link sent. Check your email.`
+- [x] Email callback returns to localhost.
+- [x] Signed-in state appears without rendering raw tokens.
+- [x] Continue to Studio works.
+- [x] Designer loads.
+- [x] No secret key exposure was reported.
+
+12B UX checks:
+
+- [ ] Continue to Studio opens Home/Gateway after auth.
+- [ ] Designer and Operator show a compact signed-in / sign-out control.
+- [ ] Output remains chrome-free with no auth topbar.
 - [ ] Sign out returns to the auth shell.
+- [ ] Server auth boundary status says Project persistence remains disabled.
 - [ ] `/api/projects` without token returns `401 auth_required`.
 - [ ] Browser bearer-token call returns authenticated-but-disabled persistence state.
 - [ ] No response includes `SUPABASE_SECRET_KEY`.

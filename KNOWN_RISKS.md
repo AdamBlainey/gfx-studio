@@ -327,6 +327,7 @@ Mitigation:
 - Keep auth copy explicit that `.gfxproject.json` export remains the keep-work path.
 - Do not claim saved account Projects until persistence routes are implemented and smoked.
 - Keep `/api/projects` returning authenticated-but-disabled persistence status after auth succeeds.
+- Send authenticated users to Home/Gateway after sign-in so Show import/export messaging remains visible.
 - Do not add account library language to the public preview before durable storage exists.
 
 ### Risk: Telemetry Captures Creative Or Personal Content Too Early
