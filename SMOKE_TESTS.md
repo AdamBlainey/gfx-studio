@@ -92,6 +92,16 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Two browser windows with the same session id share updates if Server-Sent Events are supported by the host.
 - [ ] Archive untouched remains part of repo smoke, not runtime smoke.
 
+## Public Release Notes Smoke
+
+- [ ] `docs/public/GFX_STUDIO_RELEASE_NOTES.md` exists and is suitable for the MixUp release notes page.
+- [ ] Release notes describe Designer, Operator, and Program-only Output accurately.
+- [ ] Release notes tell preview users to export `.gfxproject.json` files to keep work.
+- [ ] Release notes state that current work is session-local and production cloud Project saving is not live.
+- [ ] Release notes describe auth and invite gating as local groundwork, not deployed public access.
+- [ ] Release notes do not claim production readiness, billing, teams, workspaces, or durable account-owned Projects.
+- [ ] Release notes contain no private tester identities, environment values, keys, or other internal-only material.
+
 ## Future Auth / Persistence Smoke
 
 - [ ] `/api/auth/config` returns only public auth configuration and never returns `SUPABASE_SECRET_KEY`.

@@ -1053,6 +1053,32 @@ test('Staging smoke docs cover online preview route and Output boundaries', () =
   assert.match(smoke, /Assigned Fast Access Keys remain future roadmap/);
 });
 
+test('public release notes describe preview capabilities without persistence overclaims', () => {
+  const releaseNotes = readFileSync(
+    new URL('../docs/public/GFX_STUDIO_RELEASE_NOTES.md', import.meta.url),
+    'utf8'
+  );
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+
+  assert.match(releaseNotes, /# GFX Studio Release Notes/);
+  assert.match(releaseNotes, /Designer/);
+  assert.match(releaseNotes, /Operator/);
+  assert.match(releaseNotes, /Program-only Output/);
+  assert.match(releaseNotes, /\.gfxproject\.json/);
+  assert.match(releaseNotes, /Project persistence remains disabled/);
+  assert.match(releaseNotes, /No production cloud project saving is available yet/);
+  assert.match(releaseNotes, /Public preview remains export-based/);
+  assert.doesNotMatch(releaseNotes, /production-ready/i);
+  assert.doesNotMatch(releaseNotes, /cloud projects? (?:are|is) (?:saved|live)/i);
+  assert.doesNotMatch(releaseNotes, /billing is live/i);
+  assert.doesNotMatch(releaseNotes, /workspaces? (?:are|is) live/i);
+  assert.match(readme, /docs\/public\/GFX_STUDIO_RELEASE_NOTES\.md/);
+  assert.match(smoke, /## Public Release Notes Smoke/);
+  assert.match(risks, /Public Release Notes Overpromise Preview Readiness/);
+});
+
 test('Known risks document future Design Show and Live Show split', () => {
   const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
 

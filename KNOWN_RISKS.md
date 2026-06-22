@@ -207,6 +207,17 @@ Mitigation:
 - Tell testers to export `.gfxproject.json` files to keep Shows.
 - Do not promise persistence, accounts, workspaces, billing, or production-safe storage.
 
+### Risk: Public Release Notes Overpromise Preview Readiness
+
+Release notes can accidentally turn local auth groundwork or planned persistence into claims that account-owned Shows, production storage, or wider beta access are already live.
+
+Mitigation:
+- Keep release copy grounded in public-preview behavior that has actually been smoke-tested.
+- State that current work is session-local and `.gfxproject.json` export is the keep-work path.
+- Describe auth and invite-gating work as local groundwork until deployed and verified.
+- Do not claim production readiness, cloud Project saving, billing, teams, workspaces, or production asset storage before those capabilities exist.
+- Review `docs/public/GFX_STUDIO_RELEASE_NOTES.md` whenever public access or persistence boundaries change.
+
 ### Risk: Trusted Preview Feedback Causes Roadmap Whiplash
 
 Trusted preview feedback can surface many valuable directions at once: lower-third field updates, comment highlighting, multi-output, hardware control, OGraf/GDD, WebM imports, auth, telemetry, and persistence. Implementing all of them immediately would risk destabilizing the public preview before the core workflow is reliable.

@@ -95,6 +95,10 @@ The intended marketing and entry page is [https://mixup.live/gfx-studio/](https:
 
 Recommended CTA copy is `Open Studio Preview`. Keep the `.gfxproject.json` export note visible because persistence, auth, accounts, workspaces, billing, and production storage are not implemented. See `PASS_11L_MIXUP_LANDING_HANDOFF_PLAN.md`.
 
+### Release Notes
+
+Public-preview release copy is maintained in [`docs/public/GFX_STUDIO_RELEASE_NOTES.md`](docs/public/GFX_STUDIO_RELEASE_NOTES.md) for the MixUp release notes page. It keeps the current session-local, export-to-keep, and production-readiness boundaries explicit.
+
 ### Render Staging Prep
 
 The first staging target is a single Render Node Web Service. Use `npm start` as the start command and `/api/health` as the health check path. No required environment variables or secrets are needed; Render supplies `PORT`.
