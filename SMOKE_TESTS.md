@@ -96,29 +96,32 @@ Use these smoke tests to validate the current app before larger milestones. The 
 
 Run only after Render is intentionally configured with invite-gated auth env vars.
 
-- [ ] Required Render env vars are configured privately: `AUTH_REQUIRED=true`, `BETA_INVITE_REQUIRED=true`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`.
-- [ ] `SUPABASE_SECRET_KEY` is the server-only Service Role key and is not exposed, logged, committed, or screenshotted.
+- [x] Required Render env vars are configured privately: `AUTH_REQUIRED=true`, `BETA_INVITE_REQUIRED=true`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`.
+- [x] `SUPABASE_SECRET_KEY` is the server-only Service Role key and is not exposed, logged, committed, or screenshotted.
 - [ ] Supabase `beta_invites` has service-role-only read access:
   - `grant usage on schema public to service_role;`
   - `grant select on table public.beta_invites to service_role;`
 - [ ] `beta_invites` read access is not granted to `anon` or `authenticated`.
 - [ ] `/api/health` returns ok.
-- [ ] `/api/auth/config` returns `authConfigured: true`, `authRequired: true`, and `betaInviteRequired: true`.
-- [ ] `/api/auth/config` does not include `SUPABASE_SECRET_KEY`.
-- [ ] Unauthenticated app route shows invite/auth shell.
-- [ ] Invited tester can request a magic link.
-- [ ] Callback returns to Render URL.
-- [ ] Invited tester reaches Home/Gateway.
+- [x] `/api/auth/config` returns `authConfigured: true`, `authRequired: true`, and `betaInviteRequired: true`.
+- [x] `/api/auth/config` does not include `SUPABASE_SECRET_KEY`.
+- [x] Unauthenticated app route shows invite/auth shell.
+- [x] Invited tester can request a magic link.
+- [x] Callback returns to Render URL.
+- [x] Invited tester reaches Home/Gateway.
 - [ ] Non-invited tester is blocked if available.
-- [ ] `/api/beta-invites/check` without bearer token returns `401`.
-- [ ] `/api/projects` remains disabled.
-- [ ] Designer and Operator show sign-out controls.
-- [ ] Output remains chrome-free.
-- [ ] Home / Designer / Operator -> Output works.
-- [ ] Program graphic appears in Output.
-- [ ] `.gfxproject.json` export still works.
-- [ ] Project persistence remains disabled and export-to-keep language remains true.
+- [x] `/api/beta-invites/check` without bearer token returns `401`.
+- [x] `/api/projects` without bearer token returns `401 auth_required`.
+- [x] `/api/projects` remains disabled and not publicly exposed.
+- [x] Designer and Operator show sign-out controls.
+- [x] Output remains chrome-free.
+- [x] Home / Designer / Operator -> Output works.
+- [x] Program graphic appears in Output.
+- [x] `.gfxproject.json` export still works.
+- [x] Project persistence remains disabled and export-to-keep language remains true.
 - [ ] Landing CTA is updated separately to Request Invite / invite-only language before broader tester traffic is sent to gated Render.
+- [x] Render cold-start/compile page may appear before app load; treat as expected staging-host behavior.
+- [ ] Signed-in persistence-disabled UI is visually checked.
 
 ## Public Release Notes Smoke
 

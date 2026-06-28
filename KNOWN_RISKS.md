@@ -195,6 +195,7 @@ Mitigation:
 - Do not promise persistence before storage exists.
 - Use a single instance until persistence/session storage is designed.
 - Keep multi-instance scaling deferred until shared session storage or sticky routing exists.
+- Treat Render cold-start or compile pages before app load as expected staging-host behavior.
 
 ### Risk: Landing Page Overpromises Before Beta Infrastructure Exists
 
