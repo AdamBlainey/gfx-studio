@@ -314,14 +314,17 @@ function createGatewayController({ root, route, store, navigate }) {
       return false;
     }
 
+    const isAlreadyActiveShow = gatewayShowListState?.activeShowId === showId;
     gatewayShowListState = {
       ...gatewayShowListState,
       activeShowId: showId
     };
-    const replaced = await store.replaceSessionSeed(seed);
-    if (!replaced) {
-      setProjectFileStatus(refs.projectFileStatus, 'Open Show failed.');
-      return false;
+    if (!isAlreadyActiveShow) {
+      const replaced = await store.replaceSessionSeed(seed);
+      if (!replaced) {
+        setProjectFileStatus(refs.projectFileStatus, 'Open Show failed.');
+        return false;
+      }
     }
 
     renderGatewayShows(refs, getGatewayShowsViewModel(gatewayShowListState, {
@@ -520,12 +523,17 @@ function createDesignerController({ root, route, store, actions }) {
   let resizeState = null;
   let rotationState = null;
   let editingTextLayerId = null;
+  let editingTextDraft = null;
   let copiedDesignerLayer = null;
   let lastTextLayerPointerDown = null;
   let isRenderingDesignerCanvas = false;
 
   function selectLayer(layerId) {
-    if (editingTextLayerId && editingTextLayerId !== layerId) editingTextLayerId = null;
+    if (editingTextLayerId && editingTextLayerId !== layerId) {
+      commitEditingTextDraft();
+      editingTextLayerId = null;
+      editingTextDraft = null;
+    }
     if (lastTextLayerPointerDown?.layerId !== layerId) lastTextLayerPointerDown = null;
     selectedLayerId = layerId;
     controller.render(latestSession);
@@ -533,8 +541,10 @@ function createDesignerController({ root, route, store, actions }) {
 
   function clearDesignerLayerSelection() {
     if (!selectedLayerId && !editingTextLayerId && !lastTextLayerPointerDown) return false;
+    commitEditingTextDraft();
     selectedLayerId = null;
     editingTextLayerId = null;
+    editingTextDraft = null;
     lastTextLayerPointerDown = null;
     controller.render(latestSession);
     return true;
@@ -765,6 +775,7 @@ function createDesignerController({ root, route, store, actions }) {
     onImported: () => {
       selectedLayerId = null;
       editingTextLayerId = null;
+      editingTextDraft = null;
       copiedDesignerLayer = null;
       dragState = null;
       resizeState = null;
@@ -1008,6 +1019,7 @@ function createDesignerController({ root, route, store, actions }) {
 
     selectedLayerId = layerId;
     editingTextLayerId = layerId;
+    editingTextDraft = { graphicId: graphic.id, layerId, text: layer.text || '' };
     lastTextLayerPointerDown = null;
     controller.render(latestSession);
     return true;
@@ -1016,6 +1028,8 @@ function createDesignerController({ root, route, store, actions }) {
   function updateEditingText(layerId, text) {
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
     if (!graphic || layerId !== editingTextLayerId) return false;
+    editingTextDraft = { graphicId: graphic.id, layerId, text };
+    applyTextDraftToSession(editingTextDraft);
 
     const updated = actions.updateLayerProperties(graphic.id, layerId, { text });
     const inspectorInput = refs.layerInspector.querySelector('[data-layer-field="text"]');
@@ -1023,7 +1037,7 @@ function createDesignerController({ root, route, store, actions }) {
     return updated;
   }
 
-  function endTextEditing(layerId) {
+  function endTextEditing(layerId, text) {
     if (isRenderingDesignerCanvas) return false;
     if (layerId && layerId !== editingTextLayerId) return false;
     if (!editingTextLayerId) {
@@ -1031,9 +1045,37 @@ function createDesignerController({ root, route, store, actions }) {
       return false;
     }
 
+    if (typeof text === 'string') {
+      updateEditingText(editingTextLayerId, text);
+    } else {
+      const editor = refs.previewRoot.querySelector(`[data-text-edit-layer="${editingTextLayerId}"]`);
+      if (editor) {
+        updateEditingText(editingTextLayerId, editor.value);
+      } else {
+        commitEditingTextDraft();
+      }
+    }
     editingTextLayerId = null;
+    editingTextDraft = null;
     lastTextLayerPointerDown = null;
     controller.render(latestSession);
+    return true;
+  }
+
+  function commitEditingTextDraft() {
+    if (!editingTextDraft) return false;
+    applyTextDraftToSession(editingTextDraft);
+    actions.updateLayerProperties(editingTextDraft.graphicId, editingTextDraft.layerId, {
+      text: editingTextDraft.text
+    });
+    return true;
+  }
+
+  function applyTextDraftToSession(draft) {
+    const graphic = getGraphicById(latestSession, draft?.graphicId);
+    const layer = graphic?.layers.find((item) => item.id === draft?.layerId && item.type === 'text');
+    if (!layer) return false;
+    layer.text = draft.text;
     return true;
   }
 

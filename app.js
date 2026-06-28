@@ -19,6 +19,7 @@ let store = null;
 let actions = null;
 let viewController = null;
 let authenticatedAppContext = null;
+let appSurfaceStarted = false;
 
 bootApp();
 
@@ -34,11 +35,13 @@ async function bootApp() {
 }
 
 function startPublicPreviewApp(options = {}) {
+  stopPublicPreviewApp();
   authenticatedAppContext = options.authenticatedAppContext || null;
   route = getRoute();
   store = createSessionStore(route.sessionId);
   actions = createGraphicsActions(store);
   viewController = createRouteController(route);
+  appSurfaceStarted = true;
 
   document.body.className = `view-${route.view}`;
 
@@ -58,6 +61,18 @@ function startPublicPreviewApp(options = {}) {
 
   root.addEventListener('click', handleInternalNavigation);
   window.addEventListener('popstate', handlePopState);
+}
+
+function stopPublicPreviewApp() {
+  if (!appSurfaceStarted) return;
+  viewController?.destroy?.();
+  root.removeEventListener('click', handleInternalNavigation);
+  window.removeEventListener('popstate', handlePopState);
+  route = null;
+  store = null;
+  actions = null;
+  viewController = null;
+  appSurfaceStarted = false;
 }
 
 async function fetchAuthConfig() {
@@ -154,14 +169,25 @@ function renderSignInGate(authConfig, authClient) {
 
 async function renderAuthenticatedGate(authClient, sessionState, authConfig = {}) {
   const email = sessionState.user?.email || 'trusted preview tester';
+  const currentRoute = getRoute();
 
   if (authConfig.betaInviteRequired) {
-    renderInviteCheckingGate(authClient, email);
+    renderInviteCheckingGate(authClient, email, currentRoute);
     const inviteResult = await checkAuthenticatedInvite(sessionState.session);
     if (!inviteResult.allowed) {
       renderInviteBlockedGate(authClient, email);
       return;
     }
+  }
+
+  if (shouldRenderAuthenticatedSurface(currentRoute)) {
+    startPublicPreviewApp({
+      authenticatedAppContext: {
+        client: authClient,
+        user: sessionState.user
+      }
+    });
+    return;
   }
 
   root.innerHTML = `
@@ -201,7 +227,13 @@ async function renderAuthenticatedGate(authClient, sessionState, authConfig = {}
   });
 }
 
-function renderInviteCheckingGate(authClient, email) {
+function renderInviteCheckingGate(authClient, email, nextRoute = getRoute()) {
+  if (isExplicitOutputTarget(nextRoute)) {
+    document.body.className = 'view-output';
+    root.innerHTML = '';
+    return;
+  }
+
   root.innerHTML = `
     <main class="auth-shell" data-auth-shell data-auth-invite-checking>
       <section class="auth-card">
@@ -242,6 +274,18 @@ function renderInviteBlockedGate(authClient, email) {
     await signOut(authClient);
     await renderAuthGate(await fetchAuthConfig());
   });
+}
+
+function shouldRenderAuthenticatedSurface(nextRoute) {
+  return hasExplicitViewRequest() && ['designer', 'operator', 'output'].includes(nextRoute?.view);
+}
+
+function isExplicitOutputTarget(nextRoute) {
+  return hasExplicitViewRequest() && nextRoute?.view === 'output';
+}
+
+function hasExplicitViewRequest(baseHref = window.location.href) {
+  return new URL(baseHref).searchParams.has('view');
 }
 
 async function checkAuthenticatedInvite(session) {
@@ -289,10 +333,7 @@ function renderAuthenticatedAppControls() {
   controls.querySelector('[data-auth-app-sign-out]')?.addEventListener('click', async () => {
     await signOut(authenticatedAppContext.client);
     authenticatedAppContext = null;
-    viewController?.destroy?.();
-    store = null;
-    actions = null;
-    viewController = null;
+    stopPublicPreviewApp();
     await renderAuthGate(await fetchAuthConfig());
   });
 

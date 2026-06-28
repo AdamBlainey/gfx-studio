@@ -1265,6 +1265,14 @@ test('Gateway show list stores durable Project data without runtime state', () =
   assert.match(model.shows[0].links.designer, /view=designer/);
 });
 
+test('Gateway active Show surface opens do not replace session seed or clear live state', () => {
+  const source = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+
+  assert.match(source, /const isAlreadyActiveShow = gatewayShowListState\?\.activeShowId === showId/);
+  assert.match(source, /if \(!isAlreadyActiveShow\) \{\s*const replaced = await store\.replaceSessionSeed\(seed\);/s);
+  assert.match(source, /if \(view === 'output'\) \{\s*window\.open\(getViewLinks\(route\.sessionId, window\.location\.href\)\.output/s);
+});
+
 test('Gateway active Show syncs current session edits into the card summary', () => {
   const session = createDefaultSessionModel('gateway-sync-active');
   let gatewayState = createGatewayShowListFromSession(session, { id: 'show-sync-a' });
@@ -2265,6 +2273,8 @@ test('Designer direct text editing overlay has bounded canvas styling', () => {
   assert.match(css, /\.graphic-text-edit-overlay\s*\{[^}]*overflow:\s*hidden;/s);
   assert.match(rendererSource, /if \(layer\.id === settings\.editingTextLayerId\)[\s\S]*renderTextEditingOverlay/);
   assert.match(rendererSource, /else\s*\{\s*appendResizeHandles\(node, layer, settings\);/);
+  assert.match(rendererSource, /settings\.onTextEditInput\?\.\(layer\.id, textarea\.value\)/);
+  assert.match(rendererSource, /settings\.onTextEditExit\?\.\(layer\.id, textarea\.value\)/);
 });
 
 test('Designer empty canvas target detection ignores layers handles and text editors', () => {
@@ -4838,6 +4848,40 @@ test('operator Add Graphic plus action adds the correct saved graphic to Sequenc
 
   assert.equal(session.operatorRundownItems.length, beforeLength + 1);
   assert.equal(session.operatorRundownItems.at(-1).sourceGraphicId, 'second-graphic');
+});
+
+test('operator added Sequence item can load take and drive Output content', () => {
+  const session = createDefaultSession('operator-add-load-output');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'sequence-output-text',
+      type: 'text',
+      text: 'Sequence Output',
+      x: 20,
+      y: 30,
+      width: 500,
+      height: 90,
+      fontSize: 48,
+      color: '#ffffff'
+    }]
+  });
+
+  assert.equal(handleOperatorRundownCommand({
+    type: 'add',
+    graphicId: 'second-graphic'
+  }, session, createOperatorActions(session)), true);
+
+  const addedItem = session.operatorRundownItems.at(-1);
+  assert.equal(addedItem.sourceGraphicId, 'second-graphic');
+  assert.equal(handleOperatorRundownCommand({
+    type: 'load',
+    rundownItemId: addedItem.id
+  }, session, createOperatorActions(session)), true);
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  const outputState = getOutputRenderState(session);
+  assert.equal(outputState.graphic.layers[0].text, 'Sequence Output');
+  assert.equal(outputState.graphic.layers[0].id, 'sequence-output-text');
 });
 
 test('operator fast-action row select changes Operator selection only', () => {

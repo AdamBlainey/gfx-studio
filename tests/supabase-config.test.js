@@ -613,6 +613,8 @@ test('Pass 12B records live auth smoke and keeps post-auth UX scoped', () => {
   assert.match(smoke, /Continue to Studio opens Home\/Gateway after auth/);
   assert.match(appSource, /buildAuthenticatedGatewayUrl/);
   assert.match(appSource, /buildViewUrl\('gateway', currentRoute\.sessionId \|\| 'auth-smoke'\)/);
+  assert.match(appSource, /function hasExplicitViewRequest/);
+  assert.match(appSource, /return hasExplicitViewRequest\(\) && \['designer', 'operator', 'output'\]\.includes\(nextRoute\?\.view\)/);
   assert.match(appSource, /\['designer', 'operator'\]\.includes\(route\?\.view\)/);
   assert.match(appSource, /data-auth-app-sign-out/);
   assert.match(appSource, /await signOut\(authenticatedAppContext\.client\)/);
@@ -657,4 +659,36 @@ test('Pass 12C invite allowlist docs and route keep Project persistence disabled
   assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
   assert.doesNotMatch(clientSource, /SUPABASE_SECRET_KEY/);
   assert.doesNotMatch(passDoc, /sb_secret_(?!your_server_only_secret_key)/);
+});
+
+test('Auth-required invited sessions can reach clean Output without authenticated gateway chrome', () => {
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const routerSource = readFileSync(new URL('../router.js', import.meta.url), 'utf8');
+  const viewControllerSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+  const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const outputMarkup = readFileSync(new URL('../views.js', import.meta.url), 'utf8');
+
+  assert.match(routerSource, /'output'/);
+  assert.match(viewControllerSource, /route\.view === 'output'/);
+  assert.match(appSource, /const currentRoute = getRoute\(\)/);
+  assert.match(appSource, /renderInviteCheckingGate\(authClient, email, currentRoute\)/);
+  assert.match(appSource, /shouldRenderAuthenticatedSurface\(currentRoute\)/);
+  assert.match(appSource, /function stopPublicPreviewApp/);
+  assert.match(appSource, /root\.removeEventListener\('click', handleInternalNavigation\)/);
+  assert.match(appSource, /window\.removeEventListener\('popstate', handlePopState\)/);
+  assert.match(appSource, /function isExplicitOutputTarget/);
+  assert.match(appSource, /document\.body\.className = 'view-output'/);
+  assert.match(appSource, /root\.innerHTML = ''/);
+  assert.match(appSource, /return hasExplicitViewRequest\(\) && \['designer', 'operator', 'output'\]\.includes\(nextRoute\?\.view\)/);
+  assert.match(appSource, /return hasExplicitViewRequest\(\) && nextRoute\?\.view === 'output'/);
+  assert.match(appSource, /startPublicPreviewApp\(\{\s*authenticatedAppContext:/s);
+  assert.match(appSource, /\['designer', 'operator'\]\.includes\(route\?\.view\)/);
+  assert.doesNotMatch(appSource, /\['designer', 'operator', 'output'\]\.includes\(route\?\.view\)/);
+  assert.match(appSource, /data-auth-invite-blocked/);
+  assert.match(serverSource, /sendBetaInviteCheckResponse/);
+  assert.match(serverSource, /checkInviteForAuthenticatedUser\(authContext\.user, supabaseClient\)/);
+  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(outputMarkup, /data-output-root/);
+  assert.doesNotMatch(outputMarkup, /data-authenticated-shell/);
+  assert.doesNotMatch(outputMarkup, /data-auth-sign-out/);
 });

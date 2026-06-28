@@ -150,10 +150,10 @@ function renderTextEditingOverlay(layer, settings) {
     event.stopPropagation();
     if (event.key !== 'Escape') return;
     event.preventDefault();
-    settings.onTextEditExit?.();
+    settings.onTextEditExit?.(layer.id, textarea.value);
   });
   textarea.addEventListener('blur', () => {
-    settings.onTextEditExit?.();
+    settings.onTextEditExit?.(layer.id, textarea.value);
   });
 
   return textarea;
