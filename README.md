@@ -67,6 +67,8 @@ Supabase invite allowlist DB checking is captured in `PASS_12C_SUPABASE_INVITE_A
 
 Live local Supabase invite allowlist smoke is recorded in `PASS_12D_SUPABASE_INVITE_LIVE_SMOKE.md`. Adam confirmed the invite-gated auth flow, Designer/Operator signed-in controls, clean Output routing, Home-to-Output state preservation, Designer text-edit commit behavior, and Operator Sequence -> Preview -> Program -> Output loop with private env values. Project persistence remains disabled.
 
+Render invite-gate deployment prep is captured in `PASS_12E_RENDER_INVITE_GATE_DEPLOYMENT_PREP.md`. It documents the required Render env vars, service-role-only invite table access, hosted smoke checklist, and the boundary that Project persistence remains disabled after auth gating.
+
 ## Local Run
 
 ```bash
@@ -106,6 +108,8 @@ Public-preview release copy is maintained in [`docs/public/GFX_STUDIO_RELEASE_NO
 The first staging target is a single Render Node Web Service. Use `npm start` as the start command and `/api/health` as the health check path. No required environment variables or secrets are needed; Render supplies `PORT`.
 
 Current data remains temporary/session-local on staging. Export `.gfxproject.json` to keep work. See `PASS_11J_RENDER_STAGING_PREP.md`.
+
+When enabling invite-gated auth on Render, configure the required Supabase env vars through Render's private environment settings only. Do not commit or screenshot real values. See `PASS_12E_RENDER_INVITE_GATE_DEPLOYMENT_PREP.md`.
 
 ## Archive
 

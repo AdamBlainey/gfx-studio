@@ -207,6 +207,17 @@ Mitigation:
 - Tell testers to export `.gfxproject.json` files to keep Shows.
 - Do not promise persistence, accounts, workspaces, billing, or production-safe storage.
 
+### Risk: Hosted Invite Gate Implies Hosted Persistence
+
+Enabling auth and invite gating on Render may make testers assume the hosted app now saves their Shows to an account. The current staged invite gate can protect app entry while Project persistence remains disabled.
+
+Mitigation:
+- Keep `.gfxproject.json` export-to-keep language visible.
+- Keep `/api/projects` disabled until account-owned Project persistence is explicitly implemented and smoked.
+- Treat `SUPABASE_SECRET_KEY` as server-only Service Role configuration in Render.
+- Keep `beta_invites` readable only through service-role server checks; do not grant read access to `anon` or `authenticated`.
+- Update landing CTA copy separately to invite-only language before sending broader tester traffic.
+
 ### Risk: Public Release Notes Overpromise Preview Readiness
 
 Release notes can accidentally turn local auth groundwork or planned persistence into claims that account-owned Shows, production storage, or wider beta access are already live.
