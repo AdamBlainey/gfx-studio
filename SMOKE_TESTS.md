@@ -136,10 +136,10 @@ Passed locally with private `.env` values:
 
 Pending:
 
-- [ ] Magic-link delivery and callback/session handling live smoke.
-- [ ] Real bearer-token validation against Supabase.
+- [x] Magic-link delivery and callback/session handling live smoke.
+- [x] Real bearer-token validation against Supabase for gated route checks.
 - [x] Invite allowlist database check route implemented with authenticated email.
-- [ ] Live invite allowlist database smoke.
+- [x] Live invite allowlist database smoke.
 - [ ] RLS live smoke.
 - [ ] Account-owned Project save/open persistence.
 
@@ -159,30 +159,51 @@ Live local email-link verification has passed with private `.env` values:
 
 12B UX checks:
 
-- [ ] Continue to Studio opens Home/Gateway after auth.
-- [ ] Designer and Operator show a compact signed-in / sign-out control.
-- [ ] Output remains chrome-free with no auth topbar.
+- [x] Continue to Studio opens Home/Gateway after auth.
+- [x] Designer and Operator show a compact signed-in / sign-out control.
+- [x] Output remains chrome-free with no auth topbar.
 - [ ] Sign out returns to the auth shell.
-- [ ] Server auth boundary status says Project persistence remains disabled.
-- [ ] `/api/projects` without token returns `401 auth_required`.
-- [ ] Browser bearer-token call returns authenticated-but-disabled persistence state.
-- [ ] No response includes `SUPABASE_SECRET_KEY`.
+- [x] Server auth boundary status says Project persistence remains disabled.
+- [x] `/api/projects` without token returns `401 auth_required`.
+- [x] Browser bearer-token call returns authenticated-but-disabled persistence state.
+- [x] No response includes `SUPABASE_SECRET_KEY`.
 
 ### Local Supabase Invite Allowlist Smoke
 
-Code and mocked tests cover the invite route. Live DB smoke requires applying the Supabase schema and adding a private test invite row.
+Code and mocked tests cover the invite route. Live local DB smoke has passed with private `.env` values and redacted tester details.
 
-- [ ] Apply `supabase/migrations/0001_auth_projects.sql` in Supabase.
-- [ ] Add private tester email to `beta_invites` with `status = 'invited'`.
-- [ ] Set `AUTH_REQUIRED=true`.
-- [ ] Set `BETA_INVITE_REQUIRED=true`.
-- [ ] Invited signed-in tester can continue to Home/Gateway.
+- [x] Apply `supabase/migrations/0001_auth_projects.sql` in Supabase.
+- [x] Confirm public tables exist: `beta_invites` and `projects`.
+- [x] Add private tester email to `beta_invites` with `status = 'invited'` and `expires_at = null`.
+- [x] Set `AUTH_REQUIRED=true`.
+- [x] Set `BETA_INVITE_REQUIRED=true`.
+- [x] `/api/auth/config` reports `authConfigured: true` and `betaInviteRequired: true`.
+- [x] Invited signed-in tester can continue to Home/Gateway.
 - [ ] Non-invited signed-in tester is blocked if a second account is available.
 - [ ] Blocked response does not expose the invite list or tester email.
-- [ ] Sign out works from invite-blocked state.
-- [ ] `/api/beta-invites/check` without token returns `401`.
-- [ ] `/api/projects` still returns persistence disabled after valid auth.
-- [ ] No response includes `SUPABASE_SECRET_KEY`.
+- [x] `/api/beta-invites/check` without token returns `401`.
+- [x] `/api/projects` still returns persistence disabled after valid auth.
+- [x] Designer and Operator show sign-out controls for authenticated users.
+- [x] Fresh auth / Continue to Studio opens Home.
+- [x] Explicit Designer routing passes.
+- [x] Explicit Operator routing passes.
+- [x] Explicit Output routing passes.
+- [x] Home / Designer / Operator -> Output routing passes with no gateway flash.
+- [x] Output remains chrome-free and excludes auth, gateway, and sign-out UI.
+- [x] Program graphic appears in Output.
+- [x] Home -> Open Output preserves Preview and Program state.
+- [x] Designer text edit persists on click-away and Tab.
+- [x] Operator plus/add -> Sequence -> Preview -> Program -> Output loop passes.
+- [x] No response includes `SUPABASE_SECRET_KEY`.
+
+Setup notes:
+
+- [x] `SUPABASE_SECRET_KEY` is server-only and must be a Service Role key locally/server-side.
+- [x] `beta_invites` has narrow service-role read access only:
+  - `grant usage on schema public to service_role;`
+  - `grant select on table public.beta_invites to service_role;`
+- [x] Do not grant `beta_invites` read access to `anon` or `authenticated`.
+- [x] Supabase `/otp` may rate-limit repeated local magic-link smoke attempts; treat this as a tester caveat, not an app failure.
 
 ## Landing Page Handoff Smoke
 

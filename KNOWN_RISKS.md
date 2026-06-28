@@ -350,7 +350,18 @@ Mitigation:
 - Check only the authenticated user's normalized email.
 - Return generic blocked responses without echoing email values.
 - Never expose the invite list or invite row data to the browser.
+- Keep `beta_invites` readable only through server-side service-role access; do not grant table read access to `anon` or `authenticated`.
 - Do not add unauthenticated public invite precheck behavior without a separate abuse-prevention plan.
+
+### Risk: Local Magic-Link Smoke Looks Flaky Because Of Provider Rate Limits
+
+Supabase `/otp` may rate-limit repeated local magic-link attempts during smoke testing. This can look like an app regression even when the app route and invite logic are working.
+
+Mitigation:
+- Record rate-limit responses as tester/setup caveats, not product failures.
+- Space out repeated magic-link smoke attempts or use a fresh allowed tester account when appropriate.
+- Do not weaken auth, invite, or token validation logic to work around provider rate limits.
+- Do not log magic-link URLs, tester emails, or tokens while debugging.
 
 ### Risk: Telemetry Captures Creative Or Personal Content Too Early
 

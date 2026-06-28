@@ -65,6 +65,8 @@ Supabase auth UX smoke polish is captured in `PASS_12B_SUPABASE_AUTH_UX_SMOKE_PO
 
 Supabase invite allowlist DB checking is captured in `PASS_12C_SUPABASE_INVITE_ALLOWLIST_DB_CHECK.md`. The server-side invite route uses the authenticated Supabase user email, ignores client-supplied email for allowlist decisions, and keeps Project persistence disabled. Live invite DB smoke requires applying the Supabase schema and adding a private test invite row.
 
+Live local Supabase invite allowlist smoke is recorded in `PASS_12D_SUPABASE_INVITE_LIVE_SMOKE.md`. Adam confirmed the invite-gated auth flow, Designer/Operator signed-in controls, clean Output routing, Home-to-Output state preservation, Designer text-edit commit behavior, and Operator Sequence -> Preview -> Program -> Output loop with private env values. Project persistence remains disabled.
+
 ## Local Run
 
 ```bash
