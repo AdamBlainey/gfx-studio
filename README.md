@@ -71,6 +71,8 @@ Render invite-gate deployment prep is captured in `PASS_12E_RENDER_INVITE_GATE_D
 
 Hosted Render invite-gate smoke is recorded in `PASS_12F_RENDER_INVITE_GATE_LIVE_SMOKE.md`. The hosted auth config, invite shell, invited magic-link entry, Home/Gateway access, clean Output routing, Program rendering, and `.gfxproject.json` export passed with private Render env values. Project persistence remains disabled and not publicly exposed.
 
+The invite request flow is planned in `PASS_12G_INVITE_REQUEST_FLOW_PLAN.md`. The recommended funnel is to send landing CTA traffic to the hosted auth gate, let invited users sign in, and let unapproved visitors submit a non-enumerating `Request access` form that creates a pending request for manual approval. Project persistence remains disabled.
+
 ## Local Run
 
 ```bash

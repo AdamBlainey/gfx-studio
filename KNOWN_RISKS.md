@@ -365,6 +365,19 @@ Mitigation:
 - Keep `beta_invites` readable only through server-side service-role access; do not grant table read access to `anon` or `authenticated`.
 - Do not add unauthenticated public invite precheck behavior without a separate abuse-prevention plan.
 
+### Risk: Invite Request Flow Becomes An Approval Or Enumeration Endpoint
+
+A first-party `Request access` form can make the beta funnel feel real, but an unauthenticated endpoint could accidentally reveal whether an email is invited, pending, revoked, or unknown. It could also become dangerous if it accepts client-supplied approval status.
+
+Mitigation:
+- Return the same generic success response for new, duplicate, invited, accepted, revoked, and pending emails.
+- Normalize email server-side.
+- Never accept client-supplied `status`, `accepted_at`, `expires_at`, or privileged invite fields.
+- Allow the endpoint to create or update pending request metadata only.
+- Keep manual approval in Supabase by changing status to `invited`.
+- Keep `pending` and `revoked` from granting access.
+- Keep Project persistence disabled.
+
 ### Risk: Local Magic-Link Smoke Looks Flaky Because Of Provider Rate Limits
 
 Supabase `/otp` may rate-limit repeated local magic-link attempts during smoke testing. This can look like an app regression even when the app route and invite logic are working.

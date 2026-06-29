@@ -123,6 +123,27 @@ Run only after Render is intentionally configured with invite-gated auth env var
 - [x] Render cold-start/compile page may appear before app load; treat as expected staging-host behavior.
 - [ ] Signed-in persistence-disabled UI is visually checked.
 
+## Future Invite Request Smoke
+
+Run only after a first-party Request Access flow is explicitly implemented.
+
+- [ ] Landing CTA opens Render auth gate.
+- [ ] Invited user can still sign in.
+- [ ] Non-invited user can request access.
+- [ ] Request creates or updates a pending row without granting access.
+- [ ] Duplicate request returns generic success.
+- [ ] Revoked email does not receive access.
+- [ ] Pending email does not receive access.
+- [ ] Approving pending -> invited allows sign-in.
+- [ ] Request endpoint does not reveal invite status.
+- [ ] Request endpoint does not accept client-supplied status.
+- [ ] Request endpoint normalizes email server-side.
+- [ ] Request endpoint applies payload size validation.
+- [ ] `/api/beta-invites/check` without bearer token remains `401`.
+- [ ] `/api/projects` remains disabled.
+- [ ] Output remains chrome-free.
+- [ ] No secrets, tester emails, project refs, invite rows, tokens, cookies, or magic-link URLs appear in docs, tests, logs, or screenshots.
+
 ## Public Release Notes Smoke
 
 - [ ] `docs/public/GFX_STUDIO_RELEASE_NOTES.md` exists and is suitable for the MixUp release notes page.
