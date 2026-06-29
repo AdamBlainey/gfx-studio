@@ -374,6 +374,7 @@ Mitigation:
 - Normalize email server-side.
 - Never accept client-supplied `status`, `accepted_at`, `expires_at`, or privileged invite fields.
 - Allow the endpoint to create or update pending request metadata only.
+- Ensure service-role insert access exists before smoke; otherwise the endpoint can return generic success while safe server diagnostics report an insert failure.
 - Keep manual approval in Supabase by changing status to `invited`.
 - Keep `pending` and `revoked` from granting access.
 - Keep Project persistence disabled.

@@ -7,7 +7,7 @@ body.view-operator {
 
 body.view-auth {
   min-height: 100vh;
-  background: linear-gradient(135deg, #10131b, #161923 58%, #0d1118);
+  background: #030407;
   color: var(--text);
 }
 
@@ -16,6 +16,10 @@ body.view-auth {
   display: grid;
   place-items: center;
   padding: 24px;
+  background:
+    radial-gradient(circle at 20% 8%, rgba(45, 212, 191, 0.12), transparent 30%),
+    radial-gradient(circle at 82% 18%, rgba(96, 165, 250, 0.08), transparent 28%),
+    linear-gradient(135deg, #030407 0%, #080b12 52%, #0d1117 100%);
 }
 
 .auth-card {
@@ -23,10 +27,10 @@ body.view-auth {
   display: grid;
   gap: 14px;
   padding: 28px;
-  border: 1px solid var(--line);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 8px;
-  background: rgba(17, 19, 26, 0.94);
-  box-shadow: var(--shadow);
+  background: rgba(10, 13, 20, 0.94);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.42);
 }
 
 .auth-card h1 {
@@ -70,6 +74,32 @@ body.view-auth {
 .auth-status {
   min-height: 20px;
   font-size: 0.85rem;
+}
+
+.auth-request {
+  display: grid;
+  gap: 12px;
+  padding-top: 2px;
+}
+
+.auth-request-form {
+  padding-top: 4px;
+}
+
+.link-btn {
+  width: fit-content;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.link-btn:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
 }
 
 .gateway-shell {

@@ -8,6 +8,7 @@ import {
   getAccessToken,
   getAuthConfig,
   getCurrentSession,
+  requestBetaInviteAccess,
   requestMagicLink,
   signOut
 } from './supabase-client.js';
@@ -119,15 +120,15 @@ async function renderAuthGate(authConfig) {
 function renderSignInGate(authConfig, authClient) {
   const configured = authConfig.authConfigured === true && authClient;
   const statusText = configured
-    ? 'Sign in with the email invited to the trusted preview.'
+    ? 'Sign in with your invited email.'
     : 'Authentication is required but Supabase is not configured for this environment.';
 
   root.innerHTML = `
     <main class="auth-shell" data-auth-shell>
       <section class="auth-card">
         <div class="brand">GFX Studio</div>
-        <div class="surface-label">Beta Access</div>
-        <h1>Invite-only preview</h1>
+        <div class="surface-label">Private Preview</div>
+        <h1>GFX Studio Private Preview</h1>
         <p>${escapeHtml(statusText)}</p>
         <form class="auth-form" data-auth-form>
           <label>
@@ -137,6 +138,25 @@ function renderSignInGate(authConfig, authClient) {
           <button class="tool-btn primary" type="submit" data-auth-submit ${configured ? '' : 'disabled'}>Send magic link</button>
         </form>
         <p class="auth-status" data-auth-status role="status" aria-live="polite"></p>
+        <div class="auth-request" data-auth-request>
+          <button class="link-btn" type="button" data-auth-request-toggle ${configured ? '' : 'disabled'}>Request access</button>
+          <form class="auth-form auth-request-form" data-auth-request-form hidden>
+            <label>
+              <span>Email</span>
+              <input type="email" autocomplete="email" placeholder="name@example.com" data-auth-request-email ${configured ? '' : 'disabled'} />
+            </label>
+            <label>
+              <span>Name <small>optional</small></span>
+              <input type="text" autocomplete="name" maxlength="80" data-auth-request-name ${configured ? '' : 'disabled'} />
+            </label>
+            <label>
+              <span>Company, show, or use case <small>optional</small></span>
+              <input type="text" maxlength="240" data-auth-request-context ${configured ? '' : 'disabled'} />
+            </label>
+            <button class="tool-btn secondary" type="submit" data-auth-request-submit ${configured ? '' : 'disabled'}>Send request</button>
+            <p class="auth-status" data-auth-request-status role="status" aria-live="polite"></p>
+          </form>
+        </div>
         <p class="auth-note">Exported <code>.gfxproject.json</code> files remain the portable keep-work path until authenticated Project saving is explicitly enabled.</p>
       </section>
     </main>
@@ -148,6 +168,13 @@ function renderSignInGate(authConfig, authClient) {
   const emailInput = root.querySelector('[data-auth-email]');
   const submitButton = root.querySelector('[data-auth-submit]');
   const status = root.querySelector('[data-auth-status]');
+  const requestToggle = root.querySelector('[data-auth-request-toggle]');
+  const requestForm = root.querySelector('[data-auth-request-form]');
+  const requestEmailInput = root.querySelector('[data-auth-request-email]');
+  const requestNameInput = root.querySelector('[data-auth-request-name]');
+  const requestContextInput = root.querySelector('[data-auth-request-context]');
+  const requestSubmit = root.querySelector('[data-auth-request-submit]');
+  const requestStatus = root.querySelector('[data-auth-request-status]');
 
   form?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -164,6 +191,31 @@ function renderSignInGate(authConfig, authClient) {
 
     submitButton.disabled = false;
     submitButton.textContent = 'Send magic link';
+  });
+
+  requestToggle?.addEventListener('click', () => {
+    requestForm.hidden = !requestForm.hidden;
+    if (!requestForm.hidden) {
+      requestEmailInput.value = emailInput.value || '';
+      requestEmailInput.focus();
+    }
+  });
+
+  requestForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    requestStatus.textContent = '';
+    requestSubmit.disabled = true;
+    requestSubmit.textContent = 'Sending...';
+
+    const result = await requestBetaInviteAccess({
+      email: requestEmailInput.value,
+      name: requestNameInput.value,
+      context: requestContextInput.value
+    });
+
+    requestStatus.textContent = result.message || 'Request received. If approved, you’ll be able to sign in with this email.';
+    requestSubmit.disabled = false;
+    requestSubmit.textContent = 'Send request';
   });
 }
 
@@ -194,7 +246,7 @@ async function renderAuthenticatedGate(authClient, sessionState, authConfig = {}
     <main class="auth-shell" data-auth-shell data-authenticated-shell>
       <section class="auth-card">
         <div class="brand">GFX Studio</div>
-        <div class="surface-label">Beta Access</div>
+        <div class="surface-label">Private Preview</div>
         <h1>Signed in</h1>
         <p data-auth-user>Signed in as ${escapeHtml(email)}.</p>
         <p class="auth-note">Authenticated Project saving is still disabled. Exported <code>.gfxproject.json</code> files remain the portable keep-work path.</p>
@@ -238,7 +290,7 @@ function renderInviteCheckingGate(authClient, email, nextRoute = getRoute()) {
     <main class="auth-shell" data-auth-shell data-auth-invite-checking>
       <section class="auth-card">
         <div class="brand">GFX Studio</div>
-        <div class="surface-label">Beta Access</div>
+        <div class="surface-label">Private Preview</div>
         <h1>Checking access</h1>
         <p data-auth-user>Signed in as ${escapeHtml(email)}.</p>
         <p class="auth-status" role="status" aria-live="polite">Checking invite access...</p>
@@ -259,10 +311,10 @@ function renderInviteBlockedGate(authClient, email) {
     <main class="auth-shell" data-auth-shell data-auth-invite-blocked>
       <section class="auth-card">
         <div class="brand">GFX Studio</div>
-        <div class="surface-label">Beta Access</div>
+        <div class="surface-label">Private Preview</div>
         <h1>Invite required</h1>
         <p data-auth-user>Signed in as ${escapeHtml(email)}.</p>
-        <p class="auth-note">This trusted preview is invite-only. Project persistence is still disabled.</p>
+        <p class="auth-note">This private preview is invite-only. Project persistence is still disabled.</p>
         <div class="auth-actions">
           <button class="tool-btn secondary" type="button" data-auth-sign-out>Sign out</button>
         </div>

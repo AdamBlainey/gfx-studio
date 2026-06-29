@@ -62,6 +62,44 @@ export async function requestMagicLink(client, email, redirectTo) {
   };
 }
 
+export async function requestBetaInviteAccess(payload = {}, fetchImpl = globalThis.fetch) {
+  const email = normalizeAuthEmail(payload.email);
+  if (!email) {
+    return {
+      ok: false,
+      code: 'email_required',
+      message: 'Enter an email address.'
+    };
+  }
+
+  const response = await fetchImpl('/api/beta-invites/request', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      email,
+      name: typeof payload.name === 'string' ? payload.name : '',
+      context: typeof payload.context === 'string' ? payload.context : ''
+    })
+  });
+  const result = await response.json();
+
+  if (!response.ok) {
+    return {
+      ok: false,
+      code: result?.code || 'request_failed',
+      message: result?.message || 'Could not send request.'
+    };
+  }
+
+  return {
+    ok: true,
+    message: result?.message || 'Request received. If approved, you’ll be able to sign in with this email.'
+  };
+}
+
 export async function getCurrentSession(client) {
   const { data, error } = await client.auth.getSession();
   if (error) {

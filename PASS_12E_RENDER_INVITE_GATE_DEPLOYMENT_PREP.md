@@ -26,11 +26,11 @@ Do not commit a real `.env` file. Do not paste real key values into GitHub, Rend
 
 `beta_invites` must remain server-checked only.
 
-Required narrow service-role access:
+Required narrow service-role access for invite checks and Request Access inserts:
 
 ```sql
 grant usage on schema public to service_role;
-grant select on table public.beta_invites to service_role;
+grant select, insert on table public.beta_invites to service_role;
 ```
 
 Do not grant `beta_invites` read access to `anon` or `authenticated`.

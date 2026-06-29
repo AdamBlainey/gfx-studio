@@ -127,6 +127,75 @@ export async function checkInviteForAuthenticatedUser(user, supabaseClient, now 
   }
 }
 
+export async function submitBetaInviteRequest(payload, supabaseClient, options = {}) {
+  const logger = options.logger || console;
+  const request = normalizeBetaInviteRequest(payload);
+  if (!request.ok) {
+    return {
+      ...request,
+      message: request.message || 'Enter a valid email address.'
+    };
+  }
+
+  if (!supabaseClient?.from) {
+    logInviteRequestWarning(logger, 'beta invite request skipped: supabase server client unavailable');
+    return createInviteRequestSuccess('skipped_no_client');
+  }
+
+  try {
+    const insertPayload = {
+      email: request.email,
+      status: 'pending'
+    };
+
+    if (request.notes) insertPayload.notes = request.notes;
+
+    const { error } = await supabaseClient
+      .from('beta_invites')
+      .insert(insertPayload);
+
+    if (error) {
+      if (isDuplicateInviteRequestError(error)) {
+        return createInviteRequestSuccess('duplicate_or_existing');
+      }
+      logInviteRequestWarning(
+        logger,
+        `beta invite request insert failed: code=${sanitizeDiagnosticValue(error.code || 'unknown')} message=${sanitizeDiagnosticValue(error.message || 'unknown')}`
+      );
+      return createInviteRequestSuccess('insert_failed');
+    }
+  } catch {
+    logInviteRequestWarning(logger, 'beta invite request insert failed: code=exception message=request failed');
+    return createInviteRequestSuccess('insert_exception');
+  }
+
+  return createInviteRequestSuccess('created');
+}
+
+export function normalizeBetaInviteRequest(payload = {}) {
+  const email = normalizeInviteEmail(payload.email);
+  if (!isValidInviteRequestEmail(email)) {
+    return {
+      ok: false,
+      code: 'invalid_email',
+      message: 'Enter a valid email address.'
+    };
+  }
+
+  const name = normalizeRequestText(payload.name, 80);
+  const context = normalizeRequestText(payload.context || payload.company || payload.useCase || payload.use_case, 240);
+  const notes = [
+    name ? `Name: ${name}` : '',
+    context ? `Context: ${context}` : ''
+  ].filter(Boolean).join('\n');
+
+  return {
+    ok: true,
+    email,
+    notes
+  };
+}
+
 export function normalizeInviteEmail(email) {
   return typeof email === 'string' ? email.trim().toLowerCase() : '';
 }
@@ -205,4 +274,42 @@ function createInviteFailure(code) {
     allowed: false,
     code
   };
+}
+
+function createInviteRequestSuccess(internalStatus = 'ok') {
+  const response = {
+    ok: true,
+    message: 'Request received. If approved, you’ll be able to sign in with this email.'
+  };
+  Object.defineProperty(response, 'internalStatus', {
+    value: internalStatus,
+    enumerable: false
+  });
+  return response;
+}
+
+function isValidInviteRequestEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function normalizeRequestText(value, maxLength) {
+  if (typeof value !== 'string') return '';
+  return value.trim().replace(/\s+/g, ' ').slice(0, maxLength);
+}
+
+function isDuplicateInviteRequestError(error) {
+  return error?.code === '23505' || /duplicate key/i.test(String(error?.message || ''));
+}
+
+function logInviteRequestWarning(logger, message) {
+  if (typeof logger?.warn === 'function') logger.warn(message);
+}
+
+function sanitizeDiagnosticValue(value) {
+  return String(value || 'unknown')
+    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[redacted-email]')
+    .replace(/https?:\/\/[^\s]+/g, '[redacted-url]')
+    .replace(/\b[a-f0-9-]{24,}\b/gi, '[redacted-id]')
+    .replace(/sb_(publishable|secret)_[a-z0-9_-]+/gi, '[redacted-key]')
+    .slice(0, 180);
 }

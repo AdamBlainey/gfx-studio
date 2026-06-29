@@ -100,7 +100,7 @@ Run only after Render is intentionally configured with invite-gated auth env var
 - [x] `SUPABASE_SECRET_KEY` is the server-only Service Role key and is not exposed, logged, committed, or screenshotted.
 - [ ] Supabase `beta_invites` has service-role-only read access:
   - `grant usage on schema public to service_role;`
-  - `grant select on table public.beta_invites to service_role;`
+  - `grant select, insert on table public.beta_invites to service_role;`
 - [ ] `beta_invites` read access is not granted to `anon` or `authenticated`.
 - [ ] `/api/health` returns ok.
 - [x] `/api/auth/config` returns `authConfigured: true`, `authRequired: true`, and `betaInviteRequired: true`.
@@ -143,6 +143,34 @@ Run only after a first-party Request Access flow is explicitly implemented.
 - [ ] `/api/projects` remains disabled.
 - [ ] Output remains chrome-free.
 - [ ] No secrets, tester emails, project refs, invite rows, tokens, cookies, or magic-link URLs appear in docs, tests, logs, or screenshots.
+
+## Auth Gate Request Access Smoke
+
+- [ ] Auth gate renders black/private-preview branded UI.
+- [ ] Auth gate title says `GFX Studio Private Preview`.
+- [ ] Sign-in helper says `Sign in with your invited email.`
+- [ ] Existing magic-link sign-in flow still works for invited users.
+- [ ] Request Access form renders below sign-in form.
+- [ ] Request Access requires email.
+- [ ] Request Access accepts optional name.
+- [ ] Request Access accepts optional lightweight company/show/use-case context.
+- [ ] Request Access success state says `Request received. If approved, you’ll be able to sign in with this email.`
+- [ ] `supabase/migrations/0002_beta_invite_requests.sql` is applied.
+- [ ] Service role has `insert` on `public.beta_invites`.
+- [ ] New request creates `pending` without granting access.
+- [ ] Duplicate pending request returns generic success.
+- [ ] Already invited email returns generic success without revealing state.
+- [ ] Already accepted email returns generic success without revealing state.
+- [ ] Revoked email returns generic success without revealing state.
+- [ ] Client-supplied status is ignored and cannot approve access.
+- [ ] Pending status does not pass invite gate.
+- [ ] Revoked status does not pass invite gate.
+- [ ] Invited and accepted still pass invite gate.
+- [ ] `/api/beta-invites/check` without bearer token remains `401`.
+- [ ] `/api/projects` remains disabled.
+- [ ] Output remains chrome-free.
+- [ ] AUTH_REQUIRED=false public/local preview behavior still works.
+- [ ] Server warnings for skipped client or insert failure are safe and do not include request email, keys, project refs, tokens, cookies, or magic-link URLs.
 
 ## Public Release Notes Smoke
 

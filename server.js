@@ -11,7 +11,8 @@ import {
   getAuthContext,
   getDisabledProjectPersistencePayload,
   getPublicSupabaseConfig,
-  getSupabaseServerConfig
+  getSupabaseServerConfig,
+  submitBetaInviteRequest
 } from './supabase-config.js';
 
 const HOST = '0.0.0.0';
@@ -43,6 +44,10 @@ const server = http.createServer(async (request, response) => {
 
     if (url.pathname === '/api/beta-invites/check') {
       return sendBetaInviteCheckResponse(request, response);
+    }
+
+    if (url.pathname === '/api/beta-invites/request') {
+      return sendBetaInviteRequestResponse(request, response);
     }
 
     if (url.pathname === '/api/projects' || url.pathname.startsWith('/api/projects/')) {
@@ -125,6 +130,30 @@ async function sendBetaInviteCheckResponse(request, response) {
     inviteRequired: true,
     code,
     message: 'Invite required.'
+  });
+}
+
+async function sendBetaInviteRequestResponse(request, response) {
+  if (request.method !== 'POST') {
+    return sendJson(response, 405, { error: 'Method not allowed' });
+  }
+
+  let body = {};
+  try {
+    body = await readJsonBody(request, 4096);
+  } catch {
+    return sendJson(response, 400, {
+      ok: false,
+      code: 'invalid_request',
+      message: 'Enter a valid email address.'
+    });
+  }
+
+  const result = await submitBetaInviteRequest(body, createSupabaseServerClient());
+  return sendJson(response, result.ok ? 200 : 400, {
+    ok: result.ok,
+    code: result.code,
+    message: result.message
   });
 }
 
@@ -281,9 +310,14 @@ function sendJson(response, status, payload) {
   response.end(JSON.stringify(payload));
 }
 
-async function readJsonBody(request) {
+async function readJsonBody(request, maxBytes = 1024 * 1024) {
   const chunks = [];
-  for await (const chunk of request) chunks.push(chunk);
+  let totalBytes = 0;
+  for await (const chunk of request) {
+    totalBytes += chunk.length;
+    if (totalBytes > maxBytes) throw new Error('Request body too large');
+    chunks.push(chunk);
+  }
   const raw = Buffer.concat(chunks).toString('utf8');
   return raw ? JSON.parse(raw) : {};
 }
