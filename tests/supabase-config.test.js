@@ -888,6 +888,50 @@ test('Pass 13B OBS-safe output bypasses auth gate without weakening app or API r
   assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
 });
 
+test('Pass 13D auth gate product framing keeps login request access and output boundaries', () => {
+  const passDoc = readFileSync(
+    new URL('../PASS_13D_AUTH_GATE_PRODUCT_FRAMING_POLISH.md', import.meta.url),
+    'utf8'
+  );
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const cssSource = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const outputMarkup = readFileSync(new URL('../views.js', import.meta.url), 'utf8');
+  const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+
+  assert.match(passDoc, /Live graphics for modern streams/);
+  assert.match(passDoc, /Designer — create graphics and layouts/);
+  assert.match(passDoc, /Operator — load, preview, take, and clear live graphics/);
+  assert.match(passDoc, /Output — render the Program feed as a clean browser source/);
+  assert.match(passDoc, /Project persistence remains disabled/);
+  assert.match(appSource, /Live graphics for modern streams/);
+  assert.match(appSource, /Design broadcast graphics, operate them live/);
+  assert.match(appSource, /Designer/);
+  assert.match(appSource, /Operator/);
+  assert.match(appSource, /Output/);
+  assert.match(appSource, /Enter GFX Studio/);
+  assert.match(appSource, /Use your invited email to receive a magic link/);
+  assert.match(appSource, /Not invited yet\? Request access and Adam will review it manually/);
+  assert.match(appSource, /Project saving is not enabled yet/);
+  assert.match(appSource, /\.gfxproject\.json/);
+  assert.match(appSource, /data-auth-form/);
+  assert.match(appSource, /data-auth-request-form/);
+  assert.match(cssSource, /\.auth-layout/);
+  assert.match(cssSource, /\.auth-hero/);
+  assert.match(cssSource, /\.auth-workflow/);
+  assert.match(smoke, /Auth Gate Product Framing Smoke/);
+  assert.match(smoke, /Live graphics for modern streams/);
+  assert.match(smoke, /Enter GFX Studio/);
+  assert.match(readme, /PASS_13D_AUTH_GATE_PRODUCT_FRAMING_POLISH\.md/);
+  assert.match(serverSource, /\/api\/beta-invites\/check/);
+  assert.match(serverSource, /\/api\/projects/);
+  assert.doesNotMatch(outputMarkup, /Live graphics for modern streams/);
+  assert.doesNotMatch(outputMarkup, /data-auth-request-form/);
+  assert.doesNotMatch(outputMarkup, /data-auth-sign-out/);
+  assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
+});
+
 test('Pass 12H auth gate request access stays branded scoped and non-enumerating', () => {
   const passDoc = readFileSync(
     new URL('../PASS_12H_AUTH_GATE_REQUEST_ACCESS.md', import.meta.url),

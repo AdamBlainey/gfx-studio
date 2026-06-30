@@ -77,6 +77,8 @@ Auth gate branding and Request Access implementation are captured in `PASS_12H_A
 
 Private-preview tester feedback showed that OBS Browser Source cannot share the authenticated app session. `PASS_13B_OBS_SAFE_OUTPUT_ACCESS.md` documents the render-only Output exception: Home, Designer, and Operator remain invite-gated, while `?view=output` can render clean Output without auth chrome so OBS can use the browser-source URL. Project persistence remains disabled.
 
+Auth gate product framing polish is captured in `PASS_13D_AUTH_GATE_PRODUCT_FRAMING_POLISH.md`. The hosted gate now explains the Designer -> Operator -> Output workflow while preserving magic-link sign-in, Request Access, render-only Output, and disabled Project persistence boundaries.
+
 ## Local Run
 
 ```bash

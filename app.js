@@ -125,45 +125,68 @@ async function renderAuthGate(authConfig) {
 function renderSignInGate(authConfig, authClient) {
   const configured = authConfig.authConfigured === true && authClient;
   const statusText = configured
-    ? 'Sign in with your invited email.'
+    ? 'Use your invited email to receive a magic link.'
     : 'Authentication is required but Supabase is not configured for this environment.';
 
   root.innerHTML = `
     <main class="auth-shell" data-auth-shell>
-      <section class="auth-card">
-        <div class="brand">GFX Studio</div>
-        <div class="surface-label">Private Preview</div>
-        <h1>GFX Studio Private Preview</h1>
-        <p>${escapeHtml(statusText)}</p>
-        <form class="auth-form" data-auth-form>
-          <label>
-            <span>Email</span>
-            <input type="email" autocomplete="email" placeholder="name@example.com" data-auth-email ${configured ? '' : 'disabled'} />
-          </label>
-          <button class="tool-btn primary" type="submit" data-auth-submit ${configured ? '' : 'disabled'}>Send magic link</button>
-        </form>
-        <p class="auth-status" data-auth-status role="status" aria-live="polite"></p>
-        <div class="auth-request" data-auth-request>
-          <button class="link-btn" type="button" data-auth-request-toggle ${configured ? '' : 'disabled'}>Request access</button>
-          <form class="auth-form auth-request-form" data-auth-request-form hidden>
+      <div class="auth-layout">
+        <section class="auth-hero" aria-labelledby="authHeroTitle">
+          <div class="brand">GFX Studio</div>
+          <div class="surface-label">Private Preview</div>
+          <h1 id="authHeroTitle">Live graphics for modern streams.</h1>
+          <p>Design broadcast graphics, operate them live, and send a clean browser-source output to OBS, Wirecast, vMix, or your encoder.</p>
+          <div class="auth-workflow" aria-label="GFX Studio workflow">
+            <div>
+              <strong>Designer</strong>
+              <span>create graphics and layouts.</span>
+            </div>
+            <div>
+              <strong>Operator</strong>
+              <span>load, preview, take, and clear live graphics.</span>
+            </div>
+            <div>
+              <strong>Output</strong>
+              <span>render the Program feed as a clean browser source.</span>
+            </div>
+          </div>
+          <p class="auth-preview-note">This preview is invite-only while the workflow is being tested.</p>
+        </section>
+        <section class="auth-card">
+          <div class="surface-label">GFX Studio Private Preview</div>
+          <h2>Enter GFX Studio</h2>
+          <p>${escapeHtml(statusText)}</p>
+          <form class="auth-form" data-auth-form>
             <label>
               <span>Email</span>
-              <input type="email" autocomplete="email" placeholder="name@example.com" data-auth-request-email ${configured ? '' : 'disabled'} />
+              <input type="email" autocomplete="email" placeholder="name@example.com" data-auth-email ${configured ? '' : 'disabled'} />
             </label>
-            <label>
-              <span>Name <small>optional</small></span>
-              <input type="text" autocomplete="name" maxlength="80" data-auth-request-name ${configured ? '' : 'disabled'} />
-            </label>
-            <label>
-              <span>Company, show, or use case <small>optional</small></span>
-              <input type="text" maxlength="240" data-auth-request-context ${configured ? '' : 'disabled'} />
-            </label>
-            <button class="tool-btn secondary" type="submit" data-auth-request-submit ${configured ? '' : 'disabled'}>Send request</button>
-            <p class="auth-status" data-auth-request-status role="status" aria-live="polite"></p>
+            <button class="tool-btn primary" type="submit" data-auth-submit ${configured ? '' : 'disabled'}>Send magic link</button>
           </form>
-        </div>
-        <p class="auth-note">Exported <code>.gfxproject.json</code> files remain the portable keep-work path until authenticated Project saving is explicitly enabled.</p>
-      </section>
+          <p class="auth-status" data-auth-status role="status" aria-live="polite"></p>
+          <div class="auth-request" data-auth-request>
+            <p>Not invited yet? Request access and Adam will review it manually.</p>
+            <button class="link-btn" type="button" data-auth-request-toggle ${configured ? '' : 'disabled'}>Request access</button>
+            <form class="auth-form auth-request-form" data-auth-request-form hidden>
+              <label>
+                <span>Email</span>
+                <input type="email" autocomplete="email" placeholder="name@example.com" data-auth-request-email ${configured ? '' : 'disabled'} />
+              </label>
+              <label>
+                <span>Name <small>optional</small></span>
+                <input type="text" autocomplete="name" maxlength="80" data-auth-request-name ${configured ? '' : 'disabled'} />
+              </label>
+              <label>
+                <span>Company, show, or use case <small>optional</small></span>
+                <input type="text" maxlength="240" data-auth-request-context ${configured ? '' : 'disabled'} />
+              </label>
+              <button class="tool-btn secondary" type="submit" data-auth-request-submit ${configured ? '' : 'disabled'}>Send request</button>
+              <p class="auth-status" data-auth-request-status role="status" aria-live="polite"></p>
+            </form>
+          </div>
+          <p class="auth-note">Project saving is not enabled yet. Export a <code>.gfxproject.json</code> file to keep work from this preview.</p>
+        </section>
+      </div>
     </main>
   `;
 

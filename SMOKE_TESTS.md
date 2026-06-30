@@ -148,13 +148,18 @@ Run only after a first-party Request Access flow is explicitly implemented.
 
 - [ ] Auth gate renders black/private-preview branded UI.
 - [ ] Auth gate title says `GFX Studio Private Preview`.
-- [ ] Sign-in helper says `Sign in with your invited email.`
+- [ ] Auth gate hero says `Live graphics for modern streams.`
+- [ ] Auth gate describes Designer, Operator, and Output workflow points.
+- [ ] Auth card title says `Enter GFX Studio`.
+- [ ] Sign-in helper says `Use your invited email to receive a magic link.`
 - [ ] Existing magic-link sign-in flow still works for invited users.
 - [ ] Request Access form renders below sign-in form.
+- [ ] Request Access helper says uninvited users can request access for manual review.
 - [ ] Request Access requires email.
 - [ ] Request Access accepts optional name.
 - [ ] Request Access accepts optional lightweight company/show/use-case context.
 - [ ] Request Access success state says `Request received. If approved, you’ll be able to sign in with this email.`
+- [ ] Export-to-keep note says Project saving is not enabled and `.gfxproject.json` export keeps preview work.
 - [ ] `supabase/migrations/0002_beta_invite_requests.sql` is applied.
 - [ ] Service role has `insert` on `public.beta_invites`.
 - [ ] New request creates `pending` without granting access.
@@ -171,6 +176,20 @@ Run only after a first-party Request Access flow is explicitly implemented.
 - [ ] Output remains chrome-free.
 - [ ] AUTH_REQUIRED=false public/local preview behavior still works.
 - [ ] Server warnings for skipped client or insert failure are safe and do not include request email, keys, project refs, tokens, cookies, or magic-link URLs.
+
+## Auth Gate Product Framing Smoke
+
+- [ ] Hosted/private-preview auth gate uses black MixUp-style background treatment.
+- [ ] Product framing is visible on unauthenticated Home.
+- [ ] Product framing is visible on unauthenticated Designer.
+- [ ] Product framing does not appear on Output.
+- [ ] Magic-link form remains visible and usable.
+- [ ] Request Access control and form remain visible and usable.
+- [ ] No copy implies signup, account dashboard, billing, workspaces, team accounts, production readiness, or durable cloud Project saving.
+- [ ] `.gfxproject.json` export-to-keep limitation remains visible.
+- [ ] `?view=output&session=...` still renders clean Output without auth gate or product-framing hero.
+- [ ] `/api/beta-invites/check` without bearer token remains `401`.
+- [ ] `/api/projects` remains disabled/protected.
 
 ## OBS-Safe Output Smoke
 
