@@ -844,6 +844,8 @@ test('Auth-required invited sessions can reach clean Output without authenticate
   assert.match(appSource, /root\.innerHTML = ''/);
   assert.match(appSource, /return hasExplicitViewRequest\(\) && \['designer', 'operator', 'output'\]\.includes\(nextRoute\?\.view\)/);
   assert.match(appSource, /return hasExplicitViewRequest\(\) && nextRoute\?\.view === 'output'/);
+  assert.match(appSource, /function isCurrentRoutePublicOutput/);
+  assert.match(appSource, /OBS Browser Source does not share the authenticated app session\/cookies/);
   assert.match(appSource, /startPublicPreviewApp\(\{\s*authenticatedAppContext:/s);
   assert.match(appSource, /\['designer', 'operator'\]\.includes\(route\?\.view\)/);
   assert.doesNotMatch(appSource, /\['designer', 'operator', 'output'\]\.includes\(route\?\.view\)/);
@@ -854,6 +856,36 @@ test('Auth-required invited sessions can reach clean Output without authenticate
   assert.match(outputMarkup, /data-output-root/);
   assert.doesNotMatch(outputMarkup, /data-authenticated-shell/);
   assert.doesNotMatch(outputMarkup, /data-auth-sign-out/);
+});
+
+test('Pass 13B OBS-safe output bypasses auth gate without weakening app or API routes', () => {
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const passDoc = readFileSync(
+    new URL('../PASS_13B_OBS_SAFE_OUTPUT_ACCESS.md', import.meta.url),
+    'utf8'
+  );
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+
+  assert.match(appSource, /if \(authConfig\.authRequired && isCurrentRoutePublicOutput\(\)\) \{\s*startPublicPreviewApp\(\);/s);
+  assert.match(appSource, /if \(authConfig\.authRequired\) \{\s*await renderAuthGate\(authConfig\);/s);
+  assert.match(appSource, /return getRoute\(\)\.view === 'output'/);
+  assert.match(appSource, /data-auth-request-form/);
+  assert.match(appSource, /GFX Studio Private Preview/);
+  assert.match(serverSource, /\/api\/beta-invites\/check/);
+  assert.match(serverSource, /\/api\/projects/);
+  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(passDoc, /OBS Browser Source/);
+  assert.match(passDoc, /render-only/);
+  assert.match(passDoc, /does not bypass Designer, Operator, Home, API routes, invite checks, or Project persistence/);
+  assert.match(smoke, /OBS-Safe Output Smoke/);
+  assert.match(smoke, /view=output&session=preview/);
+  assert.match(smoke, /no auth gate/);
+  assert.match(risks, /OBS-Compatible Output Links Are Public Render-Only URLs/);
+  assert.match(readme, /PASS_13B_OBS_SAFE_OUTPUT_ACCESS\.md/);
+  assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
 });
 
 test('Pass 12H auth gate request access stays branded scoped and non-enumerating', () => {

@@ -172,6 +172,26 @@ Run only after a first-party Request Access flow is explicitly implemented.
 - [ ] AUTH_REQUIRED=false public/local preview behavior still works.
 - [ ] Server warnings for skipped client or insert failure are safe and do not include request email, keys, project refs, tokens, cookies, or magic-link URLs.
 
+## OBS-Safe Output Smoke
+
+- [ ] With `AUTH_REQUIRED=true`, normal unauthenticated app route shows the private-preview auth gate.
+- [ ] `/?view=output&session=preview` renders the clean Output surface without requiring interactive auth.
+- [ ] Output route shows no auth gate.
+- [ ] Output route shows no `GFX Studio Private Preview` copy.
+- [ ] Output route shows no `Send magic link` form.
+- [ ] Output route shows no `Request access` form.
+- [ ] Output route shows no sign-out/auth controls.
+- [ ] Output route shows no Home/Gateway, Designer, or Operator chrome.
+- [ ] OBS Browser Source can load the Output URL as a clean renderer if OBS is available.
+- [ ] Home, Designer, and Operator remain invite-gated when auth is required.
+- [ ] Request Access still creates pending requests without revealing invite status.
+- [ ] Pending and revoked users still cannot enter protected app surfaces.
+- [ ] Invited users can still enter protected app surfaces.
+- [ ] `/api/beta-invites/check` without bearer token remains `401`.
+- [ ] `/api/projects` remains disabled/protected.
+- [ ] Project persistence remains disabled.
+- [ ] Future signed/scoped Output links are captured as a security follow-up before wider release.
+
 ## Public Release Notes Smoke
 
 - [ ] `docs/public/GFX_STUDIO_RELEASE_NOTES.md` exists and is suitable for the MixUp release notes page.

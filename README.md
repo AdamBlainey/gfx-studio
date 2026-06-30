@@ -75,6 +75,8 @@ The invite request flow is planned in `PASS_12G_INVITE_REQUEST_FLOW_PLAN.md`. Th
 
 Auth gate branding and Request Access implementation are captured in `PASS_12H_AUTH_GATE_REQUEST_ACCESS.md`. The gate now uses GFX Studio private-preview styling, preserves invited-user magic-link sign-in, and adds a narrow non-enumerating access-request endpoint that can create pending requests only. The request path needs service-role insert access on `beta_invites`; Project persistence remains disabled.
 
+Private-preview tester feedback showed that OBS Browser Source cannot share the authenticated app session. `PASS_13B_OBS_SAFE_OUTPUT_ACCESS.md` documents the render-only Output exception: Home, Designer, and Operator remain invite-gated, while `?view=output` can render clean Output without auth chrome so OBS can use the browser-source URL. Project persistence remains disabled.
+
 ## Local Run
 
 ```bash

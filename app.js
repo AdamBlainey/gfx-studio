@@ -27,6 +27,11 @@ bootApp();
 async function bootApp() {
   const authConfig = await fetchAuthConfig();
 
+  if (authConfig.authRequired && isCurrentRoutePublicOutput()) {
+    startPublicPreviewApp();
+    return;
+  }
+
   if (authConfig.authRequired) {
     await renderAuthGate(authConfig);
     return;
@@ -334,6 +339,12 @@ function shouldRenderAuthenticatedSurface(nextRoute) {
 
 function isExplicitOutputTarget(nextRoute) {
   return hasExplicitViewRequest() && nextRoute?.view === 'output';
+}
+
+function isCurrentRoutePublicOutput() {
+  // OBS Browser Source does not share the authenticated app session/cookies.
+  // Output is render-only, so it can bypass the private-preview app gate.
+  return getRoute().view === 'output';
 }
 
 function hasExplicitViewRequest(baseHref = window.location.href) {

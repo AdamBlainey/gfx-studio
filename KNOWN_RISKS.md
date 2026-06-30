@@ -379,6 +379,18 @@ Mitigation:
 - Keep `pending` and `revoked` from granting access.
 - Keep Project persistence disabled.
 
+### Risk: OBS-Compatible Output Links Are Public Render-Only URLs
+
+OBS Browser Source cannot share the signed-in browser session used by the private-preview app shell. If Output remains behind the same interactive auth gate, the core livestream/browser-source workflow is blocked. If Output is made public without care, it could be mistaken for full app access or a long-term security model.
+
+Mitigation:
+- Treat `?view=output` as a render-only surface, not an app/control/admin route.
+- Keep Home, Designer, Operator, request access, invite checks, and Project persistence protected.
+- Keep Output free of auth controls, gateway copy, app chrome, invite status, project lists, and private tester data.
+- Keep `/api/beta-invites/check` bearer-token protected.
+- Keep `/api/projects` disabled/protected.
+- Consider signed Output links, per-show output tokens, expiring renderer URLs, or scoped output access before wider release.
+
 ### Risk: Local Magic-Link Smoke Looks Flaky Because Of Provider Rate Limits
 
 Supabase `/otp` may rate-limit repeated local magic-link attempts during smoke testing. This can look like an app regression even when the app route and invite logic are working.
