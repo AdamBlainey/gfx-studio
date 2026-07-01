@@ -5,15 +5,19 @@ import { readFileSync } from 'node:fs';
 import {
   checkInviteForAuthenticatedUser,
   evaluateInviteForUser,
+  formatInviteFunnelRow,
   getAuthContext,
   getBearerToken,
   getDisabledProjectPersistencePayload,
+  getInviteFunnelAdminPayload,
   getPublicSupabaseConfig,
   getSupabaseServerConfig,
+  getInviteFunnelCounts,
   isSupabaseConfigured,
   normalizeBetaInviteRequest,
   normalizeInviteEmail,
-  submitBetaInviteRequest
+  submitBetaInviteRequest,
+  validateAdminDashboardRequest
 } from '../supabase-config.js';
 import {
   checkBetaInviteStatus,
@@ -82,6 +86,7 @@ test('Supabase env example uses placeholders and keeps env files ignored', () =>
   assert.match(envExample, /SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_publishable_key/);
   assert.match(envExample, /SUPABASE_SECRET_KEY=sb_secret_your_server_only_secret_key/);
   assert.match(envExample, /AUTH_REQUIRED=false/);
+  assert.match(envExample, /ADMIN_DASHBOARD_TOKEN=replace-with-private-admin-token/);
   assert.match(envExample, /Never commit a real `\.env` file/);
   assert.match(envExample, /server-only/);
   assert.match(gitignore, /^\.env$/m);
@@ -453,6 +458,146 @@ test('Invite request helper logs safe diagnostics without exposing request detai
   assert.doesNotMatch(warnings.join('\n'), /tester@example\.com/);
   assert.doesNotMatch(warnings.join('\n'), /your-project-ref/);
   assert.doesNotMatch(warnings.join('\n'), /sb_secret/);
+});
+
+test('Admin dashboard token validation fails closed and accepts only bearer token match', () => {
+  const env = { ADMIN_DASHBOARD_TOKEN: 'private-admin-token' };
+
+  assert.deepEqual(validateAdminDashboardRequest({ headers: {} }, {}), {
+    ok: false,
+    status: 503,
+    code: 'admin_unconfigured',
+    message: 'Admin invite funnel is not configured.'
+  });
+  assert.equal(validateAdminDashboardRequest({ headers: {} }, env).status, 401);
+  assert.equal(validateAdminDashboardRequest({
+    headers: { authorization: 'Bearer wrong-token' }
+  }, env).status, 403);
+  assert.deepEqual(validateAdminDashboardRequest({
+    headers: { authorization: 'Bearer private-admin-token' }
+  }, env), { ok: true });
+});
+
+test('Admin invite funnel payload returns grouped counts and safe recent rows', async () => {
+  const queried = [];
+  const rows = [
+    {
+      email: 'Pending@Example.COM',
+      status: 'pending',
+      notes: 'Name: Tester Name\nContext: Morning Show',
+      created_at: '2026-06-30T10:00:00Z',
+      accepted_at: '2026-06-30T10:01:00Z',
+      secret: 'do-not-return'
+    },
+    {
+      email: 'invited@example.com',
+      status: 'invited',
+      notes: '',
+      created_at: '2026-06-29T10:00:00Z',
+      accepted_at: '2026-06-29T10:01:00Z'
+    },
+    {
+      email: 'accepted@example.com',
+      status: 'accepted',
+      notes: '',
+      created_at: '2026-06-28T10:00:00Z',
+      accepted_at: '2026-06-28T10:01:00Z'
+    },
+    {
+      email: 'revoked@example.com',
+      status: 'revoked',
+      notes: '',
+      created_at: '2026-06-27T10:00:00Z',
+      accepted_at: '2026-06-27T10:01:00Z'
+    }
+  ];
+  const supabaseClient = {
+    from(table) {
+      queried.push(['from', table]);
+      return {
+        select(columns) {
+          queried.push(['select', columns]);
+          return {
+            order(column, options) {
+              queried.push(['order', column, options]);
+              return {
+                async limit(limit) {
+                  queried.push(['limit', limit]);
+                  return { data: rows, error: null };
+                }
+              };
+            }
+          };
+        }
+      };
+    }
+  };
+
+  assert.deepEqual(getInviteFunnelCounts(rows), {
+    pending: 1,
+    invited: 1,
+    accepted: 1,
+    revoked: 1
+  });
+  assert.deepEqual(formatInviteFunnelRow(rows[0]), {
+    email: 'pending@example.com',
+    name: 'Tester Name',
+    context: 'Morning Show',
+    status: 'pending',
+    created_at: '2026-06-30T10:00:00Z',
+    accepted_at: '2026-06-30T10:01:00Z'
+  });
+
+  const payload = await getInviteFunnelAdminPayload(supabaseClient, { limit: 20 });
+  assert.equal(payload.ok, true);
+  assert.deepEqual(payload.counts, {
+    pending: 1,
+    invited: 1,
+    accepted: 1,
+    revoked: 1
+  });
+  assert.equal(payload.recent.length, 4);
+  assert.deepEqual(payload.recent[0], {
+    email: 'pending@example.com',
+    name: 'Tester Name',
+    context: 'Morning Show',
+    status: 'pending',
+    created_at: '2026-06-30T10:00:00Z',
+    accepted_at: '2026-06-30T10:01:00Z'
+  });
+  assert.equal('secret' in payload.recent[0], false);
+  assert.deepEqual(queried, [
+    ['from', 'beta_invites'],
+    ['select', 'email,status,notes,created_at,accepted_at'],
+    ['order', 'created_at', { ascending: false }],
+    ['limit', 20]
+  ]);
+});
+
+test('Admin invite funnel payload fails safely when Supabase query is unavailable', async () => {
+  const missing = await getInviteFunnelAdminPayload(null);
+  const failed = await getInviteFunnelAdminPayload({
+    from() {
+      return {
+        select() {
+          return {
+            order() {
+              return {
+                async limit() {
+                  return { data: null, error: { message: 'not allowed' } };
+                }
+              };
+            }
+          };
+        }
+      };
+    }
+  });
+
+  assert.equal(missing.ok, false);
+  assert.equal(missing.status, 503);
+  assert.equal(failed.ok, false);
+  assert.equal(failed.code, 'admin_query_failed');
 });
 
 test('Pass 11Y docs and route boundary keep persistence disabled until secure validation', () => {
@@ -930,6 +1075,41 @@ test('Pass 13D auth gate product framing keeps login request access and output b
   assert.doesNotMatch(outputMarkup, /data-auth-request-form/);
   assert.doesNotMatch(outputMarkup, /data-auth-sign-out/);
   assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
+});
+
+test('Pass 13E invite funnel admin endpoint is token protected read only and documented', () => {
+  const passDoc = readFileSync(
+    new URL('../PASS_13E_INVITE_FUNNEL_ADMIN_DASHBOARD.md', import.meta.url),
+    'utf8'
+  );
+  const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const helperSource = readFileSync(new URL('../supabase-config.js', import.meta.url), 'utf8');
+  const envExample = readFileSync(new URL('../.env.example', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+
+  assert.match(envExample, /ADMIN_DASHBOARD_TOKEN=replace-with-private-admin-token/);
+  assert.match(serverSource, /\/api\/admin\/invite-funnel/);
+  assert.match(serverSource, /sendAdminInviteFunnelResponse/);
+  assert.match(serverSource, /validateAdminDashboardRequest\(request\)/);
+  assert.match(serverSource, /getInviteFunnelAdminPayload\(createSupabaseServerClient\(\)\)/);
+  assert.match(helperSource, /ADMIN_DASHBOARD_TOKEN/);
+  assert.match(helperSource, /select\('email,status,notes,created_at,accepted_at'\)/);
+  assert.match(helperSource, /order\('created_at', \{ ascending: false \}\)/);
+  assert.match(helperSource, /limit\(limit\)/);
+  assert.match(helperSource, /counts: getInviteFunnelCounts\(rows\)/);
+  assert.match(helperSource, /recent: rows\.map\(formatInviteFunnelRow\)/);
+  assert.match(passDoc, /GET \/api\/admin\/invite-funnel/);
+  assert.match(passDoc, /read-only/);
+  assert.match(passDoc, /No status mutation is performed/);
+  assert.match(smoke, /Invite Funnel Admin Endpoint Smoke/);
+  assert.match(risks, /Invite Funnel Admin Endpoint Exposes Tester Data/);
+  assert.match(readme, /PASS_13E_INVITE_FUNNEL_ADMIN_DASHBOARD\.md/);
+  assert.match(serverSource, /\/api\/beta-invites\/check/);
+  assert.match(serverSource, /\/api\/projects/);
+  assert.doesNotMatch(serverSource, /SUPABASE_SECRET_KEY.*sendJson/);
+  assert.doesNotMatch(passDoc, /sb_secret_(?!your_server_only_secret_key)/);
 });
 
 test('Pass 12H auth gate request access stays branded scoped and non-enumerating', () => {

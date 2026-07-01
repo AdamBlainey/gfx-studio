@@ -191,6 +191,26 @@ Run only after a first-party Request Access flow is explicitly implemented.
 - [ ] `/api/beta-invites/check` without bearer token remains `401`.
 - [ ] `/api/projects` remains disabled/protected.
 
+## Invite Funnel Admin Endpoint Smoke
+
+- [ ] `ADMIN_DASHBOARD_TOKEN` is set only in private local `.env` or Render env settings.
+- [ ] `GET /api/admin/invite-funnel` without bearer token returns `401`.
+- [ ] `GET /api/admin/invite-funnel` with wrong bearer token returns `403`.
+- [ ] `GET /api/admin/invite-funnel` with valid bearer token returns `200`.
+- [ ] Valid response includes `counts.pending`.
+- [ ] Valid response includes `counts.invited`.
+- [ ] Valid response includes `counts.accepted`.
+- [ ] Valid response includes `counts.revoked`.
+- [ ] Valid response includes capped newest-first `recent` rows.
+- [ ] Recent rows include only safe admin fields: email, name, context, status, created_at, accepted_at.
+- [ ] Endpoint does not return `SUPABASE_SECRET_KEY`.
+- [ ] Endpoint does not return `ADMIN_DASHBOARD_TOKEN`.
+- [ ] Endpoint does not return cookies, magic-link URLs, Supabase env values, project data, or full invite rows.
+- [ ] Endpoint is read-only: no approve, delete, status mutation, invite email, or Supabase Auth user mutation.
+- [ ] `/api/beta-invites/check` without bearer token remains `401`.
+- [ ] `/api/projects` remains disabled/protected.
+- [ ] User-facing Request Access behavior remains non-enumerating.
+
 ## OBS-Safe Output Smoke
 
 - [ ] With `AUTH_REQUIRED=true`, normal unauthenticated app route shows the private-preview auth gate.

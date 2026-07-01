@@ -172,6 +172,80 @@ export async function submitBetaInviteRequest(payload, supabaseClient, options =
   return createInviteRequestSuccess('created');
 }
 
+export async function getInviteFunnelAdminPayload(supabaseClient, options = {}) {
+  const limit = normalizeRecentLimit(options.limit, 50);
+  if (!supabaseClient?.from) {
+    return createAdminFailure(503, 'admin_unavailable', 'Admin invite funnel is unavailable.');
+  }
+
+  try {
+    const { data, error } = await supabaseClient
+      .from('beta_invites')
+      .select('email,status,notes,created_at,accepted_at')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      return createAdminFailure(503, 'admin_query_failed', 'Admin invite funnel is unavailable.');
+    }
+
+    const rows = Array.isArray(data) ? data : [];
+    return {
+      ok: true,
+      counts: getInviteFunnelCounts(rows),
+      recent: rows.map(formatInviteFunnelRow)
+    };
+  } catch {
+    return createAdminFailure(503, 'admin_query_failed', 'Admin invite funnel is unavailable.');
+  }
+}
+
+export function getInviteFunnelCounts(rows = []) {
+  const counts = {
+    pending: 0,
+    invited: 0,
+    accepted: 0,
+    revoked: 0
+  };
+
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const status = normalizeInviteStatus(row?.status);
+    if (status in counts) counts[status] += 1;
+  }
+
+  return counts;
+}
+
+export function formatInviteFunnelRow(row = {}) {
+  const notes = parseInviteRequestNotes(row.notes);
+  return {
+    email: normalizeInviteEmail(row.email),
+    name: notes.name,
+    context: notes.context,
+    status: normalizeInviteStatus(row.status) || 'pending',
+    created_at: normalizeNullableString(row.created_at),
+    accepted_at: normalizeNullableString(row.accepted_at)
+  };
+}
+
+export function validateAdminDashboardRequest(request, env = process.env) {
+  const expectedToken = normalizeEnvValue(env.ADMIN_DASHBOARD_TOKEN);
+  if (!expectedToken) {
+    return createAdminFailure(503, 'admin_unconfigured', 'Admin invite funnel is not configured.');
+  }
+
+  const token = getBearerToken(request);
+  if (!token) {
+    return createAdminFailure(401, 'admin_auth_required', 'Admin authorization required.');
+  }
+
+  if (token !== expectedToken) {
+    return createAdminFailure(403, 'admin_forbidden', 'Admin authorization failed.');
+  }
+
+  return { ok: true };
+}
+
 export function normalizeBetaInviteRequest(payload = {}) {
   const email = normalizeInviteEmail(payload.email);
   if (!isValidInviteRequestEmail(email)) {
@@ -286,6 +360,45 @@ function createInviteRequestSuccess(internalStatus = 'ok') {
     enumerable: false
   });
   return response;
+}
+
+function createAdminFailure(status, code, message) {
+  return {
+    ok: false,
+    status,
+    code,
+    message
+  };
+}
+
+function normalizeInviteStatus(status) {
+  const normalized = typeof status === 'string' ? status.trim().toLowerCase() : '';
+  return ['pending', 'invited', 'accepted', 'revoked'].includes(normalized) ? normalized : '';
+}
+
+function parseInviteRequestNotes(notes) {
+  const result = { name: '', context: '' };
+  if (typeof notes !== 'string') return result;
+
+  for (const line of notes.split(/\r?\n/)) {
+    const [label, ...rest] = line.split(':');
+    const key = label.trim().toLowerCase();
+    const value = rest.join(':').trim();
+    if (key === 'name') result.name = normalizeRequestText(value, 80);
+    if (key === 'context') result.context = normalizeRequestText(value, 240);
+  }
+
+  return result;
+}
+
+function normalizeNullableString(value) {
+  return typeof value === 'string' ? value : null;
+}
+
+function normalizeRecentLimit(value, fallback) {
+  const limit = Number(value);
+  if (!Number.isFinite(limit)) return fallback;
+  return Math.max(1, Math.min(50, Math.floor(limit)));
 }
 
 function isValidInviteRequestEmail(email) {

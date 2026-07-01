@@ -8,11 +8,13 @@ import { createDefaultSession, repairSessionState } from './session-model.js';
 import {
   checkInviteForAuthenticatedUser,
   createSupabaseServerClient,
+  getInviteFunnelAdminPayload,
   getAuthContext,
   getDisabledProjectPersistencePayload,
   getPublicSupabaseConfig,
   getSupabaseServerConfig,
-  submitBetaInviteRequest
+  submitBetaInviteRequest,
+  validateAdminDashboardRequest
 } from './supabase-config.js';
 
 const HOST = '0.0.0.0';
@@ -48,6 +50,10 @@ const server = http.createServer(async (request, response) => {
 
     if (url.pathname === '/api/beta-invites/request') {
       return sendBetaInviteRequestResponse(request, response);
+    }
+
+    if (url.pathname === '/api/admin/invite-funnel') {
+      return sendAdminInviteFunnelResponse(request, response);
     }
 
     if (url.pathname === '/api/projects' || url.pathname.startsWith('/api/projects/')) {
@@ -155,6 +161,20 @@ async function sendBetaInviteRequestResponse(request, response) {
     code: result.code,
     message: result.message
   });
+}
+
+async function sendAdminInviteFunnelResponse(request, response) {
+  if (request.method !== 'GET') {
+    return sendJson(response, 405, { error: 'Method not allowed' });
+  }
+
+  const adminContext = validateAdminDashboardRequest(request);
+  if (!adminContext.ok) {
+    return sendJson(response, adminContext.status, adminContext);
+  }
+
+  const payload = await getInviteFunnelAdminPayload(createSupabaseServerClient());
+  return sendJson(response, payload.ok ? 200 : payload.status, payload);
 }
 
 async function handleSessionRequest(request, response, url) {

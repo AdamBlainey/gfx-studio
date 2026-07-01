@@ -79,6 +79,8 @@ Private-preview tester feedback showed that OBS Browser Source cannot share the 
 
 Auth gate product framing polish is captured in `PASS_13D_AUTH_GATE_PRODUCT_FRAMING_POLISH.md`. The hosted gate now explains the Designer -> Operator -> Output workflow while preserving magic-link sign-in, Request Access, render-only Output, and disabled Project persistence boundaries.
 
+Invite funnel admin visibility is captured in `PASS_13E_INVITE_FUNNEL_ADMIN_DASHBOARD.md`. The server exposes a token-protected, read-only `GET /api/admin/invite-funnel` endpoint for checking pending/invited private-preview requests. It requires a private `ADMIN_DASHBOARD_TOKEN`, returns only a minimized admin shape, and does not add approvals, telemetry, or Project persistence.
+
 ## Local Run
 
 ```bash

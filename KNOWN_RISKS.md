@@ -391,6 +391,21 @@ Mitigation:
 - Keep `/api/projects` disabled/protected.
 - Consider signed Output links, per-show output tokens, expiring renderer URLs, or scoped output access before wider release.
 
+### Risk: Invite Funnel Admin Endpoint Exposes Tester Data
+
+A tiny admin endpoint helps Adam notice pending private-preview requests, but it returns tester emails and optional request context. If the route is exposed without a private token or grows into public telemetry, it could leak personal information or imply a broader admin dashboard that does not exist.
+
+Mitigation:
+- Require `Authorization: Bearer <ADMIN_DASHBOARD_TOKEN>`.
+- Fail closed when `ADMIN_DASHBOARD_TOKEN` is missing.
+- Keep `ADMIN_DASHBOARD_TOKEN` in private local/Render environment settings only.
+- Keep `SUPABASE_SECRET_KEY` server-only.
+- Return only minimized admin fields.
+- Cap recent rows and order newest first.
+- Keep the endpoint read-only: no approve, delete, status mutation, invite email, or Supabase Auth user mutation.
+- Do not expose this as product telemetry or a public dashboard.
+- Keep `/api/beta-invites/check` and `/api/projects` boundaries unchanged.
+
 ### Risk: Local Magic-Link Smoke Looks Flaky Because Of Provider Rate Limits
 
 Supabase `/otp` may rate-limit repeated local magic-link attempts during smoke testing. This can look like an app regression even when the app route and invite logic are working.
