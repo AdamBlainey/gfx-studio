@@ -37,6 +37,7 @@ import {
   handleDesignerLayerRowDelete,
   handleDesignerLayerStackReorder,
   handleDesignerKeyboardShortcut,
+  createDesignerUndoSnapshot,
   applyProjectImportText,
   createProjectExportPayload,
   getProjectExportFileName,
@@ -314,6 +315,11 @@ function createDesignerKeyboardActions(session) {
       type: 'pasteCopiedLayer',
       graphicId,
       layer
+    }),
+    restoreDesignerGraphic: (graphic, activeDesignGraphicId) => applyGraphicsAction(session, {
+      type: 'restoreDesignerGraphic',
+      graphic,
+      activeDesignGraphicId
     })
   };
 }
@@ -1012,6 +1018,19 @@ test('Gateway smoke docs cover multi-show workflow and refresh boundary', () => 
   assert.match(smoke, /Graphics tray remains visible or reachable/);
   assert.match(smoke, /Canvas scales to available area without hiding controls/);
   assert.match(smoke, /Output remains unaffected by Designer canvas scaling/);
+});
+
+test('Pass 13H Designer safety pack documents safe margins and one-step undo scope', () => {
+  const doc = readFileSync(new URL('../PASS_13H_DESIGNER_SAFETY_PACK.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Designer-only safe margin guides/);
+  assert.match(doc, /action safe at 90% and title safe at 80%/);
+  assert.match(doc, /one-step Designer undo/);
+  assert.match(doc, /does not mutate existing Operator Preview, Program, or Output snapshots/);
+  assert.match(doc, /Cmd\/Ctrl\+Z intentionally commits\/exits the active edit first/);
+  assert.match(smoke, /Designer safe margin guides are visible/);
+  assert.match(smoke, /Cmd\/Ctrl\+Z undoes the last Designer layer edit/);
 });
 
 test('Staging smoke docs cover online preview route and Output boundaries', () => {
@@ -2289,6 +2308,22 @@ test('Designer direct text editing overlay has bounded canvas styling', () => {
   assert.match(rendererSource, /else\s*\{\s*appendResizeHandles\(node, layer, settings\);/);
   assert.match(rendererSource, /settings\.onTextEditInput\?\.\(layer\.id, textarea\.value\)/);
   assert.match(rendererSource, /settings\.onTextEditExit\?\.\(layer\.id, textarea\.value\)/);
+});
+
+test('Designer safe margins render only for the interactive Designer canvas', () => {
+  const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+  const rendererSource = readFileSync(new URL('../graphics-renderer.js', import.meta.url), 'utf8');
+  const controllerSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+
+  assert.match(rendererSource, /showSafeMargins:\s*false/);
+  assert.match(rendererSource, /settings\.interactive && settings\.showSafeMargins/);
+  assert.match(rendererSource, /function renderSafeMarginsOverlay/);
+  assert.match(rendererSource, /graphic-safe-margin--action/);
+  assert.match(rendererSource, /graphic-safe-margin--title/);
+  assert.match(controllerSource, /interactive:\s*true,[\s\S]*showSafeMargins:\s*true/);
+  assert.match(css, /\.graphic-safe-margins\s*\{[^}]*pointer-events:\s*none;/s);
+  assert.match(css, /\.graphic-safe-margin--action\s*\{[^}]*left:\s*5%;[^}]*width:\s*90%;/s);
+  assert.match(css, /\.graphic-safe-margin--title\s*\{[^}]*left:\s*10%;[^}]*width:\s*80%;/s);
 });
 
 test('Designer empty canvas target detection ignores layers handles and text editors', () => {
@@ -6717,6 +6752,64 @@ test('Designer Backspace keyboard shortcut removes selected layer when focus is 
 
   assert.equal(event.defaultPrevented, true);
   assert.equal(getGraphicById(session, 'lower-third-demo').layers.some((layer) => layer.id === 'text-2'), false);
+});
+
+test('Designer undo snapshot restores active graphic without mutating live surfaces', () => {
+  const session = createDefaultSession('designer-undo-restore');
+  applyGraphicsAction(session, { type: 'loadGraphicToPreview', graphicId: 'lower-third-demo' });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const snapshot = createDesignerUndoSnapshot(session, 'text-1');
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: {
+      text: 'Edited',
+      x: 99,
+      y: 88,
+      rotation: 12,
+      color: '#123456',
+      fontSize: 84
+    }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: createDefaultRectangleLayer({ id: 'undo-rect' })
+  }), true);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'restoreDesignerGraphic',
+    graphic: snapshot.graphic,
+    activeDesignGraphicId: snapshot.activeDesignGraphicId
+  }), true);
+
+  const restored = getGraphicById(session, 'lower-third-demo');
+  assert.deepEqual(restored, snapshot.graphic);
+  assert.equal(snapshot.selectedLayerId, 'text-1');
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('Designer undo keyboard shortcut calls one-step undo when focus is safe', () => {
+  const session = createDefaultSession('designer-key-undo-layer');
+  const event = createKeyboardEvent('z', { metaKey: true });
+  let undoCount = 0;
+
+  assert.equal(handleDesignerKeyboardShortcut(event, session, 'text-1', createDesignerKeyboardActions(session), {
+    undo: () => {
+      undoCount += 1;
+      return true;
+    }
+  }), true);
+
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(undoCount, 1);
 });
 
 test('Designer copy paste keyboard shortcut duplicates selected text layer with offset and selection', () => {

@@ -79,6 +79,14 @@ export function createGraphicsActions(store) {
       return store.dispatchAction({ type: 'setActiveDesignGraphic', graphicId });
     },
 
+    restoreDesignerGraphic(graphic, activeDesignGraphicId) {
+      return store.dispatchAction({
+        type: 'restoreDesignerGraphic',
+        graphic,
+        activeDesignGraphicId
+      });
+    },
+
     updateLayerProperties(graphicId, layerId, properties) {
       return store.dispatchAction({
         type: 'updateLayerProperties',
@@ -378,6 +386,23 @@ export function applyGraphicsAction(session, action) {
       if (session.activeDesignGraphicId === graphic.id) return true;
 
       session.activeDesignGraphicId = graphic.id;
+      touch(session);
+      return true;
+    }
+    case 'restoreDesignerGraphic': {
+      const graphics = Array.isArray(session.graphics) ? session.graphics : [];
+      const snapshot = action.graphic && typeof action.graphic === 'object' ? cloneGraphic(action.graphic) : null;
+      if (!snapshot?.id) return false;
+
+      const index = graphics.findIndex((graphic) => graphic.id === snapshot.id);
+      if (index < 0) return false;
+
+      graphics[index] = snapshot;
+      if (action.activeDesignGraphicId && getGraphicById(session, action.activeDesignGraphicId)) {
+        session.activeDesignGraphicId = action.activeDesignGraphicId;
+      } else {
+        session.activeDesignGraphicId = snapshot.id;
+      }
       touch(session);
       return true;
     }

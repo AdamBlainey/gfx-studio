@@ -15,6 +15,7 @@ export function renderGraphic(root, graphic, options = {}) {
     onTextLayerDoubleClick: null,
     onTextEditInput: null,
     onTextEditExit: null,
+    showSafeMargins: false,
     ...options
   };
 
@@ -50,6 +51,10 @@ export function renderGraphic(root, graphic, options = {}) {
     }
   });
 
+  if (settings.interactive && settings.showSafeMargins) {
+    stage.appendChild(renderSafeMarginsOverlay());
+  }
+
   if (settings.interactive && typeof settings.onCanvasPointerDown === 'function') {
     viewport.addEventListener('pointerdown', (event) => {
       if (!isEmptyCanvasPointerTarget(event.target)) return;
@@ -60,6 +65,22 @@ export function renderGraphic(root, graphic, options = {}) {
   viewport.appendChild(stage);
   root.appendChild(viewport);
   bindStageScale(root, stage, graphic);
+}
+
+function renderSafeMarginsOverlay() {
+  const overlay = document.createElement('div');
+  overlay.className = 'graphic-safe-margins';
+  overlay.setAttribute('aria-hidden', 'true');
+
+  const actionSafe = document.createElement('div');
+  actionSafe.className = 'graphic-safe-margin graphic-safe-margin--action';
+  overlay.appendChild(actionSafe);
+
+  const titleSafe = document.createElement('div');
+  titleSafe.className = 'graphic-safe-margin graphic-safe-margin--title';
+  overlay.appendChild(titleSafe);
+
+  return overlay;
 }
 
 export function renderGraphicById(root, session, graphicId, options = {}) {

@@ -361,8 +361,10 @@ Setup notes:
 
 - [ ] macOS `Cmd+C` copies the selected Designer layer.
 - [ ] macOS `Cmd+V` pastes the copied Designer layer with a visible offset.
+- [ ] macOS `Cmd+Z` undoes the last Designer layer edit only one step.
 - [ ] Windows/Linux `Ctrl+C` copy behavior is logic-audited and should copy the selected Designer layer.
 - [ ] Windows/Linux `Ctrl+V` paste behavior is logic-audited and should paste with a visible offset.
+- [ ] Windows/Linux `Ctrl+Z` undo behavior is logic-audited and should undo the last Designer layer edit only one step.
 - [ ] `Delete` / `Backspace` delete the selected Designer layer only when not editing text.
 - [ ] Designer shortcuts are suppressed in inputs, selects, textareas, contenteditable elements, and direct canvas text editing.
 - [ ] Operator `1-9` selects visible Sequence rows by row index.
@@ -411,6 +413,9 @@ Design tools:
 - [ ] Add Badge creates a selected badge layer.
 - [ ] Add Star creates a selected star layer.
 - [ ] New layers start at 100% opacity unless intentionally edited.
+- [ ] Designer safe margin guides are visible on the Designer canvas by default.
+- [ ] Safe margin guides show action safe at 90% and title safe at 80%, scale with the stage, and never select or block layer/canvas interaction.
+- [ ] Safe margin guides do not appear in Operator Preview, Operator Program, or clean Output.
 
 Styling and transforms:
 
@@ -453,6 +458,9 @@ Canvas editing:
 - [ ] Paste with Cmd/Ctrl+V creates an offset duplicate.
 - [ ] Pasted layer is selected.
 - [ ] Pasted image layer reuses the same image asset id.
+- [ ] Cmd/Ctrl+Z undoes the last Designer layer edit for add, delete, move, resize, rotate, style/property, text commit, and paste/duplicate.
+- [ ] Designer undo keeps the restored layer selected when possible.
+- [ ] Designer undo does not change Operator Preview, Program, or Output snapshots.
 
 Layer stack:
 

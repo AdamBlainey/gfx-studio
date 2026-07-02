@@ -1318,6 +1318,33 @@ body.view-auth {
   transform-origin: top left;
 }
 
+.graphic-safe-margins {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.graphic-safe-margin {
+  position: absolute;
+  border: 2px dashed rgba(255, 255, 255, 0.82);
+  box-shadow: 0 0 0 1px rgba(17, 24, 39, 0.66), inset 0 0 0 1px rgba(17, 24, 39, 0.45);
+}
+
+.graphic-safe-margin--action {
+  left: 5%;
+  top: 5%;
+  width: 90%;
+  height: 90%;
+}
+
+.graphic-safe-margin--title {
+  left: 10%;
+  top: 10%;
+  width: 80%;
+  height: 80%;
+}
+
 .graphic-layer {
   position: absolute;
   overflow: hidden;
