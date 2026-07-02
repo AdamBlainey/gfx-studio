@@ -33,6 +33,8 @@ Use these smoke tests to validate the current app before larger milestones. The 
 
 - [ ] `/?view=gateway&session=shows002&reset=1` loads the local Home surface.
 - [ ] `/?view=home&session=shows002&reset=1` normalizes to the same Home surface.
+- [ ] At a constrained height such as 1280x650, Home scrolls vertically and the Templates section is reachable.
+- [ ] Home does not introduce horizontal page scroll at constrained desktop widths/heights.
 - [ ] Multiple Show cards can exist in the in-memory list.
 - [ ] Create New Show adds a session-only Show card.
 - [ ] Rename updates the Show card name and export filename.
@@ -389,6 +391,9 @@ Brand:
 Graphics and Elements:
 
 - [ ] Graphics card browser renders saved graphics.
+- [ ] Graphics cards wrap into a usable grid instead of one long horizontal row.
+- [ ] Graphics tray expands naturally to show wrapped card rows, with Designer main/workspace scroll handling reachability.
+- [ ] Graphics tray uses inner vertical scrolling only after many graphics exceed its larger max height.
 - [ ] Graphics cards can open/select saved graphics.
 - [ ] Graphics cards can rename, duplicate, and delete safely.
 - [ ] New Graphic works.
@@ -414,6 +419,10 @@ Styling and transforms:
 - [ ] Shape stroke color works.
 - [ ] Shape stroke width works.
 - [ ] Text fill works.
+- [ ] Text fill works while the text layer is selected but not actively being edited.
+- [ ] Text fill picker exits direct canvas text editing, remains usable, and applies to the whole selected text layer.
+- [ ] Text font family select exits direct canvas text editing, remains open/usable, and applies to the whole selected text layer.
+- [ ] Text font size control exits direct canvas text editing, remains usable, and applies to the whole selected text layer.
 - [ ] Text stroke color works.
 - [ ] Text stroke width works.
 - [ ] Rotation handle renders for supported selected layers.
@@ -470,6 +479,7 @@ Output isolation:
 - [ ] Designer usable at 1920x1080 100% zoom.
 - [ ] Designer usable at 1920x1080 90% zoom.
 - [ ] Designer usable at 1920x1080 110% zoom.
+- [ ] At a constrained height such as 1280x650, Designer main/workspace scroll, left rail scroll, and graphics tray scroll each provide reachability without excessive blank space between canvas and tray.
 - [ ] 21:9 ultrawide with 1080px height does not hide core Designer controls.
 - [ ] Context toolbar does not overlap.
 - [ ] Font / Size / Style / Text / Stroke / Width remain visible or reachable.

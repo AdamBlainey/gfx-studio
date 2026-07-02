@@ -1502,6 +1502,9 @@ test('Gateway show card markup renders multiple card actions and session-only st
 test('Gateway card styling keeps cards compact and actions grouped', () => {
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
+  assert.match(css, /\.gateway-shell\s*\{[^}]*height:\s*100vh;/s);
+  assert.match(css, /\.gateway-shell\s*\{[^}]*overflow-y:\s*auto;/s);
+  assert.match(css, /\.gateway-shell\s*\{[^}]*overflow-x:\s*hidden;/s);
   assert.match(css, /\.gateway-main\s*\{[^}]*padding:\s*40px 0;/s);
   assert.match(css, /\.gateway-show-card,\s*\.gateway-template-card\s*\{[^}]*gap:\s*13px;/s);
   assert.match(css, /\.gateway-show-item\s*\{[^}]*padding:\s*13px;/s);
@@ -2172,27 +2175,38 @@ test('Designer Image Bin uses compact row styling with safe filename truncation'
 test('Designer inspector layout uses containment classes for narrow sidebar controls', () => {
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
+  assert.match(css, /body\.view-designer\s*\{[^}]*overflow-y:\s*auto;/s);
+  assert.match(css, /body\.view-designer\s*\{[^}]*overflow-x:\s*hidden;/s);
+  assert.match(css, /\.designer-workspace\s*\{[^}]*overflow-y:\s*auto;/s);
+  assert.match(css, /\.designer-workspace\s*\{[^}]*overflow-x:\s*hidden;/s);
+  assert.match(css, /\.designer-workspace\s*\{[^}]*align-items:\s*start;/s);
+  assert.match(css, /\.surface-sidebar\s*\{[^}]*position:\s*sticky;/s);
+  assert.match(css, /\.surface-sidebar\s*\{[^}]*top:\s*0;/s);
   assert.match(css, /\.surface-sidebar\s*\{[^}]*min-width:\s*0;/s);
+  assert.match(css, /\.surface-sidebar\s*\{[^}]*height:\s*calc\(100vh - 58px\);/s);
+  assert.match(css, /\.surface-sidebar\s*\{[^}]*overflow:\s*auto;/s);
   assert.match(css, /\.surface-sidebar,\s*\.surface-sidebar \*\s*\{[^}]*box-sizing:\s*border-box;/s);
   assert.match(css, /\.panel\s*\{[^}]*min-width:\s*0;/s);
   assert.match(css, /\.canvas-workspace\s*\{[^}]*padding:\s*clamp\(10px,\s*1\.4vh,\s*18px\) clamp\(12px,\s*1\.7vw,\s*24px\);/s);
   assert.match(css, /\.canvas-workspace\s*\{[^}]*display:\s*grid;/s);
-  assert.match(css, /\.canvas-workspace\s*\{[^}]*grid-template-rows:\s*auto minmax\(0,\s*1fr\) auto;/s);
-  assert.match(css, /\.canvas-workspace\s*\{[^}]*overflow:\s*hidden;/s);
-  assert.match(css, /\.canvas-workspace\s*\{[^}]*gap:\s*8px;/s);
-  assert.match(css, /\.designer-stage-area\s*\{[^}]*height:\s*100%;/s);
+  assert.match(css, /\.canvas-workspace\s*\{[^}]*grid-template-rows:\s*auto auto auto;/s);
+  assert.match(css, /\.canvas-workspace\s*\{[^}]*overflow:\s*visible;/s);
+  assert.match(css, /\.canvas-workspace\s*\{[^}]*gap:\s*6px;/s);
+  assert.doesNotMatch(css, /\.designer-stage-area\s*\{[^}]*height:\s*100%;/s);
   assert.match(css, /\.designer-stage-area\s*\{[^}]*overflow:\s*hidden;/s);
   assert.match(css, /\.designer-stage-area\s*\{[^}]*place-items:\s*center;/s);
   assert.doesNotMatch(css, /\.designer-stage-area\s*\{[^}]*flex:\s*0 1 auto;/s);
   assert.match(css, /\.designer-graphics-tray\s*\{[^}]*width:\s*min\(1200px,\s*100%\);/s);
-  assert.match(css, /\.designer-graphics-tray\s*\{[^}]*max-height:\s*clamp\(118px,\s*19vh,\s*164px\);/s);
+  assert.match(css, /\.designer-graphics-tray\s*\{[^}]*max-height:\s*min\(760px,\s*72vh\);/s);
   assert.match(css, /\.designer-graphics-tray\s*\{[^}]*grid-template-rows:\s*auto minmax\(0,\s*1fr\);/s);
   assert.match(css, /\.designer-graphics-tray\s*\{[^}]*overflow:\s*hidden;/s);
-  assert.match(css, /\.designer-graphics-tray-body\s*\{[^}]*overflow-x:\s*auto;/s);
+  assert.match(css, /\.designer-graphics-tray-body\s*\{[^}]*overflow-x:\s*hidden;/s);
   assert.match(css, /\.designer-graphics-tray-body\s*\{[^}]*overflow-y:\s*auto;/s);
-  assert.match(css, /\.designer-graphics-tray \.graphic-card-browser\s*\{[^}]*display:\s*flex;/s);
-  assert.match(css, /\.designer-graphics-tray \.graphic-card-browser\s*\{[^}]*min-width:\s*max-content;/s);
-  assert.match(css, /\.designer-graphics-tray \.graphic-card\s*\{[^}]*width:\s*220px;/s);
+  assert.match(css, /\.designer-graphics-tray \.graphic-card-browser\s*\{[^}]*display:\s*grid;/s);
+  assert.match(css, /\.designer-graphics-tray \.graphic-card-browser\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(180px,\s*1fr\)\);/s);
+  assert.match(css, /\.designer-graphics-tray \.graphic-card-browser\s*\{[^}]*min-width:\s*0;/s);
+  assert.match(css, /\.designer-graphics-tray \.graphic-card\s*\{[^}]*width:\s*100%;/s);
+  assert.match(css, /\.designer-graphics-tray \.graphic-card\s*\{[^}]*min-width:\s*0;/s);
   assert.match(css, /\.stage-preview--large\s*\{[^}]*width:\s*min\(1200px,\s*100%,\s*calc\(\(100vh - 390px\) \* 16 \/ 9\)\);/s);
   assert.match(css, /\.stage-preview--large\s*\{[^}]*max-height:\s*100%;/s);
   assert.match(css, /\.inspector-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/s);
@@ -2507,6 +2521,22 @@ test('text renderer includes text stroke styling hooks', () => {
   assert.match(rendererSource, /content\.style\.textStroke/);
   assert.match(rendererSource, /node\.style\.opacity = String\(layer\.opacity\)/);
   assert.match(rendererSource, /textarea\.style\.webkitTextStroke/);
+});
+
+test('Designer text edit mode keeps typography toolbar changes reliable', () => {
+  const rendererSource = readFileSync(new URL('../graphics-renderer.js', import.meta.url), 'utf8');
+  const controllerSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+
+  assert.match(rendererSource, /textarea\.addEventListener\('blur', \(\) =>/);
+  assert.match(rendererSource, /settings\.onTextEditExit\?\.\(layer\.id, textarea\.value\)/);
+  assert.match(controllerSource, /refs\.contextToolbar\.addEventListener\('pointerdown', exitTextEditingForDesignerControl/);
+  assert.match(controllerSource, /refs\.layerInspector\.addEventListener\('pointerdown', exitTextEditingForDesignerControl/);
+  assert.match(controllerSource, /function exitTextEditingForDesignerControl\(\)/);
+  assert.match(controllerSource, /applyTextDraftToSession\(editingTextDraft\)/);
+  assert.match(controllerSource, /refs\.previewRoot\.querySelectorAll\('\[data-text-edit-layer\]'\)\.forEach\(\(textEditor\) => textEditor\.remove\(\)\)/);
+  assert.match(controllerSource, /selectedLayerId = activeEditingLayerId;/);
+  assert.match(controllerSource, /editingTextLayerId = null;/);
+  assert.match(controllerSource, /editor\.setSelectionRange\?\.\(editor\.value\.length, editor\.value\.length\)/);
 });
 
 test('renderer includes shared rotation transform and selected-layer handle hooks', () => {

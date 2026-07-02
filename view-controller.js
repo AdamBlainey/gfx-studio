@@ -768,6 +768,10 @@ function createDesignerController({ root, route, store, actions }) {
 
   window.addEventListener('pointermove', handlePointerMove);
   window.addEventListener('pointerup', endLayerDrag);
+  refs.contextToolbar.addEventListener('pointerdown', exitTextEditingForDesignerControl, { capture: true });
+  refs.contextToolbar.addEventListener('focusin', exitTextEditingForDesignerControl);
+  refs.layerInspector.addEventListener('pointerdown', exitTextEditingForDesignerControl, { capture: true });
+  refs.layerInspector.addEventListener('focusin', exitTextEditingForDesignerControl);
   refs.resetButton.addEventListener('click', () => store.resetSession());
   bindProjectNameControls(refs, actions);
   bindProjectFileControls(refs, store, {
@@ -941,7 +945,9 @@ function createDesignerController({ root, route, store, actions }) {
       const selectedLayer = graphic?.layers.find((layer) => layer.id === selectedLayerId) || null;
       if (selectedLayerId && !selectedLayer) selectedLayerId = null;
       const editingLayer = graphic?.layers.find((layer) => layer.id === editingTextLayerId && layer.type === 'text') || null;
-      if (editingTextLayerId && !editingLayer) editingTextLayerId = null;
+      if (editingTextLayerId && !editingLayer) {
+        editingTextLayerId = null;
+      }
       refs.addTextButton.disabled = !graphic;
       refs.addRectangleButton.disabled = !graphic;
       refs.addAccentStripButton.disabled = !graphic;
@@ -1006,7 +1012,9 @@ function createDesignerController({ root, route, store, actions }) {
     return handleDesignerLayerRowDelete(graphic, layerId, actions, {
       onDeleted: (deletedLayerId) => {
         if (selectedLayerId === deletedLayerId) selectedLayerId = null;
-        if (editingTextLayerId === deletedLayerId) editingTextLayerId = null;
+        if (editingTextLayerId === deletedLayerId) {
+          editingTextLayerId = null;
+        }
         controller.render(latestSession);
       }
     });
@@ -1045,12 +1053,13 @@ function createDesignerController({ root, route, store, actions }) {
       return false;
     }
 
+    const activeEditingLayerId = editingTextLayerId;
     if (typeof text === 'string') {
-      updateEditingText(editingTextLayerId, text);
+      updateEditingText(activeEditingLayerId, text);
     } else {
-      const editor = refs.previewRoot.querySelector(`[data-text-edit-layer="${editingTextLayerId}"]`);
+      const editor = refs.previewRoot.querySelector(`[data-text-edit-layer="${activeEditingLayerId}"]`);
       if (editor) {
-        updateEditingText(editingTextLayerId, editor.value);
+        updateEditingText(activeEditingLayerId, editor.value);
       } else {
         commitEditingTextDraft();
       }
@@ -1087,6 +1096,27 @@ function createDesignerController({ root, route, store, actions }) {
       editor.focus();
       editor.setSelectionRange?.(editor.value.length, editor.value.length);
     });
+  }
+
+  function exitTextEditingForDesignerControl() {
+    if (!editingTextLayerId) return false;
+    const activeEditingLayerId = editingTextLayerId;
+    const editor = refs.previewRoot.querySelector(`[data-text-edit-layer="${activeEditingLayerId}"]`);
+    if (editor) {
+      const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
+      editingTextDraft = { graphicId: graphic?.id, layerId: activeEditingLayerId, text: editor.value };
+      applyTextDraftToSession(editingTextDraft);
+    } else {
+      applyTextDraftToSession(editingTextDraft);
+    }
+
+    selectedLayerId = activeEditingLayerId;
+    editingTextLayerId = null;
+    editingTextDraft = null;
+    lastTextLayerPointerDown = null;
+    refs.previewRoot.querySelectorAll('[data-text-edit-layer]').forEach((textEditor) => textEditor.remove());
+    refs.previewRoot.querySelectorAll('.is-editing-text').forEach((layerNode) => layerNode.classList.remove('is-editing-text'));
+    return true;
   }
 
   return controller;
