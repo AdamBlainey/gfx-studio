@@ -389,6 +389,7 @@ Brand:
 - [ ] Brand per-element defaults work for future shape layers.
 - [ ] Existing layers do not change when Brand defaults change.
 - [ ] Brand color grid remains compact and usable.
+- [ ] Brand card Rectangle, Strip, Pill, Badge, and Star marks are visually distinct at a glance.
 
 Graphics and Elements:
 
@@ -413,6 +414,8 @@ Design tools:
 - [ ] Add Badge creates a selected badge layer.
 - [ ] Add Star creates a selected star layer.
 - [ ] New layers start at 100% opacity unless intentionally edited.
+- [ ] Design buttons show distinct marks for Rectangle, Strip, Pill, Badge, and Star.
+- [ ] Strip marks read as thin bars, Pill marks read as wide rounded pills, Badge marks read as compact badges, and Rectangle marks do not read as pills or badges.
 - [ ] Designer safe margin guides are visible on the Designer canvas by default.
 - [ ] Safe margin guides show action safe at 90% and title safe at 80%, scale with the stage, and never select or block layer/canvas interaction.
 - [ ] Safe margin guides do not appear in Operator Preview, Operator Program, or clean Output.
@@ -502,6 +505,8 @@ Live layout:
 
 - [ ] Preview monitor renders.
 - [ ] Program monitor renders.
+- [ ] Preview monitor/status treatment reads green.
+- [ ] Program monitor/status treatment reads red, not yellow/gold.
 - [ ] Live Controls render in one row.
 - [ ] Live Controls include Next, Take, Swap, Clear Preview, Clear Program, Clear Both.
 - [ ] Clear Both remains visually guarded.
@@ -537,6 +542,8 @@ Badges and shortcuts:
 
 - [ ] Preview badge appears on loaded Preview row.
 - [ ] Program badge appears on taken Program row.
+- [ ] Preview badge/status is green.
+- [ ] Program badge/status is red.
 - [ ] Badges update correctly after Next.
 - [ ] Badges update correctly after Take.
 - [ ] Badges exchange correctly after Swap.

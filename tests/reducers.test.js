@@ -1033,6 +1033,20 @@ test('Pass 13H Designer safety pack documents safe margins and one-step undo sco
   assert.match(smoke, /Cmd\/Ctrl\+Z undoes the last Designer layer edit/);
 });
 
+test('Pass 13I docs cover shape clarity and broadcast status colors', () => {
+  const doc = readFileSync(new URL('../PASS_13I_STATUS_COLORS_AND_SHAPE_CLARITY.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Rectangle now reads as a rectangular swatch/);
+  assert.match(doc, /Preview is green and Program\/live is red/);
+  assert.match(doc, /Removed the previous gold\/yellow Program row accent/);
+  assert.match(doc, /Output remains Program-only and visually unchanged/);
+  assert.match(smoke, /Brand card Rectangle, Strip, Pill, Badge, and Star marks are visually distinct/);
+  assert.match(smoke, /Design buttons show distinct marks/);
+  assert.match(smoke, /Preview badge\/status is green/);
+  assert.match(smoke, /Program badge\/status is red/);
+});
+
 test('Staging smoke docs cover online preview route and Output boundaries', () => {
   const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
 
@@ -2268,6 +2282,10 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.doesNotMatch(css, /brand-element-control/);
   assert.match(css, /\.brand-color-cell \.brand-element-mark\s*\{[^}]*width:\s*20px;/s);
   assert.match(css, /\.brand-color-cell \.brand-element-mark\s*\{[^}]*flex:\s*0 0 20px;/s);
+  assert.match(css, /\.brand-color-cell \.creative-tool-mark--rectangle\s*\{[^}]*width:\s*24px;[^}]*height:\s*16px;/s);
+  assert.match(css, /\.brand-color-cell \.creative-tool-mark--strip\s*\{[^}]*width:\s*24px;[^}]*height:\s*5px;/s);
+  assert.match(css, /\.brand-color-cell \.creative-tool-mark--pill\s*\{[^}]*width:\s*24px;[^}]*height:\s*13px;/s);
+  assert.match(css, /\.brand-color-cell \.creative-tool-mark--badge\s*\{[^}]*width:\s*17px;[^}]*height:\s*17px;/s);
   assert.match(css, /\.brand-color-cell input\[type="color"\]\s*\{[^}]*width:\s*30px;/s);
   assert.match(css, /\.brand-color-cell input\[type="color"\]\s*\{[^}]*height:\s*30px;/s);
   assert.match(css, /\.brand-color-cell input\[type="color"\]\s*\{[^}]*flex:\s*0 0 30px;/s);
@@ -2275,6 +2293,10 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.brand-color-cell input\[type="color"\]\s*\{[^}]*padding:\s*0;/s);
   assert.match(css, /\.brand-color-cell input\[type="color"\]::-webkit-color-swatch-wrapper\s*\{[^}]*padding:\s*0;/s);
   assert.match(css, /\.brand-color-cell input\[type="color"\]::-webkit-color-swatch\s*\{[^}]*border-radius:\s*8px;/s);
+  assert.match(css, /\.creative-tool-mark--rectangle\s*\{[^}]*width:\s*24px;[^}]*height:\s*16px;[^}]*border-radius:\s*3px;/s);
+  assert.match(css, /\.creative-tool-mark--strip\s*\{[^}]*width:\s*26px;[^}]*height:\s*5px;/s);
+  assert.match(css, /\.creative-tool-mark--pill\s*\{[^}]*width:\s*26px;[^}]*height:\s*14px;/s);
+  assert.match(css, /\.creative-tool-mark--badge\s*\{[^}]*width:\s*17px;[^}]*height:\s*17px;/s);
   assert.match(css, /\.creative-tool-mark--star\s*\{[^}]*clip-path:\s*polygon/s);
   assert.match(css, /\.graphic-layer\.is-selected\s*\{[^}]*overflow:\s*visible;/s);
   assert.match(css, /\.graphic-layer--text\.is-selected\s*\{[^}]*clip-path:\s*none;/s);
@@ -2282,6 +2304,9 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.graphic-layer--star\.is-selected\s*\{[^}]*overflow:\s*visible;/s);
   assert.match(css, /\.graphic-star-content\s*\{[^}]*pointer-events:\s*none;/s);
   assert.match(css, /\.context-toolbar-state-icon--star\s*\{[^}]*clip-path:\s*polygon/s);
+  assert.match(css, /\.layer-list-icon--accent-strip\s*\{[^}]*height:\s*6px;/s);
+  assert.match(css, /\.layer-list-icon--pill\s*\{[^}]*height:\s*14px;/s);
+  assert.match(css, /\.layer-list-icon--badge\s*\{[^}]*width:\s*16px;[^}]*height:\s*16px;/s);
   assert.match(css, /\.generic-graphic-thumb--star::before,/);
   assert.match(css, /\.operator-graphic-thumb--star::before\s*\{[^}]*clip-path:\s*polygon/s);
   assert.match(css, /\.resize-handle\s*\{[^}]*z-index:\s*12;/s);
@@ -3855,6 +3880,21 @@ test('operator rundown rows render from operatorRundownItems in order and mark s
   assert.match(markup, /Preview/);
   assert.match(markup, /Program/);
   assert.match(binMarkup, /data-operator-rundown/);
+});
+
+test('operator Preview and Program status styling follows broadcast color convention', () => {
+  const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+
+  assert.match(css, /\.monitor-panel--preview \.monitor-label\s*\{[^}]*color:\s*#86efac;/s);
+  assert.match(css, /\.monitor-panel--program \.monitor-label\s*\{[^}]*color:\s*#fca5a5;/s);
+  assert.match(css, /\.monitor-panel--preview \.stage-preview\s*\{[^}]*border-color:\s*rgba\(34,\s*197,\s*94,\s*0\.5\);/s);
+  assert.match(css, /\.monitor-panel--program \.stage-preview\s*\{[^}]*border-color:\s*rgba\(239,\s*68,\s*68,\s*0\.58\);/s);
+  assert.match(css, /\.operator-rundown-row\.is-preview \.operator-rundown-select\s*\{[^}]*rgba\(34,\s*197,\s*94,\s*0\.92\)/s);
+  assert.match(css, /\.operator-rundown-row\.is-program \.operator-rundown-select\s*\{[^}]*rgba\(239,\s*68,\s*68,\s*0\.95\)/s);
+  assert.match(css, /\.operator-rundown-badge--program\s*\{[^}]*border-color:\s*rgba\(239,\s*68,\s*68,\s*0\.65\);[^}]*color:\s*#fca5a5;/s);
+  assert.match(css, /\.operator-fast-action-badge\s*\{[^}]*border:\s*1px solid rgba\(34,\s*197,\s*94,\s*0\.65\);[^}]*color:\s*#86efac;/s);
+  assert.doesNotMatch(css, /\.operator-rundown-row\.is-program \.operator-rundown-select\s*\{[^}]*rgba\(255,\s*199,\s*76/s);
+  assert.doesNotMatch(css, /\.operator-rundown-badge--program\s*\{[^}]*#ffd98a/s);
 });
 
 test('operator rundown rows render missing sources safely', () => {
