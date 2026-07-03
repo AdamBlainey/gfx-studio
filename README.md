@@ -51,7 +51,35 @@ The auth provider and persistence decision matrix is captured in `PASS_11S_AUTH_
 
 The minimal auth plus Project persistence implementation plan is captured in `PASS_11T_MINIMAL_AUTH_AND_PROJECT_PERSISTENCE_IMPLEMENTATION_PLAN.md`. The recommended path is Supabase Auth, invite allowlist, account-owned Project JSON persistence, and continued `.gfxproject.json` export; no auth or persistence is implemented yet.
 
-Supabase environment and schema prep is captured in `PASS_11U_SUPABASE_ENVIRONMENT_AND_SCHEMA_PREP.md`. It documents setup, environment variables, draft tables, RLS posture, smoke tests, and rollback planning; no Supabase/auth/persistence code is implemented yet.
+Supabase environment and schema prep is captured in `PASS_11U_SUPABASE_ENVIRONMENT_AND_SCHEMA_PREP.md`. It documents setup, environment variables, draft tables, RLS posture, smoke tests, and rollback planning.
+
+The first Supabase auth and Project persistence spike is intentionally feature-gated. It adds placeholder-only `.env.example`, a manual SQL schema draft, safe server config helpers, `/api/auth/config`, disabled project/invite persistence stubs, and an auth-required shell that only appears when `AUTH_REQUIRED=true`. No real secrets are committed, browser code must never receive `SUPABASE_SECRET_KEY`, and public preview remains export-only unless auth is explicitly enabled.
+
+The Supabase JWT validation and invite-gate boundary is captured in `PASS_11Y_SUPABASE_JWT_VALIDATION_AND_INVITE_GATE.md`. The branch now documents and scaffolds server-side bearer-token validation and invite allowlist behavior, but Project persistence remains disabled until real Supabase token validation, invite checks, and RLS smoke pass.
+
+Local Supabase auth smoke results are recorded in `PASS_11Z_LOCAL_SUPABASE_AUTH_SMOKE.md`. Adam confirmed that private `.env` values can load the auth-required shell and safe `/api/auth/config` response locally; magic-link handling and Project persistence are still deferred.
+
+Supabase magic-link request and callback/session handling is captured in `PASS_12A_SUPABASE_MAGIC_LINK_AND_CALLBACK.md`. The auth shell can request a magic link and show a signed-in state for local smoke, but Project persistence remains disabled and no Render env/deploy changes have been made.
+
+Supabase auth UX smoke polish is captured in `PASS_12B_SUPABASE_AUTH_UX_SMOKE_POLISH.md`. Adam's live local magic-link smoke passed with private `.env` values, post-auth Continue now defaults to Home, and authenticated Designer/Operator shells expose Sign out; Project persistence remains disabled.
+
+Supabase invite allowlist DB checking is captured in `PASS_12C_SUPABASE_INVITE_ALLOWLIST_DB_CHECK.md`. The server-side invite route uses the authenticated Supabase user email, ignores client-supplied email for allowlist decisions, and keeps Project persistence disabled. Live invite DB smoke requires applying the Supabase schema and adding a private test invite row.
+
+Live local Supabase invite allowlist smoke is recorded in `PASS_12D_SUPABASE_INVITE_LIVE_SMOKE.md`. Adam confirmed the invite-gated auth flow, Designer/Operator signed-in controls, clean Output routing, Home-to-Output state preservation, Designer text-edit commit behavior, and Operator Sequence -> Preview -> Program -> Output loop with private env values. Project persistence remains disabled.
+
+Render invite-gate deployment prep is captured in `PASS_12E_RENDER_INVITE_GATE_DEPLOYMENT_PREP.md`. It documents the required Render env vars, service-role-only invite table access, hosted smoke checklist, and the boundary that Project persistence remains disabled after auth gating.
+
+Hosted Render invite-gate smoke is recorded in `PASS_12F_RENDER_INVITE_GATE_LIVE_SMOKE.md`. The hosted auth config, invite shell, invited magic-link entry, Home/Gateway access, clean Output routing, Program rendering, and `.gfxproject.json` export passed with private Render env values. Project persistence remains disabled and not publicly exposed.
+
+The invite request flow is planned in `PASS_12G_INVITE_REQUEST_FLOW_PLAN.md`. The recommended funnel is to send landing CTA traffic to the hosted auth gate, let invited users sign in, and let unapproved visitors submit a non-enumerating `Request access` form that creates a pending request for manual approval. Project persistence remains disabled.
+
+Auth gate branding and Request Access implementation are captured in `PASS_12H_AUTH_GATE_REQUEST_ACCESS.md`. The gate now uses GFX Studio private-preview styling, preserves invited-user magic-link sign-in, and adds a narrow non-enumerating access-request endpoint that can create pending requests only. The request path needs service-role insert access on `beta_invites`; Project persistence remains disabled.
+
+Private-preview tester feedback showed that OBS Browser Source cannot share the authenticated app session. `PASS_13B_OBS_SAFE_OUTPUT_ACCESS.md` documents the render-only Output exception: Home, Designer, and Operator remain invite-gated, while `?view=output` can render clean Output without auth chrome so OBS can use the browser-source URL. Project persistence remains disabled.
+
+Auth gate product framing polish is captured in `PASS_13D_AUTH_GATE_PRODUCT_FRAMING_POLISH.md`. The hosted gate now explains the Designer -> Operator -> Output workflow while preserving magic-link sign-in, Request Access, render-only Output, and disabled Project persistence boundaries.
+
+Invite funnel admin visibility is captured in `PASS_13E_INVITE_FUNNEL_ADMIN_DASHBOARD.md`. The server exposes a token-protected, read-only `GET /api/admin/invite-funnel` endpoint for checking pending/invited private-preview requests. It requires a private `ADMIN_DASHBOARD_TOKEN`, returns only a minimized admin shape, and does not add approvals, telemetry, or Project persistence.
 
 ## Local Run
 
@@ -65,7 +93,7 @@ The app and shared session transport run together on [http://localhost:8000](htt
 
 Online staging is live as a Render public-preview service. The current app should be treated as a Node-served preview shell: `npm start` serves both the frontend and the shared session API/Server-Sent Events transport.
 
-Current Home/Show data is temporary and session-local. There is no production persistence, backend storage, authentication, accounts, workspaces, or billing yet. Export a `.gfxproject.json` file to keep work beyond the current preview session.
+Current Home/Show data is temporary and session-local unless the gated Supabase spike is explicitly configured for local testing. There is no production persistence, backend storage, authentication, accounts, workspaces, or billing enabled on the public preview yet. Export a `.gfxproject.json` file to keep work beyond the current preview session.
 
 See `PASS_11I_DEPLOYMENT_READINESS_PLAN.md` for the current deployment-readiness plan, safe exposure boundaries, and staging smoke checklist.
 
@@ -83,11 +111,17 @@ The intended marketing and entry page is [https://mixup.live/gfx-studio/](https:
 
 Recommended CTA copy is `Open Studio Preview`. Keep the `.gfxproject.json` export note visible because persistence, auth, accounts, workspaces, billing, and production storage are not implemented. See `PASS_11L_MIXUP_LANDING_HANDOFF_PLAN.md`.
 
+### Release Notes
+
+Public-preview release copy is maintained in [`docs/public/GFX_STUDIO_RELEASE_NOTES.md`](docs/public/GFX_STUDIO_RELEASE_NOTES.md) for the MixUp release notes page. It keeps the current session-local, export-to-keep, and production-readiness boundaries explicit.
+
 ### Render Staging Prep
 
 The first staging target is a single Render Node Web Service. Use `npm start` as the start command and `/api/health` as the health check path. No required environment variables or secrets are needed; Render supplies `PORT`.
 
 Current data remains temporary/session-local on staging. Export `.gfxproject.json` to keep work. See `PASS_11J_RENDER_STAGING_PREP.md`.
+
+When enabling invite-gated auth on Render, configure the required Supabase env vars through Render's private environment settings only. Do not commit or screenshot real values. See `PASS_12E_RENDER_INVITE_GATE_DEPLOYMENT_PREP.md`.
 
 ## Archive
 

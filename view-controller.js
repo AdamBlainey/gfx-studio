@@ -145,6 +145,40 @@ export function getProjectNameViewModel(session) {
   };
 }
 
+export function createDesignerUndoSnapshot(session, selectedLayerId = null) {
+  const graphic = getGraphicById(session, session?.activeDesignGraphicId);
+  if (!graphic) return null;
+
+  return {
+    activeDesignGraphicId: graphic.id,
+    selectedLayerId: graphic.layers.some((layer) => layer.id === selectedLayerId) ? selectedLayerId : null,
+    graphic: structuredClone(graphic)
+  };
+}
+
+function createDesignerUndoActions(actions, options = {}) {
+  const capture = () => options.capture?.();
+  const wrap = (methodName) => (...args) => {
+    capture();
+    return actions?.[methodName]?.(...args);
+  };
+
+  return {
+    ...actions,
+    updateLayerProperties: wrap('updateLayerProperties'),
+    addTextLayer: wrap('addTextLayer'),
+    addRectangleLayer: wrap('addRectangleLayer'),
+    addStarLayer: wrap('addStarLayer'),
+    addImageAssetAndLayer: wrap('addImageAssetAndLayer'),
+    addImageLayerFromAsset: wrap('addImageLayerFromAsset'),
+    pasteCopiedLayer: wrap('pasteCopiedLayer'),
+    reorderLayer: wrap('reorderLayer'),
+    reorderLayerRelative: wrap('reorderLayerRelative'),
+    deleteLayer: wrap('deleteLayer'),
+    applyBrandColorToSelectedLayer: wrap('applyBrandColorToSelectedLayer')
+  };
+}
+
 export function getGatewayShowViewModel(session, options = {}) {
   const graphics = Array.isArray(session?.graphics) ? session.graphics : [];
   const assets = Array.isArray(session?.assets) ? session.assets : [];
@@ -314,14 +348,17 @@ function createGatewayController({ root, route, store, navigate }) {
       return false;
     }
 
+    const isAlreadyActiveShow = gatewayShowListState?.activeShowId === showId;
     gatewayShowListState = {
       ...gatewayShowListState,
       activeShowId: showId
     };
-    const replaced = await store.replaceSessionSeed(seed);
-    if (!replaced) {
-      setProjectFileStatus(refs.projectFileStatus, 'Open Show failed.');
-      return false;
+    if (!isAlreadyActiveShow) {
+      const replaced = await store.replaceSessionSeed(seed);
+      if (!replaced) {
+        setProjectFileStatus(refs.projectFileStatus, 'Open Show failed.');
+        return false;
+      }
     }
 
     renderGatewayShows(refs, getGatewayShowsViewModel(gatewayShowListState, {
@@ -520,12 +557,63 @@ function createDesignerController({ root, route, store, actions }) {
   let resizeState = null;
   let rotationState = null;
   let editingTextLayerId = null;
+  let editingTextDraft = null;
   let copiedDesignerLayer = null;
   let lastTextLayerPointerDown = null;
   let isRenderingDesignerCanvas = false;
+  let designerUndoSnapshot = null;
+
+  const designerActions = createDesignerUndoActions(actions, {
+    capture: captureDesignerUndoSnapshot
+  });
+
+  function captureDesignerUndoSnapshot() {
+    const snapshot = createDesignerUndoSnapshot(latestSession, selectedLayerId);
+    if (!snapshot) return false;
+    designerUndoSnapshot = snapshot;
+    return true;
+  }
+
+  function clearDesignerUndoSnapshot() {
+    designerUndoSnapshot = null;
+  }
+
+  function undoDesignerEdit() {
+    const snapshot = designerUndoSnapshot;
+    if (!snapshot || !actions?.restoreDesignerGraphic) return false;
+
+    designerUndoSnapshot = null;
+    selectedLayerId = snapshot.selectedLayerId;
+    editingTextLayerId = null;
+    editingTextDraft = null;
+    lastTextLayerPointerDown = null;
+
+    const restored = actions.restoreDesignerGraphic(snapshot.graphic, snapshot.activeDesignGraphicId);
+    if (isPromiseLike(restored)) {
+      return restored.then((didRestore) => {
+        if (!didRestore) {
+          designerUndoSnapshot = snapshot;
+          return false;
+        }
+        controller.render(latestSession);
+        return true;
+      });
+    }
+    if (!restored) {
+      designerUndoSnapshot = snapshot;
+      return false;
+    }
+
+    controller.render(latestSession);
+    return true;
+  }
 
   function selectLayer(layerId) {
-    if (editingTextLayerId && editingTextLayerId !== layerId) editingTextLayerId = null;
+    if (editingTextLayerId && editingTextLayerId !== layerId) {
+      commitEditingTextDraft();
+      editingTextLayerId = null;
+      editingTextDraft = null;
+    }
     if (lastTextLayerPointerDown?.layerId !== layerId) lastTextLayerPointerDown = null;
     selectedLayerId = layerId;
     controller.render(latestSession);
@@ -533,8 +621,10 @@ function createDesignerController({ root, route, store, actions }) {
 
   function clearDesignerLayerSelection() {
     if (!selectedLayerId && !editingTextLayerId && !lastTextLayerPointerDown) return false;
+    commitEditingTextDraft();
     selectedLayerId = null;
     editingTextLayerId = null;
+    editingTextDraft = null;
     lastTextLayerPointerDown = null;
     controller.render(latestSession);
     return true;
@@ -726,7 +816,7 @@ function createDesignerController({ root, route, store, actions }) {
     const { graphicId, layerId } = dragState;
     dragState = null;
     root.classList.remove('is-dragging-layer');
-    actions.updateLayerProperties(graphicId, layerId, finalPosition);
+    designerActions.updateLayerProperties(graphicId, layerId, finalPosition);
   }
 
   function endLayerResize() {
@@ -741,7 +831,7 @@ function createDesignerController({ root, route, store, actions }) {
     const { graphicId, layerId } = resizeState;
     resizeState = null;
     root.classList.remove('is-resizing-layer');
-    actions.updateLayerProperties(graphicId, layerId, finalBounds);
+    designerActions.updateLayerProperties(graphicId, layerId, finalBounds);
   }
 
   function endLayerRotation() {
@@ -753,11 +843,15 @@ function createDesignerController({ root, route, store, actions }) {
     const { graphicId, layerId } = rotationState;
     rotationState = null;
     root.classList.remove('is-rotating-layer');
-    actions.updateLayerProperties(graphicId, layerId, finalRotation);
+    designerActions.updateLayerProperties(graphicId, layerId, finalRotation);
   }
 
   window.addEventListener('pointermove', handlePointerMove);
   window.addEventListener('pointerup', endLayerDrag);
+  refs.contextToolbar.addEventListener('pointerdown', exitTextEditingForDesignerControl, { capture: true });
+  refs.contextToolbar.addEventListener('focusin', exitTextEditingForDesignerControl);
+  refs.layerInspector.addEventListener('pointerdown', exitTextEditingForDesignerControl, { capture: true });
+  refs.layerInspector.addEventListener('focusin', exitTextEditingForDesignerControl);
   refs.resetButton.addEventListener('click', () => store.resetSession());
   bindProjectNameControls(refs, actions);
   bindProjectFileControls(refs, store, {
@@ -765,11 +859,13 @@ function createDesignerController({ root, route, store, actions }) {
     onImported: () => {
       selectedLayerId = null;
       editingTextLayerId = null;
+      editingTextDraft = null;
       copiedDesignerLayer = null;
       dragState = null;
       resizeState = null;
       rotationState = null;
       lastTextLayerPointerDown = null;
+      clearDesignerUndoSnapshot();
     }
   });
   refs.addTextButton.addEventListener('click', async () => {
@@ -780,7 +876,7 @@ function createDesignerController({ root, route, store, actions }) {
       id: createLayerId(),
       ...getBrandTextDefaults(latestSession.brandSettings)
     }, graphic.layers.length);
-    const added = await actions.addTextLayer(graphic.id, layer);
+    const added = await designerActions.addTextLayer(graphic.id, layer);
     if (!added) return;
 
     selectedLayerId = layer.id;
@@ -794,7 +890,7 @@ function createDesignerController({ root, route, store, actions }) {
       id: createLayerId('rect'),
       ...getBrandElementDefaults(latestSession.brandSettings, 'rectangle')
     }, graphic.layers.length);
-    const added = await actions.addRectangleLayer(graphic.id, layer);
+    const added = await designerActions.addRectangleLayer(graphic.id, layer);
     if (!added) return;
 
     selectedLayerId = layer.id;
@@ -808,7 +904,7 @@ function createDesignerController({ root, route, store, actions }) {
       id: createLayerId('strip'),
       ...getBrandElementDefaults(latestSession.brandSettings, 'accentStrip')
     }, graphic.layers.length);
-    const added = await actions.addRectangleLayer(graphic.id, layer);
+    const added = await designerActions.addRectangleLayer(graphic.id, layer);
     if (!added) return;
 
     selectedLayerId = layer.id;
@@ -822,7 +918,7 @@ function createDesignerController({ root, route, store, actions }) {
       id: createLayerId('pill'),
       ...getBrandElementDefaults(latestSession.brandSettings, 'pill')
     }, graphic.layers.length);
-    const added = await actions.addRectangleLayer(graphic.id, layer);
+    const added = await designerActions.addRectangleLayer(graphic.id, layer);
     if (!added) return;
 
     selectedLayerId = layer.id;
@@ -836,7 +932,7 @@ function createDesignerController({ root, route, store, actions }) {
       id: createLayerId('badge'),
       ...getBrandElementDefaults(latestSession.brandSettings, 'badge')
     }, graphic.layers.length);
-    const added = await actions.addRectangleLayer(graphic.id, layer);
+    const added = await designerActions.addRectangleLayer(graphic.id, layer);
     if (!added) return;
 
     selectedLayerId = layer.id;
@@ -850,7 +946,7 @@ function createDesignerController({ root, route, store, actions }) {
       id: createLayerId('star'),
       ...getBrandElementDefaults(latestSession.brandSettings, 'star')
     }, graphic.layers.length);
-    const added = await actions.addStarLayer(graphic.id, layer);
+    const added = await designerActions.addStarLayer(graphic.id, layer);
     if (!added) return;
 
     selectedLayerId = layer.id;
@@ -864,12 +960,20 @@ function createDesignerController({ root, route, store, actions }) {
     await handleImageUpload(file);
   });
   const handleDesignerWindowKeyDown = (event) => {
+    const key = String(event?.key || '').toLowerCase();
+    const commandKey = !!(event?.metaKey || event?.ctrlKey);
+    if (editingTextLayerId && commandKey && !event?.altKey && !event?.shiftKey && key === 'z') {
+      event.preventDefault();
+      endTextEditing();
+      undoDesignerEdit();
+      return;
+    }
     if (editingTextLayerId && event.key === 'Escape') {
       event.preventDefault();
       endTextEditing();
       return;
     }
-    handleDesignerKeyboardShortcut(event, latestSession, selectedLayerId, actions, {
+    handleDesignerKeyboardShortcut(event, latestSession, selectedLayerId, designerActions, {
       isTextEditing: () => !!editingTextLayerId,
       clearSelectedLayer: () => {
         selectedLayerId = null;
@@ -884,6 +988,7 @@ function createDesignerController({ root, route, store, actions }) {
         selectedLayerId = layerId;
         editingTextLayerId = null;
       },
+      undo: undoDesignerEdit,
       rerender: () => controller.render(latestSession)
     });
   };
@@ -896,7 +1001,7 @@ function createDesignerController({ root, route, store, actions }) {
     try {
       setUploadStatus(refs.uploadStatus, '');
       const { asset, layer } = await createImageUploadPayload(file, graphic.layers.length, graphic);
-      const added = await actions.addImageAssetAndLayer(graphic.id, asset, layer);
+      const added = await designerActions.addImageAssetAndLayer(graphic.id, asset, layer);
       if (!added) {
         setUploadStatus(refs.uploadStatus, 'Image upload was rejected.');
         return;
@@ -915,7 +1020,7 @@ function createDesignerController({ root, route, store, actions }) {
     if (!graphic || !asset || asset.type !== 'image') return;
 
     const layer = createImageLayerFromAsset(asset, graphic.layers.length, graphic);
-    const added = await actions.addImageLayerFromAsset(graphic.id, asset.id, layer);
+    const added = await designerActions.addImageLayerFromAsset(graphic.id, asset.id, layer);
     if (!added) return;
 
     selectedLayerId = layer.id;
@@ -930,7 +1035,9 @@ function createDesignerController({ root, route, store, actions }) {
       const selectedLayer = graphic?.layers.find((layer) => layer.id === selectedLayerId) || null;
       if (selectedLayerId && !selectedLayer) selectedLayerId = null;
       const editingLayer = graphic?.layers.find((layer) => layer.id === editingTextLayerId && layer.type === 'text') || null;
-      if (editingTextLayerId && !editingLayer) editingTextLayerId = null;
+      if (editingTextLayerId && !editingLayer) {
+        editingTextLayerId = null;
+      }
       refs.addTextButton.disabled = !graphic;
       refs.addRectangleButton.disabled = !graphic;
       refs.addAccentStripButton.disabled = !graphic;
@@ -938,11 +1045,11 @@ function createDesignerController({ root, route, store, actions }) {
       refs.addBadgeButton.disabled = !graphic;
       refs.addStarButton.disabled = !graphic;
       refs.uploadImageButton.disabled = !graphic;
-      renderDesignerImageBin(refs.imageBin, session, actions, {
+      renderDesignerImageBin(refs.imageBin, session, designerActions, {
         disabled: !graphic,
         onAddImageLayerFromAsset: addImageLayerFromBin
       });
-      renderDesignerBrandCard(refs.brandCard, session, actions, {
+      renderDesignerBrandCard(refs.brandCard, session, designerActions, {
         graphicId: graphic?.id,
         selectedLayerId
       });
@@ -953,11 +1060,11 @@ function createDesignerController({ root, route, store, actions }) {
       renderDesignerElements(refs.designerElements, session, actions, {
         createPresetId: (presetId) => createLayerId(`graphic-preset-${presetId}`)
       });
-      renderDesignerLayerList(refs.layerList, graphic, session.assets, selectedLayerId, selectLayer, actions, {
+      renderDesignerLayerList(refs.layerList, graphic, session.assets, selectedLayerId, selectLayer, designerActions, {
         onDeleteLayer: deleteLayer
       });
-      renderDesignerContextToolbar(refs.contextToolbar, graphic, selectedLayer, session.assets, actions);
-      renderLayerInspector(refs.layerInspector, graphic, selectedLayer, session.assets, actions);
+      renderDesignerContextToolbar(refs.contextToolbar, graphic, selectedLayer, session.assets, designerActions);
+      renderLayerInspector(refs.layerInspector, graphic, selectedLayer, session.assets, designerActions);
       renderSessionDiagnostics(refs.diagnostics, session, route, store);
       if (graphic) {
         isRenderingDesignerCanvas = true;
@@ -965,6 +1072,7 @@ function createDesignerController({ root, route, store, actions }) {
           renderGraphicById(refs.previewRoot, session, session.activeDesignGraphicId, {
             assets: session.assets,
             interactive: true,
+            showSafeMargins: true,
             selectedLayerId,
             editingTextLayerId,
             onLayerPointerDown: beginLayerDrag,
@@ -992,10 +1100,12 @@ function createDesignerController({ root, route, store, actions }) {
 
   function deleteLayer(layerId) {
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
-    return handleDesignerLayerRowDelete(graphic, layerId, actions, {
+    return handleDesignerLayerRowDelete(graphic, layerId, designerActions, {
       onDeleted: (deletedLayerId) => {
         if (selectedLayerId === deletedLayerId) selectedLayerId = null;
-        if (editingTextLayerId === deletedLayerId) editingTextLayerId = null;
+        if (editingTextLayerId === deletedLayerId) {
+          editingTextLayerId = null;
+        }
         controller.render(latestSession);
       }
     });
@@ -1006,8 +1116,10 @@ function createDesignerController({ root, route, store, actions }) {
     const layer = graphic?.layers.find((item) => item.id === layerId);
     if (!graphic || layer?.type !== 'text') return false;
 
+    captureDesignerUndoSnapshot();
     selectedLayerId = layerId;
     editingTextLayerId = layerId;
+    editingTextDraft = { graphicId: graphic.id, layerId, text: layer.text || '' };
     lastTextLayerPointerDown = null;
     controller.render(latestSession);
     return true;
@@ -1016,6 +1128,8 @@ function createDesignerController({ root, route, store, actions }) {
   function updateEditingText(layerId, text) {
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
     if (!graphic || layerId !== editingTextLayerId) return false;
+    editingTextDraft = { graphicId: graphic.id, layerId, text };
+    applyTextDraftToSession(editingTextDraft);
 
     const updated = actions.updateLayerProperties(graphic.id, layerId, { text });
     const inspectorInput = refs.layerInspector.querySelector('[data-layer-field="text"]');
@@ -1023,7 +1137,7 @@ function createDesignerController({ root, route, store, actions }) {
     return updated;
   }
 
-  function endTextEditing(layerId) {
+  function endTextEditing(layerId, text) {
     if (isRenderingDesignerCanvas) return false;
     if (layerId && layerId !== editingTextLayerId) return false;
     if (!editingTextLayerId) {
@@ -1031,9 +1145,38 @@ function createDesignerController({ root, route, store, actions }) {
       return false;
     }
 
+    const activeEditingLayerId = editingTextLayerId;
+    if (typeof text === 'string') {
+      updateEditingText(activeEditingLayerId, text);
+    } else {
+      const editor = refs.previewRoot.querySelector(`[data-text-edit-layer="${activeEditingLayerId}"]`);
+      if (editor) {
+        updateEditingText(activeEditingLayerId, editor.value);
+      } else {
+        commitEditingTextDraft();
+      }
+    }
     editingTextLayerId = null;
+    editingTextDraft = null;
     lastTextLayerPointerDown = null;
     controller.render(latestSession);
+    return true;
+  }
+
+  function commitEditingTextDraft() {
+    if (!editingTextDraft) return false;
+    applyTextDraftToSession(editingTextDraft);
+    actions.updateLayerProperties(editingTextDraft.graphicId, editingTextDraft.layerId, {
+      text: editingTextDraft.text
+    });
+    return true;
+  }
+
+  function applyTextDraftToSession(draft) {
+    const graphic = getGraphicById(latestSession, draft?.graphicId);
+    const layer = graphic?.layers.find((item) => item.id === draft?.layerId && item.type === 'text');
+    if (!layer) return false;
+    layer.text = draft.text;
     return true;
   }
 
@@ -1045,6 +1188,27 @@ function createDesignerController({ root, route, store, actions }) {
       editor.focus();
       editor.setSelectionRange?.(editor.value.length, editor.value.length);
     });
+  }
+
+  function exitTextEditingForDesignerControl() {
+    if (!editingTextLayerId) return false;
+    const activeEditingLayerId = editingTextLayerId;
+    const editor = refs.previewRoot.querySelector(`[data-text-edit-layer="${activeEditingLayerId}"]`);
+    if (editor) {
+      const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
+      editingTextDraft = { graphicId: graphic?.id, layerId: activeEditingLayerId, text: editor.value };
+      applyTextDraftToSession(editingTextDraft);
+    } else {
+      applyTextDraftToSession(editingTextDraft);
+    }
+
+    selectedLayerId = activeEditingLayerId;
+    editingTextLayerId = null;
+    editingTextDraft = null;
+    lastTextLayerPointerDown = null;
+    refs.previewRoot.querySelectorAll('[data-text-edit-layer]').forEach((textEditor) => textEditor.remove());
+    refs.previewRoot.querySelectorAll('.is-editing-text').forEach((layerNode) => layerNode.classList.remove('is-editing-text'));
+    return true;
   }
 
   return controller;
@@ -2222,6 +2386,12 @@ export function handleDesignerKeyboardShortcut(event, session, selectedLayerId, 
   const graphic = getGraphicById(session, session?.activeDesignGraphicId);
   const key = String(event?.key || '').toLowerCase();
   const commandKey = !!(event?.metaKey || event?.ctrlKey);
+
+  if (commandKey && !event?.altKey && !event?.shiftKey && key === 'z') {
+    if (typeof options.undo !== 'function') return false;
+    event?.preventDefault?.();
+    return options.undo();
+  }
 
   if (commandKey && !event?.altKey && !event?.shiftKey && key === 'c') {
     const layer = graphic?.layers.find((item) => item.id === selectedLayerId);

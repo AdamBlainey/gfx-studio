@@ -37,6 +37,7 @@ import {
   handleDesignerLayerRowDelete,
   handleDesignerLayerStackReorder,
   handleDesignerKeyboardShortcut,
+  createDesignerUndoSnapshot,
   applyProjectImportText,
   createProjectExportPayload,
   getProjectExportFileName,
@@ -314,6 +315,11 @@ function createDesignerKeyboardActions(session) {
       type: 'pasteCopiedLayer',
       graphicId,
       layer
+    }),
+    restoreDesignerGraphic: (graphic, activeDesignGraphicId) => applyGraphicsAction(session, {
+      type: 'restoreDesignerGraphic',
+      graphic,
+      activeDesignGraphicId
     })
   };
 }
@@ -947,16 +953,18 @@ test('README documents current manual show portability boundaries', () => {
   assert.match(readme, /minimal auth plus Project persistence implementation plan/);
   assert.match(readme, /PASS_11T_MINIMAL_AUTH_AND_PROJECT_PERSISTENCE_IMPLEMENTATION_PLAN\.md/);
   assert.match(readme, /Supabase Auth, invite allowlist, account-owned Project JSON persistence/);
-  assert.match(readme, /no auth or persistence is implemented yet/);
   assert.match(readme, /Supabase environment and schema prep/);
   assert.match(readme, /PASS_11U_SUPABASE_ENVIRONMENT_AND_SCHEMA_PREP\.md/);
   assert.match(readme, /setup, environment variables, draft tables, RLS posture, smoke tests, and rollback planning/);
-  assert.match(readme, /no Supabase\/auth\/persistence code is implemented yet/);
+  assert.match(readme, /Supabase auth and Project persistence spike is intentionally feature-gated/);
+  assert.match(readme, /No real secrets are committed/);
+  assert.match(readme, /browser code must never receive `SUPABASE_SECRET_KEY`/);
+  assert.match(readme, /public preview remains export-only unless auth is explicitly enabled/);
   assert.match(readme, /## Deployment Status/);
   assert.match(readme, /Online staging is live as a Render public-preview service/);
   assert.match(readme, /Node-served preview shell/);
   assert.match(readme, /shared session API\/Server-Sent Events transport/);
-  assert.match(readme, /no production persistence, backend storage, authentication, accounts, workspaces, or billing yet/i);
+  assert.match(readme, /There is no production persistence, backend storage, authentication, accounts, workspaces, or billing enabled on the public preview yet/i);
   assert.match(readme, /Export a `\.gfxproject\.json` file to keep work/);
   assert.match(readme, /PASS_11I_DEPLOYMENT_READINESS_PLAN\.md/);
   assert.match(readme, /### Current Staging URL/);
@@ -1012,6 +1020,53 @@ test('Gateway smoke docs cover multi-show workflow and refresh boundary', () => 
   assert.match(smoke, /Output remains unaffected by Designer canvas scaling/);
 });
 
+test('Pass 13H Designer safety pack documents safe margins and one-step undo scope', () => {
+  const doc = readFileSync(new URL('../PASS_13H_DESIGNER_SAFETY_PACK.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Designer-only safe margin guides/);
+  assert.match(doc, /action safe at 90% and title safe at 80%/);
+  assert.match(doc, /one-step Designer undo/);
+  assert.match(doc, /does not mutate existing Operator Preview, Program, or Output snapshots/);
+  assert.match(doc, /Cmd\/Ctrl\+Z intentionally commits\/exits the active edit first/);
+  assert.match(smoke, /Designer safe margin guides are visible/);
+  assert.match(smoke, /Cmd\/Ctrl\+Z undoes the last Designer layer edit/);
+});
+
+test('Pass 13I docs cover shape clarity and broadcast status colors', () => {
+  const doc = readFileSync(new URL('../PASS_13I_STATUS_COLORS_AND_SHAPE_CLARITY.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Rectangle now reads as a rectangular swatch/);
+  assert.match(doc, /Preview is green and Program\/live is red/);
+  assert.match(doc, /Removed the previous gold\/yellow Program row accent/);
+  assert.match(doc, /Output remains Program-only and visually unchanged/);
+  assert.match(smoke, /Brand card Rectangle, Strip, Pill, Badge, and Star marks are visually distinct/);
+  assert.match(smoke, /Design buttons show distinct marks/);
+  assert.match(smoke, /Preview badge\/status is green/);
+  assert.match(smoke, /Program badge\/status is red/);
+});
+
+test('Pass 14A Project persistence plan preserves live-state and security boundaries', () => {
+  const doc = readFileSync(new URL('../PASS_14A_PROJECT_PERSISTENCE_ARCHITECTURE_PLAN.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /planning pass only/);
+  assert.match(doc, /Operator Preview, Operator Program, and clean Output should reset/);
+  assert.match(doc, /Derive `owner_user_id` from JWT subject/);
+  assert.match(doc, /Import files are data only; they never carry access/);
+  assert.match(doc, /Future Output token columns/);
+  assert.match(doc, /Option A: Temporarily Persist Embedded Image Assets With Strict Limits/);
+  assert.match(doc, /14B: Schema \/ API \/ RLS Foundation/);
+  assert.match(doc, /User A cannot list\/open\/update\/archive User B's Project/);
+  assert.match(risks, /First Project Persistence Blurs Authoring State And Live State/);
+  assert.match(risks, /Plan per-Project render-only Output tokens/);
+  assert.match(smoke, /## Future Project Persistence Smoke/);
+  assert.match(smoke, /Opening or reopening a Project resets Operator Preview/);
+  assert.match(smoke, /Imported files do not carry owner ids, Project ids, Supabase ids, Output tokens, Preview, Program, or Output state/);
+});
+
 test('Staging smoke docs cover online preview route and Output boundaries', () => {
   const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
 
@@ -1049,6 +1104,32 @@ test('Staging smoke docs cover online preview route and Output boundaries', () =
   assert.match(smoke, /Operator `Shift\+Delete \/ Shift\+Backspace` clears Program/);
   assert.match(smoke, /Windows manual smoke is pending until a Windows test machine is available/);
   assert.match(smoke, /Assigned Fast Access Keys remain future roadmap/);
+});
+
+test('public release notes describe preview capabilities without persistence overclaims', () => {
+  const releaseNotes = readFileSync(
+    new URL('../docs/public/GFX_STUDIO_RELEASE_NOTES.md', import.meta.url),
+    'utf8'
+  );
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+
+  assert.match(releaseNotes, /# GFX Studio Release Notes/);
+  assert.match(releaseNotes, /Designer/);
+  assert.match(releaseNotes, /Operator/);
+  assert.match(releaseNotes, /Program-only Output/);
+  assert.match(releaseNotes, /\.gfxproject\.json/);
+  assert.match(releaseNotes, /Project persistence remains disabled/);
+  assert.match(releaseNotes, /No production cloud project saving is available yet/);
+  assert.match(releaseNotes, /Public preview remains export-based/);
+  assert.doesNotMatch(releaseNotes, /production-ready/i);
+  assert.doesNotMatch(releaseNotes, /cloud projects? (?:are|is) (?:saved|live)/i);
+  assert.doesNotMatch(releaseNotes, /billing is live/i);
+  assert.doesNotMatch(releaseNotes, /workspaces? (?:are|is) live/i);
+  assert.match(readme, /docs\/public\/GFX_STUDIO_RELEASE_NOTES\.md/);
+  assert.match(smoke, /## Public Release Notes Smoke/);
+  assert.match(risks, /Public Release Notes Overpromise Preview Readiness/);
 });
 
 test('Known risks document future Design Show and Live Show split', () => {
@@ -1235,6 +1316,14 @@ test('Gateway show list stores durable Project data without runtime state', () =
   assert.equal(model.shows[0].savedGraphicCount, session.graphics.length);
   assert.equal(model.shows[0].sequenceItemCount, session.operatorRundownItems.length);
   assert.match(model.shows[0].links.designer, /view=designer/);
+});
+
+test('Gateway active Show surface opens do not replace session seed or clear live state', () => {
+  const source = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+
+  assert.match(source, /const isAlreadyActiveShow = gatewayShowListState\?\.activeShowId === showId/);
+  assert.match(source, /if \(!isAlreadyActiveShow\) \{\s*const replaced = await store\.replaceSessionSeed\(seed\);/s);
+  assert.match(source, /if \(view === 'output'\) \{\s*window\.open\(getViewLinks\(route\.sessionId, window\.location\.href\)\.output/s);
 });
 
 test('Gateway active Show syncs current session edits into the card summary', () => {
@@ -1466,6 +1555,9 @@ test('Gateway show card markup renders multiple card actions and session-only st
 test('Gateway card styling keeps cards compact and actions grouped', () => {
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
+  assert.match(css, /\.gateway-shell\s*\{[^}]*height:\s*100vh;/s);
+  assert.match(css, /\.gateway-shell\s*\{[^}]*overflow-y:\s*auto;/s);
+  assert.match(css, /\.gateway-shell\s*\{[^}]*overflow-x:\s*hidden;/s);
   assert.match(css, /\.gateway-main\s*\{[^}]*padding:\s*40px 0;/s);
   assert.match(css, /\.gateway-show-card,\s*\.gateway-template-card\s*\{[^}]*gap:\s*13px;/s);
   assert.match(css, /\.gateway-show-item\s*\{[^}]*padding:\s*13px;/s);
@@ -2136,27 +2228,38 @@ test('Designer Image Bin uses compact row styling with safe filename truncation'
 test('Designer inspector layout uses containment classes for narrow sidebar controls', () => {
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
+  assert.match(css, /body\.view-designer\s*\{[^}]*overflow-y:\s*auto;/s);
+  assert.match(css, /body\.view-designer\s*\{[^}]*overflow-x:\s*hidden;/s);
+  assert.match(css, /\.designer-workspace\s*\{[^}]*overflow-y:\s*auto;/s);
+  assert.match(css, /\.designer-workspace\s*\{[^}]*overflow-x:\s*hidden;/s);
+  assert.match(css, /\.designer-workspace\s*\{[^}]*align-items:\s*start;/s);
+  assert.match(css, /\.surface-sidebar\s*\{[^}]*position:\s*sticky;/s);
+  assert.match(css, /\.surface-sidebar\s*\{[^}]*top:\s*0;/s);
   assert.match(css, /\.surface-sidebar\s*\{[^}]*min-width:\s*0;/s);
+  assert.match(css, /\.surface-sidebar\s*\{[^}]*height:\s*calc\(100vh - 58px\);/s);
+  assert.match(css, /\.surface-sidebar\s*\{[^}]*overflow:\s*auto;/s);
   assert.match(css, /\.surface-sidebar,\s*\.surface-sidebar \*\s*\{[^}]*box-sizing:\s*border-box;/s);
   assert.match(css, /\.panel\s*\{[^}]*min-width:\s*0;/s);
   assert.match(css, /\.canvas-workspace\s*\{[^}]*padding:\s*clamp\(10px,\s*1\.4vh,\s*18px\) clamp\(12px,\s*1\.7vw,\s*24px\);/s);
   assert.match(css, /\.canvas-workspace\s*\{[^}]*display:\s*grid;/s);
-  assert.match(css, /\.canvas-workspace\s*\{[^}]*grid-template-rows:\s*auto minmax\(0,\s*1fr\) auto;/s);
-  assert.match(css, /\.canvas-workspace\s*\{[^}]*overflow:\s*hidden;/s);
-  assert.match(css, /\.canvas-workspace\s*\{[^}]*gap:\s*8px;/s);
-  assert.match(css, /\.designer-stage-area\s*\{[^}]*height:\s*100%;/s);
+  assert.match(css, /\.canvas-workspace\s*\{[^}]*grid-template-rows:\s*auto auto auto;/s);
+  assert.match(css, /\.canvas-workspace\s*\{[^}]*overflow:\s*visible;/s);
+  assert.match(css, /\.canvas-workspace\s*\{[^}]*gap:\s*6px;/s);
+  assert.doesNotMatch(css, /\.designer-stage-area\s*\{[^}]*height:\s*100%;/s);
   assert.match(css, /\.designer-stage-area\s*\{[^}]*overflow:\s*hidden;/s);
   assert.match(css, /\.designer-stage-area\s*\{[^}]*place-items:\s*center;/s);
   assert.doesNotMatch(css, /\.designer-stage-area\s*\{[^}]*flex:\s*0 1 auto;/s);
   assert.match(css, /\.designer-graphics-tray\s*\{[^}]*width:\s*min\(1200px,\s*100%\);/s);
-  assert.match(css, /\.designer-graphics-tray\s*\{[^}]*max-height:\s*clamp\(118px,\s*19vh,\s*164px\);/s);
+  assert.match(css, /\.designer-graphics-tray\s*\{[^}]*max-height:\s*min\(760px,\s*72vh\);/s);
   assert.match(css, /\.designer-graphics-tray\s*\{[^}]*grid-template-rows:\s*auto minmax\(0,\s*1fr\);/s);
   assert.match(css, /\.designer-graphics-tray\s*\{[^}]*overflow:\s*hidden;/s);
-  assert.match(css, /\.designer-graphics-tray-body\s*\{[^}]*overflow-x:\s*auto;/s);
+  assert.match(css, /\.designer-graphics-tray-body\s*\{[^}]*overflow-x:\s*hidden;/s);
   assert.match(css, /\.designer-graphics-tray-body\s*\{[^}]*overflow-y:\s*auto;/s);
-  assert.match(css, /\.designer-graphics-tray \.graphic-card-browser\s*\{[^}]*display:\s*flex;/s);
-  assert.match(css, /\.designer-graphics-tray \.graphic-card-browser\s*\{[^}]*min-width:\s*max-content;/s);
-  assert.match(css, /\.designer-graphics-tray \.graphic-card\s*\{[^}]*width:\s*220px;/s);
+  assert.match(css, /\.designer-graphics-tray \.graphic-card-browser\s*\{[^}]*display:\s*grid;/s);
+  assert.match(css, /\.designer-graphics-tray \.graphic-card-browser\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(180px,\s*1fr\)\);/s);
+  assert.match(css, /\.designer-graphics-tray \.graphic-card-browser\s*\{[^}]*min-width:\s*0;/s);
+  assert.match(css, /\.designer-graphics-tray \.graphic-card\s*\{[^}]*width:\s*100%;/s);
+  assert.match(css, /\.designer-graphics-tray \.graphic-card\s*\{[^}]*min-width:\s*0;/s);
   assert.match(css, /\.stage-preview--large\s*\{[^}]*width:\s*min\(1200px,\s*100%,\s*calc\(\(100vh - 390px\) \* 16 \/ 9\)\);/s);
   assert.match(css, /\.stage-preview--large\s*\{[^}]*max-height:\s*100%;/s);
   assert.match(css, /\.inspector-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/s);
@@ -2199,6 +2302,10 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.doesNotMatch(css, /brand-element-control/);
   assert.match(css, /\.brand-color-cell \.brand-element-mark\s*\{[^}]*width:\s*20px;/s);
   assert.match(css, /\.brand-color-cell \.brand-element-mark\s*\{[^}]*flex:\s*0 0 20px;/s);
+  assert.match(css, /\.brand-color-cell \.creative-tool-mark--rectangle\s*\{[^}]*width:\s*24px;[^}]*height:\s*16px;/s);
+  assert.match(css, /\.brand-color-cell \.creative-tool-mark--strip\s*\{[^}]*width:\s*24px;[^}]*height:\s*5px;/s);
+  assert.match(css, /\.brand-color-cell \.creative-tool-mark--pill\s*\{[^}]*width:\s*24px;[^}]*height:\s*13px;/s);
+  assert.match(css, /\.brand-color-cell \.creative-tool-mark--badge\s*\{[^}]*width:\s*17px;[^}]*height:\s*17px;/s);
   assert.match(css, /\.brand-color-cell input\[type="color"\]\s*\{[^}]*width:\s*30px;/s);
   assert.match(css, /\.brand-color-cell input\[type="color"\]\s*\{[^}]*height:\s*30px;/s);
   assert.match(css, /\.brand-color-cell input\[type="color"\]\s*\{[^}]*flex:\s*0 0 30px;/s);
@@ -2206,6 +2313,10 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.brand-color-cell input\[type="color"\]\s*\{[^}]*padding:\s*0;/s);
   assert.match(css, /\.brand-color-cell input\[type="color"\]::-webkit-color-swatch-wrapper\s*\{[^}]*padding:\s*0;/s);
   assert.match(css, /\.brand-color-cell input\[type="color"\]::-webkit-color-swatch\s*\{[^}]*border-radius:\s*8px;/s);
+  assert.match(css, /\.creative-tool-mark--rectangle\s*\{[^}]*width:\s*24px;[^}]*height:\s*16px;[^}]*border-radius:\s*3px;/s);
+  assert.match(css, /\.creative-tool-mark--strip\s*\{[^}]*width:\s*26px;[^}]*height:\s*5px;/s);
+  assert.match(css, /\.creative-tool-mark--pill\s*\{[^}]*width:\s*26px;[^}]*height:\s*14px;/s);
+  assert.match(css, /\.creative-tool-mark--badge\s*\{[^}]*width:\s*17px;[^}]*height:\s*17px;/s);
   assert.match(css, /\.creative-tool-mark--star\s*\{[^}]*clip-path:\s*polygon/s);
   assert.match(css, /\.graphic-layer\.is-selected\s*\{[^}]*overflow:\s*visible;/s);
   assert.match(css, /\.graphic-layer--text\.is-selected\s*\{[^}]*clip-path:\s*none;/s);
@@ -2213,6 +2324,9 @@ test('Designer inspector layout uses containment classes for narrow sidebar cont
   assert.match(css, /\.graphic-layer--star\.is-selected\s*\{[^}]*overflow:\s*visible;/s);
   assert.match(css, /\.graphic-star-content\s*\{[^}]*pointer-events:\s*none;/s);
   assert.match(css, /\.context-toolbar-state-icon--star\s*\{[^}]*clip-path:\s*polygon/s);
+  assert.match(css, /\.layer-list-icon--accent-strip\s*\{[^}]*height:\s*6px;/s);
+  assert.match(css, /\.layer-list-icon--pill\s*\{[^}]*height:\s*14px;/s);
+  assert.match(css, /\.layer-list-icon--badge\s*\{[^}]*width:\s*16px;[^}]*height:\s*16px;/s);
   assert.match(css, /\.generic-graphic-thumb--star::before,/);
   assert.match(css, /\.operator-graphic-thumb--star::before\s*\{[^}]*clip-path:\s*polygon/s);
   assert.match(css, /\.resize-handle\s*\{[^}]*z-index:\s*12;/s);
@@ -2237,6 +2351,24 @@ test('Designer direct text editing overlay has bounded canvas styling', () => {
   assert.match(css, /\.graphic-text-edit-overlay\s*\{[^}]*overflow:\s*hidden;/s);
   assert.match(rendererSource, /if \(layer\.id === settings\.editingTextLayerId\)[\s\S]*renderTextEditingOverlay/);
   assert.match(rendererSource, /else\s*\{\s*appendResizeHandles\(node, layer, settings\);/);
+  assert.match(rendererSource, /settings\.onTextEditInput\?\.\(layer\.id, textarea\.value\)/);
+  assert.match(rendererSource, /settings\.onTextEditExit\?\.\(layer\.id, textarea\.value\)/);
+});
+
+test('Designer safe margins render only for the interactive Designer canvas', () => {
+  const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+  const rendererSource = readFileSync(new URL('../graphics-renderer.js', import.meta.url), 'utf8');
+  const controllerSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+
+  assert.match(rendererSource, /showSafeMargins:\s*false/);
+  assert.match(rendererSource, /settings\.interactive && settings\.showSafeMargins/);
+  assert.match(rendererSource, /function renderSafeMarginsOverlay/);
+  assert.match(rendererSource, /graphic-safe-margin--action/);
+  assert.match(rendererSource, /graphic-safe-margin--title/);
+  assert.match(controllerSource, /interactive:\s*true,[\s\S]*showSafeMargins:\s*true/);
+  assert.match(css, /\.graphic-safe-margins\s*\{[^}]*pointer-events:\s*none;/s);
+  assert.match(css, /\.graphic-safe-margin--action\s*\{[^}]*left:\s*5%;[^}]*width:\s*90%;/s);
+  assert.match(css, /\.graphic-safe-margin--title\s*\{[^}]*left:\s*10%;[^}]*width:\s*80%;/s);
 });
 
 test('Designer empty canvas target detection ignores layers handles and text editors', () => {
@@ -2469,6 +2601,22 @@ test('text renderer includes text stroke styling hooks', () => {
   assert.match(rendererSource, /content\.style\.textStroke/);
   assert.match(rendererSource, /node\.style\.opacity = String\(layer\.opacity\)/);
   assert.match(rendererSource, /textarea\.style\.webkitTextStroke/);
+});
+
+test('Designer text edit mode keeps typography toolbar changes reliable', () => {
+  const rendererSource = readFileSync(new URL('../graphics-renderer.js', import.meta.url), 'utf8');
+  const controllerSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+
+  assert.match(rendererSource, /textarea\.addEventListener\('blur', \(\) =>/);
+  assert.match(rendererSource, /settings\.onTextEditExit\?\.\(layer\.id, textarea\.value\)/);
+  assert.match(controllerSource, /refs\.contextToolbar\.addEventListener\('pointerdown', exitTextEditingForDesignerControl/);
+  assert.match(controllerSource, /refs\.layerInspector\.addEventListener\('pointerdown', exitTextEditingForDesignerControl/);
+  assert.match(controllerSource, /function exitTextEditingForDesignerControl\(\)/);
+  assert.match(controllerSource, /applyTextDraftToSession\(editingTextDraft\)/);
+  assert.match(controllerSource, /refs\.previewRoot\.querySelectorAll\('\[data-text-edit-layer\]'\)\.forEach\(\(textEditor\) => textEditor\.remove\(\)\)/);
+  assert.match(controllerSource, /selectedLayerId = activeEditingLayerId;/);
+  assert.match(controllerSource, /editingTextLayerId = null;/);
+  assert.match(controllerSource, /editor\.setSelectionRange\?\.\(editor\.value\.length, editor\.value\.length\)/);
 });
 
 test('renderer includes shared rotation transform and selected-layer handle hooks', () => {
@@ -3754,6 +3902,21 @@ test('operator rundown rows render from operatorRundownItems in order and mark s
   assert.match(binMarkup, /data-operator-rundown/);
 });
 
+test('operator Preview and Program status styling follows broadcast color convention', () => {
+  const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+
+  assert.match(css, /\.monitor-panel--preview \.monitor-label\s*\{[^}]*color:\s*#86efac;/s);
+  assert.match(css, /\.monitor-panel--program \.monitor-label\s*\{[^}]*color:\s*#fca5a5;/s);
+  assert.match(css, /\.monitor-panel--preview \.stage-preview\s*\{[^}]*border-color:\s*rgba\(34,\s*197,\s*94,\s*0\.5\);/s);
+  assert.match(css, /\.monitor-panel--program \.stage-preview\s*\{[^}]*border-color:\s*rgba\(239,\s*68,\s*68,\s*0\.58\);/s);
+  assert.match(css, /\.operator-rundown-row\.is-preview \.operator-rundown-select\s*\{[^}]*rgba\(34,\s*197,\s*94,\s*0\.92\)/s);
+  assert.match(css, /\.operator-rundown-row\.is-program \.operator-rundown-select\s*\{[^}]*rgba\(239,\s*68,\s*68,\s*0\.95\)/s);
+  assert.match(css, /\.operator-rundown-badge--program\s*\{[^}]*border-color:\s*rgba\(239,\s*68,\s*68,\s*0\.65\);[^}]*color:\s*#fca5a5;/s);
+  assert.match(css, /\.operator-fast-action-badge\s*\{[^}]*border:\s*1px solid rgba\(34,\s*197,\s*94,\s*0\.65\);[^}]*color:\s*#86efac;/s);
+  assert.doesNotMatch(css, /\.operator-rundown-row\.is-program \.operator-rundown-select\s*\{[^}]*rgba\(255,\s*199,\s*76/s);
+  assert.doesNotMatch(css, /\.operator-rundown-badge--program\s*\{[^}]*#ffd98a/s);
+});
+
 test('operator rundown rows render missing sources safely', () => {
   const session = createDefaultSession('missing-rundown-source');
   addSecondGraphic(session);
@@ -4810,6 +4973,40 @@ test('operator Add Graphic plus action adds the correct saved graphic to Sequenc
 
   assert.equal(session.operatorRundownItems.length, beforeLength + 1);
   assert.equal(session.operatorRundownItems.at(-1).sourceGraphicId, 'second-graphic');
+});
+
+test('operator added Sequence item can load take and drive Output content', () => {
+  const session = createDefaultSession('operator-add-load-output');
+  addSecondGraphic(session, {
+    layers: [{
+      id: 'sequence-output-text',
+      type: 'text',
+      text: 'Sequence Output',
+      x: 20,
+      y: 30,
+      width: 500,
+      height: 90,
+      fontSize: 48,
+      color: '#ffffff'
+    }]
+  });
+
+  assert.equal(handleOperatorRundownCommand({
+    type: 'add',
+    graphicId: 'second-graphic'
+  }, session, createOperatorActions(session)), true);
+
+  const addedItem = session.operatorRundownItems.at(-1);
+  assert.equal(addedItem.sourceGraphicId, 'second-graphic');
+  assert.equal(handleOperatorRundownCommand({
+    type: 'load',
+    rundownItemId: addedItem.id
+  }, session, createOperatorActions(session)), true);
+  assert.equal(applyGraphicsAction(session, { type: 'takePreview' }), true);
+
+  const outputState = getOutputRenderState(session);
+  assert.equal(outputState.graphic.layers[0].text, 'Sequence Output');
+  assert.equal(outputState.graphic.layers[0].id, 'sequence-output-text');
 });
 
 test('operator fast-action row select changes Operator selection only', () => {
@@ -6615,6 +6812,64 @@ test('Designer Backspace keyboard shortcut removes selected layer when focus is 
 
   assert.equal(event.defaultPrevented, true);
   assert.equal(getGraphicById(session, 'lower-third-demo').layers.some((layer) => layer.id === 'text-2'), false);
+});
+
+test('Designer undo snapshot restores active graphic without mutating live surfaces', () => {
+  const session = createDefaultSession('designer-undo-restore');
+  applyGraphicsAction(session, { type: 'loadGraphicToPreview', graphicId: 'lower-third-demo' });
+  applyGraphicsAction(session, { type: 'takePreview' });
+  const snapshot = createDesignerUndoSnapshot(session, 'text-1');
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'updateLayerProperties',
+    graphicId: 'lower-third-demo',
+    layerId: 'text-1',
+    properties: {
+      text: 'Edited',
+      x: 99,
+      y: 88,
+      rotation: 12,
+      color: '#123456',
+      fontSize: 84
+    }
+  }), true);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addRectangleLayer',
+    graphicId: 'lower-third-demo',
+    layer: createDefaultRectangleLayer({ id: 'undo-rect' })
+  }), true);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'restoreDesignerGraphic',
+    graphic: snapshot.graphic,
+    activeDesignGraphicId: snapshot.activeDesignGraphicId
+  }), true);
+
+  const restored = getGraphicById(session, 'lower-third-demo');
+  assert.deepEqual(restored, snapshot.graphic);
+  assert.equal(snapshot.selectedLayerId, 'text-1');
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+});
+
+test('Designer undo keyboard shortcut calls one-step undo when focus is safe', () => {
+  const session = createDefaultSession('designer-key-undo-layer');
+  const event = createKeyboardEvent('z', { metaKey: true });
+  let undoCount = 0;
+
+  assert.equal(handleDesignerKeyboardShortcut(event, session, 'text-1', createDesignerKeyboardActions(session), {
+    undo: () => {
+      undoCount += 1;
+      return true;
+    }
+  }), true);
+
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(undoCount, 1);
 });
 
 test('Designer copy paste keyboard shortcut duplicates selected text layer with offset and selection', () => {

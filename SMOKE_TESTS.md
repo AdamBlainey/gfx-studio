@@ -33,6 +33,8 @@ Use these smoke tests to validate the current app before larger milestones. The 
 
 - [ ] `/?view=gateway&session=shows002&reset=1` loads the local Home surface.
 - [ ] `/?view=home&session=shows002&reset=1` normalizes to the same Home surface.
+- [ ] At a constrained height such as 1280x650, Home scrolls vertically and the Templates section is reachable.
+- [ ] Home does not introduce horizontal page scroll at constrained desktop widths/heights.
 - [ ] Multiple Show cards can exist in the in-memory list.
 - [ ] Create New Show adds a session-only Show card.
 - [ ] Rename updates the Show card name and export filename.
@@ -92,6 +94,282 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Two browser windows with the same session id share updates if Server-Sent Events are supported by the host.
 - [ ] Archive untouched remains part of repo smoke, not runtime smoke.
 
+## Render Invite-Gate Smoke
+
+Run only after Render is intentionally configured with invite-gated auth env vars.
+
+- [x] Required Render env vars are configured privately: `AUTH_REQUIRED=true`, `BETA_INVITE_REQUIRED=true`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`.
+- [x] `SUPABASE_SECRET_KEY` is the server-only Service Role key and is not exposed, logged, committed, or screenshotted.
+- [ ] Supabase `beta_invites` has service-role-only read access:
+  - `grant usage on schema public to service_role;`
+  - `grant select, insert on table public.beta_invites to service_role;`
+- [ ] `beta_invites` read access is not granted to `anon` or `authenticated`.
+- [ ] `/api/health` returns ok.
+- [x] `/api/auth/config` returns `authConfigured: true`, `authRequired: true`, and `betaInviteRequired: true`.
+- [x] `/api/auth/config` does not include `SUPABASE_SECRET_KEY`.
+- [x] Unauthenticated app route shows invite/auth shell.
+- [x] Invited tester can request a magic link.
+- [x] Callback returns to Render URL.
+- [x] Invited tester reaches Home/Gateway.
+- [ ] Non-invited tester is blocked if available.
+- [x] `/api/beta-invites/check` without bearer token returns `401`.
+- [x] `/api/projects` without bearer token returns `401 auth_required`.
+- [x] `/api/projects` remains disabled and not publicly exposed.
+- [x] Designer and Operator show sign-out controls.
+- [x] Output remains chrome-free.
+- [x] Home / Designer / Operator -> Output works.
+- [x] Program graphic appears in Output.
+- [x] `.gfxproject.json` export still works.
+- [x] Project persistence remains disabled and export-to-keep language remains true.
+- [ ] Landing CTA is updated separately to Request Invite / invite-only language before broader tester traffic is sent to gated Render.
+- [x] Render cold-start/compile page may appear before app load; treat as expected staging-host behavior.
+- [ ] Signed-in persistence-disabled UI is visually checked.
+
+## Future Invite Request Smoke
+
+Run only after a first-party Request Access flow is explicitly implemented.
+
+- [ ] Landing CTA opens Render auth gate.
+- [ ] Invited user can still sign in.
+- [ ] Non-invited user can request access.
+- [ ] Request creates or updates a pending row without granting access.
+- [ ] Duplicate request returns generic success.
+- [ ] Revoked email does not receive access.
+- [ ] Pending email does not receive access.
+- [ ] Approving pending -> invited allows sign-in.
+- [ ] Request endpoint does not reveal invite status.
+- [ ] Request endpoint does not accept client-supplied status.
+- [ ] Request endpoint normalizes email server-side.
+- [ ] Request endpoint applies payload size validation.
+- [ ] `/api/beta-invites/check` without bearer token remains `401`.
+- [ ] `/api/projects` remains disabled.
+- [ ] Output remains chrome-free.
+- [ ] No secrets, tester emails, project refs, invite rows, tokens, cookies, or magic-link URLs appear in docs, tests, logs, or screenshots.
+
+## Auth Gate Request Access Smoke
+
+- [ ] Auth gate renders black/private-preview branded UI.
+- [ ] Auth gate title says `GFX Studio Private Preview`.
+- [ ] Auth gate hero says `Live graphics for modern streams.`
+- [ ] Auth gate describes Designer, Operator, and Output workflow points.
+- [ ] Auth card title says `Enter GFX Studio`.
+- [ ] Sign-in helper says `Use your invited email to receive a magic link.`
+- [ ] Existing magic-link sign-in flow still works for invited users.
+- [ ] Request Access form renders below sign-in form.
+- [ ] Request Access helper says uninvited users can request access for manual review.
+- [ ] Request Access requires email.
+- [ ] Request Access accepts optional name.
+- [ ] Request Access accepts optional lightweight company/show/use-case context.
+- [ ] Request Access success state says `Request received. If approved, you’ll be able to sign in with this email.`
+- [ ] Export-to-keep note says Project saving is not enabled and `.gfxproject.json` export keeps preview work.
+- [ ] `supabase/migrations/0002_beta_invite_requests.sql` is applied.
+- [ ] Service role has `insert` on `public.beta_invites`.
+- [ ] New request creates `pending` without granting access.
+- [ ] Duplicate pending request returns generic success.
+- [ ] Already invited email returns generic success without revealing state.
+- [ ] Already accepted email returns generic success without revealing state.
+- [ ] Revoked email returns generic success without revealing state.
+- [ ] Client-supplied status is ignored and cannot approve access.
+- [ ] Pending status does not pass invite gate.
+- [ ] Revoked status does not pass invite gate.
+- [ ] Invited and accepted still pass invite gate.
+- [ ] `/api/beta-invites/check` without bearer token remains `401`.
+- [ ] `/api/projects` remains disabled.
+- [ ] Output remains chrome-free.
+- [ ] AUTH_REQUIRED=false public/local preview behavior still works.
+- [ ] Server warnings for skipped client or insert failure are safe and do not include request email, keys, project refs, tokens, cookies, or magic-link URLs.
+
+## Future Project Persistence Smoke
+
+Run only after account-owned Project persistence is explicitly implemented.
+
+- [ ] Signed-in user can create an owned Project/Show.
+- [ ] Signed-in Home lists only the current user's Projects.
+- [ ] Signed-in user can open their own Project.
+- [ ] Signed-in user can rename their own Project.
+- [ ] Designer saved graphics, layers, Brand state, Include in Show metadata, and supported image assets survive refresh.
+- [ ] Operator Sequence rows and order survive refresh.
+- [ ] Work survives sign out and sign back in.
+- [ ] Opening or reopening a Project resets Operator Preview.
+- [ ] Opening or reopening a Project resets Operator Program.
+- [ ] Opening or reopening a Project leaves clean Output blank until an explicit Take.
+- [ ] Importing `.gfxproject.json` creates a new owned Project copy for the signed-in user.
+- [ ] Imported files do not carry owner ids, Project ids, Supabase ids, Output tokens, Preview, Program, or Output state.
+- [ ] Export remains portable and authority-free.
+- [ ] User A cannot list, open, rename, save, archive, or delete User B's Project.
+- [ ] Client-provided `owner_user_id` is ignored or rejected server-side.
+- [ ] Oversized Project JSON and unsupported image assets are rejected with a clear user-facing error.
+- [ ] `/api/projects` without a valid bearer token returns `401`.
+- [ ] `/api/projects` responses do not expose secrets, tokens, invite rows, tester emails, or other users' Project data.
+- [ ] Output remains Program-only and unchanged by persistence work.
+
+## Auth Gate Product Framing Smoke
+
+- [ ] Hosted/private-preview auth gate uses black MixUp-style background treatment.
+- [ ] Product framing is visible on unauthenticated Home.
+- [ ] Product framing is visible on unauthenticated Designer.
+- [ ] Product framing does not appear on Output.
+- [ ] Magic-link form remains visible and usable.
+- [ ] Request Access control and form remain visible and usable.
+- [ ] No copy implies signup, account dashboard, billing, workspaces, team accounts, production readiness, or durable cloud Project saving.
+- [ ] `.gfxproject.json` export-to-keep limitation remains visible.
+- [ ] `?view=output&session=...` still renders clean Output without auth gate or product-framing hero.
+- [ ] `/api/beta-invites/check` without bearer token remains `401`.
+- [ ] `/api/projects` remains disabled/protected.
+
+## Invite Funnel Admin Endpoint Smoke
+
+- [ ] `ADMIN_DASHBOARD_TOKEN` is set only in private local `.env` or Render env settings.
+- [ ] `GET /api/admin/invite-funnel` without bearer token returns `401`.
+- [ ] `GET /api/admin/invite-funnel` with wrong bearer token returns `403`.
+- [ ] `GET /api/admin/invite-funnel` with valid bearer token returns `200`.
+- [ ] Valid response includes `counts.pending`.
+- [ ] Valid response includes `counts.invited`.
+- [ ] Valid response includes `counts.accepted`.
+- [ ] Valid response includes `counts.revoked`.
+- [ ] Valid response includes capped newest-first `recent` rows.
+- [ ] Recent rows include only safe admin fields: email, name, context, status, created_at, accepted_at.
+- [ ] Endpoint does not return `SUPABASE_SECRET_KEY`.
+- [ ] Endpoint does not return `ADMIN_DASHBOARD_TOKEN`.
+- [ ] Endpoint does not return cookies, magic-link URLs, Supabase env values, project data, or full invite rows.
+- [ ] Endpoint is read-only: no approve, delete, status mutation, invite email, or Supabase Auth user mutation.
+- [ ] `/api/beta-invites/check` without bearer token remains `401`.
+- [ ] `/api/projects` remains disabled/protected.
+- [ ] User-facing Request Access behavior remains non-enumerating.
+
+## OBS-Safe Output Smoke
+
+- [ ] With `AUTH_REQUIRED=true`, normal unauthenticated app route shows the private-preview auth gate.
+- [ ] `/?view=output&session=preview` renders the clean Output surface without requiring interactive auth.
+- [ ] Output route shows no auth gate.
+- [ ] Output route shows no `GFX Studio Private Preview` copy.
+- [ ] Output route shows no `Send magic link` form.
+- [ ] Output route shows no `Request access` form.
+- [ ] Output route shows no sign-out/auth controls.
+- [ ] Output route shows no Home/Gateway, Designer, or Operator chrome.
+- [ ] OBS Browser Source can load the Output URL as a clean renderer if OBS is available.
+- [ ] Home, Designer, and Operator remain invite-gated when auth is required.
+- [ ] Request Access still creates pending requests without revealing invite status.
+- [ ] Pending and revoked users still cannot enter protected app surfaces.
+- [ ] Invited users can still enter protected app surfaces.
+- [ ] `/api/beta-invites/check` without bearer token remains `401`.
+- [ ] `/api/projects` remains disabled/protected.
+- [ ] Project persistence remains disabled.
+- [ ] Future signed/scoped Output links are captured as a security follow-up before wider release.
+
+## Public Release Notes Smoke
+
+- [ ] `docs/public/GFX_STUDIO_RELEASE_NOTES.md` exists and is suitable for the MixUp release notes page.
+- [ ] Release notes describe Designer, Operator, and Program-only Output accurately.
+- [ ] Release notes tell preview users to export `.gfxproject.json` files to keep work.
+- [ ] Release notes state that current work is session-local and production cloud Project saving is not live.
+- [ ] Release notes describe auth and invite gating as local groundwork, not deployed public access.
+- [ ] Release notes do not claim production readiness, billing, teams, workspaces, or durable account-owned Projects.
+- [ ] Release notes contain no private tester identities, environment values, keys, or other internal-only material.
+
+## Future Auth / Persistence Smoke
+
+- [ ] `/api/auth/config` returns only public auth configuration and never returns `SUPABASE_SECRET_KEY`.
+- [ ] Public preview still loads without auth when `AUTH_REQUIRED=false`.
+- [ ] Missing Supabase env vars do not break public preview when auth is disabled.
+- [ ] `AUTH_REQUIRED=true` with missing config shows a safe auth-not-configured state.
+- [ ] Auth-required mode blocks unauthenticated users before Designer / Operator / Output are shown.
+- [ ] Auth-required Project routes reject missing or malformed bearer tokens.
+- [ ] Server-side auth validation uses Supabase user id/email and does not trust client `owner_user_id`.
+- [ ] Invite allowlist checks use the authenticated email and do not expose the invite list.
+- [ ] Project persistence remains disabled until explicitly enabled after JWT, invite, and RLS smoke.
+- [ ] Invited tester can request a magic link once the auth flow is explicitly implemented.
+- [ ] Non-invited tester is blocked when invite allowlist is enabled.
+- [ ] Authenticated tester can create, save, open, rename, export, and import a Project/Show once persistence is explicitly implemented.
+- [ ] Cross-user Project access is blocked by server validation and Supabase RLS.
+- [ ] Export still downloads a portable `.gfxproject.json` file.
+- [ ] Opening/importing a persisted Project clears Preview and Program runtime state.
+- [ ] Output remains chrome-free and Program-only.
+- [ ] No real Supabase keys appear in source, docs, tests, logs, screenshots, or final reports.
+
+### Local Supabase Auth Smoke Status
+
+Passed locally with private `.env` values:
+
+- [x] `node --env-file=.env server.js` loads local Supabase auth config.
+- [x] `/api/auth/config` can return `authConfigured: true`, `authRequired: true`, and `status: auth-required`.
+- [x] Public Supabase URL and publishable key are present in auth config when configured, with values redacted in docs.
+- [x] `SUPABASE_SECRET_KEY` is not present in `/api/auth/config`.
+- [x] Designer URL shows the auth-required invite-only shell.
+- [x] The auth shell states magic-link handling is intentionally deferred.
+- [x] Project persistence remains disabled.
+
+Pending:
+
+- [x] Magic-link delivery and callback/session handling live smoke.
+- [x] Real bearer-token validation against Supabase for gated route checks.
+- [x] Invite allowlist database check route implemented with authenticated email.
+- [x] Live invite allowlist database smoke.
+- [ ] RLS live smoke.
+- [ ] Account-owned Project save/open persistence.
+
+### Local Supabase Magic-Link Smoke
+
+Live local email-link verification has passed with private `.env` values:
+
+- [x] `node --env-file=.env server.js` starts with private local config.
+- [x] Auth shell appears at the Designer URL when `AUTH_REQUIRED=true`.
+- [x] Send magic link accepts a valid tester email.
+- [x] Success state says `Magic link sent. Check your email.`
+- [x] Email callback returns to localhost.
+- [x] Signed-in state appears without rendering raw tokens.
+- [x] Continue to Studio works.
+- [x] Designer loads.
+- [x] No secret key exposure was reported.
+
+12B UX checks:
+
+- [x] Continue to Studio opens Home/Gateway after auth.
+- [x] Designer and Operator show a compact signed-in / sign-out control.
+- [x] Output remains chrome-free with no auth topbar.
+- [ ] Sign out returns to the auth shell.
+- [x] Server auth boundary status says Project persistence remains disabled.
+- [x] `/api/projects` without token returns `401 auth_required`.
+- [x] Browser bearer-token call returns authenticated-but-disabled persistence state.
+- [x] No response includes `SUPABASE_SECRET_KEY`.
+
+### Local Supabase Invite Allowlist Smoke
+
+Code and mocked tests cover the invite route. Live local DB smoke has passed with private `.env` values and redacted tester details.
+
+- [x] Apply `supabase/migrations/0001_auth_projects.sql` in Supabase.
+- [x] Confirm public tables exist: `beta_invites` and `projects`.
+- [x] Add private tester email to `beta_invites` with `status = 'invited'` and `expires_at = null`.
+- [x] Set `AUTH_REQUIRED=true`.
+- [x] Set `BETA_INVITE_REQUIRED=true`.
+- [x] `/api/auth/config` reports `authConfigured: true` and `betaInviteRequired: true`.
+- [x] Invited signed-in tester can continue to Home/Gateway.
+- [ ] Non-invited signed-in tester is blocked if a second account is available.
+- [ ] Blocked response does not expose the invite list or tester email.
+- [x] `/api/beta-invites/check` without token returns `401`.
+- [x] `/api/projects` still returns persistence disabled after valid auth.
+- [x] Designer and Operator show sign-out controls for authenticated users.
+- [x] Fresh auth / Continue to Studio opens Home.
+- [x] Explicit Designer routing passes.
+- [x] Explicit Operator routing passes.
+- [x] Explicit Output routing passes.
+- [x] Home / Designer / Operator -> Output routing passes with no gateway flash.
+- [x] Output remains chrome-free and excludes auth, gateway, and sign-out UI.
+- [x] Program graphic appears in Output.
+- [x] Home -> Open Output preserves Preview and Program state.
+- [x] Designer text edit persists on click-away and Tab.
+- [x] Operator plus/add -> Sequence -> Preview -> Program -> Output loop passes.
+- [x] No response includes `SUPABASE_SECRET_KEY`.
+
+Setup notes:
+
+- [x] `SUPABASE_SECRET_KEY` is server-only and must be a Service Role key locally/server-side.
+- [x] `beta_invites` has narrow service-role read access only:
+  - `grant usage on schema public to service_role;`
+  - `grant select on table public.beta_invites to service_role;`
+- [x] Do not grant `beta_invites` read access to `anon` or `authenticated`.
+- [x] Supabase `/otp` may rate-limit repeated local magic-link smoke attempts; treat this as a tester caveat, not an app failure.
+
 ## Landing Page Handoff Smoke
 
 - [ ] Landing page exists at [https://mixup.live/gfx-studio/](https://mixup.live/gfx-studio/).
@@ -107,8 +385,10 @@ Use these smoke tests to validate the current app before larger milestones. The 
 
 - [ ] macOS `Cmd+C` copies the selected Designer layer.
 - [ ] macOS `Cmd+V` pastes the copied Designer layer with a visible offset.
+- [ ] macOS `Cmd+Z` undoes the last Designer layer edit only one step.
 - [ ] Windows/Linux `Ctrl+C` copy behavior is logic-audited and should copy the selected Designer layer.
 - [ ] Windows/Linux `Ctrl+V` paste behavior is logic-audited and should paste with a visible offset.
+- [ ] Windows/Linux `Ctrl+Z` undo behavior is logic-audited and should undo the last Designer layer edit only one step.
 - [ ] `Delete` / `Backspace` delete the selected Designer layer only when not editing text.
 - [ ] Designer shortcuts are suppressed in inputs, selects, textareas, contenteditable elements, and direct canvas text editing.
 - [ ] Operator `1-9` selects visible Sequence rows by row index.
@@ -133,10 +413,14 @@ Brand:
 - [ ] Brand per-element defaults work for future shape layers.
 - [ ] Existing layers do not change when Brand defaults change.
 - [ ] Brand color grid remains compact and usable.
+- [ ] Brand card Rectangle, Strip, Pill, Badge, and Star marks are visually distinct at a glance.
 
 Graphics and Elements:
 
 - [ ] Graphics card browser renders saved graphics.
+- [ ] Graphics cards wrap into a usable grid instead of one long horizontal row.
+- [ ] Graphics tray expands naturally to show wrapped card rows, with Designer main/workspace scroll handling reachability.
+- [ ] Graphics tray uses inner vertical scrolling only after many graphics exceed its larger max height.
 - [ ] Graphics cards can open/select saved graphics.
 - [ ] Graphics cards can rename, duplicate, and delete safely.
 - [ ] New Graphic works.
@@ -154,6 +438,11 @@ Design tools:
 - [ ] Add Badge creates a selected badge layer.
 - [ ] Add Star creates a selected star layer.
 - [ ] New layers start at 100% opacity unless intentionally edited.
+- [ ] Design buttons show distinct marks for Rectangle, Strip, Pill, Badge, and Star.
+- [ ] Strip marks read as thin bars, Pill marks read as wide rounded pills, Badge marks read as compact badges, and Rectangle marks do not read as pills or badges.
+- [ ] Designer safe margin guides are visible on the Designer canvas by default.
+- [ ] Safe margin guides show action safe at 90% and title safe at 80%, scale with the stage, and never select or block layer/canvas interaction.
+- [ ] Safe margin guides do not appear in Operator Preview, Operator Program, or clean Output.
 
 Styling and transforms:
 
@@ -162,6 +451,10 @@ Styling and transforms:
 - [ ] Shape stroke color works.
 - [ ] Shape stroke width works.
 - [ ] Text fill works.
+- [ ] Text fill works while the text layer is selected but not actively being edited.
+- [ ] Text fill picker exits direct canvas text editing, remains usable, and applies to the whole selected text layer.
+- [ ] Text font family select exits direct canvas text editing, remains open/usable, and applies to the whole selected text layer.
+- [ ] Text font size control exits direct canvas text editing, remains usable, and applies to the whole selected text layer.
 - [ ] Text stroke color works.
 - [ ] Text stroke width works.
 - [ ] Rotation handle renders for supported selected layers.
@@ -192,6 +485,9 @@ Canvas editing:
 - [ ] Paste with Cmd/Ctrl+V creates an offset duplicate.
 - [ ] Pasted layer is selected.
 - [ ] Pasted image layer reuses the same image asset id.
+- [ ] Cmd/Ctrl+Z undoes the last Designer layer edit for add, delete, move, resize, rotate, style/property, text commit, and paste/duplicate.
+- [ ] Designer undo keeps the restored layer selected when possible.
+- [ ] Designer undo does not change Operator Preview, Program, or Output snapshots.
 
 Layer stack:
 
@@ -218,6 +514,7 @@ Output isolation:
 - [ ] Designer usable at 1920x1080 100% zoom.
 - [ ] Designer usable at 1920x1080 90% zoom.
 - [ ] Designer usable at 1920x1080 110% zoom.
+- [ ] At a constrained height such as 1280x650, Designer main/workspace scroll, left rail scroll, and graphics tray scroll each provide reachability without excessive blank space between canvas and tray.
 - [ ] 21:9 ultrawide with 1080px height does not hide core Designer controls.
 - [ ] Context toolbar does not overlap.
 - [ ] Font / Size / Style / Text / Stroke / Width remain visible or reachable.
@@ -232,6 +529,8 @@ Live layout:
 
 - [ ] Preview monitor renders.
 - [ ] Program monitor renders.
+- [ ] Preview monitor/status treatment reads green.
+- [ ] Program monitor/status treatment reads red, not yellow/gold.
 - [ ] Live Controls render in one row.
 - [ ] Live Controls include Next, Take, Swap, Clear Preview, Clear Program, Clear Both.
 - [ ] Clear Both remains visually guarded.
@@ -267,6 +566,8 @@ Badges and shortcuts:
 
 - [ ] Preview badge appears on loaded Preview row.
 - [ ] Program badge appears on taken Program row.
+- [ ] Preview badge/status is green.
+- [ ] Program badge/status is red.
 - [ ] Badges update correctly after Next.
 - [ ] Badges update correctly after Take.
 - [ ] Badges exchange correctly after Swap.

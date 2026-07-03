@@ -5,6 +5,17 @@ import { fileURLToPath } from 'node:url';
 
 import { applyGraphicsAction } from './graphics-actions.js';
 import { createDefaultSession, repairSessionState } from './session-model.js';
+import {
+  checkInviteForAuthenticatedUser,
+  createSupabaseServerClient,
+  getInviteFunnelAdminPayload,
+  getAuthContext,
+  getDisabledProjectPersistencePayload,
+  getPublicSupabaseConfig,
+  getSupabaseServerConfig,
+  submitBetaInviteRequest,
+  validateAdminDashboardRequest
+} from './supabase-config.js';
 
 const HOST = '0.0.0.0';
 const PORT = Number(process.env.PORT || 8000);
@@ -29,6 +40,26 @@ const server = http.createServer(async (request, response) => {
       return sendJson(response, 200, { ok: true });
     }
 
+    if (url.pathname === '/api/auth/config' && request.method === 'GET') {
+      return sendJson(response, 200, getPublicSupabaseConfig());
+    }
+
+    if (url.pathname === '/api/beta-invites/check') {
+      return sendBetaInviteCheckResponse(request, response);
+    }
+
+    if (url.pathname === '/api/beta-invites/request') {
+      return sendBetaInviteRequestResponse(request, response);
+    }
+
+    if (url.pathname === '/api/admin/invite-funnel') {
+      return sendAdminInviteFunnelResponse(request, response);
+    }
+
+    if (url.pathname === '/api/projects' || url.pathname.startsWith('/api/projects/')) {
+      return sendDisabledProjectPersistenceResponse(request, response);
+    }
+
     if (url.pathname.startsWith('/api/sessions/')) {
       return handleSessionRequest(request, response, url);
     }
@@ -43,6 +74,108 @@ const server = http.createServer(async (request, response) => {
 server.listen(PORT, HOST, () => {
   console.log(`GFX Studio server listening on http://localhost:${PORT}`);
 });
+
+async function sendDisabledProjectPersistenceResponse(request, response) {
+  const config = getSupabaseServerConfig();
+
+  if (config.authRequired) {
+    const authContext = await getAuthContext(request);
+    if (!authContext.ok) {
+      return sendJson(response, authContext.status, authContext);
+    }
+
+    return sendJson(response, 501, getDisabledProjectPersistencePayload(process.env, {
+      authenticated: true
+    }));
+  }
+
+  return sendJson(response, 501, getDisabledProjectPersistencePayload());
+}
+
+async function sendBetaInviteCheckResponse(request, response) {
+  const config = getSupabaseServerConfig();
+
+  if (!config.authRequired) {
+    return sendJson(response, 200, {
+      ok: true,
+      allowed: true,
+      inviteRequired: false,
+      status: 'public-preview'
+    });
+  }
+
+  const supabaseClient = createSupabaseServerClient();
+  const authContext = await getAuthContext(request, { supabaseClient });
+  if (!authContext.ok) {
+    return sendJson(response, authContext.status, authContext);
+  }
+
+  if (!config.betaInviteRequired) {
+    return sendJson(response, 200, {
+      ok: true,
+      allowed: true,
+      inviteRequired: false,
+      authenticated: true
+    });
+  }
+
+  const inviteResult = await checkInviteForAuthenticatedUser(authContext.user, supabaseClient);
+  if (inviteResult.allowed) {
+    return sendJson(response, 200, {
+      ok: true,
+      allowed: true,
+      inviteRequired: true,
+      authenticated: true
+    });
+  }
+
+  const code = inviteResult.code === 'invite_expired' ? 'invite_expired' : 'invite_required';
+  return sendJson(response, 403, {
+    ok: false,
+    allowed: false,
+    inviteRequired: true,
+    code,
+    message: 'Invite required.'
+  });
+}
+
+async function sendBetaInviteRequestResponse(request, response) {
+  if (request.method !== 'POST') {
+    return sendJson(response, 405, { error: 'Method not allowed' });
+  }
+
+  let body = {};
+  try {
+    body = await readJsonBody(request, 4096);
+  } catch {
+    return sendJson(response, 400, {
+      ok: false,
+      code: 'invalid_request',
+      message: 'Enter a valid email address.'
+    });
+  }
+
+  const result = await submitBetaInviteRequest(body, createSupabaseServerClient());
+  return sendJson(response, result.ok ? 200 : 400, {
+    ok: result.ok,
+    code: result.code,
+    message: result.message
+  });
+}
+
+async function sendAdminInviteFunnelResponse(request, response) {
+  if (request.method !== 'GET') {
+    return sendJson(response, 405, { error: 'Method not allowed' });
+  }
+
+  const adminContext = validateAdminDashboardRequest(request);
+  if (!adminContext.ok) {
+    return sendJson(response, adminContext.status, adminContext);
+  }
+
+  const payload = await getInviteFunnelAdminPayload(createSupabaseServerClient());
+  return sendJson(response, payload.ok ? 200 : payload.status, payload);
+}
 
 async function handleSessionRequest(request, response, url) {
   const segments = url.pathname.split('/').filter(Boolean);
@@ -197,9 +330,14 @@ function sendJson(response, status, payload) {
   response.end(JSON.stringify(payload));
 }
 
-async function readJsonBody(request) {
+async function readJsonBody(request, maxBytes = 1024 * 1024) {
   const chunks = [];
-  for await (const chunk of request) chunks.push(chunk);
+  let totalBytes = 0;
+  for await (const chunk of request) {
+    totalBytes += chunk.length;
+    if (totalBytes > maxBytes) throw new Error('Request body too large');
+    chunks.push(chunk);
+  }
   const raw = Buffer.concat(chunks).toString('utf8');
   return raw ? JSON.parse(raw) : {};
 }

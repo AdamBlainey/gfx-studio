@@ -1,0 +1,428 @@
+import { createClient } from '@supabase/supabase-js';
+
+const TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
+
+export function getSupabaseServerConfig(env = process.env) {
+  const supabaseUrl = normalizeEnvValue(env.SUPABASE_URL);
+  const publishableKey = normalizeEnvValue(env.SUPABASE_PUBLISHABLE_KEY);
+  const secretKey = normalizeEnvValue(env.SUPABASE_SECRET_KEY);
+  const authRequired = normalizeBoolean(env.AUTH_REQUIRED, false);
+  const betaInviteRequired = normalizeBoolean(env.BETA_INVITE_REQUIRED, false);
+  const publicAppEnv = normalizeEnvValue(env.PUBLIC_APP_ENV) || 'local';
+  const appBaseUrl = normalizeEnvValue(env.APP_BASE_URL) || 'http://localhost:8000';
+  const configured = Boolean(supabaseUrl && publishableKey && secretKey);
+  const publicConfigured = Boolean(supabaseUrl && publishableKey);
+
+  return {
+    configured,
+    publicConfigured,
+    authRequired,
+    betaInviteRequired,
+    publicAppEnv,
+    appBaseUrl,
+    supabaseUrl,
+    publishableKey,
+    secretKey
+  };
+}
+
+export function getPublicSupabaseConfig(env = process.env) {
+  const config = getSupabaseServerConfig(env);
+
+  return {
+    authConfigured: config.publicConfigured,
+    authRequired: config.authRequired,
+    betaInviteRequired: config.betaInviteRequired,
+    publicAppEnv: config.publicAppEnv,
+    publicSupabaseUrl: config.publicConfigured ? config.supabaseUrl : null,
+    publicSupabaseKey: config.publicConfigured ? config.publishableKey : null,
+    status: getAuthStatus(config)
+  };
+}
+
+export function isSupabaseConfigured(env = process.env) {
+  return getSupabaseServerConfig(env).configured;
+}
+
+export function isAuthRequired(env = process.env) {
+  return getSupabaseServerConfig(env).authRequired;
+}
+
+export function isBetaInviteRequired(env = process.env) {
+  return getSupabaseServerConfig(env).betaInviteRequired;
+}
+
+export function createSupabaseServerClient(env = process.env) {
+  const config = getSupabaseServerConfig(env);
+  if (!config.configured) return null;
+
+  return createClient(config.supabaseUrl, config.secretKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false
+    }
+  });
+}
+
+export function getBearerToken(request) {
+  const authorization = getHeaderValue(request, 'authorization');
+  if (!authorization) return null;
+
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
+  if (!match) return null;
+
+  const token = match[1].trim();
+  return token || null;
+}
+
+export async function getAuthContext(request, options = {}) {
+  const env = options.env || process.env;
+  const token = getBearerToken(request);
+  if (!token) return createAuthFailure(401, 'auth_required', 'Authentication required.');
+
+  const config = getSupabaseServerConfig(env);
+  if (!config.configured) {
+    return createAuthFailure(503, 'auth_unconfigured', 'Authentication is not configured.');
+  }
+
+  const supabase = options.supabaseClient || createSupabaseServerClient(env);
+  if (!supabase?.auth?.getUser) {
+    return createAuthFailure(503, 'auth_unavailable', 'Authentication is unavailable.');
+  }
+
+  try {
+    const { data, error } = await supabase.auth.getUser(token);
+    const user = data?.user;
+    if (error || !user?.id) {
+      return createAuthFailure(401, 'invalid_token', 'Authentication token is invalid.');
+    }
+
+    return {
+      ok: true,
+      user: {
+        id: String(user.id),
+        email: normalizeInviteEmail(user.email)
+      }
+    };
+  } catch {
+    return createAuthFailure(401, 'invalid_token', 'Authentication token is invalid.');
+  }
+}
+
+export async function checkInviteForAuthenticatedUser(user, supabaseClient, now = Date.now()) {
+  const email = normalizeInviteEmail(user?.email);
+  if (!email || !supabaseClient?.from) return createInviteFailure('invite_required');
+
+  try {
+    const { data, error } = await supabaseClient
+      .from('beta_invites')
+      .select('email,status,expires_at,accepted_at')
+      .eq('email', email)
+      .maybeSingle();
+
+    if (error || !data) return createInviteFailure('invite_required');
+    return evaluateInviteForUser({ email }, data, now);
+  } catch {
+    return createInviteFailure('invite_required');
+  }
+}
+
+export async function submitBetaInviteRequest(payload, supabaseClient, options = {}) {
+  const logger = options.logger || console;
+  const request = normalizeBetaInviteRequest(payload);
+  if (!request.ok) {
+    return {
+      ...request,
+      message: request.message || 'Enter a valid email address.'
+    };
+  }
+
+  if (!supabaseClient?.from) {
+    logInviteRequestWarning(logger, 'beta invite request skipped: supabase server client unavailable');
+    return createInviteRequestSuccess('skipped_no_client');
+  }
+
+  try {
+    const insertPayload = {
+      email: request.email,
+      status: 'pending'
+    };
+
+    if (request.notes) insertPayload.notes = request.notes;
+
+    const { error } = await supabaseClient
+      .from('beta_invites')
+      .insert(insertPayload);
+
+    if (error) {
+      if (isDuplicateInviteRequestError(error)) {
+        return createInviteRequestSuccess('duplicate_or_existing');
+      }
+      logInviteRequestWarning(
+        logger,
+        `beta invite request insert failed: code=${sanitizeDiagnosticValue(error.code || 'unknown')} message=${sanitizeDiagnosticValue(error.message || 'unknown')}`
+      );
+      return createInviteRequestSuccess('insert_failed');
+    }
+  } catch {
+    logInviteRequestWarning(logger, 'beta invite request insert failed: code=exception message=request failed');
+    return createInviteRequestSuccess('insert_exception');
+  }
+
+  return createInviteRequestSuccess('created');
+}
+
+export async function getInviteFunnelAdminPayload(supabaseClient, options = {}) {
+  const limit = normalizeRecentLimit(options.limit, 50);
+  if (!supabaseClient?.from) {
+    return createAdminFailure(503, 'admin_unavailable', 'Admin invite funnel is unavailable.');
+  }
+
+  try {
+    const { data, error } = await supabaseClient
+      .from('beta_invites')
+      .select('email,status,notes,created_at,accepted_at')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      return createAdminFailure(503, 'admin_query_failed', 'Admin invite funnel is unavailable.');
+    }
+
+    const rows = Array.isArray(data) ? data : [];
+    return {
+      ok: true,
+      counts: getInviteFunnelCounts(rows),
+      recent: rows.map(formatInviteFunnelRow)
+    };
+  } catch {
+    return createAdminFailure(503, 'admin_query_failed', 'Admin invite funnel is unavailable.');
+  }
+}
+
+export function getInviteFunnelCounts(rows = []) {
+  const counts = {
+    pending: 0,
+    invited: 0,
+    accepted: 0,
+    revoked: 0
+  };
+
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const status = normalizeInviteStatus(row?.status);
+    if (status in counts) counts[status] += 1;
+  }
+
+  return counts;
+}
+
+export function formatInviteFunnelRow(row = {}) {
+  const notes = parseInviteRequestNotes(row.notes);
+  return {
+    email: normalizeInviteEmail(row.email),
+    name: notes.name,
+    context: notes.context,
+    status: normalizeInviteStatus(row.status) || 'pending',
+    created_at: normalizeNullableString(row.created_at),
+    accepted_at: normalizeNullableString(row.accepted_at)
+  };
+}
+
+export function validateAdminDashboardRequest(request, env = process.env) {
+  const expectedToken = normalizeEnvValue(env.ADMIN_DASHBOARD_TOKEN);
+  if (!expectedToken) {
+    return createAdminFailure(503, 'admin_unconfigured', 'Admin invite funnel is not configured.');
+  }
+
+  const token = getBearerToken(request);
+  if (!token) {
+    return createAdminFailure(401, 'admin_auth_required', 'Admin authorization required.');
+  }
+
+  if (token !== expectedToken) {
+    return createAdminFailure(403, 'admin_forbidden', 'Admin authorization failed.');
+  }
+
+  return { ok: true };
+}
+
+export function normalizeBetaInviteRequest(payload = {}) {
+  const email = normalizeInviteEmail(payload.email);
+  if (!isValidInviteRequestEmail(email)) {
+    return {
+      ok: false,
+      code: 'invalid_email',
+      message: 'Enter a valid email address.'
+    };
+  }
+
+  const name = normalizeRequestText(payload.name, 80);
+  const context = normalizeRequestText(payload.context || payload.company || payload.useCase || payload.use_case, 240);
+  const notes = [
+    name ? `Name: ${name}` : '',
+    context ? `Context: ${context}` : ''
+  ].filter(Boolean).join('\n');
+
+  return {
+    ok: true,
+    email,
+    notes
+  };
+}
+
+export function normalizeInviteEmail(email) {
+  return typeof email === 'string' ? email.trim().toLowerCase() : '';
+}
+
+export function evaluateInviteForUser(user, invite, now = Date.now()) {
+  const userEmail = normalizeInviteEmail(user?.email);
+  const inviteEmail = normalizeInviteEmail(invite?.email);
+  const status = typeof invite?.status === 'string' ? invite.status.trim().toLowerCase() : '';
+  const expiresAt = invite?.expires_at || invite?.expiresAt || null;
+
+  if (!userEmail || !inviteEmail || userEmail !== inviteEmail) {
+    return createInviteFailure('invite_required');
+  }
+
+  if (!['invited', 'accepted'].includes(status)) {
+    return createInviteFailure('invite_required');
+  }
+
+  if (expiresAt && Date.parse(expiresAt) <= now) {
+    return createInviteFailure('invite_expired');
+  }
+
+  return { ok: true, allowed: true };
+}
+
+export function getDisabledProjectPersistencePayload(env = process.env, options = {}) {
+  const config = getSupabaseServerConfig(env);
+
+  return {
+    ok: false,
+    status: config.authRequired && config.configured ? 'not_implemented' : 'disabled',
+    message: config.authRequired && config.configured
+      ? 'Authenticated project persistence is not enabled in this spike.'
+      : 'Project persistence is disabled for the public preview.',
+    authRequired: config.authRequired,
+    authConfigured: config.publicConfigured,
+    authenticated: Boolean(options.authenticated),
+    inviteRequired: config.betaInviteRequired
+  };
+}
+
+function getAuthStatus(config) {
+  if (!config.authRequired) return 'public-preview';
+  if (!config.publicConfigured) return 'auth-required-unconfigured';
+  return 'auth-required';
+}
+
+function normalizeBoolean(value, fallback) {
+  if (value === undefined || value === null || value === '') return fallback;
+  return TRUE_VALUES.has(String(value).trim().toLowerCase());
+}
+
+function normalizeEnvValue(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function getHeaderValue(request, name) {
+  const headers = request?.headers;
+  if (!headers) return '';
+  if (typeof headers.get === 'function') return headers.get(name) || '';
+  return headers[name] || headers[name.toLowerCase()] || headers[name.toUpperCase()] || '';
+}
+
+function createAuthFailure(status, code, message) {
+  return {
+    ok: false,
+    status,
+    code,
+    message
+  };
+}
+
+function createInviteFailure(code) {
+  return {
+    ok: false,
+    allowed: false,
+    code
+  };
+}
+
+function createInviteRequestSuccess(internalStatus = 'ok') {
+  const response = {
+    ok: true,
+    message: 'Request received. If approved, you’ll be able to sign in with this email.'
+  };
+  Object.defineProperty(response, 'internalStatus', {
+    value: internalStatus,
+    enumerable: false
+  });
+  return response;
+}
+
+function createAdminFailure(status, code, message) {
+  return {
+    ok: false,
+    status,
+    code,
+    message
+  };
+}
+
+function normalizeInviteStatus(status) {
+  const normalized = typeof status === 'string' ? status.trim().toLowerCase() : '';
+  return ['pending', 'invited', 'accepted', 'revoked'].includes(normalized) ? normalized : '';
+}
+
+function parseInviteRequestNotes(notes) {
+  const result = { name: '', context: '' };
+  if (typeof notes !== 'string') return result;
+
+  for (const line of notes.split(/\r?\n/)) {
+    const [label, ...rest] = line.split(':');
+    const key = label.trim().toLowerCase();
+    const value = rest.join(':').trim();
+    if (key === 'name') result.name = normalizeRequestText(value, 80);
+    if (key === 'context') result.context = normalizeRequestText(value, 240);
+  }
+
+  return result;
+}
+
+function normalizeNullableString(value) {
+  return typeof value === 'string' ? value : null;
+}
+
+function normalizeRecentLimit(value, fallback) {
+  const limit = Number(value);
+  if (!Number.isFinite(limit)) return fallback;
+  return Math.max(1, Math.min(50, Math.floor(limit)));
+}
+
+function isValidInviteRequestEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function normalizeRequestText(value, maxLength) {
+  if (typeof value !== 'string') return '';
+  return value.trim().replace(/\s+/g, ' ').slice(0, maxLength);
+}
+
+function isDuplicateInviteRequestError(error) {
+  return error?.code === '23505' || /duplicate key/i.test(String(error?.message || ''));
+}
+
+function logInviteRequestWarning(logger, message) {
+  if (typeof logger?.warn === 'function') logger.warn(message);
+}
+
+function sanitizeDiagnosticValue(value) {
+  return String(value || 'unknown')
+    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[redacted-email]')
+    .replace(/https?:\/\/[^\s]+/g, '[redacted-url]')
+    .replace(/\b[a-f0-9-]{24,}\b/gi, '[redacted-id]')
+    .replace(/sb_(publishable|secret)_[a-z0-9_-]+/gi, '[redacted-key]')
+    .slice(0, 180);
+}

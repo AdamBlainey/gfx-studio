@@ -102,6 +102,19 @@ Mitigation:
 - Decide what is saved project state versus live-only state.
 - Do not bolt backend persistence onto the current session model without a plan.
 
+### Risk: First Project Persistence Blurs Authoring State And Live State
+
+Account-owned Projects need to save Show authoring work without accidentally restoring anything live. If Operator Preview, Program, or Output state is persisted or restored with a Project, reopening a Show could make content appear on-air without an explicit Operator action.
+
+Mitigation:
+- Treat `PASS_14A_PROJECT_PERSISTENCE_ARCHITECTURE_PLAN.md` as the source of truth for the first persistence milestone.
+- Persist saved graphics, Brand state, Include in Show metadata, supported assets, and Operator Sequence rows/order.
+- Strip/reset Operator Preview, Operator Program, clean Output, active route, auth data, imported owner ids, Supabase ids, and Output tokens on save/import/open.
+- Keep `.gfxproject.json` export portable and authority-free.
+- Add cross-user API and RLS tests before enabling `/api/projects`.
+- Plan per-Project render-only Output tokens before using durable Projects for encoder links.
+- Keep embedded image persistence capped or defer it until object storage/CDN is implemented.
+
 ### Risk: Image Assets Are Not Production-Backed Storage
 
 Image assets are currently session/local/data URL style. This supports Designer reuse and Operator snapshot isolation, but it is not production media storage.
@@ -195,6 +208,7 @@ Mitigation:
 - Do not promise persistence before storage exists.
 - Use a single instance until persistence/session storage is designed.
 - Keep multi-instance scaling deferred until shared session storage or sticky routing exists.
+- Treat Render cold-start or compile pages before app load as expected staging-host behavior.
 
 ### Risk: Landing Page Overpromises Before Beta Infrastructure Exists
 
@@ -206,6 +220,28 @@ Mitigation:
 - Do not invite broad beta traffic until access posture is decided.
 - Tell testers to export `.gfxproject.json` files to keep Shows.
 - Do not promise persistence, accounts, workspaces, billing, or production-safe storage.
+
+### Risk: Hosted Invite Gate Implies Hosted Persistence
+
+Enabling auth and invite gating on Render may make testers assume the hosted app now saves their Shows to an account. The current staged invite gate can protect app entry while Project persistence remains disabled.
+
+Mitigation:
+- Keep `.gfxproject.json` export-to-keep language visible.
+- Keep `/api/projects` disabled until account-owned Project persistence is explicitly implemented and smoked.
+- Treat `SUPABASE_SECRET_KEY` as server-only Service Role configuration in Render.
+- Keep `beta_invites` readable only through service-role server checks; do not grant read access to `anon` or `authenticated`.
+- Update landing CTA copy separately to invite-only language before sending broader tester traffic.
+
+### Risk: Public Release Notes Overpromise Preview Readiness
+
+Release notes can accidentally turn local auth groundwork or planned persistence into claims that account-owned Shows, production storage, or wider beta access are already live.
+
+Mitigation:
+- Keep release copy grounded in public-preview behavior that has actually been smoke-tested.
+- State that current work is session-local and `.gfxproject.json` export is the keep-work path.
+- Describe auth and invite-gating work as local groundwork until deployed and verified.
+- Do not claim production readiness, cloud Project saving, billing, teams, workspaces, or production asset storage before those capabilities exist.
+- Review `docs/public/GFX_STUDIO_RELEASE_NOTES.md` whenever public access or persistence boundaries change.
 
 ### Risk: Trusted Preview Feedback Causes Roadmap Whiplash
 
@@ -295,6 +331,103 @@ Mitigation:
 - Never expose service-role/secret keys client-side.
 - Keep public URLs from acting as security boundaries.
 - Use staging/test data first.
+
+### Risk: Auth/Persistence Spike Leaks Secrets Or Fakes Security
+
+The Supabase spike introduces environment variables, a server-side dependency, and early API routes. Accidentally committing real keys or adding routes that trust client-supplied identity would create a dangerous false sense of beta readiness.
+
+Mitigation:
+- Commit only placeholder values in `.env.example`; keep real `.env` files ignored.
+- Never expose `SUPABASE_SECRET_KEY` in browser JavaScript, docs, tests, logs, screenshots, or `/api/auth/config`.
+- Treat public Supabase URL and publishable key as client-visible config by design, but keep actual values out of repo docs and final reports.
+- Keep project persistence routes disabled until server-side Supabase identity validation is implemented.
+- Do not accept `owner_user_id` from clients as authority.
+- Keep `AUTH_REQUIRED=false` as the public-preview default until local auth smoke passes.
+
+### Risk: Fake Auth Validation Enables Private Data Exposure
+
+Auth-required routes must not become a cosmetic gate that lets client-provided ownership decide access. A route that trusts `owner_user_id`, raw email input, or an unverified token could expose private Project data once persistence is enabled.
+
+Mitigation:
+- Validate Supabase access tokens server-side before any account-owned Project route is enabled.
+- Resolve user id and email from the validated Supabase user, not from client payloads.
+- Keep Project persistence disabled until missing, malformed, and invalid bearer tokens fail safely in tests and live smoke.
+- Use Supabase RLS as a second guard after server validation.
+- Keep invite checks non-enumerating and based on authenticated identity.
+
+### Risk: Magic-Link UX Implies Durable Saved Projects Too Early
+
+Signing in can make testers assume their Shows are now durably stored in an account. In the current spike, the auth shell may prove identity locally, but Project persistence is still disabled.
+
+Mitigation:
+- Keep auth copy explicit that `.gfxproject.json` export remains the keep-work path.
+- Do not claim saved account Projects until persistence routes are implemented and smoked.
+- Keep `/api/projects` returning authenticated-but-disabled persistence status after auth succeeds.
+- Send authenticated users to Home/Gateway after sign-in so Show import/export messaging remains visible.
+- Do not add account library language to the public preview before durable storage exists.
+
+### Risk: Invite Gate Leaks Tester Emails Or Enables Enumeration
+
+An invite allowlist route could become an email-enumeration endpoint if it accepts arbitrary email checks or returns detailed invite row information.
+
+Mitigation:
+- Require authenticated Supabase identity before invite decisions.
+- Check only the authenticated user's normalized email.
+- Return generic blocked responses without echoing email values.
+- Never expose the invite list or invite row data to the browser.
+- Keep `beta_invites` readable only through server-side service-role access; do not grant table read access to `anon` or `authenticated`.
+- Do not add unauthenticated public invite precheck behavior without a separate abuse-prevention plan.
+
+### Risk: Invite Request Flow Becomes An Approval Or Enumeration Endpoint
+
+A first-party `Request access` form can make the beta funnel feel real, but an unauthenticated endpoint could accidentally reveal whether an email is invited, pending, revoked, or unknown. It could also become dangerous if it accepts client-supplied approval status.
+
+Mitigation:
+- Return the same generic success response for new, duplicate, invited, accepted, revoked, and pending emails.
+- Normalize email server-side.
+- Never accept client-supplied `status`, `accepted_at`, `expires_at`, or privileged invite fields.
+- Allow the endpoint to create or update pending request metadata only.
+- Ensure service-role insert access exists before smoke; otherwise the endpoint can return generic success while safe server diagnostics report an insert failure.
+- Keep manual approval in Supabase by changing status to `invited`.
+- Keep `pending` and `revoked` from granting access.
+- Keep Project persistence disabled.
+
+### Risk: OBS-Compatible Output Links Are Public Render-Only URLs
+
+OBS Browser Source cannot share the signed-in browser session used by the private-preview app shell. If Output remains behind the same interactive auth gate, the core livestream/browser-source workflow is blocked. If Output is made public without care, it could be mistaken for full app access or a long-term security model.
+
+Mitigation:
+- Treat `?view=output` as a render-only surface, not an app/control/admin route.
+- Keep Home, Designer, Operator, request access, invite checks, and Project persistence protected.
+- Keep Output free of auth controls, gateway copy, app chrome, invite status, project lists, and private tester data.
+- Keep `/api/beta-invites/check` bearer-token protected.
+- Keep `/api/projects` disabled/protected.
+- Consider signed Output links, per-show output tokens, expiring renderer URLs, or scoped output access before wider release.
+
+### Risk: Invite Funnel Admin Endpoint Exposes Tester Data
+
+A tiny admin endpoint helps Adam notice pending private-preview requests, but it returns tester emails and optional request context. If the route is exposed without a private token or grows into public telemetry, it could leak personal information or imply a broader admin dashboard that does not exist.
+
+Mitigation:
+- Require `Authorization: Bearer <ADMIN_DASHBOARD_TOKEN>`.
+- Fail closed when `ADMIN_DASHBOARD_TOKEN` is missing.
+- Keep `ADMIN_DASHBOARD_TOKEN` in private local/Render environment settings only.
+- Keep `SUPABASE_SECRET_KEY` server-only.
+- Return only minimized admin fields.
+- Cap recent rows and order newest first.
+- Keep the endpoint read-only: no approve, delete, status mutation, invite email, or Supabase Auth user mutation.
+- Do not expose this as product telemetry or a public dashboard.
+- Keep `/api/beta-invites/check` and `/api/projects` boundaries unchanged.
+
+### Risk: Local Magic-Link Smoke Looks Flaky Because Of Provider Rate Limits
+
+Supabase `/otp` may rate-limit repeated local magic-link attempts during smoke testing. This can look like an app regression even when the app route and invite logic are working.
+
+Mitigation:
+- Record rate-limit responses as tester/setup caveats, not product failures.
+- Space out repeated magic-link smoke attempts or use a fresh allowed tester account when appropriate.
+- Do not weaken auth, invite, or token validation logic to work around provider rate limits.
+- Do not log magic-link URLs, tester emails, or tokens while debugging.
 
 ### Risk: Telemetry Captures Creative Or Personal Content Too Early
 

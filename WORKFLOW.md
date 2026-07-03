@@ -91,3 +91,7 @@ Stop and ask before:
 - Adding billing
 - Adding direct-to-Program behavior
 - Making broad architectural changes
+
+Auth planning may happen in docs, and narrow auth spikes may happen only when explicitly scoped. Before committing auth or persistence work, verify that no real secrets are printed, logged, committed, screenshotted, or exposed to browser JavaScript.
+
+Auth route work must validate identity server-side and must not trust client-supplied ownership fields such as `owner_user_id`. Keep Project persistence disabled unless real auth validation, invite behavior, and RLS smoke are explicitly in scope.

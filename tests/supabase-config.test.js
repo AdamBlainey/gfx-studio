@@ -1,0 +1,1157 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import {
+  checkInviteForAuthenticatedUser,
+  evaluateInviteForUser,
+  formatInviteFunnelRow,
+  getAuthContext,
+  getBearerToken,
+  getDisabledProjectPersistencePayload,
+  getInviteFunnelAdminPayload,
+  getPublicSupabaseConfig,
+  getSupabaseServerConfig,
+  getInviteFunnelCounts,
+  isSupabaseConfigured,
+  normalizeBetaInviteRequest,
+  normalizeInviteEmail,
+  submitBetaInviteRequest,
+  validateAdminDashboardRequest
+} from '../supabase-config.js';
+import {
+  checkBetaInviteStatus,
+  checkDisabledProjectPersistence,
+  createBrowserSupabaseClient,
+  getAccessToken,
+  getAuthConfig,
+  getCurrentSession,
+  normalizeAuthEmail,
+  requestBetaInviteAccess,
+  requestMagicLink,
+  signOut
+} from '../supabase-client.js';
+
+test('Supabase public config never exposes server-only secret key', () => {
+  const env = {
+    SUPABASE_URL: 'https://your-project-ref.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_placeholder',
+    SUPABASE_SECRET_KEY: 'sb_secret_your_server_only_secret_key',
+    AUTH_REQUIRED: 'true',
+    BETA_INVITE_REQUIRED: 'true',
+    PUBLIC_APP_ENV: 'test'
+  };
+
+  const serverConfig = getSupabaseServerConfig(env);
+  const publicConfig = getPublicSupabaseConfig(env);
+
+  assert.equal(serverConfig.secretKey, 'sb_secret_your_server_only_secret_key');
+  assert.equal(publicConfig.authConfigured, true);
+  assert.equal(publicConfig.authRequired, true);
+  assert.equal(publicConfig.betaInviteRequired, true);
+  assert.equal(publicConfig.publicSupabaseUrl, 'https://your-project-ref.supabase.co');
+  assert.equal(publicConfig.publicSupabaseKey, 'sb_publishable_placeholder');
+  assert.equal(JSON.stringify(publicConfig).includes('sb_secret_your_server_only_secret_key'), false);
+  assert.equal('secretKey' in publicConfig, false);
+  assert.equal('SUPABASE_SECRET_KEY' in publicConfig, false);
+});
+
+test('Missing Supabase env keeps public preview safe when auth is disabled', () => {
+  const publicConfig = getPublicSupabaseConfig({});
+  const disabledPayload = getDisabledProjectPersistencePayload({});
+
+  assert.equal(isSupabaseConfigured({}), false);
+  assert.equal(publicConfig.authConfigured, false);
+  assert.equal(publicConfig.authRequired, false);
+  assert.equal(publicConfig.status, 'public-preview');
+  assert.equal(disabledPayload.status, 'disabled');
+  assert.match(disabledPayload.message, /disabled for the public preview/);
+});
+
+test('AUTH_REQUIRED true without config produces safe unconfigured auth state', () => {
+  const publicConfig = getPublicSupabaseConfig({ AUTH_REQUIRED: 'true' });
+
+  assert.equal(publicConfig.authRequired, true);
+  assert.equal(publicConfig.authConfigured, false);
+  assert.equal(publicConfig.status, 'auth-required-unconfigured');
+  assert.equal(publicConfig.publicSupabaseUrl, null);
+  assert.equal(publicConfig.publicSupabaseKey, null);
+});
+
+test('Supabase env example uses placeholders and keeps env files ignored', () => {
+  const envExample = readFileSync(new URL('../.env.example', import.meta.url), 'utf8');
+  const gitignore = readFileSync(new URL('../.gitignore', import.meta.url), 'utf8');
+
+  assert.match(envExample, /SUPABASE_URL=https:\/\/your-project-ref\.supabase\.co/);
+  assert.match(envExample, /SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_publishable_key/);
+  assert.match(envExample, /SUPABASE_SECRET_KEY=sb_secret_your_server_only_secret_key/);
+  assert.match(envExample, /AUTH_REQUIRED=false/);
+  assert.match(envExample, /ADMIN_DASHBOARD_TOKEN=replace-with-private-admin-token/);
+  assert.match(envExample, /Never commit a real `\.env` file/);
+  assert.match(envExample, /server-only/);
+  assert.match(gitignore, /^\.env$/m);
+  assert.match(gitignore, /^\.env\.\*$/m);
+  assert.match(gitignore, /^!\.env\.example$/m);
+  assert.match(gitignore, /^node_modules\/$/m);
+});
+
+test('Supabase schema draft includes project ownership RLS and invite safety', () => {
+  const schema = readFileSync(
+    new URL('../supabase/migrations/0001_auth_projects.sql', import.meta.url),
+    'utf8'
+  );
+
+  assert.match(schema, /create table if not exists beta_invites/i);
+  assert.match(schema, /create table if not exists projects/i);
+  assert.match(schema, /alter table beta_invites enable row level security/i);
+  assert.match(schema, /alter table projects enable row level security/i);
+  assert.match(schema, /owner_user_id uuid not null references auth\.users\(id\)/i);
+  assert.match(schema, /owner_user_id = auth\.uid\(\)/);
+  assert.match(schema, /Do not add a broad client SELECT policy on beta_invites/);
+  assert.doesNotMatch(schema, new RegExp('sb_' + 'secret_'));
+
+  const requestMigration = readFileSync(
+    new URL('../supabase/migrations/0002_beta_invite_requests.sql', import.meta.url),
+    'utf8'
+  );
+  assert.match(requestMigration, /'pending'/);
+  assert.match(requestMigration, /grant select, insert on table public\.beta_invites to service_role/);
+  assert.match(requestMigration, /Do not grant beta_invites read access to anon or authenticated/);
+});
+
+test('Server and client auth spike stay gated and do not expose secrets', () => {
+  const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(serverSource, /\/api\/auth\/config/);
+  assert.match(serverSource, /\/api\/projects/);
+  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(appSource, /getAuthConfig/);
+  assert.match(appSource, /if \(authConfig\.authRequired\)/);
+  assert.match(appSource, /view-auth/);
+  assert.match(readme, /auth and Project persistence spike is intentionally feature-gated/);
+  assert.match(readme, /No real secrets are committed/);
+  assert.match(readme, /public preview remains export-only unless auth is explicitly enabled/);
+  assert.match(risks, /Auth\/Persistence Spike Leaks Secrets Or Fakes Security/);
+  assert.match(smoke, /\/api\/auth\/config` returns only public auth configuration/);
+  assert.match(smoke, /Cross-user Project access is blocked/);
+  assert.doesNotMatch(serverSource, /SUPABASE_SECRET_KEY.*sendJson/);
+  assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
+});
+
+test('Bearer token extraction accepts only Authorization bearer tokens', () => {
+  assert.equal(getBearerToken({ headers: {} }), null);
+  assert.equal(getBearerToken({ headers: { authorization: 'Basic abc' } }), null);
+  assert.equal(getBearerToken({ headers: { authorization: 'Bearer   ' } }), null);
+  assert.equal(getBearerToken({ headers: { authorization: 'Bearer abc' } }), 'abc');
+  assert.equal(getBearerToken({ headers: new Headers({ Authorization: 'Bearer token-123' }) }), 'token-123');
+});
+
+test('Auth context fails safely for missing token and missing Supabase config', async () => {
+  const missingToken = await getAuthContext({ headers: {} }, { env: { AUTH_REQUIRED: 'true' } });
+  const missingConfig = await getAuthContext(
+    { headers: { authorization: 'Bearer test-token' } },
+    { env: { AUTH_REQUIRED: 'true' } }
+  );
+
+  assert.equal(missingToken.ok, false);
+  assert.equal(missingToken.status, 401);
+  assert.equal(missingToken.code, 'auth_required');
+  assert.equal(JSON.stringify(missingToken).includes('test-token'), false);
+  assert.equal(missingConfig.ok, false);
+  assert.equal(missingConfig.status, 503);
+  assert.equal(missingConfig.code, 'auth_unconfigured');
+});
+
+test('Auth context uses mocked Supabase validation and returns only safe user identity', async () => {
+  const env = {
+    SUPABASE_URL: 'https://your-project-ref.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_placeholder',
+    SUPABASE_SECRET_KEY: 'sb_secret_your_server_only_secret_key',
+    AUTH_REQUIRED: 'true'
+  };
+  const supabaseClient = {
+    auth: {
+      async getUser(token) {
+        assert.equal(token, 'valid-token');
+        return {
+          data: {
+            user: {
+              id: 'user-123',
+              email: 'TESTER@Example.COM'
+            }
+          },
+          error: null
+        };
+      }
+    }
+  };
+
+  const context = await getAuthContext(
+    { headers: { authorization: 'Bearer valid-token' } },
+    { env, supabaseClient }
+  );
+
+  assert.equal(context.ok, true);
+  assert.deepEqual(context.user, {
+    id: 'user-123',
+    email: 'tester@example.com'
+  });
+  assert.equal(JSON.stringify(context).includes('valid-token'), false);
+  assert.equal('owner_user_id' in context, false);
+});
+
+test('Auth context rejects failed Supabase validation without returning raw token data', async () => {
+  const env = {
+    SUPABASE_URL: 'https://your-project-ref.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_placeholder',
+    SUPABASE_SECRET_KEY: 'sb_secret_your_server_only_secret_key',
+    AUTH_REQUIRED: 'true'
+  };
+  const supabaseClient = {
+    auth: {
+      async getUser() {
+        return {
+          data: { user: null },
+          error: { message: 'invalid' }
+        };
+      }
+    }
+  };
+
+  const context = await getAuthContext(
+    { headers: { authorization: 'Bearer invalid-token' } },
+    { env, supabaseClient }
+  );
+
+  assert.equal(context.ok, false);
+  assert.equal(context.status, 401);
+  assert.equal(context.code, 'invalid_token');
+  assert.equal(JSON.stringify(context).includes('invalid-token'), false);
+});
+
+test('Invite gate normalizes email and allows only active matching invite rows', () => {
+  const now = Date.parse('2026-06-18T12:00:00Z');
+  const user = { email: 'OSCAR@Example.COM' };
+
+  assert.equal(normalizeInviteEmail('  Oscar@Example.COM  '), 'oscar@example.com');
+  assert.equal(evaluateInviteForUser(user, {
+    email: 'oscar@example.com',
+    status: 'invited'
+  }, now).allowed, true);
+  assert.equal(evaluateInviteForUser(user, {
+    email: 'oscar@example.com',
+    status: 'accepted',
+    expires_at: '2026-06-19T12:00:00Z'
+  }, now).allowed, true);
+  assert.equal(evaluateInviteForUser(user, {
+    email: 'other@example.com',
+    status: 'invited'
+  }, now).allowed, false);
+  assert.equal(evaluateInviteForUser(user, {
+    email: 'oscar@example.com',
+    status: 'pending'
+  }, now).allowed, false);
+  assert.equal(evaluateInviteForUser(user, {
+    email: 'oscar@example.com',
+    status: 'revoked'
+  }, now).allowed, false);
+  assert.equal(evaluateInviteForUser(user, {
+    email: 'oscar@example.com',
+    status: 'invited',
+    expires_at: '2026-06-17T12:00:00Z'
+  }, now).code, 'invite_expired');
+});
+
+test('Invite DB helper checks only authenticated email and returns safe allow block status', async () => {
+  const now = Date.parse('2026-06-18T12:00:00Z');
+  const requestedEmails = [];
+  const createMockInviteClient = (row, error = null) => ({
+    from(table) {
+      assert.equal(table, 'beta_invites');
+      return {
+        select(columns) {
+          assert.equal(columns, 'email,status,expires_at,accepted_at');
+          return {
+            eq(column, value) {
+              assert.equal(column, 'email');
+              requestedEmails.push(value);
+              return {
+                async maybeSingle() {
+                  return { data: row, error };
+                }
+              };
+            }
+          };
+        }
+      };
+    }
+  });
+
+  const invited = await checkInviteForAuthenticatedUser(
+    { email: ' TESTER@Example.COM ' },
+    createMockInviteClient({ email: 'tester@example.com', status: 'invited' }),
+    now
+  );
+  const accepted = await checkInviteForAuthenticatedUser(
+    { email: 'tester@example.com' },
+    createMockInviteClient({ email: 'tester@example.com', status: 'accepted' }),
+    now
+  );
+  const revoked = await checkInviteForAuthenticatedUser(
+    { email: 'tester@example.com' },
+    createMockInviteClient({ email: 'tester@example.com', status: 'revoked' }),
+    now
+  );
+  const expiredStatus = await checkInviteForAuthenticatedUser(
+    { email: 'tester@example.com' },
+    createMockInviteClient({ email: 'tester@example.com', status: 'expired' }),
+    now
+  );
+  const expiredTimestamp = await checkInviteForAuthenticatedUser(
+    { email: 'tester@example.com' },
+    createMockInviteClient({
+      email: 'tester@example.com',
+      status: 'invited',
+      expires_at: '2026-06-17T12:00:00Z'
+    }),
+    now
+  );
+  const missing = await checkInviteForAuthenticatedUser(
+    { email: 'tester@example.com' },
+    createMockInviteClient(null),
+    now
+  );
+  const mismatched = await checkInviteForAuthenticatedUser(
+    { email: 'tester@example.com' },
+    createMockInviteClient({ email: 'other@example.com', status: 'invited' }),
+    now
+  );
+
+  assert.equal(invited.allowed, true);
+  assert.equal(accepted.allowed, true);
+  assert.equal(revoked.allowed, false);
+  assert.equal(expiredStatus.allowed, false);
+  assert.equal(expiredTimestamp.code, 'invite_expired');
+  assert.equal(missing.allowed, false);
+  assert.equal(mismatched.allowed, false);
+  assert.deepEqual(requestedEmails, [
+    'tester@example.com',
+    'tester@example.com',
+    'tester@example.com',
+    'tester@example.com',
+    'tester@example.com',
+    'tester@example.com',
+    'tester@example.com'
+  ]);
+  assert.equal(JSON.stringify(revoked).includes('tester@example.com'), false);
+});
+
+test('Invite request helper creates pending requests without accepting client status', async () => {
+  const inserted = [];
+  const warnings = [];
+  const client = {
+    from(table) {
+      assert.equal(table, 'beta_invites');
+      return {
+        async insert(payload) {
+          inserted.push(payload);
+          return { error: null };
+        }
+      };
+    }
+  };
+
+  const normalized = normalizeBetaInviteRequest({
+    email: ' NEW@Example.COM ',
+    name: '  Ada   Producer  ',
+    context: ' Friday show ',
+    status: 'invited',
+    accepted_at: '2026-06-18T12:00:00Z',
+    expires_at: '2026-06-18T12:00:00Z'
+  });
+  const invalid = normalizeBetaInviteRequest({ email: 'not-an-email' });
+  const result = await submitBetaInviteRequest({
+    email: ' NEW@Example.COM ',
+    name: '  Ada   Producer  ',
+    context: ' Friday show ',
+    status: 'invited',
+    accepted_at: '2026-06-18T12:00:00Z'
+  }, client, { logger: { warn: (message) => warnings.push(message) } });
+
+  assert.equal(normalized.ok, true);
+  assert.equal(normalized.email, 'new@example.com');
+  assert.match(normalized.notes, /Name: Ada Producer/);
+  assert.match(normalized.notes, /Context: Friday show/);
+  assert.equal(invalid.ok, false);
+  assert.equal(result.ok, true);
+  assert.equal(result.message, 'Request received. If approved, you’ll be able to sign in with this email.');
+  assert.equal(result.internalStatus, 'created');
+  assert.equal(JSON.stringify(result).includes('created'), false);
+  assert.deepEqual(inserted, [{
+    email: 'new@example.com',
+    status: 'pending',
+    notes: 'Name: Ada Producer\nContext: Friday show'
+  }]);
+  assert.equal('accepted_at' in inserted[0], false);
+  assert.equal('expires_at' in inserted[0], false);
+  assert.deepEqual(warnings, []);
+});
+
+test('Invite request helper returns generic success for duplicate existing rows', async () => {
+  const duplicateClient = {
+    from(table) {
+      assert.equal(table, 'beta_invites');
+      return {
+        async insert(payload) {
+          assert.equal(payload.status, 'pending');
+          return { error: { code: '23505', message: 'duplicate key value violates unique constraint' } };
+        }
+      };
+    }
+  };
+
+  for (const label of ['pending', 'invited', 'accepted', 'revoked']) {
+    const result = await submitBetaInviteRequest({ email: `${label}@example.com` }, duplicateClient);
+    assert.equal(result.ok, true);
+    assert.equal(result.message, 'Request received. If approved, you’ll be able to sign in with this email.');
+    assert.equal(JSON.stringify(result).includes(label), false);
+  }
+});
+
+test('Invite request helper logs safe diagnostics without exposing request details', async () => {
+  const warnings = [];
+  const missingClient = await submitBetaInviteRequest(
+    { email: 'tester@example.com' },
+    null,
+    { logger: { warn: (message) => warnings.push(message) } }
+  );
+  const failedInsert = await submitBetaInviteRequest(
+    { email: 'tester@example.com' },
+    {
+      from(table) {
+        assert.equal(table, 'beta_invites');
+        return {
+          async insert() {
+            return {
+              error: {
+                code: '42501',
+                message: 'permission denied for tester@example.com at https://your-project-ref.supabase.co with sb_secret_value'
+              }
+            };
+          }
+        };
+      }
+    },
+    { logger: { warn: (message) => warnings.push(message) } }
+  );
+
+  assert.equal(missingClient.ok, true);
+  assert.equal(missingClient.internalStatus, 'skipped_no_client');
+  assert.equal(failedInsert.ok, true);
+  assert.equal(failedInsert.internalStatus, 'insert_failed');
+  assert.match(warnings[0], /supabase server client unavailable/);
+  assert.match(warnings[1], /beta invite request insert failed: code=42501/);
+  assert.doesNotMatch(warnings.join('\n'), /tester@example\.com/);
+  assert.doesNotMatch(warnings.join('\n'), /your-project-ref/);
+  assert.doesNotMatch(warnings.join('\n'), /sb_secret/);
+});
+
+test('Admin dashboard token validation fails closed and accepts only bearer token match', () => {
+  const env = { ADMIN_DASHBOARD_TOKEN: 'private-admin-token' };
+
+  assert.deepEqual(validateAdminDashboardRequest({ headers: {} }, {}), {
+    ok: false,
+    status: 503,
+    code: 'admin_unconfigured',
+    message: 'Admin invite funnel is not configured.'
+  });
+  assert.equal(validateAdminDashboardRequest({ headers: {} }, env).status, 401);
+  assert.equal(validateAdminDashboardRequest({
+    headers: { authorization: 'Bearer wrong-token' }
+  }, env).status, 403);
+  assert.deepEqual(validateAdminDashboardRequest({
+    headers: { authorization: 'Bearer private-admin-token' }
+  }, env), { ok: true });
+});
+
+test('Admin invite funnel payload returns grouped counts and safe recent rows', async () => {
+  const queried = [];
+  const rows = [
+    {
+      email: 'Pending@Example.COM',
+      status: 'pending',
+      notes: 'Name: Tester Name\nContext: Morning Show',
+      created_at: '2026-06-30T10:00:00Z',
+      accepted_at: '2026-06-30T10:01:00Z',
+      secret: 'do-not-return'
+    },
+    {
+      email: 'invited@example.com',
+      status: 'invited',
+      notes: '',
+      created_at: '2026-06-29T10:00:00Z',
+      accepted_at: '2026-06-29T10:01:00Z'
+    },
+    {
+      email: 'accepted@example.com',
+      status: 'accepted',
+      notes: '',
+      created_at: '2026-06-28T10:00:00Z',
+      accepted_at: '2026-06-28T10:01:00Z'
+    },
+    {
+      email: 'revoked@example.com',
+      status: 'revoked',
+      notes: '',
+      created_at: '2026-06-27T10:00:00Z',
+      accepted_at: '2026-06-27T10:01:00Z'
+    }
+  ];
+  const supabaseClient = {
+    from(table) {
+      queried.push(['from', table]);
+      return {
+        select(columns) {
+          queried.push(['select', columns]);
+          return {
+            order(column, options) {
+              queried.push(['order', column, options]);
+              return {
+                async limit(limit) {
+                  queried.push(['limit', limit]);
+                  return { data: rows, error: null };
+                }
+              };
+            }
+          };
+        }
+      };
+    }
+  };
+
+  assert.deepEqual(getInviteFunnelCounts(rows), {
+    pending: 1,
+    invited: 1,
+    accepted: 1,
+    revoked: 1
+  });
+  assert.deepEqual(formatInviteFunnelRow(rows[0]), {
+    email: 'pending@example.com',
+    name: 'Tester Name',
+    context: 'Morning Show',
+    status: 'pending',
+    created_at: '2026-06-30T10:00:00Z',
+    accepted_at: '2026-06-30T10:01:00Z'
+  });
+
+  const payload = await getInviteFunnelAdminPayload(supabaseClient, { limit: 20 });
+  assert.equal(payload.ok, true);
+  assert.deepEqual(payload.counts, {
+    pending: 1,
+    invited: 1,
+    accepted: 1,
+    revoked: 1
+  });
+  assert.equal(payload.recent.length, 4);
+  assert.deepEqual(payload.recent[0], {
+    email: 'pending@example.com',
+    name: 'Tester Name',
+    context: 'Morning Show',
+    status: 'pending',
+    created_at: '2026-06-30T10:00:00Z',
+    accepted_at: '2026-06-30T10:01:00Z'
+  });
+  assert.equal('secret' in payload.recent[0], false);
+  assert.deepEqual(queried, [
+    ['from', 'beta_invites'],
+    ['select', 'email,status,notes,created_at,accepted_at'],
+    ['order', 'created_at', { ascending: false }],
+    ['limit', 20]
+  ]);
+});
+
+test('Admin invite funnel payload fails safely when Supabase query is unavailable', async () => {
+  const missing = await getInviteFunnelAdminPayload(null);
+  const failed = await getInviteFunnelAdminPayload({
+    from() {
+      return {
+        select() {
+          return {
+            order() {
+              return {
+                async limit() {
+                  return { data: null, error: { message: 'not allowed' } };
+                }
+              };
+            }
+          };
+        }
+      };
+    }
+  });
+
+  assert.equal(missing.ok, false);
+  assert.equal(missing.status, 503);
+  assert.equal(failed.ok, false);
+  assert.equal(failed.code, 'admin_query_failed');
+});
+
+test('Pass 11Y docs and route boundary keep persistence disabled until secure validation', () => {
+  const passDoc = readFileSync(
+    new URL('../PASS_11Y_SUPABASE_JWT_VALIDATION_AND_INVITE_GATE.md', import.meta.url),
+    'utf8'
+  );
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const workflow = readFileSync(new URL('../WORKFLOW.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const helperSource = readFileSync(new URL('../supabase-config.js', import.meta.url), 'utf8');
+
+  assert.match(passDoc, /Authorization: Bearer <supabase access token>/);
+  assert.match(passDoc, /auth\.getUser\(token\)/);
+  assert.match(passDoc, /Never accept `owner_user_id` from the client/);
+  assert.match(passDoc, /Project persistence remains disabled/);
+  assert.match(passDoc, /Live Supabase testing has not yet been performed/);
+  assert.match(readme, /PASS_11Y_SUPABASE_JWT_VALIDATION_AND_INVITE_GATE\.md/);
+  assert.match(workflow, /must not trust client-supplied ownership fields/);
+  assert.match(risks, /Fake Auth Validation Enables Private Data Exposure/);
+  assert.match(smoke, /Auth-required Project routes reject missing or malformed bearer tokens/);
+  assert.match(serverSource, /getAuthContext/);
+  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(helperSource, /auth\.getUser\(token\)/);
+  assert.doesNotMatch(helperSource, /owner_user_id/);
+});
+
+test('Pass 11Z records local Supabase auth smoke without secrets or persistence claims', () => {
+  const passDoc = readFileSync(
+    new URL('../PASS_11Z_LOCAL_SUPABASE_AUTH_SMOKE.md', import.meta.url),
+    'utf8'
+  );
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(passDoc, /node --env-file=\.env server\.js/);
+  assert.match(passDoc, /curl \/api\/auth\/config/);
+  assert.match(passDoc, /authConfigured`: `true/);
+  assert.match(passDoc, /status`: `auth-required/);
+  assert.match(passDoc, /value redacted/);
+  assert.match(passDoc, /No real Supabase URL or key values are recorded/);
+  assert.match(passDoc, /Magic-link delivery/);
+  assert.match(passDoc, /Real bearer-token validation/);
+  assert.match(passDoc, /Project persistence remained disabled/);
+  assert.match(passDoc, /12A - Supabase Magic Link Request And Callback/);
+  assert.match(readme, /PASS_11Z_LOCAL_SUPABASE_AUTH_SMOKE\.md/);
+  assert.match(readme, /magic-link handling and Project persistence are still deferred/);
+  assert.match(risks, /public Supabase URL and publishable key as client-visible config by design/);
+  assert.match(smoke, /Local Supabase Auth Smoke Status/);
+  assert.match(smoke, /Project persistence remains disabled/);
+  assert.doesNotMatch(passDoc, /sb_secret_(?!your_server_only_secret_key)/);
+});
+
+test('Browser Supabase helper creates client only from public config', async () => {
+  const missingClient = await createBrowserSupabaseClient({ authConfigured: false });
+  const createdClient = { auth: {} };
+  const configuredClient = await createBrowserSupabaseClient({
+    authConfigured: true,
+    publicSupabaseUrl: 'https://your-project-ref.supabase.co',
+    publicSupabaseKey: 'sb_publishable_placeholder'
+  }, {
+    createClient(url, key, options) {
+      assert.equal(url, 'https://your-project-ref.supabase.co');
+      assert.equal(key, 'sb_publishable_placeholder');
+      assert.equal(options.auth.detectSessionInUrl, true);
+      return createdClient;
+    }
+  });
+
+  assert.equal(missingClient, null);
+  assert.equal(configuredClient, createdClient);
+});
+
+test('Magic-link request normalizes email and never calls Supabase for empty email', async () => {
+  let calls = 0;
+  const client = {
+    auth: {
+      async signInWithOtp(payload) {
+        calls += 1;
+        assert.deepEqual(payload, {
+          email: 'tester@example.com',
+          options: {
+            emailRedirectTo: 'http://localhost:8000/?view=designer'
+          }
+        });
+        return { error: null };
+      }
+    }
+  };
+
+  const empty = await requestMagicLink(client, '   ', 'http://localhost:8000');
+  const success = await requestMagicLink(
+    client,
+    ' Tester@Example.COM ',
+    'http://localhost:8000/?view=designer'
+  );
+
+  assert.equal(normalizeAuthEmail(' Tester@Example.COM '), 'tester@example.com');
+  assert.equal(empty.ok, false);
+  assert.equal(empty.code, 'email_required');
+  assert.equal(success.ok, true);
+  assert.equal(success.email, 'tester@example.com');
+  assert.equal(calls, 1);
+});
+
+test('Magic-link request reports generic failure without exposing provider details', async () => {
+  const client = {
+    auth: {
+      async signInWithOtp() {
+        return { error: { message: 'provider secret-ish detail' } };
+      }
+    }
+  };
+
+  const result = await requestMagicLink(client, 'tester@example.com', 'http://localhost:8000');
+
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'magic_link_failed');
+  assert.equal(result.message, 'Could not send magic link.');
+  assert.equal(JSON.stringify(result).includes('provider secret-ish detail'), false);
+});
+
+test('Browser session helpers expose safe session state sign out and disabled persistence smoke', async () => {
+  const session = {
+    access_token: 'mock-access-token',
+    user: {
+      email: 'tester@example.com'
+    }
+  };
+  const client = {
+    auth: {
+      async getSession() {
+        return { data: { session }, error: null };
+      },
+      async signOut() {
+        return { error: null };
+      }
+    }
+  };
+  const current = await getCurrentSession(client);
+  const signedOut = await signOut(client);
+  const smoke = await checkDisabledProjectPersistence('mock-access-token', async (url, options) => {
+    assert.equal(url, '/api/projects');
+    assert.equal(options.headers.Authorization, 'Bearer mock-access-token');
+    return {
+      ok: false,
+      status: 501,
+      async json() {
+        return {
+          ok: false,
+          status: 'not_implemented',
+          authenticated: true,
+          message: 'Authenticated project persistence is not enabled in this spike.'
+        };
+      }
+    };
+  });
+
+  assert.equal(current.ok, true);
+  assert.equal(current.user.email, 'tester@example.com');
+  assert.equal(getAccessToken(current.session), 'mock-access-token');
+  assert.equal(signedOut.ok, true);
+  assert.equal(smoke.authenticated, true);
+  assert.equal(smoke.status, 'not_implemented');
+  assert.equal(JSON.stringify(smoke).includes('mock-access-token'), false);
+});
+
+test('Browser invite status helper sends bearer token without rendering token details', async () => {
+  const missing = await checkBetaInviteStatus('');
+  const allowed = await checkBetaInviteStatus('mock-access-token', async (url, options) => {
+    assert.equal(url, '/api/beta-invites/check');
+    assert.equal(options.headers.Authorization, 'Bearer mock-access-token');
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          ok: true,
+          allowed: true,
+          inviteRequired: true
+        };
+      }
+    };
+  });
+  const blocked = await checkBetaInviteStatus('mock-access-token', async () => ({
+    ok: false,
+    status: 403,
+    async json() {
+      return {
+        ok: false,
+        allowed: false,
+        code: 'invite_required',
+        message: 'Invite required.'
+      };
+    }
+  }));
+
+  assert.equal(missing.code, 'auth_required');
+  assert.equal(allowed.allowed, true);
+  assert.equal(allowed.inviteRequired, true);
+  assert.equal(blocked.allowed, false);
+  assert.equal(blocked.code, 'invite_required');
+  assert.equal(JSON.stringify(blocked).includes('mock-access-token'), false);
+  assert.equal(JSON.stringify(blocked).includes('tester@example.com'), false);
+});
+
+test('Browser invite request helper posts generic access request without privileged fields', async () => {
+  let calls = 0;
+  const empty = await requestBetaInviteAccess({ email: '   ' });
+  const success = await requestBetaInviteAccess({
+    email: ' TESTER@Example.COM ',
+    name: 'Ada',
+    context: 'Friday show',
+    status: 'invited'
+  }, async (url, options) => {
+    calls += 1;
+    assert.equal(url, '/api/beta-invites/request');
+    assert.equal(options.method, 'POST');
+    const body = JSON.parse(options.body);
+    assert.deepEqual(body, {
+      email: 'tester@example.com',
+      name: 'Ada',
+      context: 'Friday show'
+    });
+    assert.equal('status' in body, false);
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          ok: true,
+          message: 'Request received. If approved, you’ll be able to sign in with this email.'
+        };
+      }
+    };
+  });
+
+  assert.equal(empty.ok, false);
+  assert.equal(empty.code, 'email_required');
+  assert.equal(success.ok, true);
+  assert.equal(success.message, 'Request received. If approved, you’ll be able to sign in with this email.');
+  assert.equal(calls, 1);
+});
+
+test('Auth config helper fetches only safe public config shape', async () => {
+  const config = await getAuthConfig(async (url, options) => {
+    assert.equal(url, '/api/auth/config');
+    assert.equal(options.headers.Accept, 'application/json');
+    return {
+      ok: true,
+      async json() {
+        return {
+          authConfigured: true,
+          authRequired: true,
+          publicSupabaseUrl: 'https://your-project-ref.supabase.co',
+          publicSupabaseKey: 'sb_publishable_placeholder',
+          status: 'auth-required'
+        };
+      }
+    };
+  });
+
+  assert.equal(config.authConfigured, true);
+  assert.equal(config.status, 'auth-required');
+  assert.equal('SUPABASE_SECRET_KEY' in config, false);
+});
+
+test('Pass 12A docs and app wiring keep magic-link auth smoke scoped', () => {
+  const passDoc = readFileSync(
+    new URL('../PASS_12A_SUPABASE_MAGIC_LINK_AND_CALLBACK.md', import.meta.url),
+    'utf8'
+  );
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const clientSource = readFileSync(new URL('../supabase-client.js', import.meta.url), 'utf8');
+
+  assert.match(passDoc, /minimal Supabase magic-link request and callback\/session handling/);
+  assert.match(passDoc, /Project persistence remains disabled/);
+  assert.match(passDoc, /SUPABASE_SECRET_KEY` stays server-only/);
+  assert.match(passDoc, /node --env-file=\.env server\.js/);
+  assert.match(passDoc, /Do not claim live smoke passed unless it is manually performed/);
+  assert.match(readme, /PASS_12A_SUPABASE_MAGIC_LINK_AND_CALLBACK\.md/);
+  assert.match(readme, /Project persistence remains disabled/);
+  assert.match(risks, /Magic-Link UX Implies Durable Saved Projects Too Early/);
+  assert.match(smoke, /Local Supabase Magic-Link Smoke/);
+  assert.match(appSource, /requestMagicLink/);
+  assert.match(appSource, /data-authenticated-shell/);
+  assert.match(appSource, /checkDisabledProjectPersistence/);
+  assert.match(clientSource, /signInWithOtp/);
+  assert.match(clientSource, /detectSessionInUrl: true/);
+  assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
+  assert.doesNotMatch(clientSource, /SUPABASE_SECRET_KEY/);
+});
+
+test('Pass 12B records live auth smoke and keeps post-auth UX scoped', () => {
+  const passDoc = readFileSync(
+    new URL('../PASS_12B_SUPABASE_AUTH_UX_SMOKE_POLISH.md', import.meta.url),
+    'utf8'
+  );
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+
+  assert.match(passDoc, /Adam performed live local smoke with private `\.env` values/);
+  assert.match(passDoc, /Magic link sent\. Check your email/);
+  assert.match(passDoc, /Signed-in state appeared/);
+  assert.match(passDoc, /No secret key exposure was reported/);
+  assert.match(passDoc, /Project persistence remained disabled/);
+  assert.match(passDoc, /Continue to Studio opens Home\/Gateway/);
+  assert.match(readme, /PASS_12B_SUPABASE_AUTH_UX_SMOKE_POLISH\.md/);
+  assert.match(readme, /post-auth Continue now defaults to Home/);
+  assert.match(risks, /Send authenticated users to Home\/Gateway after sign-in/);
+  assert.match(smoke, /Live local email-link verification has passed/);
+  assert.match(smoke, /Continue to Studio opens Home\/Gateway after auth/);
+  assert.match(appSource, /buildAuthenticatedGatewayUrl/);
+  assert.match(appSource, /buildViewUrl\('gateway', currentRoute\.sessionId \|\| 'auth-smoke'\)/);
+  assert.match(appSource, /function hasExplicitViewRequest/);
+  assert.match(appSource, /return hasExplicitViewRequest\(\) && \['designer', 'operator', 'output'\]\.includes\(nextRoute\?\.view\)/);
+  assert.match(appSource, /\['designer', 'operator'\]\.includes\(route\?\.view\)/);
+  assert.match(appSource, /data-auth-app-sign-out/);
+  assert.match(appSource, /await signOut\(authenticatedAppContext\.client\)/);
+  assert.match(css, /\.topbar-auth-controls\s*\{/);
+  assert.doesNotMatch(passDoc, /sb_secret_(?!your_server_only_secret_key)/);
+  assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
+});
+
+test('Pass 12C invite allowlist docs and route keep Project persistence disabled', () => {
+  const passDoc = readFileSync(
+    new URL('../PASS_12C_SUPABASE_INVITE_ALLOWLIST_DB_CHECK.md', import.meta.url),
+    'utf8'
+  );
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const helperSource = readFileSync(new URL('../supabase-config.js', import.meta.url), 'utf8');
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const clientSource = readFileSync(new URL('../supabase-client.js', import.meta.url), 'utf8');
+
+  assert.match(passDoc, /authenticated Supabase user email/);
+  assert.match(passDoc, /Client-supplied email is ignored/);
+  assert.match(passDoc, /Project persistence remains disabled/);
+  assert.match(passDoc, /Live DB smoke has not been performed/);
+  assert.match(readme, /PASS_12C_SUPABASE_INVITE_ALLOWLIST_DB_CHECK\.md/);
+  assert.match(readme, /uses the authenticated Supabase user email/);
+  assert.match(risks, /Invite Gate Leaks Tester Emails Or Enables Enumeration/);
+  assert.match(smoke, /Local Supabase Invite Allowlist Smoke/);
+  assert.match(smoke, /Live invite allowlist database smoke/);
+  assert.match(serverSource, /sendBetaInviteCheckResponse/);
+  assert.match(serverSource, /checkInviteForAuthenticatedUser\(authContext\.user, supabaseClient\)/);
+  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(helperSource, /from\('beta_invites'\)/);
+  assert.match(helperSource, /eq\('email', email\)/);
+  assert.match(helperSource, /select\('email,status,expires_at,accepted_at'\)/);
+  assert.match(appSource, /checkBetaInviteStatus/);
+  assert.match(appSource, /data-auth-invite-blocked/);
+  assert.match(appSource, /Invite required/);
+  assert.match(clientSource, /\/api\/beta-invites\/check/);
+  assert.doesNotMatch(serverSource, /owner_user_id/);
+  assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
+  assert.doesNotMatch(clientSource, /SUPABASE_SECRET_KEY/);
+  assert.doesNotMatch(passDoc, /sb_secret_(?!your_server_only_secret_key)/);
+});
+
+test('Auth-required invited sessions can reach clean Output without authenticated gateway chrome', () => {
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const routerSource = readFileSync(new URL('../router.js', import.meta.url), 'utf8');
+  const viewControllerSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+  const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const outputMarkup = readFileSync(new URL('../views.js', import.meta.url), 'utf8');
+
+  assert.match(routerSource, /'output'/);
+  assert.match(viewControllerSource, /route\.view === 'output'/);
+  assert.match(appSource, /const currentRoute = getRoute\(\)/);
+  assert.match(appSource, /renderInviteCheckingGate\(authClient, email, currentRoute\)/);
+  assert.match(appSource, /shouldRenderAuthenticatedSurface\(currentRoute\)/);
+  assert.match(appSource, /function stopPublicPreviewApp/);
+  assert.match(appSource, /root\.removeEventListener\('click', handleInternalNavigation\)/);
+  assert.match(appSource, /window\.removeEventListener\('popstate', handlePopState\)/);
+  assert.match(appSource, /function isExplicitOutputTarget/);
+  assert.match(appSource, /document\.body\.className = 'view-output'/);
+  assert.match(appSource, /root\.innerHTML = ''/);
+  assert.match(appSource, /return hasExplicitViewRequest\(\) && \['designer', 'operator', 'output'\]\.includes\(nextRoute\?\.view\)/);
+  assert.match(appSource, /return hasExplicitViewRequest\(\) && nextRoute\?\.view === 'output'/);
+  assert.match(appSource, /function isCurrentRoutePublicOutput/);
+  assert.match(appSource, /OBS Browser Source does not share the authenticated app session\/cookies/);
+  assert.match(appSource, /startPublicPreviewApp\(\{\s*authenticatedAppContext:/s);
+  assert.match(appSource, /\['designer', 'operator'\]\.includes\(route\?\.view\)/);
+  assert.doesNotMatch(appSource, /\['designer', 'operator', 'output'\]\.includes\(route\?\.view\)/);
+  assert.match(appSource, /data-auth-invite-blocked/);
+  assert.match(serverSource, /sendBetaInviteCheckResponse/);
+  assert.match(serverSource, /checkInviteForAuthenticatedUser\(authContext\.user, supabaseClient\)/);
+  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(outputMarkup, /data-output-root/);
+  assert.doesNotMatch(outputMarkup, /data-authenticated-shell/);
+  assert.doesNotMatch(outputMarkup, /data-auth-sign-out/);
+});
+
+test('Pass 13B OBS-safe output bypasses auth gate without weakening app or API routes', () => {
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const passDoc = readFileSync(
+    new URL('../PASS_13B_OBS_SAFE_OUTPUT_ACCESS.md', import.meta.url),
+    'utf8'
+  );
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+
+  assert.match(appSource, /if \(authConfig\.authRequired && isCurrentRoutePublicOutput\(\)\) \{\s*startPublicPreviewApp\(\);/s);
+  assert.match(appSource, /if \(authConfig\.authRequired\) \{\s*await renderAuthGate\(authConfig\);/s);
+  assert.match(appSource, /return getRoute\(\)\.view === 'output'/);
+  assert.match(appSource, /data-auth-request-form/);
+  assert.match(appSource, /GFX Studio Private Preview/);
+  assert.match(serverSource, /\/api\/beta-invites\/check/);
+  assert.match(serverSource, /\/api\/projects/);
+  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(passDoc, /OBS Browser Source/);
+  assert.match(passDoc, /render-only/);
+  assert.match(passDoc, /does not bypass Designer, Operator, Home, API routes, invite checks, or Project persistence/);
+  assert.match(smoke, /OBS-Safe Output Smoke/);
+  assert.match(smoke, /view=output&session=preview/);
+  assert.match(smoke, /no auth gate/);
+  assert.match(risks, /OBS-Compatible Output Links Are Public Render-Only URLs/);
+  assert.match(readme, /PASS_13B_OBS_SAFE_OUTPUT_ACCESS\.md/);
+  assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
+});
+
+test('Pass 13D auth gate product framing keeps login request access and output boundaries', () => {
+  const passDoc = readFileSync(
+    new URL('../PASS_13D_AUTH_GATE_PRODUCT_FRAMING_POLISH.md', import.meta.url),
+    'utf8'
+  );
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const cssSource = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const outputMarkup = readFileSync(new URL('../views.js', import.meta.url), 'utf8');
+  const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+
+  assert.match(passDoc, /Live graphics for modern streams/);
+  assert.match(passDoc, /Designer — create graphics and layouts/);
+  assert.match(passDoc, /Operator — load, preview, take, and clear live graphics/);
+  assert.match(passDoc, /Output — render the Program feed as a clean browser source/);
+  assert.match(passDoc, /Project persistence remains disabled/);
+  assert.match(appSource, /Live graphics for modern streams/);
+  assert.match(appSource, /Design broadcast graphics, operate them live/);
+  assert.match(appSource, /Designer/);
+  assert.match(appSource, /Operator/);
+  assert.match(appSource, /Output/);
+  assert.match(appSource, /Enter GFX Studio/);
+  assert.match(appSource, /Use your invited email to receive a magic link/);
+  assert.match(appSource, /Not invited yet\? Request access and Adam will review it manually/);
+  assert.match(appSource, /Project saving is not enabled yet/);
+  assert.match(appSource, /\.gfxproject\.json/);
+  assert.match(appSource, /data-auth-form/);
+  assert.match(appSource, /data-auth-request-form/);
+  assert.match(cssSource, /\.auth-layout/);
+  assert.match(cssSource, /\.auth-hero/);
+  assert.match(cssSource, /\.auth-workflow/);
+  assert.match(smoke, /Auth Gate Product Framing Smoke/);
+  assert.match(smoke, /Live graphics for modern streams/);
+  assert.match(smoke, /Enter GFX Studio/);
+  assert.match(readme, /PASS_13D_AUTH_GATE_PRODUCT_FRAMING_POLISH\.md/);
+  assert.match(serverSource, /\/api\/beta-invites\/check/);
+  assert.match(serverSource, /\/api\/projects/);
+  assert.doesNotMatch(outputMarkup, /Live graphics for modern streams/);
+  assert.doesNotMatch(outputMarkup, /data-auth-request-form/);
+  assert.doesNotMatch(outputMarkup, /data-auth-sign-out/);
+  assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
+});
+
+test('Pass 13E invite funnel admin endpoint is token protected read only and documented', () => {
+  const passDoc = readFileSync(
+    new URL('../PASS_13E_INVITE_FUNNEL_ADMIN_DASHBOARD.md', import.meta.url),
+    'utf8'
+  );
+  const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const helperSource = readFileSync(new URL('../supabase-config.js', import.meta.url), 'utf8');
+  const envExample = readFileSync(new URL('../.env.example', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+
+  assert.match(envExample, /ADMIN_DASHBOARD_TOKEN=replace-with-private-admin-token/);
+  assert.match(serverSource, /\/api\/admin\/invite-funnel/);
+  assert.match(serverSource, /sendAdminInviteFunnelResponse/);
+  assert.match(serverSource, /validateAdminDashboardRequest\(request\)/);
+  assert.match(serverSource, /getInviteFunnelAdminPayload\(createSupabaseServerClient\(\)\)/);
+  assert.match(helperSource, /ADMIN_DASHBOARD_TOKEN/);
+  assert.match(helperSource, /select\('email,status,notes,created_at,accepted_at'\)/);
+  assert.match(helperSource, /order\('created_at', \{ ascending: false \}\)/);
+  assert.match(helperSource, /limit\(limit\)/);
+  assert.match(helperSource, /counts: getInviteFunnelCounts\(rows\)/);
+  assert.match(helperSource, /recent: rows\.map\(formatInviteFunnelRow\)/);
+  assert.match(passDoc, /GET \/api\/admin\/invite-funnel/);
+  assert.match(passDoc, /read-only/);
+  assert.match(passDoc, /No status mutation is performed/);
+  assert.match(smoke, /Invite Funnel Admin Endpoint Smoke/);
+  assert.match(risks, /Invite Funnel Admin Endpoint Exposes Tester Data/);
+  assert.match(readme, /PASS_13E_INVITE_FUNNEL_ADMIN_DASHBOARD\.md/);
+  assert.match(serverSource, /\/api\/beta-invites\/check/);
+  assert.match(serverSource, /\/api\/projects/);
+  assert.doesNotMatch(serverSource, /SUPABASE_SECRET_KEY.*sendJson/);
+  assert.doesNotMatch(passDoc, /sb_secret_(?!your_server_only_secret_key)/);
+});
+
+test('Pass 12H auth gate request access stays branded scoped and non-enumerating', () => {
+  const passDoc = readFileSync(
+    new URL('../PASS_12H_AUTH_GATE_REQUEST_ACCESS.md', import.meta.url),
+    'utf8'
+  );
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const helperSource = readFileSync(new URL('../supabase-config.js', import.meta.url), 'utf8');
+  const clientSource = readFileSync(new URL('../supabase-client.js', import.meta.url), 'utf8');
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const cssSource = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
+  const migration = readFileSync(new URL('../supabase/migrations/0002_beta_invite_requests.sql', import.meta.url), 'utf8');
+
+  assert.match(passDoc, /GFX Studio Private Preview/);
+  assert.match(passDoc, /Project persistence remains disabled/);
+  assert.match(passDoc, /non-enumerating/);
+  assert.match(readme, /PASS_12H_AUTH_GATE_REQUEST_ACCESS\.md/);
+  assert.match(risks, /Invite Request Flow Becomes An Approval Or Enumeration Endpoint/);
+  assert.match(smoke, /Auth Gate Request Access Smoke/);
+  assert.match(serverSource, /\/api\/beta-invites\/request/);
+  assert.match(serverSource, /submitBetaInviteRequest\(body, createSupabaseServerClient\(\)\)/);
+  assert.match(serverSource, /ok: result\.ok/);
+  assert.match(serverSource, /message: result\.message/);
+  assert.doesNotMatch(serverSource, /internalStatus/);
+  assert.match(helperSource, /status: 'pending'/);
+  assert.match(helperSource, /beta invite request insert failed/);
+  assert.match(helperSource, /sanitizeDiagnosticValue/);
+  assert.match(helperSource, /isDuplicateInviteRequestError/);
+  assert.match(clientSource, /requestBetaInviteAccess/);
+  assert.match(clientSource, /\/api\/beta-invites\/request/);
+  assert.match(appSource, /GFX Studio Private Preview/);
+  assert.match(appSource, /data-auth-request-form/);
+  assert.match(appSource, /Request access/);
+  assert.match(cssSource, /body\.view-auth[\s\S]*background: #030407/);
+  assert.match(cssSource, /\.auth-request/);
+  assert.match(migration, /'pending'/);
+  assert.match(migration, /grant select, insert on table public\.beta_invites to service_role/);
+  assert.doesNotMatch(serverSource, /owner_user_id/);
+  assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
+  assert.doesNotMatch(clientSource, /SUPABASE_SECRET_KEY/);
+});
