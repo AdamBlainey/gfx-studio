@@ -102,6 +102,19 @@ Mitigation:
 - Decide what is saved project state versus live-only state.
 - Do not bolt backend persistence onto the current session model without a plan.
 
+### Risk: First Project Persistence Blurs Authoring State And Live State
+
+Account-owned Projects need to save Show authoring work without accidentally restoring anything live. If Operator Preview, Program, or Output state is persisted or restored with a Project, reopening a Show could make content appear on-air without an explicit Operator action.
+
+Mitigation:
+- Treat `PASS_14A_PROJECT_PERSISTENCE_ARCHITECTURE_PLAN.md` as the source of truth for the first persistence milestone.
+- Persist saved graphics, Brand state, Include in Show metadata, supported assets, and Operator Sequence rows/order.
+- Strip/reset Operator Preview, Operator Program, clean Output, active route, auth data, imported owner ids, Supabase ids, and Output tokens on save/import/open.
+- Keep `.gfxproject.json` export portable and authority-free.
+- Add cross-user API and RLS tests before enabling `/api/projects`.
+- Plan per-Project render-only Output tokens before using durable Projects for encoder links.
+- Keep embedded image persistence capped or defer it until object storage/CDN is implemented.
+
 ### Risk: Image Assets Are Not Production-Backed Storage
 
 Image assets are currently session/local/data URL style. This supports Designer reuse and Operator snapshot isolation, but it is not production media storage.

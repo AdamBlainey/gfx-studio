@@ -179,6 +179,30 @@ Run only after a first-party Request Access flow is explicitly implemented.
 - [ ] AUTH_REQUIRED=false public/local preview behavior still works.
 - [ ] Server warnings for skipped client or insert failure are safe and do not include request email, keys, project refs, tokens, cookies, or magic-link URLs.
 
+## Future Project Persistence Smoke
+
+Run only after account-owned Project persistence is explicitly implemented.
+
+- [ ] Signed-in user can create an owned Project/Show.
+- [ ] Signed-in Home lists only the current user's Projects.
+- [ ] Signed-in user can open their own Project.
+- [ ] Signed-in user can rename their own Project.
+- [ ] Designer saved graphics, layers, Brand state, Include in Show metadata, and supported image assets survive refresh.
+- [ ] Operator Sequence rows and order survive refresh.
+- [ ] Work survives sign out and sign back in.
+- [ ] Opening or reopening a Project resets Operator Preview.
+- [ ] Opening or reopening a Project resets Operator Program.
+- [ ] Opening or reopening a Project leaves clean Output blank until an explicit Take.
+- [ ] Importing `.gfxproject.json` creates a new owned Project copy for the signed-in user.
+- [ ] Imported files do not carry owner ids, Project ids, Supabase ids, Output tokens, Preview, Program, or Output state.
+- [ ] Export remains portable and authority-free.
+- [ ] User A cannot list, open, rename, save, archive, or delete User B's Project.
+- [ ] Client-provided `owner_user_id` is ignored or rejected server-side.
+- [ ] Oversized Project JSON and unsupported image assets are rejected with a clear user-facing error.
+- [ ] `/api/projects` without a valid bearer token returns `401`.
+- [ ] `/api/projects` responses do not expose secrets, tokens, invite rows, tester emails, or other users' Project data.
+- [ ] Output remains Program-only and unchanged by persistence work.
+
 ## Auth Gate Product Framing Smoke
 
 - [ ] Hosted/private-preview auth gate uses black MixUp-style background treatment.

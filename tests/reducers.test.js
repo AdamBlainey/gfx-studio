@@ -1047,6 +1047,26 @@ test('Pass 13I docs cover shape clarity and broadcast status colors', () => {
   assert.match(smoke, /Program badge\/status is red/);
 });
 
+test('Pass 14A Project persistence plan preserves live-state and security boundaries', () => {
+  const doc = readFileSync(new URL('../PASS_14A_PROJECT_PERSISTENCE_ARCHITECTURE_PLAN.md', import.meta.url), 'utf8');
+  const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /planning pass only/);
+  assert.match(doc, /Operator Preview, Operator Program, and clean Output should reset/);
+  assert.match(doc, /Derive `owner_user_id` from JWT subject/);
+  assert.match(doc, /Import files are data only; they never carry access/);
+  assert.match(doc, /Future Output token columns/);
+  assert.match(doc, /Option A: Temporarily Persist Embedded Image Assets With Strict Limits/);
+  assert.match(doc, /14B: Schema \/ API \/ RLS Foundation/);
+  assert.match(doc, /User A cannot list\/open\/update\/archive User B's Project/);
+  assert.match(risks, /First Project Persistence Blurs Authoring State And Live State/);
+  assert.match(risks, /Plan per-Project render-only Output tokens/);
+  assert.match(smoke, /## Future Project Persistence Smoke/);
+  assert.match(smoke, /Opening or reopening a Project resets Operator Preview/);
+  assert.match(smoke, /Imported files do not carry owner ids, Project ids, Supabase ids, Output tokens, Preview, Program, or Output state/);
+});
+
 test('Staging smoke docs cover online preview route and Output boundaries', () => {
   const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
 
