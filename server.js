@@ -4,13 +4,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { applyGraphicsAction } from './graphics-actions.js';
+import { handleProjectPersistenceRequest } from './project-persistence.js';
 import { createDefaultSession, repairSessionState } from './session-model.js';
 import {
   checkInviteForAuthenticatedUser,
   createSupabaseServerClient,
   getInviteFunnelAdminPayload,
   getAuthContext,
-  getDisabledProjectPersistencePayload,
   getPublicSupabaseConfig,
   getSupabaseServerConfig,
   submitBetaInviteRequest,
@@ -57,7 +57,10 @@ const server = http.createServer(async (request, response) => {
     }
 
     if (url.pathname === '/api/projects' || url.pathname.startsWith('/api/projects/')) {
-      return sendDisabledProjectPersistenceResponse(request, response);
+      return handleProjectPersistenceRequest(request, response, url, {
+        sendJson,
+        readJsonBody
+      });
     }
 
     if (url.pathname.startsWith('/api/sessions/')) {
@@ -74,23 +77,6 @@ const server = http.createServer(async (request, response) => {
 server.listen(PORT, HOST, () => {
   console.log(`GFX Studio server listening on http://localhost:${PORT}`);
 });
-
-async function sendDisabledProjectPersistenceResponse(request, response) {
-  const config = getSupabaseServerConfig();
-
-  if (config.authRequired) {
-    const authContext = await getAuthContext(request);
-    if (!authContext.ok) {
-      return sendJson(response, authContext.status, authContext);
-    }
-
-    return sendJson(response, 501, getDisabledProjectPersistencePayload(process.env, {
-      authenticated: true
-    }));
-  }
-
-  return sendJson(response, 501, getDisabledProjectPersistencePayload());
-}
 
 async function sendBetaInviteCheckResponse(request, response) {
   const config = getSupabaseServerConfig();

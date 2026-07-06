@@ -601,6 +601,25 @@ Badges and shortcuts:
 - [ ] Clear Both blanks Output.
 - [ ] Output renders text, image, rectangle, strip, pill, badge, star, rotation, and shape skew from Program snapshots.
 
+## Project Persistence API Smoke
+
+- [ ] With auth required, `/api/projects` without a bearer token returns `401 auth_required`.
+- [ ] With `PROJECT_PERSISTENCE_ENABLED=false`, authenticated `/api/projects` fails closed with `503 persistence_disabled`.
+- [ ] With `PROJECT_PERSISTENCE_ENABLED=true` and Supabase server config present, authenticated `GET /api/projects` returns Project summaries only.
+- [ ] `GET /api/projects` does not include full `project_json`.
+- [ ] Authenticated `POST /api/projects` creates a Project owned by the authenticated user, not any client-supplied owner field.
+- [ ] Authenticated `GET /api/projects/:id` opens only an owned Project and updates `last_opened_at`.
+- [ ] Authenticated `PUT /api/projects/:id` saves a sanitized whole Project document.
+- [ ] Authenticated `PATCH /api/projects/:id` renames a Project.
+- [ ] Authenticated `PATCH /api/projects/:id` archives a Project.
+- [ ] Authenticated `POST /api/projects/import` creates a new owned imported copy.
+- [ ] Optional `GET /api/projects/:id/export` returns portable authority-free `.gfxproject.json` content.
+- [ ] Missing or cross-user Project access returns `404 project_not_found`.
+- [ ] Saved/imported/exported Project documents contain no Preview, Program, Output, Output token, auth, invite, admin, or owner authority fields.
+- [ ] Unsupported embedded assets are rejected with `unsupported_asset`.
+- [ ] Oversized Project documents are rejected with `project_too_large`.
+- [ ] Output remains Program-only and unchanged by Project API calls.
+
 ## Full Rehearsal Smoke
 
 Run the fuller script in `PASS_10K_REHEARSAL_CHECKLIST_AND_BETA_GAPS.md` before 11B Local Project/Show Gateway UI prototype work. This shorter list is a quick smoke companion:
@@ -624,5 +643,5 @@ Run the fuller script in `PASS_10K_REHEARSAL_CHECKLIST_AND_BETA_GAPS.md` before 
 
 - [ ] Exact Designer/Operator drag insertion-marker parity remains deferred unless a future pass proves it without breaking reorder.
 - [ ] Sports widgets/clocks/scores are future Elements/modules, not current MVP smoke.
-- [ ] Persistence/project management is not implemented and should not be smoke-tested as if it exists.
+- [ ] Home/Designer/Operator UI wiring to persisted Projects is not implemented and should not be smoke-tested as if it exists.
 - [ ] True rendered thumbnail/cache architecture is deferred until project model planning.

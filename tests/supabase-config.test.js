@@ -86,6 +86,7 @@ test('Supabase env example uses placeholders and keeps env files ignored', () =>
   assert.match(envExample, /SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_publishable_key/);
   assert.match(envExample, /SUPABASE_SECRET_KEY=sb_secret_your_server_only_secret_key/);
   assert.match(envExample, /AUTH_REQUIRED=false/);
+  assert.match(envExample, /PROJECT_PERSISTENCE_ENABLED=false/);
   assert.match(envExample, /ADMIN_DASHBOARD_TOKEN=replace-with-private-admin-token/);
   assert.match(envExample, /Never commit a real `\.env` file/);
   assert.match(envExample, /server-only/);
@@ -119,6 +120,23 @@ test('Supabase schema draft includes project ownership RLS and invite safety', (
   assert.match(requestMigration, /Do not grant beta_invites read access to anon or authenticated/);
 });
 
+test('Pass 14B Project persistence migration grants API roles without anon access', () => {
+  const migration = readFileSync(
+    new URL('../supabase/migrations/0003_project_persistence_foundation.sql', import.meta.url),
+    'utf8'
+  );
+
+  assert.match(migration, /alter table public\.projects enable row level security/);
+  assert.match(migration, /owner_user_id = auth\.uid\(\)/);
+  assert.match(migration, /grant usage on schema public to service_role/);
+  assert.match(migration, /grant select, insert, update, delete on table public\.projects to service_role/);
+  assert.match(migration, /grant usage on schema public to authenticated/);
+  assert.match(migration, /grant select, insert, update, delete on table public\.projects to authenticated/);
+  assert.match(migration, /service_role[\s\S]*server-only[\s\S]*bypasses RLS/);
+  assert.match(migration, /notify pgrst, 'reload schema'/);
+  assert.doesNotMatch(migration, /grant .*public\.projects to anon/);
+});
+
 test('Server and client auth spike stay gated and do not expose secrets', () => {
   const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
   const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
@@ -128,7 +146,7 @@ test('Server and client auth spike stay gated and do not expose secrets', () => 
 
   assert.match(serverSource, /\/api\/auth\/config/);
   assert.match(serverSource, /\/api\/projects/);
-  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(serverSource, /handleProjectPersistenceRequest/);
   assert.match(appSource, /getAuthConfig/);
   assert.match(appSource, /if \(authConfig\.authRequired\)/);
   assert.match(appSource, /view-auth/);
@@ -622,7 +640,7 @@ test('Pass 11Y docs and route boundary keep persistence disabled until secure va
   assert.match(risks, /Fake Auth Validation Enables Private Data Exposure/);
   assert.match(smoke, /Auth-required Project routes reject missing or malformed bearer tokens/);
   assert.match(serverSource, /getAuthContext/);
-  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(serverSource, /handleProjectPersistenceRequest/);
   assert.match(helperSource, /auth\.getUser\(token\)/);
   assert.doesNotMatch(helperSource, /owner_user_id/);
 });
@@ -955,7 +973,7 @@ test('Pass 12C invite allowlist docs and route keep Project persistence disabled
   assert.match(smoke, /Live invite allowlist database smoke/);
   assert.match(serverSource, /sendBetaInviteCheckResponse/);
   assert.match(serverSource, /checkInviteForAuthenticatedUser\(authContext\.user, supabaseClient\)/);
-  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(serverSource, /handleProjectPersistenceRequest/);
   assert.match(helperSource, /from\('beta_invites'\)/);
   assert.match(helperSource, /eq\('email', email\)/);
   assert.match(helperSource, /select\('email,status,expires_at,accepted_at'\)/);
@@ -997,7 +1015,7 @@ test('Auth-required invited sessions can reach clean Output without authenticate
   assert.match(appSource, /data-auth-invite-blocked/);
   assert.match(serverSource, /sendBetaInviteCheckResponse/);
   assert.match(serverSource, /checkInviteForAuthenticatedUser\(authContext\.user, supabaseClient\)/);
-  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(serverSource, /handleProjectPersistenceRequest/);
   assert.match(outputMarkup, /data-output-root/);
   assert.doesNotMatch(outputMarkup, /data-authenticated-shell/);
   assert.doesNotMatch(outputMarkup, /data-auth-sign-out/);
@@ -1021,7 +1039,7 @@ test('Pass 13B OBS-safe output bypasses auth gate without weakening app or API r
   assert.match(appSource, /GFX Studio Private Preview/);
   assert.match(serverSource, /\/api\/beta-invites\/check/);
   assert.match(serverSource, /\/api\/projects/);
-  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(serverSource, /handleProjectPersistenceRequest/);
   assert.match(passDoc, /OBS Browser Source/);
   assert.match(passDoc, /render-only/);
   assert.match(passDoc, /does not bypass Designer, Operator, Home, API routes, invite checks, or Project persistence/);

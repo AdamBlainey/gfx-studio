@@ -9,6 +9,12 @@ import {
 import { applyGraphicsAction } from '../graphics-actions.js';
 import { serializeProject } from '../project-io.js';
 import {
+  createProjectInsertRow,
+  createProjectSummary,
+  handleProjectPersistenceRequest,
+  sanitizeProjectDocument
+} from '../project-persistence.js';
+import {
   addGatewayNewShow,
   addImportedGatewayShow,
   createGatewayShowExportPayload,
@@ -221,6 +227,393 @@ function createOperatorActions(session) {
     clearBoth: () => applyGraphicsAction(session, { type: 'clearBoth' })
   };
 }
+
+function createProjectApiResponseRecorder() {
+  return {
+    status: null,
+    payload: null,
+    sendJson(_response, status, payload) {
+      this.status = status;
+      this.payload = payload;
+      return payload;
+    }
+  };
+}
+
+function createProjectApiRequest(method = 'GET') {
+  return {
+    method,
+    headers: {
+      authorization: 'Bearer test-token'
+    }
+  };
+}
+
+function createMockProjectSupabase(rows = []) {
+  const calls = [];
+  const tableRows = [...rows];
+
+  function createBuilder(table) {
+    const builder = {
+      table,
+      filters: [],
+      selected: '',
+      insertPayload: null,
+      updatePayload: null,
+      maybeSingleRequested: false,
+      singleRequested: false,
+      select(value) {
+        this.selected = value;
+        return this;
+      },
+      eq(column, value) {
+        this.filters.push({ type: 'eq', column, value });
+        return this;
+      },
+      is(column, value) {
+        this.filters.push({ type: 'is', column, value });
+        return this;
+      },
+      order(column, options) {
+        this.orderBy = { column, options };
+        return Promise.resolve({ data: tableRows, error: null });
+      },
+      insert(payload) {
+        this.insertPayload = payload;
+        calls.push({ type: 'insert', table, payload });
+        return this;
+      },
+      update(payload) {
+        this.updatePayload = payload;
+        calls.push({ type: 'update', table, payload, builder: this });
+        return this;
+      },
+      single() {
+        this.singleRequested = true;
+        const inserted = {
+          id: 'project-created',
+          created_at: '2026-07-06T00:00:00.000Z',
+          updated_at: '2026-07-06T00:00:00.000Z',
+          last_opened_at: null,
+          archived_at: null,
+          ...this.insertPayload
+        };
+        return Promise.resolve({ data: inserted, error: null });
+      },
+      maybeSingle() {
+        this.maybeSingleRequested = true;
+        const idFilter = this.filters.find((filter) => filter.column === 'id')?.value;
+        const ownerFilter = this.filters.find((filter) => filter.column === 'owner_user_id')?.value;
+        const row = tableRows.find((candidate) => (
+          (!idFilter || candidate.id === idFilter) &&
+          (!ownerFilter || candidate.owner_user_id === ownerFilter)
+        ));
+
+        if (!row) return Promise.resolve({ data: null, error: null });
+
+        return Promise.resolve({
+          data: {
+            ...row,
+            ...this.updatePayload
+          },
+          error: null
+        });
+      }
+    };
+
+    calls.push({ type: 'from', table, builder });
+    return builder;
+  }
+
+  return {
+    calls,
+    auth: {
+      async getUser() {
+        return {
+          data: {
+            user: {
+              id: 'auth-user-1',
+              email: 'tester@example.com'
+            }
+          },
+          error: null
+        };
+      }
+    },
+    from: createBuilder
+  };
+}
+
+test('Pass 14B project sanitation strips authority and live runtime fields', () => {
+  const result = sanitizeProjectDocument({
+    name: '  Friday Show  ',
+    owner_user_id: 'client-owner',
+    ownerUserId: 'client-owner',
+    projectId: 'client-project',
+    outputToken: 'secret-output-token',
+    output_token_hash: 'secret-output-hash',
+    auth: { accessToken: 'secret' },
+    invite: { email: 'tester@example.com' },
+    admin: { token: 'admin-secret' },
+    operatorPreviewGraphic: { id: 'preview' },
+    programGraphic: { id: 'program' },
+    outputState: { live: true },
+    selectedLayerId: 'text-1',
+    undoStack: [{ id: 'old-state' }],
+    clipboard: { copiedLayer: 'text-1' },
+    savedGraphics: [{
+      id: 'graphic-one',
+      name: 'Lower Third',
+      layers: [{
+        id: 'text-1',
+        type: 'text',
+        text: 'Hello',
+        metadata: {
+          outputToken: 'nested-secret'
+        }
+      }]
+    }],
+    operatorSequences: [{
+      id: 'main',
+      name: 'Main',
+      items: [
+        { id: 'row-1', graphicId: 'graphic-one' },
+        { id: 'row-2', graphicId: 'missing-graphic' }
+      ],
+      metadata: {
+        ownerUserId: 'nested-owner'
+      }
+    }],
+    metadata: {
+      outputTokenHash: 'nested-token-hash'
+    }
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.project.name, 'Friday Show');
+  assert.equal(result.project.operatorSequences[0].items.length, 1);
+  assert.equal(result.project.operatorSequences[0].items[0].graphicId, 'graphic-one');
+
+  const serialized = JSON.stringify(result.project);
+  assert.equal(serialized.includes('client-owner'), false);
+  assert.equal(serialized.includes('secret-output-token'), false);
+  assert.equal(serialized.includes('secret-output-hash'), false);
+  assert.equal(serialized.includes('nested-secret'), false);
+  assert.equal(serialized.includes('preview'), false);
+  assert.equal(serialized.includes('program'), false);
+  assert.equal(serialized.includes('tester@example.com'), false);
+});
+
+test('Pass 14B project sanitation rejects unsafe embedded assets and oversized documents', () => {
+  const unsupportedAsset = sanitizeProjectDocument({
+    name: 'Unsafe Asset',
+    assets: {
+      logo: {
+        id: 'logo',
+        type: 'image',
+        mimeType: 'image/svg+xml',
+        dataUrl: 'data:image/svg+xml;base64,PHN2Zy8+'
+      }
+    },
+    assetOrder: ['logo']
+  });
+
+  const oversized = sanitizeProjectDocument({
+    name: 'Huge Show',
+    savedGraphics: [{
+      id: 'graphic-one',
+      name: 'Huge Graphic',
+      layers: [{
+        id: 'text-one',
+        type: 'text',
+        text: 'x'.repeat(5 * 1024 * 1024 + 1)
+      }]
+    }]
+  });
+
+  assert.equal(unsupportedAsset.ok, false);
+  assert.equal(unsupportedAsset.status, 400);
+  assert.equal(unsupportedAsset.code, 'unsupported_asset');
+  assert.equal(oversized.ok, false);
+  assert.equal(oversized.status, 413);
+  assert.equal(oversized.code, 'project_too_large');
+});
+
+test('Pass 14B project summaries omit full Project JSON', () => {
+  const summary = createProjectSummary({
+    id: 'project-one',
+    name: 'Show One',
+    schema_version: 1,
+    source: 'created',
+    updated_at: '2026-07-06T00:00:00.000Z',
+    last_opened_at: null,
+    project_json: {
+      name: 'Show One',
+      savedGraphics: [{ id: 'graphic-one', name: 'One' }],
+      operatorSequences: [{ id: 'main', items: [{ id: 'row-one', graphicId: 'graphic-one' }] }],
+      assets: {
+        logo: {
+          id: 'logo',
+          type: 'image',
+          mimeType: 'image/png'
+        }
+      }
+    }
+  });
+
+  assert.deepEqual(summary, {
+    id: 'project-one',
+    name: 'Show One',
+    schemaVersion: 1,
+    source: 'created',
+    updatedAt: '2026-07-06T00:00:00.000Z',
+    lastOpenedAt: null,
+    graphicCount: 1,
+    sequenceCount: 1,
+    assetCount: 1
+  });
+  assert.equal('project_json' in summary, false);
+  assert.equal('project' in summary, false);
+});
+
+test('Pass 14B Project API rejects missing auth before disabled persistence response', async () => {
+  const recorder = createProjectApiResponseRecorder();
+
+  await handleProjectPersistenceRequest(
+    { method: 'GET', headers: {} },
+    {},
+    new URL('http://localhost/api/projects'),
+    {
+      env: {
+        PROJECT_PERSISTENCE_ENABLED: 'false',
+        AUTH_REQUIRED: 'true',
+        SUPABASE_URL: 'https://example.supabase.co',
+        SUPABASE_PUBLISHABLE_KEY: 'public-key',
+        SUPABASE_SECRET_KEY: 'secret-key'
+      },
+      supabaseClient: createMockProjectSupabase(),
+      sendJson: recorder.sendJson.bind(recorder),
+      readJsonBody: async () => ({})
+    }
+  );
+
+  assert.equal(recorder.status, 401);
+  assert.equal(recorder.payload.code, 'auth_required');
+});
+
+test('Pass 14B Project API creates owned rows from authenticated user id', async () => {
+  const recorder = createProjectApiResponseRecorder();
+  const supabase = createMockProjectSupabase();
+
+  await handleProjectPersistenceRequest(
+    createProjectApiRequest('POST'),
+    {},
+    new URL('http://localhost/api/projects'),
+    {
+      env: {
+        PROJECT_PERSISTENCE_ENABLED: 'true',
+        AUTH_REQUIRED: 'true',
+        SUPABASE_URL: 'https://example.supabase.co',
+        SUPABASE_PUBLISHABLE_KEY: 'public-key',
+        SUPABASE_SECRET_KEY: 'secret-key'
+      },
+      supabaseClient: supabase,
+      sendJson: recorder.sendJson.bind(recorder),
+      readJsonBody: async () => ({
+        name: 'Owned Show',
+        owner_user_id: 'client-owner',
+        project: {
+          name: 'Owned Show',
+          owner_user_id: 'client-owner',
+          outputToken: 'secret',
+          savedGraphics: [{ id: 'graphic-one', name: 'Graphic One' }]
+        }
+      })
+    }
+  );
+
+  const insertCall = supabase.calls.find((call) => call.type === 'insert');
+  const insertedJson = JSON.stringify(insertCall.payload.project_json);
+
+  assert.equal(recorder.status, 201);
+  assert.equal(insertCall.payload.owner_user_id, 'auth-user-1');
+  assert.equal(insertCall.payload.owner_user_id === 'client-owner', false);
+  assert.equal(insertedJson.includes('client-owner'), false);
+  assert.equal(insertedJson.includes('secret'), false);
+});
+
+test('Pass 14B Project API owner-scopes open and update queries', async () => {
+  const projectRow = createProjectInsertRow({
+    ownerUserId: 'auth-user-1',
+    name: 'Owned Show',
+    project: sanitizeProjectDocument({
+      name: 'Owned Show',
+      savedGraphics: [{ id: 'graphic-one', name: 'Graphic One' }]
+    }).project,
+    schemaVersion: 1,
+    source: 'created',
+    documentBytes: 200
+  });
+  const supabase = createMockProjectSupabase([{
+    id: 'project-one',
+    created_at: '2026-07-06T00:00:00.000Z',
+    updated_at: '2026-07-06T00:00:00.000Z',
+    last_opened_at: null,
+    archived_at: null,
+    ...projectRow
+  }]);
+  const openRecorder = createProjectApiResponseRecorder();
+  const saveRecorder = createProjectApiResponseRecorder();
+  const env = {
+    PROJECT_PERSISTENCE_ENABLED: 'true',
+    AUTH_REQUIRED: 'true',
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'public-key',
+    SUPABASE_SECRET_KEY: 'secret-key'
+  };
+
+  await handleProjectPersistenceRequest(
+    createProjectApiRequest('GET'),
+    {},
+    new URL('http://localhost/api/projects/project-one'),
+    {
+      env,
+      supabaseClient: supabase,
+      sendJson: openRecorder.sendJson.bind(openRecorder),
+      readJsonBody: async () => ({})
+    }
+  );
+
+  await handleProjectPersistenceRequest(
+    createProjectApiRequest('PUT'),
+    {},
+    new URL('http://localhost/api/projects/project-one'),
+    {
+      env,
+      supabaseClient: supabase,
+      sendJson: saveRecorder.sendJson.bind(saveRecorder),
+      readJsonBody: async () => ({
+        name: 'Renamed Owned Show',
+        project: {
+          name: 'Renamed Owned Show',
+          programGraphic: { id: 'live' },
+          savedGraphics: [{ id: 'graphic-one', name: 'Graphic One' }]
+        }
+      })
+    }
+  );
+
+  const projectBuilders = supabase.calls
+    .filter((call) => call.type === 'from' && call.table === 'projects')
+    .map((call) => call.builder);
+  const scopedBuilders = projectBuilders.filter((builder) => (
+    builder.filters.some((filter) => filter.column === 'owner_user_id' && filter.value === 'auth-user-1')
+  ));
+
+  assert.equal(openRecorder.status, 200);
+  assert.equal(saveRecorder.status, 200);
+  assert.ok(scopedBuilders.length >= 2);
+});
 
 function getOperatorRowStatusMap(session) {
   return Object.fromEntries(getOperatorRundownViewModel(session).items.map((item) => [

@@ -8,6 +8,7 @@ export function getSupabaseServerConfig(env = process.env) {
   const secretKey = normalizeEnvValue(env.SUPABASE_SECRET_KEY);
   const authRequired = normalizeBoolean(env.AUTH_REQUIRED, false);
   const betaInviteRequired = normalizeBoolean(env.BETA_INVITE_REQUIRED, false);
+  const projectPersistenceEnabled = normalizeBoolean(env.PROJECT_PERSISTENCE_ENABLED, false);
   const publicAppEnv = normalizeEnvValue(env.PUBLIC_APP_ENV) || 'local';
   const appBaseUrl = normalizeEnvValue(env.APP_BASE_URL) || 'http://localhost:8000';
   const configured = Boolean(supabaseUrl && publishableKey && secretKey);
@@ -18,6 +19,7 @@ export function getSupabaseServerConfig(env = process.env) {
     publicConfigured,
     authRequired,
     betaInviteRequired,
+    projectPersistenceEnabled,
     publicAppEnv,
     appBaseUrl,
     supabaseUrl,
@@ -307,7 +309,8 @@ export function getDisabledProjectPersistencePayload(env = process.env, options 
     authRequired: config.authRequired,
     authConfigured: config.publicConfigured,
     authenticated: Boolean(options.authenticated),
-    inviteRequired: config.betaInviteRequired
+    inviteRequired: config.betaInviteRequired,
+    projectPersistenceEnabled: config.projectPersistenceEnabled
   };
 }
 
