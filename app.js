@@ -266,7 +266,8 @@ async function renderAuthenticatedGate(authClient, sessionState, authConfig = {}
       authenticatedAppContext: {
         client: authClient,
         user: sessionState.user,
-        projectApi: createProjectApiClient(authClient)
+        projectApi: createProjectApiClient(authClient),
+        onSignOut: signOutAuthenticatedApp
       }
     });
     return;
@@ -299,7 +300,8 @@ async function renderAuthenticatedGate(authClient, sessionState, authConfig = {}
       authenticatedAppContext: {
         client: authClient,
         user: sessionState.user,
-        projectApi: createProjectApiClient(authClient)
+        projectApi: createProjectApiClient(authClient),
+        onSignOut: signOutAuthenticatedApp
       }
     });
   });
@@ -424,13 +426,19 @@ function renderAuthenticatedAppControls() {
   `;
 
   controls.querySelector('[data-auth-app-sign-out]')?.addEventListener('click', async () => {
-    await signOut(authenticatedAppContext.client);
-    authenticatedAppContext = null;
-    stopPublicPreviewApp();
-    await renderAuthGate(await fetchAuthConfig());
+    await signOutAuthenticatedApp();
   });
 
   topbarActions.appendChild(controls);
+}
+
+async function signOutAuthenticatedApp() {
+  if (authenticatedAppContext?.client) {
+    await signOut(authenticatedAppContext.client);
+  }
+  authenticatedAppContext = null;
+  stopPublicPreviewApp();
+  await renderAuthGate(await fetchAuthConfig());
 }
 
 function buildAuthenticatedGatewayUrl() {

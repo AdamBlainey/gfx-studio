@@ -16,6 +16,7 @@ import {
   getGatewayShowFileName,
   getGatewayShowSessionSeed,
   getGatewayShowsViewModel,
+  getNextPersistedUntitledShowName,
   getPersistedGatewayShowsViewModel,
   renameGatewayShow,
   syncGatewayActiveShowFromSession
@@ -352,6 +353,7 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
   }
 
   configureGatewayCopy(refs, 'local');
+  renderGatewayAccountControls(refs, appContext);
   initializePersistedGateway();
 
   async function initializePersistedGateway() {
@@ -486,10 +488,12 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
   }
 
   async function createPersistedShowFromHome() {
+    const name = getNextPersistedUntitledShowName(persistedProjects);
     const seed = createGatewayNewShowSeed(route.sessionId);
+    seed.meta.projectName = name;
     const payload = createProjectExportPayload(seed);
     const result = await projectApi.createProject({
-      name: payload.project.name,
+      name,
       project: payload.project,
       source: 'created'
     });
@@ -715,6 +719,24 @@ function configureGatewayCopy(refs, mode) {
       ? 'Open a saved Show to work. Use Export for a portable copy. Explicit cloud save for edits is coming next.'
       : 'Temporary local drafts. Open a Show to work, or export <code>.gfxproject.json</code> when you want a durable copy.';
   }
+}
+
+function renderGatewayAccountControls(refs, appContext) {
+  const root = refs?.gatewayAccountControls;
+  if (!root || !appContext?.client || !appContext?.onSignOut) return;
+
+  const email = appContext.user?.email || 'Signed in';
+  root.hidden = false;
+  root.innerHTML = `
+    <div class="topbar-auth-controls" data-gateway-auth-controls>
+      <span class="topbar-auth-user" title="${escapeAttribute(email)}">${escapeHtml(email)}</span>
+      <button class="tool-btn secondary" type="button" data-gateway-sign-out>Sign out</button>
+    </div>
+  `;
+
+  root.querySelector('[data-gateway-sign-out]')?.addEventListener('click', () => {
+    appContext.onSignOut();
+  });
 }
 
 export function renderGatewayShowListMarkup(model) {

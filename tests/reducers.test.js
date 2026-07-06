@@ -22,6 +22,7 @@ import {
   deleteGatewayShow,
   duplicateGatewayShow,
   getPersistedGatewayShowsViewModel,
+  getNextPersistedUntitledShowName,
   getGatewayShowSessionSeed,
   getGatewayShowsViewModel,
   renameGatewayShow,
@@ -1469,12 +1470,18 @@ test('Pass 14C docs cover signed-in Home persistence wiring without autosave cla
   const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
 
   assert.match(doc, /Signed-in Home can enter persisted mode from `GET \/api\/projects`/);
-  assert.match(doc, /Create New Show creates an owned Project row/);
+  assert.match(doc, /Signed-in Home account controls with email and Sign out/);
+  assert.match(doc, /Create New Show creates an owned Project row with an incremented default name/);
   assert.match(doc, /Opening a saved Show converts the durable Project document into the current session seed/);
   assert.match(doc, /does not implement autosave/);
+  assert.match(doc, /metadata\.sourceSessionId/);
+  assert.match(doc, /Future team\/group workflows need a stronger separation/);
   assert.match(doc, /No per-Project Output tokens/);
   assert.match(smoke, /Signed-In Home Project Persistence Smoke/);
+  assert.match(smoke, /Signed-in Home shows account email and a Sign out button/);
+  assert.match(smoke, /Repeated persisted Create New Show clicks create distinct names/);
   assert.match(smoke, /Open Output from a saved Show keeps Output chrome-free and blank until Take/);
+  assert.match(smoke, /Exported Project JSON does not include `metadata\.sourceSessionId`/);
   assert.match(smoke, /No UI error message includes bearer tokens or full Project JSON/);
 });
 
@@ -2002,6 +2009,23 @@ test('Persisted Home empty state invites first saved Show', () => {
   assert.match(markup, /No saved Shows yet\. Create your first Show\./);
 });
 
+test('Persisted Create New Show naming picks next Untitled Show number', () => {
+  assert.equal(getNextPersistedUntitledShowName([]), 'Untitled Show 1');
+  assert.equal(getNextPersistedUntitledShowName([
+    { name: 'Untitled Show' }
+  ]), 'Untitled Show 1');
+  assert.equal(getNextPersistedUntitledShowName([
+    { name: 'Untitled Show' },
+    { name: 'Untitled Show 1' },
+    { name: 'Untitled Show 2' },
+    { name: 'Friday Show' }
+  ]), 'Untitled Show 3');
+  assert.equal(getNextPersistedUntitledShowName([
+    { name: 'Untitled Show 2' },
+    { name: 'Untitled Show 4' }
+  ]), 'Untitled Show 1');
+});
+
 test('Gateway card styling keeps cards compact and actions grouped', () => {
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
@@ -2015,6 +2039,7 @@ test('Gateway card styling keeps cards compact and actions grouped', () => {
   assert.match(css, /\.gateway-stat\s*\{[^}]*display:\s*flex;/s);
   assert.match(css, /\.gateway-stat\s*\{[^}]*padding:\s*8px 10px;/s);
   assert.match(css, /\.gateway-show-actions--management\s*\{[^}]*border-top:\s*1px solid rgba\(148,\s*163,\s*184,\s*0\.16\);/s);
+  assert.match(css, /\.gateway-account-controls \.topbar-auth-controls\s*\{/);
   assert.match(css, /\.home-template-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/s);
   assert.match(css, /\.home-template-card\[disabled\]\s*\{[^}]*cursor:\s*not-allowed;/s);
 });
@@ -2080,6 +2105,7 @@ test('Home renders local Show entry point without Designer Operator or Output ch
   assert.match(root.innerHTML, /Temporary local drafts/);
   assert.match(root.innerHTML, /export <code>\.gfxproject\.json<\/code> when you want a durable copy/);
   assert.match(root.innerHTML, /data-gateway-show-list/);
+  assert.match(root.innerHTML, /data-gateway-account-controls hidden/);
   assert.match(root.innerHTML, />Create New Show<\/button>/);
   assert.match(root.innerHTML, />Import Show \/ Project File<\/button>/);
   assert.match(root.innerHTML, /data-home-template-section/);
@@ -2273,6 +2299,26 @@ test('project export payload uses repaired schema filename and excludes live sta
   assert.equal('activeTextEditLayerId' in exported, false);
   assert.equal('clipboard' in exported, false);
   assert.equal('hoverState' in exported, false);
+  assert.equal(exported.metadata.sourceSessionId, undefined);
+});
+
+test('serializeProject strips sourceSessionId while preserving portable metadata', () => {
+  const json = serializeProject({
+    name: 'Metadata Show',
+    metadata: {
+      sourceSessionId: 'local-session-id',
+      userNote: 'portable'
+    },
+    savedGraphics: [{
+      id: 'graphic-one',
+      name: 'Graphic One'
+    }]
+  });
+  const exported = JSON.parse(json);
+
+  assert.equal(exported.metadata.sourceSessionId, undefined);
+  assert.equal(exported.metadata.userNote, 'portable');
+  assert.equal(exported.savedGraphics.length, 1);
 });
 
 test('manual Project import applies safe session seed and clears live state', async () => {

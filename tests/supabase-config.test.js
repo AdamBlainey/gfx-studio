@@ -170,6 +170,11 @@ test('Signed-in auth gate can enter Home for persisted Show list wiring', () => 
 
   assert.match(appSource, /\['gateway', 'designer', 'operator', 'output'\]\.includes\(nextRoute\?\.view\)/);
   assert.match(appSource, /projectApi: createProjectApiClient\(authClient\)/);
+  assert.match(appSource, /onSignOut: signOutAuthenticatedApp/);
+  assert.match(appSource, /async function signOutAuthenticatedApp/);
+  const viewControllerSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+  assert.match(viewControllerSource, /data-gateway-sign-out/);
+  assert.match(viewControllerSource, /appContext\.onSignOut\(\)/);
 });
 
 test('Bearer token extraction accepts only Authorization bearer tokens', () => {
@@ -1064,6 +1069,7 @@ test('Pass 12B records live auth smoke and keeps post-auth UX scoped', () => {
   assert.match(appSource, /return hasExplicitViewRequest\(\) && \['gateway', 'designer', 'operator', 'output'\]\.includes\(nextRoute\?\.view\)/);
   assert.match(appSource, /\['designer', 'operator'\]\.includes\(route\?\.view\)/);
   assert.match(appSource, /data-auth-app-sign-out/);
+  assert.match(appSource, /await signOutAuthenticatedApp\(\)/);
   assert.match(appSource, /await signOut\(authenticatedAppContext\.client\)/);
   assert.match(css, /\.topbar-auth-controls\s*\{/);
   assert.doesNotMatch(passDoc, /sb_secret_(?!your_server_only_secret_key)/);

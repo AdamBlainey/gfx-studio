@@ -7,9 +7,10 @@ Pass 14C wires signed-in Home to the Pass 14B Project API when account persisten
 Implemented:
 
 - Browser Project API client using the current Supabase session bearer token.
+- Signed-in Home account controls with email and Sign out.
 - Signed-in Home can enter persisted mode from `GET /api/projects`.
 - Persisted Home renders saved Show cards from Project summaries.
-- Create New Show creates an owned Project row.
+- Create New Show creates an owned Project row with an incremented default name such as `Untitled Show 1`.
 - Open Designer, Open Operator, and Open Output load the saved Project into the current working session with Preview and Program cleared.
 - Rename uses `PATCH /api/projects/:projectId`.
 - Archive uses `PATCH /api/projects/:projectId` with `{ "archived": true }`.
@@ -46,6 +47,8 @@ Persisted Home cards show:
 
 The Project list response is treated as summaries only. Home does not assume `GET /api/projects` includes full `project_json`.
 
+Signed-in Home also shows the account email and a `Sign out` button. The same sign-out flow used by the authenticated Designer/Operator controls returns the user to the auth gate.
+
 ## Local Fallback Mode
 
 Local fallback mode remains the existing session-only Home:
@@ -78,11 +81,15 @@ After opening a saved Show, Designer edits still live in the current working ses
 - Export remains available for a portable copy.
 - Explicit cloud save for edits is coming next.
 
+Portable exports strip known local/session metadata such as `metadata.sourceSessionId` while preserving normal Project metadata.
+
 ## Runtime Boundaries
 
 Opening a saved Show converts the durable Project document into the current session seed through existing Project import helpers. Preview, Program, selected row, selected layer, and other runtime state are cleared by the session replacement path.
 
 Opening Output from a saved Show still uses the normal current-session Output route. It does not create a Project-specific Output URL and does not expose auth or Project authority to Output.
+
+Future team/group workflows need a stronger separation between shared Project authoring state and active live runtime/control-room state. In 14C, opening a saved Show clears the current session Preview/Program by design for solo use. A future multi-user model must prevent a designer opening Home from accidentally clearing an operator's live Program.
 
 ## Local Smoke
 
@@ -97,12 +104,15 @@ And the 14B migration already applied:
 
 - Sign in locally.
 - Home loads persisted mode.
+- Signed-in Home shows account email and Sign out.
 - `/api/projects` in Network returns `200`.
 - Empty state appears if no Projects exist.
 - Create New Show creates a row in Supabase and a card appears.
+- Repeated Create New Show clicks produce distinct names such as `Untitled Show 1`, `Untitled Show 2`, and `Untitled Show 3`.
 - Open Designer from the card loads the Show.
 - Add or modify a graphic.
 - Export still downloads a `.gfxproject.json` file.
+- Exported `.gfxproject.json` does not include `metadata.sourceSessionId`.
 - Refresh Home and confirm the saved Show still appears.
 - Rename Show and confirm the Supabase row/card update.
 - Open Operator from the card and confirm Preview/Program are clear.
@@ -110,6 +120,7 @@ And the 14B migration already applied:
 - Import `.gfxproject.json` and confirm it creates a new owned Show.
 - Archive removes the Show from the active Home list.
 - Sign out/in and confirm Home still lists saved Shows.
+- Sign out from Home returns to the auth gate.
 - Restart with `PROJECT_PERSISTENCE_ENABLED=false` and confirm Home falls back to temporary/local mode.
 - Confirm `?view=output` still bypasses auth and has no chrome.
 

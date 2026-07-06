@@ -251,6 +251,21 @@ body.view-auth {
   line-height: 1.5;
 }
 
+.gateway-hero-side {
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+  max-width: 540px;
+}
+
+.gateway-account-controls .topbar-auth-controls {
+  max-width: 260px;
+}
+
+.gateway-account-controls .topbar-auth-user {
+  max-width: 170px;
+}
+
 .gateway-show-card,
 .gateway-template-card {
   display: grid;

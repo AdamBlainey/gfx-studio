@@ -9,7 +9,10 @@ export function mountGatewayView(root, options = {}) {
             <div class="brand">GFX Studio</div>
             <div class="surface-label">Home</div>
           </div>
-          <p data-gateway-hero-copy>Create and operate broadcast Shows. Local drafts live in this browser session for now; export a <code>.gfxproject.json</code> copy to keep them.</p>
+          <div class="gateway-hero-side">
+            <div class="gateway-account-controls" data-gateway-account-controls hidden></div>
+            <p data-gateway-hero-copy>Create and operate broadcast Shows. Local drafts live in this browser session for now; export a <code>.gfxproject.json</code> copy to keep them.</p>
+          </div>
         </section>
         <section class="gateway-show-card" data-gateway-shell-card aria-label="Shows">
           <div class="gateway-show-heading">
@@ -82,6 +85,7 @@ export function mountGatewayView(root, options = {}) {
   return collectRefs(root, {
     gatewayRoot: '[data-gateway-root]',
     gatewayHeroCopy: '[data-gateway-hero-copy]',
+    gatewayAccountControls: '[data-gateway-account-controls]',
     gatewayModeBadge: '[data-gateway-mode-badge]',
     gatewayHelper: '[data-gateway-helper]',
     showList: '[data-gateway-show-list]',

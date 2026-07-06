@@ -130,6 +130,15 @@ export function getGatewayShowFileName(name) {
   return getShowExportFileName(name);
 }
 
+export function getNextPersistedUntitledShowName(projects = []) {
+  const names = new Set((Array.isArray(projects) ? projects : [])
+    .map((project) => normalizeProjectName(project?.name || project?.project?.name || '', ''))
+    .filter(Boolean));
+  let index = 1;
+  while (names.has(`Untitled Show ${index}`)) index += 1;
+  return `Untitled Show ${index}`;
+}
+
 export function syncGatewayActiveShowFromSession(gatewayState, session) {
   if (!gatewayState?.activeShowId || !Array.isArray(gatewayState.shows)) {
     return createGatewayShowListFromSession(session);
