@@ -61,9 +61,29 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Non-active Show cards do not mutate when the active Show is edited.
 - [ ] Export from a non-active Show exports that Show's Project data.
 - [ ] Output remains chrome-free and Program-only.
-- [ ] Refresh loss of the in-memory list is expected until persistence is explicitly scoped.
+- [ ] Refresh loss of the in-memory list is expected only in temporary/local fallback mode.
 - [ ] Designer multi-select remains documented in `PASS_12A_DESIGNER_MULTI_SELECT_PLAN.md` and is not implemented as a quick patch.
 - [ ] Operator Fast Access Keys remain documented in `PASS_12B_OPERATOR_FAST_ACCESS_KEYS_PLAN.md`; current 1-9 shortcuts are known row-index shortcuts only.
+
+## Signed-In Home Project Persistence Smoke
+
+- [ ] With `PROJECT_PERSISTENCE_ENABLED=true` and a signed-in trusted-preview user, Home calls `GET /api/projects`.
+- [ ] Persisted Home shows `Saved to account`.
+- [ ] Empty persisted Home says `No saved Shows yet. Create your first Show.`
+- [ ] Saved Show cards render Show name, updated time if available, saved graphics count, sequence item count, and asset count.
+- [ ] Saved Show cards show Open Designer, Open Operator, Open Output, Rename, Export, and Archive.
+- [ ] `GET /api/projects` list responses are treated as summaries and do not require full `project_json`.
+- [ ] Create New Show calls `POST /api/projects` and creates an owned Project row.
+- [ ] Open Designer from a saved Show calls `GET /api/projects/:id`, loads the durable Project into the current session, and clears Preview/Program.
+- [ ] Open Operator from a saved Show loads Sequence/source state with Preview/Program clear.
+- [ ] Open Output from a saved Show keeps Output chrome-free and blank until Take.
+- [ ] Rename calls `PATCH /api/projects/:id` with a name and updates the card.
+- [ ] Archive calls `PATCH /api/projects/:id` with `{ "archived": true }` and removes the card from the active list.
+- [ ] Import `.gfxproject.json` calls `POST /api/projects/import` and creates a new owned Show.
+- [ ] Export from a saved Show downloads portable `.gfxproject.json` without owner ids, Project ids, Output tokens, Preview, Program, or Output state.
+- [ ] Sign out and sign back in; Home still lists saved Shows.
+- [ ] With `PROJECT_PERSISTENCE_ENABLED=false`, signed-in Home falls back to temporary/local mode with export-to-keep copy.
+- [ ] No UI error message includes bearer tokens or full Project JSON.
 
 ## Staging / Online Preview Smoke
 

@@ -13,11 +13,17 @@ import {
   createGatewayShowListFromSession,
   deleteGatewayShow,
   duplicateGatewayShow,
+  getGatewayShowFileName,
   getGatewayShowSessionSeed,
   getGatewayShowsViewModel,
+  getPersistedGatewayShowsViewModel,
   renameGatewayShow,
   syncGatewayActiveShowFromSession
 } from './gateway-show-model.js';
+import {
+  getProjectApiStatusMessage,
+  isProjectPersistenceFallback
+} from './project-api-client.js';
 import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession, createDefaultStarLayer, createDefaultTextLayer, getBrandElementDefaults, getBrandTextDefaults, getGraphicById, normalizeProjectName } from './session-model.js';
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountGatewayView, mountOperatorView, mountOutputView } from './views.js';
@@ -109,9 +115,9 @@ const SUPPORTED_IMAGE_EXTENSION_TYPES = {
 
 let gatewayShowListState = null;
 
-export function createViewController({ root, route, store, actions, navigate }) {
+export function createViewController({ root, route, store, actions, navigate, appContext }) {
   if (route.view === 'gateway') {
-    return createGatewayController({ root, route, store, navigate });
+    return createGatewayController({ root, route, store, actions, navigate, appContext });
   }
 
   if (route.view === 'operator') {
@@ -329,16 +335,51 @@ function setProjectFileStatus(root, message) {
   root.textContent = message || '';
 }
 
-function createGatewayController({ root, route, store, navigate }) {
+function createGatewayController({ root, route, store, actions, navigate, appContext }) {
   const refs = mountGatewayView(root, {
     viewLinks: getViewLinks(route.sessionId)
   });
   let latestSession = store.getState();
+  let gatewayMode = 'local';
+  let persistedProjects = [];
+  let activePersistedProjectId = latestSession?.meta?.persistedProjectId || null;
+  const projectApi = appContext?.projectApi || null;
 
   if (!gatewayShowListState) {
     gatewayShowListState = createGatewayShowListFromSession(latestSession, {
       id: route.sessionId
     });
+  }
+
+  configureGatewayCopy(refs, 'local');
+  initializePersistedGateway();
+
+  async function initializePersistedGateway() {
+    if (!projectApi?.listProjects) {
+      renderLocalGateway();
+      return;
+    }
+
+    const result = await projectApi.listProjects();
+    if (result.ok) {
+      gatewayMode = 'persisted';
+      persistedProjects = Array.isArray(result.projects) ? result.projects : [];
+      configureGatewayCopy(refs, 'persisted');
+      renderPersistedGateway();
+      setProjectFileStatus(refs.projectFileStatus, persistedProjects.length
+        ? 'Saved Shows loaded.'
+        : '');
+      return;
+    }
+
+    gatewayMode = 'local';
+    configureGatewayCopy(refs, 'local');
+    renderLocalGateway();
+    if (isProjectPersistenceFallback(result)) {
+      setProjectFileStatus(refs.projectFileStatus, 'Saved Shows are not enabled here. Temporary local mode is active.');
+    } else {
+      setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+    }
   }
 
   async function activateShow(showId, view = null) {
@@ -375,12 +416,91 @@ function createGatewayController({ root, route, store, navigate }) {
     return true;
   }
 
+  async function refreshPersistedProjects(message = '') {
+    if (!projectApi?.listProjects) return false;
+    const result = await projectApi.listProjects();
+    if (!result.ok) {
+      setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+      return false;
+    }
+    persistedProjects = Array.isArray(result.projects) ? result.projects : [];
+    renderPersistedGateway();
+    if (message) setProjectFileStatus(refs.projectFileStatus, message);
+    return true;
+  }
+
+  async function openPersistedProject(projectId, view = null, projectEnvelope = null) {
+    const result = projectEnvelope || await projectApi.openProject(projectId);
+    if (!result?.ok && !projectEnvelope) {
+      setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+      return false;
+    }
+
+    const projectRow = projectEnvelope?.project || result.project;
+    const project = projectRow?.project;
+    const imported = importProjectToSessionSeed(project);
+    if (!imported.ok || typeof store.replaceSessionSeed !== 'function') {
+      setProjectFileStatus(refs.projectFileStatus, `Open Show failed: ${imported.error || 'Session replacement is unavailable.'}`);
+      return false;
+    }
+
+    const sessionSeed = {
+      ...imported.sessionSeed,
+      meta: {
+        ...(imported.sessionSeed.meta || {}),
+        projectName: projectRow.name || imported.project.name,
+        persistedProjectId: projectRow.id || projectId,
+        persistedProjectName: projectRow.name || imported.project.name,
+        persistedProjectMode: 'account'
+      }
+    };
+    const replaced = await store.replaceSessionSeed(sessionSeed);
+    if (!replaced) {
+      setProjectFileStatus(refs.projectFileStatus, 'Open Show failed.');
+      return false;
+    }
+
+    activePersistedProjectId = projectRow.id || projectId;
+    await refreshPersistedProjects('Show opened. Preview and Program were cleared.');
+    if (view) {
+      if (view === 'output') {
+        window.open(getViewLinks(route.sessionId, window.location.href).output, '_blank', 'noreferrer');
+      } else {
+        navigate?.(view);
+      }
+    }
+    return true;
+  }
+
   async function createLocalShowFromHome() {
+    if (gatewayMode === 'persisted') {
+      await createPersistedShowFromHome();
+      return;
+    }
+
     gatewayShowListState = addGatewayNewShow(gatewayShowListState);
     const created = await activateShow(gatewayShowListState.activeShowId);
     setProjectFileStatus(refs.projectFileStatus, created
       ? 'New local Show created. Preview and Program were cleared.'
       : 'Create New Show failed.');
+  }
+
+  async function createPersistedShowFromHome() {
+    const seed = createGatewayNewShowSeed(route.sessionId);
+    const payload = createProjectExportPayload(seed);
+    const result = await projectApi.createProject({
+      name: payload.project.name,
+      project: payload.project,
+      source: 'created'
+    });
+
+    if (!result.ok) {
+      setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+      return;
+    }
+
+    await openPersistedProject(result.project.id, null, result);
+    setProjectFileStatus(refs.projectFileStatus, 'New saved Show created. Preview and Program were cleared.');
   }
 
   refs.createNewShowButton?.addEventListener('click', createLocalShowFromHome);
@@ -392,6 +512,22 @@ function createGatewayController({ root, route, store, navigate }) {
     refs.importProjectInput.value = '';
     if (!file) return;
     try {
+      if (gatewayMode === 'persisted') {
+        const fileText = await file.text();
+        const parsed = JSON.parse(fileText);
+        const result = await projectApi.importProject({
+          name: parsed?.name || parsed?.project?.name || 'Imported Show',
+          project: parsed
+        });
+        if (!result.ok) {
+          setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+          return;
+        }
+        await refreshPersistedProjects('Show imported to your account.');
+        await openPersistedProject(result.project.id, null, result);
+        return;
+      }
+
       const result = addImportedGatewayShow(gatewayShowListState, await file.text());
       if (!result.ok) {
         setProjectFileStatus(refs.projectFileStatus, `Import failed: ${result.error}`);
@@ -415,13 +551,19 @@ function createGatewayController({ root, route, store, navigate }) {
     if (!control) return;
 
     const showId = control.dataset.showId;
-    const show = gatewayShowListState?.shows?.find((item) => item.id === showId);
+    const show = gatewayMode === 'persisted'
+      ? persistedProjects.find((item) => item.id === showId)
+      : gatewayShowListState?.shows?.find((item) => item.id === showId);
     if (!show) return;
 
     event.preventDefault();
     const action = control.dataset.gatewayOpenShow || control.dataset.gatewayShowAction;
 
     if (action === 'designer' || action === 'operator' || action === 'output') {
+      if (gatewayMode === 'persisted') {
+        await openPersistedProject(showId, action);
+        return;
+      }
       await activateShow(showId, action);
       return;
     }
@@ -429,6 +571,18 @@ function createGatewayController({ root, route, store, navigate }) {
     if (action === 'rename') {
       const nextName = window.prompt('Rename Show', show.name);
       if (nextName === null) return;
+      if (gatewayMode === 'persisted') {
+        const result = await projectApi.patchProject(showId, { name: nextName });
+        if (!result.ok) {
+          setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+          return;
+        }
+        await refreshPersistedProjects('Show renamed.');
+        if (activePersistedProjectId === showId) {
+          await actions?.setProjectName?.(result.project?.name || nextName);
+        }
+        return;
+      }
       gatewayShowListState = renameGatewayShow(gatewayShowListState, showId, nextName);
       const activated = gatewayShowListState.activeShowId === showId
         ? await activateShow(showId)
@@ -438,6 +592,7 @@ function createGatewayController({ root, route, store, navigate }) {
     }
 
     if (action === 'duplicate') {
+      if (gatewayMode === 'persisted') return;
       gatewayShowListState = duplicateGatewayShow(gatewayShowListState, showId);
       const activated = await activateShow(gatewayShowListState.activeShowId);
       setProjectFileStatus(refs.projectFileStatus, activated
@@ -465,7 +620,39 @@ function createGatewayController({ root, route, store, navigate }) {
       return;
     }
 
+    if (action === 'archive') {
+      if (gatewayMode !== 'persisted') return;
+      const result = await projectApi.patchProject(showId, { archived: true });
+      if (!result.ok) {
+        setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+        return;
+      }
+      if (activePersistedProjectId === showId) {
+        activePersistedProjectId = null;
+        await store.replaceSessionSeed?.(createGatewayNewShowSeed(route.sessionId));
+      }
+      persistedProjects = persistedProjects.filter((project) => project.id !== showId);
+      renderPersistedGateway();
+      setProjectFileStatus(refs.projectFileStatus, 'Show archived.');
+      return;
+    }
+
     if (action === 'export') {
+      if (gatewayMode === 'persisted') {
+        const result = await projectApi.exportProject(showId);
+        if (!result.ok || !result.project) {
+          setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+          return;
+        }
+        triggerProjectDownload({
+          project: result.project,
+          json: serializeProject(result.project),
+          fileName: result.fileName || getGatewayShowFileName(show.name),
+          mimeType: 'application/json'
+        });
+        setProjectFileStatus(refs.projectFileStatus, 'Show exported.');
+        return;
+      }
       const payload = createGatewayShowExportPayload(show);
       if (!payload) {
         setProjectFileStatus(refs.projectFileStatus, 'Export failed.');
@@ -479,15 +666,32 @@ function createGatewayController({ root, route, store, navigate }) {
   const controller = {
     render(session) {
       latestSession = session;
-      gatewayShowListState = syncGatewayActiveShowFromSession(gatewayShowListState, session);
-      renderGatewayShows(refs, getGatewayShowsViewModel(gatewayShowListState, {
-        sessionId: route.sessionId,
-        baseHref: window.location.href
-      }));
+      if (gatewayMode === 'persisted') {
+        activePersistedProjectId = session?.meta?.persistedProjectId || activePersistedProjectId;
+        renderPersistedGateway();
+      } else {
+        gatewayShowListState = syncGatewayActiveShowFromSession(gatewayShowListState, session);
+        renderLocalGateway();
+      }
     }
   };
 
   return controller;
+
+  function renderLocalGateway() {
+    renderGatewayShows(refs, getGatewayShowsViewModel(gatewayShowListState, {
+      sessionId: route.sessionId,
+      baseHref: window.location.href
+    }));
+  }
+
+  function renderPersistedGateway() {
+    renderGatewayShows(refs, getPersistedGatewayShowsViewModel(persistedProjects, {
+      activeProjectId: activePersistedProjectId,
+      sessionId: route.sessionId,
+      baseHref: window.location.href
+    }));
+  }
 }
 
 function renderGatewayShows(refs, model) {
@@ -495,18 +699,37 @@ function renderGatewayShows(refs, model) {
   refs.showList.innerHTML = renderGatewayShowListMarkup(model);
 }
 
+function configureGatewayCopy(refs, mode) {
+  if (!refs) return;
+  const persisted = mode === 'persisted';
+  if (refs.gatewayHeroCopy) {
+    refs.gatewayHeroCopy.innerHTML = persisted
+      ? 'Saved Shows live in your account. Live Preview and Program state are not saved.'
+      : 'Create and operate broadcast Shows. Local drafts live in this browser session for now; export a <code>.gfxproject.json</code> copy to keep them.';
+  }
+  if (refs.gatewayModeBadge) {
+    refs.gatewayModeBadge.textContent = persisted ? 'Saved to account' : 'Temporary';
+  }
+  if (refs.gatewayHelper) {
+    refs.gatewayHelper.innerHTML = persisted
+      ? 'Open a saved Show to work. Use Export for a portable copy. Explicit cloud save for edits is coming next.'
+      : 'Temporary local drafts. Open a Show to work, or export <code>.gfxproject.json</code> when you want a durable copy.';
+  }
+}
+
 export function renderGatewayShowListMarkup(model) {
   const shows = Array.isArray(model?.shows) ? model.shows : [];
   if (!shows.length) {
-    return '<div class="empty-note">No local Shows yet.</div>';
+    return `<div class="empty-note">${escapeHtml(model?.emptyMessage || 'No local Shows yet.')}</div>`;
   }
 
   return shows.map((show) => `
     <article class="gateway-show-item${show.isActive ? ' is-active' : ''}" data-gateway-show-card data-show-id="${escapeAttribute(show.id)}">
       <div class="gateway-show-item-heading">
         <div>
-          <div class="gateway-kicker">${escapeHtml(show.isActive ? 'Current Show' : 'Local Show')}</div>
+          <div class="gateway-kicker">${escapeHtml(show.kickerLabel || (show.isActive ? 'Current Show' : 'Local Show'))}</div>
           <h2>${escapeHtml(show.name)}</h2>
+          ${show.updatedAt ? `<p class="gateway-show-updated">Updated ${escapeHtml(formatGatewayDate(show.updatedAt))}</p>` : ''}
         </div>
         <div class="gateway-show-badges">
           <span class="gateway-card-badge">${escapeHtml(show.statusLabel)}</span>
@@ -519,10 +742,10 @@ export function renderGatewayShowListMarkup(model) {
           <span>${show.savedGraphicCount}</span>
           <label>Saved graphics</label>
         </div>
-        <div class="gateway-stat">
+        ${show.includedGraphicCount === null ? '' : `<div class="gateway-stat">
           <span>${show.includedGraphicCount}</span>
           <label>Included</label>
-        </div>
+        </div>`}
         <div class="gateway-stat">
           <span>${show.sequenceItemCount}</span>
           <label>Sequence items</label>
@@ -539,12 +762,25 @@ export function renderGatewayShowListMarkup(model) {
       </div>
       <div class="gateway-show-actions gateway-show-actions--management" aria-label="Manage Show card">
         <button class="tool-btn secondary" type="button" data-gateway-show-action="rename" data-show-id="${escapeAttribute(show.id)}">Rename</button>
-        <button class="tool-btn secondary" type="button" data-gateway-show-action="duplicate" data-show-id="${escapeAttribute(show.id)}">Duplicate</button>
-        <button class="tool-btn secondary" type="button" title="Export this Show card as a .gfxproject.json file" data-gateway-show-action="export" data-show-id="${escapeAttribute(show.id)}">Export This Show</button>
-        <button class="tool-btn secondary danger-subtle" type="button" title="Delete this session-only Show card" data-gateway-show-action="delete" data-show-id="${escapeAttribute(show.id)}">Delete</button>
+        ${show.mode === 'persisted' ? '' : `<button class="tool-btn secondary" type="button" data-gateway-show-action="duplicate" data-show-id="${escapeAttribute(show.id)}">Duplicate</button>`}
+        <button class="tool-btn secondary" type="button" title="Export this Show card as a .gfxproject.json file" data-gateway-show-action="export" data-show-id="${escapeAttribute(show.id)}">Export${show.mode === 'persisted' ? '' : ' This Show'}</button>
+        ${show.mode === 'persisted'
+          ? `<button class="tool-btn secondary danger-subtle" type="button" title="Archive this saved Show" data-gateway-show-action="archive" data-show-id="${escapeAttribute(show.id)}">Archive</button>`
+          : `<button class="tool-btn secondary danger-subtle" type="button" title="Delete this session-only Show card" data-gateway-show-action="delete" data-show-id="${escapeAttribute(show.id)}">Delete</button>`}
       </div>
     </article>
   `).join('');
+}
+
+function formatGatewayDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'recently';
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit'
+  });
 }
 
 function createDesignerController({ root, route, store, actions }) {

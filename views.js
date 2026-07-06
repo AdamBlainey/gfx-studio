@@ -9,15 +9,15 @@ export function mountGatewayView(root, options = {}) {
             <div class="brand">GFX Studio</div>
             <div class="surface-label">Home</div>
           </div>
-          <p>Create and operate broadcast Shows. Local drafts live in this browser session for now; export a <code>.gfxproject.json</code> copy to keep them.</p>
+          <p data-gateway-hero-copy>Create and operate broadcast Shows. Local drafts live in this browser session for now; export a <code>.gfxproject.json</code> copy to keep them.</p>
         </section>
-        <section class="gateway-show-card" data-gateway-shell-card aria-label="Local Shows">
+        <section class="gateway-show-card" data-gateway-shell-card aria-label="Shows">
           <div class="gateway-show-heading">
             <div>
               <div class="gateway-kicker">Recent Shows</div>
               <h1>Your Shows</h1>
             </div>
-            <span class="gateway-file-format">.gfxproject.json</span>
+            <span class="gateway-file-format" data-gateway-mode-badge>Temporary</span>
           </div>
           <div class="gateway-show-actions gateway-show-actions--secondary">
             <button class="tool-btn primary" type="button" data-create-new-show>Create New Show</button>
@@ -30,7 +30,7 @@ export function mountGatewayView(root, options = {}) {
               data-import-project-file
             />
           </div>
-          <p class="gateway-helper">Temporary local drafts. Open a Show to work, or export <code>.gfxproject.json</code> when you want a durable copy.</p>
+          <p class="gateway-helper" data-gateway-helper>Temporary local drafts. Open a Show to work, or export <code>.gfxproject.json</code> when you want a durable copy.</p>
           <div class="gateway-status" data-gateway-status data-project-file-status role="status" aria-live="polite"></div>
           <div class="gateway-show-list" data-gateway-show-list></div>
         </section>
@@ -81,6 +81,9 @@ export function mountGatewayView(root, options = {}) {
 
   return collectRefs(root, {
     gatewayRoot: '[data-gateway-root]',
+    gatewayHeroCopy: '[data-gateway-hero-copy]',
+    gatewayModeBadge: '[data-gateway-mode-badge]',
+    gatewayHelper: '[data-gateway-helper]',
     showList: '[data-gateway-show-list]',
     createNewShowButton: '[data-create-new-show]',
     templateCreateShowButton: '[data-template-create-show]',

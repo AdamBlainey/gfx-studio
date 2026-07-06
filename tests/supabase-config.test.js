@@ -31,6 +31,11 @@ import {
   requestMagicLink,
   signOut
 } from '../supabase-client.js';
+import {
+  createProjectApiClient,
+  getProjectApiStatusMessage,
+  isProjectPersistenceFallback
+} from '../project-api-client.js';
 
 test('Supabase public config never exposes server-only secret key', () => {
   const env = {
@@ -158,6 +163,13 @@ test('Server and client auth spike stay gated and do not expose secrets', () => 
   assert.match(smoke, /Cross-user Project access is blocked/);
   assert.doesNotMatch(serverSource, /SUPABASE_SECRET_KEY.*sendJson/);
   assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
+});
+
+test('Signed-in auth gate can enter Home for persisted Show list wiring', () => {
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+
+  assert.match(appSource, /\['gateway', 'designer', 'operator', 'output'\]\.includes\(nextRoute\?\.view\)/);
+  assert.match(appSource, /projectApi: createProjectApiClient\(authClient\)/);
 });
 
 test('Bearer token extraction accepts only Authorization bearer tokens', () => {
@@ -786,6 +798,115 @@ test('Browser session helpers expose safe session state sign out and disabled pe
   assert.equal(JSON.stringify(smoke).includes('mock-access-token'), false);
 });
 
+test('Browser Project API client sends bearer token and keeps list summaries JSON-light', async () => {
+  const client = {
+    auth: {
+      async getSession() {
+        return {
+          data: {
+            session: {
+              access_token: 'mock-project-token',
+              user: { email: 'tester@example.com' }
+            }
+          },
+          error: null
+        };
+      }
+    }
+  };
+  const calls = [];
+  const projectApi = createProjectApiClient(client, {
+    async fetchImpl(url, options) {
+      calls.push({ url, options });
+      assert.equal(options.headers.Authorization, 'Bearer mock-project-token');
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return {
+            ok: true,
+            projects: [{
+              id: 'project-one',
+              name: 'Friday Show',
+              graphicCount: 2,
+              sequenceCount: 1,
+              assetCount: 0
+            }]
+          };
+        }
+      };
+    }
+  });
+
+  const result = await projectApi.listProjects();
+
+  assert.equal(calls[0].url, '/api/projects');
+  assert.equal(result.ok, true);
+  assert.equal(result.projects[0].name, 'Friday Show');
+  assert.equal('project_json' in result.projects[0], false);
+  assert.equal(JSON.stringify(result).includes('mock-project-token'), false);
+});
+
+test('Browser Project API client posts lifecycle requests and maps fallback errors safely', async () => {
+  const client = {
+    auth: {
+      async getSession() {
+        return {
+          data: {
+            session: {
+              access_token: 'mock-project-token',
+              user: { email: 'tester@example.com' }
+            }
+          },
+          error: null
+        };
+      }
+    }
+  };
+  const calls = [];
+  const projectApi = createProjectApiClient(client, {
+    async fetchImpl(url, options) {
+      calls.push({ url, options });
+      return {
+        ok: url !== '/api/projects',
+        status: url === '/api/projects' ? 503 : 200,
+        async json() {
+          if (url === '/api/projects') {
+            return {
+              ok: false,
+              code: 'persistence_disabled',
+              message: 'Project persistence is disabled.'
+            };
+          }
+          return {
+            ok: true,
+            project: { id: 'project-one', name: 'Friday Show' }
+          };
+        }
+      };
+    }
+  });
+
+  const create = await projectApi.createProject({ name: 'Friday Show', project: { name: 'Friday Show' } });
+  const rename = await projectApi.patchProject('project-one', { name: 'Renamed Show' });
+  const archive = await projectApi.patchProject('project-one', { archived: true });
+  const imported = await projectApi.importProject({ name: 'Imported Show', project: { name: 'Imported Show' } });
+  const fallback = await projectApi.listProjects();
+
+  assert.equal(create.ok, false);
+  assert.equal(rename.ok, true);
+  assert.equal(archive.ok, true);
+  assert.equal(imported.ok, true);
+  assert.equal(calls[0].url, '/api/projects');
+  assert.equal(calls[0].options.method, 'POST');
+  assert.equal(calls[1].url, '/api/projects/project-one');
+  assert.equal(calls[1].options.method, 'PATCH');
+  assert.deepEqual(JSON.parse(calls[2].options.body), { archived: true });
+  assert.equal(calls[3].url, '/api/projects/import');
+  assert.equal(isProjectPersistenceFallback(fallback), true);
+  assert.match(getProjectApiStatusMessage(fallback), /Temporary local mode/);
+});
+
 test('Browser invite status helper sends bearer token without rendering token details', async () => {
   const missing = await checkBetaInviteStatus('');
   const allowed = await checkBetaInviteStatus('mock-access-token', async (url, options) => {
@@ -940,7 +1061,7 @@ test('Pass 12B records live auth smoke and keeps post-auth UX scoped', () => {
   assert.match(appSource, /buildAuthenticatedGatewayUrl/);
   assert.match(appSource, /buildViewUrl\('gateway', currentRoute\.sessionId \|\| 'auth-smoke'\)/);
   assert.match(appSource, /function hasExplicitViewRequest/);
-  assert.match(appSource, /return hasExplicitViewRequest\(\) && \['designer', 'operator', 'output'\]\.includes\(nextRoute\?\.view\)/);
+  assert.match(appSource, /return hasExplicitViewRequest\(\) && \['gateway', 'designer', 'operator', 'output'\]\.includes\(nextRoute\?\.view\)/);
   assert.match(appSource, /\['designer', 'operator'\]\.includes\(route\?\.view\)/);
   assert.match(appSource, /data-auth-app-sign-out/);
   assert.match(appSource, /await signOut\(authenticatedAppContext\.client\)/);
@@ -1005,7 +1126,7 @@ test('Auth-required invited sessions can reach clean Output without authenticate
   assert.match(appSource, /function isExplicitOutputTarget/);
   assert.match(appSource, /document\.body\.className = 'view-output'/);
   assert.match(appSource, /root\.innerHTML = ''/);
-  assert.match(appSource, /return hasExplicitViewRequest\(\) && \['designer', 'operator', 'output'\]\.includes\(nextRoute\?\.view\)/);
+  assert.match(appSource, /return hasExplicitViewRequest\(\) && \['gateway', 'designer', 'operator', 'output'\]\.includes\(nextRoute\?\.view\)/);
   assert.match(appSource, /return hasExplicitViewRequest\(\) && nextRoute\?\.view === 'output'/);
   assert.match(appSource, /function isCurrentRoutePublicOutput/);
   assert.match(appSource, /OBS Browser Source does not share the authenticated app session\/cookies/);

@@ -21,6 +21,7 @@ import {
   createGatewayShowListFromSession,
   deleteGatewayShow,
   duplicateGatewayShow,
+  getPersistedGatewayShowsViewModel,
   getGatewayShowSessionSeed,
   getGatewayShowsViewModel,
   renameGatewayShow,
@@ -1460,6 +1461,23 @@ test('Pass 14A Project persistence plan preserves live-state and security bounda
   assert.match(smoke, /Imported files do not carry owner ids, Project ids, Supabase ids, Output tokens, Preview, Program, or Output state/);
 });
 
+test('Pass 14C docs cover signed-in Home persistence wiring without autosave claims', () => {
+  const doc = readFileSync(
+    new URL('../PASS_14C_SIGNED_IN_HOME_PROJECT_LIST_WIRING.md', import.meta.url),
+    'utf8'
+  );
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Signed-in Home can enter persisted mode from `GET \/api\/projects`/);
+  assert.match(doc, /Create New Show creates an owned Project row/);
+  assert.match(doc, /Opening a saved Show converts the durable Project document into the current session seed/);
+  assert.match(doc, /does not implement autosave/);
+  assert.match(doc, /No per-Project Output tokens/);
+  assert.match(smoke, /Signed-In Home Project Persistence Smoke/);
+  assert.match(smoke, /Open Output from a saved Show keeps Output chrome-free and blank until Take/);
+  assert.match(smoke, /No UI error message includes bearer tokens or full Project JSON/);
+});
+
 test('Staging smoke docs cover online preview route and Output boundaries', () => {
   const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
 
@@ -1943,6 +1961,45 @@ test('Gateway show card markup renders multiple card actions and session-only st
   assert.match(markup, /Current/);
   assert.match(markup, /Temporary/);
   assert.match(markup, /Export to keep/);
+});
+
+test('Persisted Home mode renders saved Project summaries without full Project JSON', () => {
+  const model = getPersistedGatewayShowsViewModel([{
+    id: 'project-one',
+    name: 'Friday Saved Show',
+    updatedAt: '2026-07-06T12:00:00.000Z',
+    graphicCount: 4,
+    sequenceCount: 3,
+    assetCount: 2
+  }], {
+    activeProjectId: 'project-one',
+    sessionId: 'home-persisted',
+    baseHref: 'http://localhost:8000/?view=gateway&session=home-persisted'
+  });
+  const markup = renderGatewayShowListMarkup(model);
+
+  assert.equal(model.mode, 'persisted');
+  assert.equal(model.shows[0].savedGraphicCount, 4);
+  assert.equal(model.shows[0].sequenceItemCount, 3);
+  assert.equal(model.shows[0].assetCount, 2);
+  assert.match(markup, /Friday Saved Show/);
+  assert.match(markup, /Saved to account/);
+  assert.match(markup, /data-gateway-show-action="archive"/);
+  assert.match(markup, />Archive<\/button>/);
+  assert.match(markup, />Export<\/button>/);
+  assert.doesNotMatch(markup, /data-gateway-show-action="duplicate"/);
+  assert.doesNotMatch(markup, /data-gateway-show-action="delete"/);
+  assert.doesNotMatch(markup, /project_json/);
+});
+
+test('Persisted Home empty state invites first saved Show', () => {
+  const model = getPersistedGatewayShowsViewModel([], {
+    sessionId: 'home-empty',
+    baseHref: 'http://localhost:8000/?view=gateway&session=home-empty'
+  });
+  const markup = renderGatewayShowListMarkup(model);
+
+  assert.match(markup, /No saved Shows yet\. Create your first Show\./);
 });
 
 test('Gateway card styling keeps cards compact and actions grouped', () => {

@@ -77,6 +77,35 @@ export function getGatewayShowsViewModel(gatewayState, options = {}) {
   };
 }
 
+export function getPersistedGatewayShowsViewModel(projects = [], options = {}) {
+  const sessionId = options.sessionId || 'demo';
+  const baseHref = options.baseHref || 'http://localhost:8000/?view=gateway&session=demo';
+  const rows = Array.isArray(projects) ? projects : [];
+
+  return {
+    gatewayVersion: GATEWAY_SHOW_LIST_VERSION,
+    mode: 'persisted',
+    activeShowId: options.activeProjectId || null,
+    emptyMessage: 'No saved Shows yet. Create your first Show.',
+    shows: rows.map((project) => ({
+      id: String(project?.id || ''),
+      name: normalizeProjectName(project?.name || 'Untitled Show'),
+      isActive: project?.id === options.activeProjectId,
+      mode: 'persisted',
+      kickerLabel: project?.id === options.activeProjectId ? 'Current Show' : 'Saved Show',
+      statusLabel: 'Saved',
+      storageLabel: 'Saved to account',
+      persistenceLabel: 'Saved',
+      savedGraphicCount: clampCount(project?.graphicCount),
+      includedGraphicCount: null,
+      sequenceItemCount: clampCount(project?.sequenceCount),
+      assetCount: clampCount(project?.assetCount),
+      updatedAt: project?.updatedAt || null,
+      links: getShowLinks(sessionId, baseHref)
+    })).filter((show) => show.id)
+  };
+}
+
 export function getGatewayShowSummary(show) {
   const project = show?.project || {};
   const savedGraphics = Array.isArray(project.savedGraphics) ? project.savedGraphics : [];
@@ -95,6 +124,10 @@ export function getGatewayShowSummary(show) {
     sequenceItemCount: sequenceItems.length,
     assetCount: Object.keys(assets).length
   };
+}
+
+export function getGatewayShowFileName(name) {
+  return getShowExportFileName(name);
 }
 
 export function syncGatewayActiveShowFromSession(gatewayState, session) {
@@ -303,6 +336,11 @@ function normalizeShowId(value) {
     .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     || 'show';
+}
+
+function clampCount(value) {
+  const count = Number(value);
+  return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
 }
 
 function cloneJson(value) {

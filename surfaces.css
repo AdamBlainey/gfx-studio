@@ -302,6 +302,12 @@ body.view-auth {
   white-space: nowrap;
 }
 
+.gateway-show-updated {
+  margin: 4px 0 0;
+  color: rgba(226, 232, 240, 0.62);
+  font-size: 12px;
+}
+
 .gateway-show-badges {
   display: flex;
   flex-wrap: wrap;

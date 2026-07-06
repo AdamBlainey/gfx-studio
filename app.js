@@ -1,4 +1,5 @@
 import { createGraphicsActions } from './graphics-actions.js';
+import { createProjectApiClient } from './project-api-client.js';
 import { buildViewUrl, getRoute, getRouteFromUrl, removeResetParam } from './router.js';
 import { createSessionStore } from './session-store.js';
 import {
@@ -264,7 +265,8 @@ async function renderAuthenticatedGate(authClient, sessionState, authConfig = {}
     startPublicPreviewApp({
       authenticatedAppContext: {
         client: authClient,
-        user: sessionState.user
+        user: sessionState.user,
+        projectApi: createProjectApiClient(authClient)
       }
     });
     return;
@@ -277,7 +279,7 @@ async function renderAuthenticatedGate(authClient, sessionState, authConfig = {}
         <div class="surface-label">Private Preview</div>
         <h1>Signed in</h1>
         <p data-auth-user>Signed in as ${escapeHtml(email)}.</p>
-        <p class="auth-note">Authenticated Project saving is still disabled. Exported <code>.gfxproject.json</code> files remain the portable keep-work path.</p>
+        <p class="auth-note">Continue to Home to see saved Shows when account persistence is enabled. Exported <code>.gfxproject.json</code> files remain the portable keep-work path.</p>
         <div class="auth-actions">
           <button class="tool-btn primary" type="button" data-auth-continue>Continue to Studio</button>
           <button class="tool-btn secondary" type="button" data-auth-sign-out>Sign out</button>
@@ -296,7 +298,8 @@ async function renderAuthenticatedGate(authClient, sessionState, authConfig = {}
     startPublicPreviewApp({
       authenticatedAppContext: {
         client: authClient,
-        user: sessionState.user
+        user: sessionState.user,
+        projectApi: createProjectApiClient(authClient)
       }
     });
   });
@@ -357,7 +360,7 @@ function renderInviteBlockedGate(authClient, email) {
 }
 
 function shouldRenderAuthenticatedSurface(nextRoute) {
-  return hasExplicitViewRequest() && ['designer', 'operator', 'output'].includes(nextRoute?.view);
+  return hasExplicitViewRequest() && ['gateway', 'designer', 'operator', 'output'].includes(nextRoute?.view);
 }
 
 function isExplicitOutputTarget(nextRoute) {
@@ -391,6 +394,10 @@ async function smokeAuthenticatedProjectRoute(session, status) {
 
   try {
     const result = await checkDisabledProjectPersistence(accessToken);
+    if (result.ok && Array.isArray(result.projects)) {
+      status.textContent = 'Signed in. Home can load saved Shows for this account.';
+      return;
+    }
     if (result.authenticated && result.status === 'not_implemented') {
       status.textContent = 'Server auth boundary passed. Project persistence is still disabled.';
       return;
@@ -460,6 +467,7 @@ function createRouteController(nextRoute) {
     route: nextRoute,
     store,
     actions,
+    appContext: authenticatedAppContext,
     navigate(view) {
       const href = buildViewUrl(view, nextRoute.sessionId);
       window.history.pushState({}, '', href);
