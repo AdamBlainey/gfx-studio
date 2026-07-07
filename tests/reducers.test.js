@@ -47,6 +47,7 @@ import {
   handleDesignerKeyboardShortcut,
   createDesignerUndoSnapshot,
   applyProjectImportText,
+  applyPersistedProjectImportText,
   commitProjectNameInputBeforeSave,
   createProjectExportPayload,
   createProjectSaveRequestPayload,
@@ -2710,6 +2711,88 @@ test('manual Project import applies safe session seed and clears live state', as
   assert.equal('selectedLayerId' in state, false);
   assert.equal('activeTextEditLayerId' in state, false);
   assert.equal('clipboard' in state, false);
+});
+
+test('persisted Show-menu import creates a new owned Project context without overwriting previous Project', async () => {
+  const previous = createDefaultSession('persisted-import');
+  previous.meta.projectName = 'Previous Saved Show';
+  previous.meta.persistedProjectId = 'project-old';
+  previous.meta.persistedProjectName = 'Previous Saved Show';
+  previous.meta.persistedProjectMode = 'account';
+  applyGraphicsAction(previous, { type: 'takePreview' });
+
+  const importedSource = createDefaultSession('imported-owned-copy');
+  importedSource.meta.projectName = 'Imported Hosted Copy';
+  importedSource.owner_user_id = 'malicious-owner';
+  importedSource.project_id = 'malicious-project';
+  importedSource.metadata = { sourceSessionId: 'old-session' };
+  importedSource.outputToken = 'not-portable';
+  importedSource.auth = { session: 'not-portable' };
+  importedSource.betaInvites = [{ email: 'nobody@example.invalid' }];
+  addSecondGraphic(importedSource, { name: 'Imported Graphic' });
+  applyGraphicsAction(importedSource, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'imported-sequence-row' }
+  });
+  applyGraphicsAction(importedSource, {
+    type: 'loadRundownItemToPreview',
+    rundownItemId: 'imported-sequence-row'
+  });
+  applyGraphicsAction(importedSource, { type: 'takePreview' });
+
+  const fileText = serializeProject(createProjectExportPayload(importedSource).project);
+  let state = repairSessionState(previous, 'persisted-import');
+  const store = {
+    getState() {
+      return state;
+    },
+    replaceSessionSeed(seed) {
+      state = repairSessionState(seed, 'persisted-import');
+      return true;
+    }
+  };
+  const calls = [];
+  const projectApi = {
+    async importProject(payload) {
+      calls.push(payload);
+      assert.equal(payload.name, 'Imported Hosted Copy');
+      assert.equal(payload.project.name, 'Imported Hosted Copy');
+      const payloadText = JSON.stringify(payload.project);
+      assert.equal(payloadText.includes('project-old'), false);
+      assert.equal(payloadText.includes('malicious-owner'), false);
+      assert.equal(payloadText.includes('malicious-project'), false);
+      assert.equal(payloadText.includes('not-portable'), false);
+      assert.equal(payloadText.includes('sourceSessionId'), false);
+      assert.equal(payloadText.includes('nobody@example.invalid'), false);
+      assert.equal(payloadText.includes('operatorPreviewGraphic'), false);
+      assert.equal(payloadText.includes('programGraphic'), false);
+      assert.equal(payloadText.includes('outputRenderState'), false);
+      return {
+        ok: true,
+        project: {
+          id: 'project-new',
+          name: 'Imported Hosted Copy',
+          project: payload.project
+        }
+      };
+    }
+  };
+
+  const result = await applyPersistedProjectImportText(fileText, store, projectApi);
+
+  assert.equal(result.ok, true);
+  assert.equal(result.projectRow.id, 'project-new');
+  assert.equal(calls.length, 1);
+  assert.equal(state.meta.projectName, 'Imported Hosted Copy');
+  assert.equal(state.meta.persistedProjectId, 'project-new');
+  assert.equal(state.meta.persistedProjectName, 'Imported Hosted Copy');
+  assert.equal(state.meta.persistedProjectId === previous.meta.persistedProjectId, false);
+  assert.equal(state.operatorPreviewGraphic, null);
+  assert.equal(state.programGraphic, null);
+  assert.deepEqual(getOutputRenderState(state), { graphic: null, assets: null });
+  assert.equal(getProjectSaveStatusViewModel(state).status, 'saved');
+  assert.equal(createProjectSaveRequestPayload(state).name, 'Imported Hosted Copy');
 });
 
 test('imported Project restores an immediately operable Operator Sequence', async () => {

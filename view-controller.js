@@ -280,6 +280,89 @@ export async function applyProjectImportText(fileText, store, options = {}) {
   };
 }
 
+export async function applyPersistedProjectImportText(fileText, store, projectApi) {
+  const parsed = importProjectToSessionSeed(fileText);
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      message: `Import failed: ${parsed.error}`,
+      project: null,
+      projectRow: null
+    };
+  }
+
+  if (!projectApi?.importProject) {
+    return {
+      ok: false,
+      message: 'Import failed: Saved Shows are unavailable right now.',
+      project: null,
+      projectRow: null
+    };
+  }
+
+  const importedResult = await projectApi.importProject({
+    name: parsed.project?.name || 'Imported Show',
+    project: parsed.project
+  });
+  if (!importedResult.ok) {
+    return {
+      ok: false,
+      message: getProjectApiStatusMessage(importedResult),
+      project: null,
+      projectRow: null
+    };
+  }
+
+  const projectRow = importedResult.project;
+  if (!projectRow?.id) {
+    return {
+      ok: false,
+      message: 'Import failed: Saved Show copy was not returned.',
+      project: null,
+      projectRow: null
+    };
+  }
+
+  const imported = importProjectToSessionSeed(projectRow?.project);
+  if (!imported.ok || typeof store?.replaceSessionSeed !== 'function') {
+    return {
+      ok: false,
+      message: `Import failed: ${imported.error || 'Session replacement is unavailable.'}`,
+      project: null,
+      projectRow: null
+    };
+  }
+
+  const sessionSeed = {
+    ...imported.sessionSeed,
+    meta: {
+      ...(imported.sessionSeed.meta || {}),
+      projectName: projectRow.name || imported.project.name,
+      persistedProjectId: projectRow.id,
+      persistedProjectName: projectRow.name || imported.project.name,
+      persistedProjectMode: 'account'
+    }
+  };
+  const replaced = await store.replaceSessionSeed(sessionSeed);
+  if (!replaced) {
+    return {
+      ok: false,
+      message: 'Import failed: Session replacement was rejected.',
+      project: null,
+      projectRow: null
+    };
+  }
+
+  resetProjectSaveBaseline(store.getState?.() || sessionSeed);
+
+  return {
+    ok: true,
+    message: 'Show imported to your account. Preview and Program were cleared.',
+    project: imported.project,
+    projectRow
+  };
+}
+
 function bindProjectFileControls(refs, store, options = {}) {
   if (!refs?.exportProjectButton || !refs.importProjectButton || !refs.importProjectInput) return;
 
@@ -298,19 +381,17 @@ function bindProjectFileControls(refs, store, options = {}) {
     try {
       const previousSession = options.getSession?.() || store.getState();
       const previousProjectId = getPersistedProjectId(previousSession);
-      const result = await applyProjectImportText(await file.text(), store, {
-        mergeMeta: previousProjectId
-          ? {
-              persistedProjectId: previousProjectId,
-              persistedProjectName: previousSession?.meta?.persistedProjectName,
-              persistedProjectMode: previousSession?.meta?.persistedProjectMode || 'account'
-            }
-          : null
-      });
+      const fileText = await file.text();
+      const result = previousProjectId && options.projectApi?.importProject
+        ? await applyPersistedProjectImportText(fileText, store, options.projectApi)
+        : await applyProjectImportText(fileText, store);
+      if (result.ok && result.projectRow) {
+        resetProjectSaveBaseline(options.getSession?.() || store.getState());
+      }
       setProjectFileStatus(refs.projectFileStatus, result.ok && options.importSuccessMessage
         ? options.importSuccessMessage
         : result.message);
-      if (result.ok) options.onImported?.(result.project);
+      if (result.ok) options.onImported?.(result.project, { persistedImport: Boolean(result.projectRow), projectRow: result.projectRow || null });
     } catch (error) {
       setProjectFileStatus(refs.projectFileStatus, `Import failed: ${error.message || 'Could not read project file.'}`);
     }
@@ -1379,7 +1460,7 @@ function createDesignerController({ root, route, store, actions, appContext }) {
     actions,
     appContext,
     projectApi: appContext?.projectApi,
-    onImported: () => {
+    onImported: (project, context = {}) => {
       selectedLayerId = null;
       editingTextLayerId = null;
       editingTextDraft = null;
@@ -1389,6 +1470,11 @@ function createDesignerController({ root, route, store, actions, appContext }) {
       rotationState = null;
       lastTextLayerPointerDown = null;
       clearDesignerUndoSnapshot();
+      if (context.persistedImport) {
+        resetProjectSaveBaseline(store.getState());
+        renderProjectSaveControls(refs, store.getState());
+        return;
+      }
       if (getPersistedProjectId(store.getState())) {
         projectSaveState.projectId = getPersistedProjectId(store.getState());
         projectSaveState.status = PROJECT_SAVE_STATUS.imported;
@@ -2277,8 +2363,13 @@ function createOperatorController({ root, route, store, actions, appContext }) {
     actions,
     appContext,
     projectApi: appContext?.projectApi,
-    onImported: () => {
+    onImported: (project, context = {}) => {
       selectedOperatorGraphicId = null;
+      if (context.persistedImport) {
+        resetProjectSaveBaseline(store.getState());
+        renderProjectSaveControls(refs, store.getState());
+        return;
+      }
       if (getPersistedProjectId(store.getState())) {
         projectSaveState.projectId = getPersistedProjectId(store.getState());
         projectSaveState.status = PROJECT_SAVE_STATUS.imported;

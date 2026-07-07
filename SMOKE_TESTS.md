@@ -135,6 +135,9 @@ Run only after Render staging is intentionally configured with `PROJECT_PERSISTE
 - [ ] Operator Sequence edits plus `Save Show` survive refresh, sign out, and sign in.
 - [ ] Rename plus `Save Show` survives refresh, sign out, and sign in.
 - [ ] Import creates an account-owned copy.
+- [ ] Import from Designer/Operator Show menu while a persisted Show is open creates a separate owned Show card, not a local replacement of the current Project.
+- [ ] After Show-menu import, the imported Show opens with the new persisted Project id and starts as `Saved`.
+- [ ] Saving after Show-menu import updates the imported Project, not the previously open Project.
 - [ ] Export remains authority-free and runtime-free.
 - [ ] Archive removes the Show from the active Home list.
 - [ ] Render sleep, restart, or deploy does not lose saved Shows.

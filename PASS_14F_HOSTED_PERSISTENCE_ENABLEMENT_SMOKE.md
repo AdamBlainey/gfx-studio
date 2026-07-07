@@ -221,6 +221,25 @@ Data posture:
 
 Hosted smoke later found a magic-link callback URL issue where Supabase could return a fragment beginning with `##access_token` instead of `#access_token`. The app now normalizes that double-hash callback form before Supabase parses the URL, while preserving the existing single-hash callback behavior. The callback path still relies on the existing Supabase session handling to clean token fragments from the displayed URL after successful login.
 
+## 14F-B Import Owned Copy Fix Note
+
+Hosted smoke later found that importing a `.gfxproject.json` from the Designer/Operator Show menu while a persisted Show was open replaced the current working session instead of creating a duplicate owned Show card on Home. The root cause was that the Show-menu import path preserved the currently open `persistedProjectId`, so a later `Save Show` could target the previously open Project row.
+
+14F-B changes the signed-in persisted Show-menu import path to call `POST /api/projects/import`, switch the working session to the newly returned Project id, start the imported Show in `Saved` state, and clear Preview/Program. Temporary/local fallback import behavior remains unchanged.
+
+Hosted smoke retry:
+
+- Sign in on Render.
+- Open an existing saved Show in Designer.
+- Use the Show menu to import `hosted-smoke-14f.gfxproject.json`.
+- Confirm Home shows a separate imported Show card in addition to the original Show.
+- Open the imported Show and confirm the topbar shows the imported Show name.
+- Confirm status starts as `Saved`.
+- Click `Save Show` after an edit and confirm it updates the imported Project, not the original.
+- Reopen the original Show and confirm it was not overwritten.
+- Confirm Preview and Program are clear after opening the imported Show.
+- Confirm Output remains blank until Take.
+
 ## Go / No-Go Outcome
 
 No-go for broader hosted persistence beta traffic.
