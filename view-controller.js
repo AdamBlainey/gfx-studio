@@ -122,14 +122,14 @@ export function createViewController({ root, route, store, actions, navigate, ap
   }
 
   if (route.view === 'operator') {
-    return createOperatorController({ root, route, store, actions });
+    return createOperatorController({ root, route, store, actions, appContext });
   }
 
   if (route.view === 'output') {
     return createOutputController({ root });
   }
 
-  return createDesignerController({ root, route, store, actions });
+  return createDesignerController({ root, route, store, actions, appContext });
 }
 
 export function getProjectExportFileName(session) {
@@ -229,7 +229,15 @@ export function createProjectExportPayload(session) {
   };
 }
 
-export async function applyProjectImportText(fileText, store) {
+export function createProjectSaveRequestPayload(session) {
+  const payload = createProjectExportPayload(session);
+  return {
+    name: getProjectNameViewModel(session).name,
+    project: payload.project
+  };
+}
+
+export async function applyProjectImportText(fileText, store, options = {}) {
   const result = importProjectToSessionSeed(fileText);
   if (!result.ok) {
     return {
@@ -247,7 +255,16 @@ export async function applyProjectImportText(fileText, store) {
     };
   }
 
-  const replaced = await store.replaceSessionSeed(result.sessionSeed);
+  const sessionSeed = options.mergeMeta && typeof options.mergeMeta === 'object'
+    ? {
+        ...result.sessionSeed,
+        meta: {
+          ...(result.sessionSeed.meta || {}),
+          ...options.mergeMeta
+        }
+      }
+    : result.sessionSeed;
+  const replaced = await store.replaceSessionSeed(sessionSeed);
   if (!replaced) {
     return {
       ok: false,
@@ -279,7 +296,17 @@ function bindProjectFileControls(refs, store, options = {}) {
     if (!file) return;
 
     try {
-      const result = await applyProjectImportText(await file.text(), store);
+      const previousSession = options.getSession?.() || store.getState();
+      const previousProjectId = getPersistedProjectId(previousSession);
+      const result = await applyProjectImportText(await file.text(), store, {
+        mergeMeta: previousProjectId
+          ? {
+              persistedProjectId: previousProjectId,
+              persistedProjectName: previousSession?.meta?.persistedProjectName,
+              persistedProjectMode: previousSession?.meta?.persistedProjectMode || 'account'
+            }
+          : null
+      });
       setProjectFileStatus(refs.projectFileStatus, result.ok && options.importSuccessMessage
         ? options.importSuccessMessage
         : result.message);
@@ -334,6 +361,240 @@ function triggerProjectDownload(payload, doc = document) {
 function setProjectFileStatus(root, message) {
   if (!root) return;
   root.textContent = message || '';
+}
+
+const PROJECT_SAVE_STATUS = {
+  temporary: 'temporary',
+  saved: 'saved',
+  unsaved: 'unsaved',
+  saving: 'saving',
+  failed: 'failed',
+  imported: 'imported'
+};
+
+const projectSaveState = {
+  projectId: null,
+  savedFingerprint: '',
+  status: PROJECT_SAVE_STATUS.temporary,
+  message: ''
+};
+
+export function getProjectSaveStatusViewModel(session, state = projectSaveState) {
+  const projectId = getPersistedProjectId(session);
+  if (!projectId) {
+    return {
+      projectId: null,
+      isPersisted: false,
+      canSave: false,
+      status: PROJECT_SAVE_STATUS.temporary,
+      label: 'Temporary — export to keep'
+    };
+  }
+
+  if (state.projectId !== projectId) {
+    return {
+      projectId,
+      isPersisted: true,
+      canSave: true,
+      status: PROJECT_SAVE_STATUS.saved,
+      label: 'Saved'
+    };
+  }
+
+  const status = state.status || PROJECT_SAVE_STATUS.saved;
+  const labels = {
+    [PROJECT_SAVE_STATUS.saved]: 'Saved',
+    [PROJECT_SAVE_STATUS.unsaved]: 'Unsaved changes',
+    [PROJECT_SAVE_STATUS.saving]: 'Saving...',
+    [PROJECT_SAVE_STATUS.failed]: 'Save failed',
+    [PROJECT_SAVE_STATUS.imported]: 'Imported. Save Show to update account copy.',
+    [PROJECT_SAVE_STATUS.temporary]: 'Temporary — export to keep'
+  };
+
+  return {
+    projectId,
+    isPersisted: true,
+    canSave: status !== PROJECT_SAVE_STATUS.saving,
+    status,
+    label: state.message || labels[status] || labels[PROJECT_SAVE_STATUS.saved]
+  };
+}
+
+export function getProjectDirtyFingerprint(session) {
+  const project = exportProjectFromSession(session);
+  const portableProject = JSON.parse(serializeProject(project, {
+    pretty: false,
+    trailingNewline: false
+  }));
+  stripVolatileProjectTimestamps(portableProject);
+  return JSON.stringify(portableProject);
+}
+
+function stripVolatileProjectTimestamps(value) {
+  if (!value || typeof value !== 'object') return;
+  if (Object.prototype.hasOwnProperty.call(value, 'createdAt')) {
+    delete value.createdAt;
+  }
+  if (Object.prototype.hasOwnProperty.call(value, 'updatedAt')) {
+    delete value.updatedAt;
+  }
+  if (Array.isArray(value)) {
+    value.forEach(stripVolatileProjectTimestamps);
+    return;
+  }
+  Object.values(value).forEach(stripVolatileProjectTimestamps);
+}
+
+function getPersistedProjectId(session) {
+  return session?.meta?.persistedProjectId || null;
+}
+
+function resetProjectSaveBaseline(session, status = PROJECT_SAVE_STATUS.saved, message = '') {
+  const projectId = getPersistedProjectId(session);
+  projectSaveState.projectId = projectId;
+  projectSaveState.savedFingerprint = projectId ? getProjectDirtyFingerprint(session) : '';
+  projectSaveState.status = projectId ? status : PROJECT_SAVE_STATUS.temporary;
+  projectSaveState.message = message;
+}
+
+function updateProjectSaveStateFromSession(session) {
+  const projectId = getPersistedProjectId(session);
+  if (!projectId) {
+    projectSaveState.projectId = null;
+    projectSaveState.savedFingerprint = '';
+    projectSaveState.status = PROJECT_SAVE_STATUS.temporary;
+    projectSaveState.message = '';
+    return;
+  }
+
+  if (projectSaveState.projectId !== projectId) {
+    resetProjectSaveBaseline(session);
+    return;
+  }
+
+  if ([PROJECT_SAVE_STATUS.saving, PROJECT_SAVE_STATUS.failed, PROJECT_SAVE_STATUS.imported].includes(projectSaveState.status)) {
+    return;
+  }
+
+  const fingerprint = getProjectDirtyFingerprint(session);
+  projectSaveState.status = fingerprint === projectSaveState.savedFingerprint
+    ? PROJECT_SAVE_STATUS.saved
+    : PROJECT_SAVE_STATUS.unsaved;
+  projectSaveState.message = '';
+}
+
+function renderProjectSaveControls(refs, session) {
+  if (!refs?.projectSaveStatus) return;
+  const model = getProjectSaveStatusViewModel(session);
+  if (refs.projectSaveButton) {
+    refs.projectSaveButton.hidden = !model.isPersisted;
+    refs.projectSaveButton.disabled = !model.canSave;
+  }
+  refs.projectSaveStatus.textContent = model.label;
+  refs.projectSaveStatus.dataset.projectSaveState = model.status;
+}
+
+function bindProjectWorkflowControls(refs, store, options = {}) {
+  bindProjectFileControls(refs, store, options);
+  const cleanupMenus = bindTopbarMenus(refs, options.appContext);
+
+  refs.projectSaveButton?.addEventListener('click', async () => {
+    let session = options.getSession?.() || store.getState();
+    session = await commitProjectNameInputBeforeSave(refs, options.actions, session, options.getSession || (() => store.getState()));
+    const projectId = getPersistedProjectId(session);
+    if (!projectId || !options.projectApi?.saveProject) {
+      projectSaveState.status = PROJECT_SAVE_STATUS.temporary;
+      projectSaveState.message = '';
+      renderProjectSaveControls(refs, session);
+      return;
+    }
+
+    projectSaveState.projectId = projectId;
+    projectSaveState.status = PROJECT_SAVE_STATUS.saving;
+    projectSaveState.message = '';
+    renderProjectSaveControls(refs, session);
+
+    const result = await options.projectApi.saveProject(projectId, createProjectSaveRequestPayload(session));
+
+    if (!result.ok) {
+      projectSaveState.status = PROJECT_SAVE_STATUS.failed;
+      projectSaveState.message = 'Save failed';
+      setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+      renderProjectSaveControls(refs, options.getSession?.() || store.getState());
+      return;
+    }
+
+    const normalizedName = result.project?.name;
+    if (normalizedName && normalizedName !== getProjectNameViewModel(store.getState()).name) {
+      await options.actions?.setProjectName?.(normalizedName);
+      session = options.getSession?.() || store.getState();
+    }
+
+    resetProjectSaveBaseline(session);
+    renderProjectSaveControls(refs, session);
+    setProjectFileStatus(refs.projectFileStatus, 'Show saved.');
+  });
+
+  return () => cleanupMenus?.();
+}
+
+export async function commitProjectNameInputBeforeSave(refs, actions, session, getSession) {
+  const input = refs?.projectNameInput;
+  if (!input || !actions?.setProjectName) return session;
+  const visibleName = String(input.value || '');
+  const currentName = getProjectNameViewModel(session).name;
+  if (normalizeProjectName(visibleName, currentName) === currentName) return session;
+
+  await actions.setProjectName(visibleName);
+  return getSession?.() || session;
+}
+
+function bindTopbarMenus(refs, appContext) {
+  const menuPairs = [
+    [refs.projectFileMenuButton, refs.projectFileMenu],
+    [refs.projectAccountMenuButton, refs.projectAccountMenuPanel]
+  ].filter(([button, panel]) => button && panel);
+
+  if (appContext?.client && refs.projectAccountMenu && refs.projectAccountMenuPanel) {
+    const email = appContext.user?.email || 'Signed in';
+    refs.projectAccountMenu.hidden = false;
+    refs.projectAccountMenuPanel.innerHTML = `
+      <div class="topbar-menu-user" title="${escapeAttribute(email)}">${escapeHtml(email)}</div>
+      <button class="topbar-menu-item" type="button" data-project-account-sign-out>Sign out</button>
+    `;
+    refs.projectAccountMenuPanel.querySelector('[data-project-account-sign-out]')?.addEventListener('click', async () => {
+      await appContext.onSignOut?.();
+    });
+  }
+
+  const closeMenus = () => {
+    menuPairs.forEach(([button, panel]) => {
+      panel.hidden = true;
+      button.setAttribute('aria-expanded', 'false');
+    });
+  };
+
+  menuPairs.forEach(([button, panel]) => {
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const nextHidden = !panel.hidden;
+      closeMenus();
+      panel.hidden = nextHidden;
+      button.setAttribute('aria-expanded', String(!nextHidden));
+    });
+    panel.addEventListener('click', (event) => event.stopPropagation());
+  });
+
+  const handleDocumentKeyDown = (event) => {
+    if (event.key === 'Escape') closeMenus();
+  };
+  document.addEventListener('click', closeMenus);
+  document.addEventListener('keydown', handleDocumentKeyDown);
+
+  return () => {
+    document.removeEventListener('click', closeMenus);
+    document.removeEventListener('keydown', handleDocumentKeyDown);
+  };
 }
 
 function createGatewayController({ root, route, store, actions, navigate, appContext }) {
@@ -462,6 +723,7 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
       return false;
     }
 
+    resetProjectSaveBaseline(sessionSeed);
     activePersistedProjectId = projectRow.id || projectId;
     await refreshPersistedProjects('Show opened. Preview and Program were cleared.');
     if (view) {
@@ -805,7 +1067,7 @@ function formatGatewayDate(value) {
   });
 }
 
-function createDesignerController({ root, route, store, actions }) {
+function createDesignerController({ root, route, store, actions, appContext }) {
   const refs = mountDesignerView(root, {
     viewLinks: getViewLinks(route.sessionId)
   });
@@ -1112,8 +1374,11 @@ function createDesignerController({ root, route, store, actions }) {
   refs.layerInspector.addEventListener('focusin', exitTextEditingForDesignerControl);
   refs.resetButton.addEventListener('click', () => store.resetSession());
   bindProjectNameControls(refs, actions);
-  bindProjectFileControls(refs, store, {
+  const cleanupProjectWorkflowControls = bindProjectWorkflowControls(refs, store, {
     getSession: () => latestSession,
+    actions,
+    appContext,
+    projectApi: appContext?.projectApi,
     onImported: () => {
       selectedLayerId = null;
       editingTextLayerId = null;
@@ -1124,6 +1389,12 @@ function createDesignerController({ root, route, store, actions }) {
       rotationState = null;
       lastTextLayerPointerDown = null;
       clearDesignerUndoSnapshot();
+      if (getPersistedProjectId(store.getState())) {
+        projectSaveState.projectId = getPersistedProjectId(store.getState());
+        projectSaveState.status = PROJECT_SAVE_STATUS.imported;
+        projectSaveState.message = 'Imported. Save Show to update account copy.';
+        renderProjectSaveControls(refs, store.getState());
+      }
     }
   });
   refs.addTextButton.addEventListener('click', async () => {
@@ -1288,7 +1559,9 @@ function createDesignerController({ root, route, store, actions }) {
   const controller = {
     render(session) {
       latestSession = session;
+      updateProjectSaveStateFromSession(session);
       renderProjectNameControls(refs, session);
+      renderProjectSaveControls(refs, session);
       const graphic = getGraphicById(session, session.activeDesignGraphicId);
       const selectedLayer = graphic?.layers.find((layer) => layer.id === selectedLayerId) || null;
       if (selectedLayerId && !selectedLayer) selectedLayerId = null;
@@ -1353,6 +1626,7 @@ function createDesignerController({ root, route, store, actions }) {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', endLayerDrag);
       window.removeEventListener('keydown', handleDesignerWindowKeyDown, { capture: true });
+      cleanupProjectWorkflowControls?.();
     }
   };
 
@@ -1979,7 +2253,7 @@ function getResizeDraft(state, dx, dy) {
   };
 }
 
-function createOperatorController({ root, route, store, actions }) {
+function createOperatorController({ root, route, store, actions, appContext }) {
   const refs = mountOperatorView(root, {
     viewLinks: getViewLinks(route.sessionId)
   });
@@ -1998,10 +2272,19 @@ function createOperatorController({ root, route, store, actions }) {
   refs.clearBothButton.addEventListener('click', () => actions.clearBoth());
   refs.resetButton.addEventListener('click', () => store.resetSession());
   bindProjectNameControls(refs, actions);
-  bindProjectFileControls(refs, store, {
+  const cleanupProjectWorkflowControls = bindProjectWorkflowControls(refs, store, {
     getSession: () => latestSession,
+    actions,
+    appContext,
+    projectApi: appContext?.projectApi,
     onImported: () => {
       selectedOperatorGraphicId = null;
+      if (getPersistedProjectId(store.getState())) {
+        projectSaveState.projectId = getPersistedProjectId(store.getState());
+        projectSaveState.status = PROJECT_SAVE_STATUS.imported;
+        projectSaveState.message = 'Imported. Save Show to update account copy.';
+        renderProjectSaveControls(refs, store.getState());
+      }
     }
   });
   const handleOperatorWindowKeyDown = (event) => {
@@ -2014,7 +2297,9 @@ function createOperatorController({ root, route, store, actions }) {
   const controller = {
     render(session) {
       latestSession = session;
+      updateProjectSaveStateFromSession(session);
       renderProjectNameControls(refs, session);
+      renderProjectSaveControls(refs, session);
       const model = getOperatorGraphicBinViewModel(session, selectedOperatorGraphicId);
       selectedOperatorGraphicId = model.selectedGraphicId || null;
       renderGraphicBin(refs.graphicBin, session, actions, {
@@ -2034,6 +2319,7 @@ function createOperatorController({ root, route, store, actions }) {
     },
     destroy() {
       window.removeEventListener('keydown', handleOperatorWindowKeyDown);
+      cleanupProjectWorkflowControls?.();
     }
   };
 

@@ -532,7 +532,7 @@ body.view-auth {
 
 .app-topbar {
   display: grid;
-  grid-template-columns: minmax(150px, 0.6fr) auto minmax(330px, 1fr);
+  grid-template-columns: minmax(150px, 0.6fr) auto minmax(430px, 1fr);
   align-items: center;
   gap: 12px;
   padding: 0 14px;
@@ -583,9 +583,9 @@ body.view-auth {
   align-content: center;
   justify-items: end;
   gap: 2px;
-  width: min(470px, 40vw);
+  width: min(620px, 48vw);
   min-width: 0;
-  padding-right: 10px;
+  padding-right: 0;
 }
 
 .project-workflow-row {
@@ -609,7 +609,7 @@ body.view-auth {
 
 .project-name-input {
   width: min(170px, 15vw);
-  height: 26px;
+  height: 30px;
   min-width: 110px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -622,15 +622,108 @@ body.view-auth {
 }
 
 .project-workflow-controls .tool-btn {
-  padding: 6px 8px;
+  min-height: 30px;
+  padding: 6px 9px;
   border-radius: 8px;
   font-size: 12px;
   line-height: 1.1;
 }
 
+.project-save-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.project-save-status {
+  max-width: 150px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-save-status[data-project-save-state="unsaved"],
+.project-save-status[data-project-save-state="failed"],
+.project-save-status[data-project-save-state="imported"] {
+  color: #facc15;
+}
+
+.project-save-status[data-project-save-state="saved"] {
+  color: #86efac;
+}
+
+.project-menu-control,
+.project-account-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.icon-tool-btn {
+  min-width: 42px;
+  justify-content: center;
+}
+
+.topbar-menu-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: 4px;
+  min-width: 170px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #141824;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
+}
+
+.topbar-menu-panel[hidden] {
+  display: none;
+}
+
+.topbar-menu-item {
+  width: 100%;
+  min-height: 30px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 7px 9px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.topbar-menu-item:hover,
+.topbar-menu-item:focus-visible {
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.06);
+  outline: none;
+}
+
+.topbar-menu-user {
+  max-width: 220px;
+  overflow: hidden;
+  padding: 5px 8px 7px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @media (max-width: 1180px) {
   .app-topbar {
-    grid-template-columns: minmax(130px, 0.5fr) auto minmax(300px, 1fr);
+    grid-template-columns: minmax(130px, 0.5fr) auto minmax(370px, 1fr);
     gap: 10px;
     padding: 0 12px;
   }
@@ -640,12 +733,13 @@ body.view-auth {
   }
 
   .project-workflow-controls {
-    width: min(390px, 38vw);
+    width: min(500px, 45vw);
     padding-right: 4px;
   }
 
   .project-name-control,
-  .project-file-controls {
+  .project-file-controls,
+  .project-save-controls {
     gap: 6px;
   }
 
@@ -662,6 +756,10 @@ body.view-auth {
   .project-workflow-controls .tool-btn {
     padding: 6px 7px;
     font-size: 11px;
+  }
+
+  .project-save-status {
+    max-width: 116px;
   }
 }
 

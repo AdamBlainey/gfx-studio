@@ -412,6 +412,7 @@ async function smokeAuthenticatedProjectRoute(session, status) {
 
 function renderAuthenticatedAppControls() {
   if (!authenticatedAppContext || !['designer', 'operator'].includes(route?.view)) return;
+  if (root.querySelector('[data-project-account-menu]')) return;
 
   const topbarActions = root.querySelector('.topbar-actions');
   if (!topbarActions || topbarActions.querySelector('[data-auth-app-controls]')) return;

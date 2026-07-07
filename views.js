@@ -217,6 +217,14 @@ export function mountDesignerView(root, options = {}) {
     importProjectButton: '[data-import-project-trigger]',
     importProjectInput: '[data-import-project-file]',
     projectFileStatus: '[data-project-file-status]',
+    projectSaveControls: '[data-project-save-controls]',
+    projectSaveButton: '[data-save-project]',
+    projectSaveStatus: '[data-project-save-status]',
+    projectFileMenu: '[data-project-file-menu]',
+    projectFileMenuButton: '[data-project-file-menu-trigger]',
+    projectAccountMenu: '[data-project-account-menu]',
+    projectAccountMenuButton: '[data-project-account-menu-trigger]',
+    projectAccountMenuPanel: '[data-project-account-menu-panel]',
     projectNameInput: '[data-project-name-input]',
     projectNameSaveButton: '[data-project-name-save]',
     resetButton: '[data-reset-session]',
@@ -299,6 +307,14 @@ export function mountOperatorView(root, options = {}) {
     importProjectButton: '[data-import-project-trigger]',
     importProjectInput: '[data-import-project-file]',
     projectFileStatus: '[data-project-file-status]',
+    projectSaveControls: '[data-project-save-controls]',
+    projectSaveButton: '[data-save-project]',
+    projectSaveStatus: '[data-project-save-status]',
+    projectFileMenu: '[data-project-file-menu]',
+    projectFileMenuButton: '[data-project-file-menu-trigger]',
+    projectAccountMenu: '[data-project-account-menu]',
+    projectAccountMenuButton: '[data-project-account-menu-trigger]',
+    projectAccountMenuPanel: '[data-project-account-menu-panel]',
     projectNameInput: '[data-project-name-input]',
     projectNameSaveButton: '[data-project-name-save]',
     resetButton: '[data-reset-session]',
@@ -349,9 +365,16 @@ function renderTopbar(surfaceLabel, viewLinks) {
               />
               <button class="tool-btn secondary project-name-save" type="button" data-project-name-save>Rename</button>
             </div>
-            <div class="project-file-controls" data-project-file-controls>
-              <button class="tool-btn secondary" type="button" data-export-project>Export Show</button>
-              <button class="tool-btn secondary" type="button" data-import-project-trigger>Import Show</button>
+            <div class="project-save-controls" data-project-save-controls>
+              <button class="tool-btn primary project-save-button" type="button" data-save-project hidden>Save Show</button>
+              <span class="project-save-status" data-project-save-status role="status" aria-live="polite">Temporary — export to keep</span>
+            </div>
+            <div class="project-menu-control" data-project-file-controls>
+              <button class="tool-btn secondary icon-tool-btn" type="button" aria-label="Show menu" aria-expanded="false" data-project-file-menu-trigger>Menu</button>
+              <div class="topbar-menu-panel project-file-menu" data-project-file-menu hidden>
+                <button class="topbar-menu-item" type="button" data-export-project>Export Show</button>
+                <button class="topbar-menu-item" type="button" data-import-project-trigger>Import Show</button>
+              </div>
               <input
                 class="hidden-file-input"
                 type="file"
@@ -359,6 +382,10 @@ function renderTopbar(surfaceLabel, viewLinks) {
                 aria-label="Import Show file"
                 data-import-project-file
               />
+            </div>
+            <div class="project-account-menu" data-project-account-menu hidden>
+              <button class="tool-btn secondary icon-tool-btn" type="button" aria-label="Account menu" aria-expanded="false" data-project-account-menu-trigger>Acct</button>
+              <div class="topbar-menu-panel project-account-menu-panel" data-project-account-menu-panel hidden></div>
             </div>
           </div>
           <span class="project-file-status" data-project-file-status role="status" aria-live="polite"></span>

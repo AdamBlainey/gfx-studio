@@ -7,7 +7,7 @@ import {
   getDesignerStarterPresets
 } from '../designer-starter-presets.js';
 import { applyGraphicsAction } from '../graphics-actions.js';
-import { serializeProject } from '../project-io.js';
+import { importProjectToSessionSeed, serializeProject } from '../project-io.js';
 import {
   createProjectInsertRow,
   createProjectSummary,
@@ -47,7 +47,9 @@ import {
   handleDesignerKeyboardShortcut,
   createDesignerUndoSnapshot,
   applyProjectImportText,
+  commitProjectNameInputBeforeSave,
   createProjectExportPayload,
+  createProjectSaveRequestPayload,
   getProjectExportFileName,
   getProjectNameViewModel,
   createPastedDesignerLayerPayload,
@@ -64,6 +66,8 @@ import {
   getGenericThumbnailKind,
   getLayerVisualKind,
   getOutputRenderState,
+  getProjectDirtyFingerprint,
+  getProjectSaveStatusViewModel,
   getPreviewSnapshotStatus,
   getProgramSnapshotStatus,
   getOperatorRundownItemIdForNumberKey,
@@ -1485,6 +1489,37 @@ test('Pass 14C docs cover signed-in Home persistence wiring without autosave cla
   assert.match(smoke, /No UI error message includes bearer tokens or full Project JSON/);
 });
 
+test('Pass 14D docs cover explicit save dirty state and topbar cleanup', () => {
+  const doc = readFileSync(
+    new URL('../PASS_14D_EXPLICIT_SAVE_DIRTY_STATE_AND_TOPBAR_CLEANUP.md', import.meta.url),
+    'utf8'
+  );
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /explicit `Save Show` flow/);
+  assert.match(doc, /calls `PUT \/api\/projects\/:projectId`/);
+  assert.match(doc, /unsubmitted rename/);
+  assert.match(doc, /`projects\.name` is the authoritative account-list and Home card name/);
+  assert.match(doc, /`project_json\.name` should match the saved Show name/);
+  assert.match(doc, /`session\.meta\.projectName` is the current editable topbar Show name/);
+  assert.match(doc, /No autosave/);
+  assert.match(doc, /Volatile `createdAt` and `updatedAt` fields are ignored/);
+  assert.match(doc, /Load Preview/);
+  assert.match(doc, /Take/);
+  assert.match(doc, /Preview, Program, Output/);
+  assert.match(doc, /account menu contains/);
+  assert.match(doc, /Output remains chrome-free/);
+  assert.match(doc, /Temporary — export to keep/);
+  assert.match(doc, /Future team\/group workflows/);
+  assert.match(smoke, /Saved Show status starts as `Saved`/);
+  assert.match(smoke, /Rename the persisted Show in the Designer or Operator topbar/);
+  assert.match(smoke, /renamed Show name appears in the Home card, topbar, exported filename, and exported JSON/);
+  assert.match(smoke, /Click `Save Show`; status changes to `Saving\.\.\.` and then `Saved`/);
+  assert.match(smoke, /Load Preview, Take, Swap, Clear Preview, Clear Program, and Clear Both do not mark durable save state dirty/);
+  assert.match(smoke, /Show menu contains Export Show and Import Show/);
+  assert.match(smoke, /Temporary — export to keep/);
+});
+
 test('Staging smoke docs cover online preview route and Output boundaries', () => {
   const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
 
@@ -2026,6 +2061,201 @@ test('Persisted Create New Show naming picks next Untitled Show number', () => {
   ]), 'Untitled Show 1');
 });
 
+test('Project save dirty fingerprint ignores live runtime and detects durable authoring edits', () => {
+  const session = createDefaultSession('dirty-state');
+  session.meta.persistedProjectId = 'project-123';
+  const savedFingerprint = getProjectDirtyFingerprint(session);
+
+  applyGraphicsAction(session, { type: 'takePreview' });
+  applyGraphicsAction(session, { type: 'swapPreviewProgram' });
+  applyGraphicsAction(session, { type: 'clearPreviewGraphic' });
+  assert.equal(getProjectDirtyFingerprint(session), savedFingerprint);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addTextLayer',
+    graphicId: session.activeDesignGraphicId,
+    layer: createDefaultTextLayer({ id: 'dirty-text-layer', text: 'Unsaved copy' })
+  }), true);
+  assert.notEqual(getProjectDirtyFingerprint(session), savedFingerprint);
+});
+
+test('Project save dirty fingerprint detects Operator Sequence authoring edits', () => {
+  const session = createDefaultSession('operator-dirty-state');
+  session.meta.persistedProjectId = 'project-operator';
+  session.operatorRundownItems = [];
+  const savedFingerprint = getProjectDirtyFingerprint(session);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: session.activeDesignGraphicId,
+    item: { id: 'operator-dirty-row' }
+  }), true);
+  assert.notEqual(getProjectDirtyFingerprint(session), savedFingerprint);
+});
+
+test('Project save status model distinguishes persisted and temporary Shows', () => {
+  const localSession = createDefaultSession('local-save-status');
+  const persistedSession = createDefaultSession('persisted-save-status');
+  persistedSession.meta.persistedProjectId = 'project-save-status';
+
+  assert.deepEqual(getProjectSaveStatusViewModel(localSession), {
+    projectId: null,
+    isPersisted: false,
+    canSave: false,
+    status: 'temporary',
+    label: 'Temporary — export to keep'
+  });
+  assert.deepEqual(getProjectSaveStatusViewModel(persistedSession, {
+    projectId: 'project-save-status',
+    savedFingerprint: getProjectDirtyFingerprint(persistedSession),
+    status: 'saved',
+    message: ''
+  }), {
+    projectId: 'project-save-status',
+    isPersisted: true,
+    canSave: true,
+    status: 'saved',
+    label: 'Saved'
+  });
+  assert.equal(getProjectSaveStatusViewModel(persistedSession, {
+    projectId: 'project-save-status',
+    savedFingerprint: '',
+    status: 'unsaved',
+    message: ''
+  }).label, 'Unsaved changes');
+  assert.equal(getProjectSaveStatusViewModel(persistedSession, {
+    projectId: 'project-save-status',
+    savedFingerprint: '',
+    status: 'saving',
+    message: ''
+  }).label, 'Saving...');
+  assert.equal(getProjectSaveStatusViewModel(persistedSession, {
+    projectId: 'project-save-status',
+    savedFingerprint: '',
+    status: 'failed',
+    message: ''
+  }).label, 'Save failed');
+});
+
+test('Persisted Show rename is saved to row name project JSON session and export after reopen', () => {
+  const openedProjectRow = {
+    id: 'project-rename-save',
+    name: 'Untitled Show 2',
+    project: JSON.parse(createProjectExportPayload({
+      ...createDefaultSession('rename-save-open'),
+      meta: {
+        ...createDefaultSession('rename-save-open').meta,
+        projectName: 'Untitled Show 2'
+      }
+    }).json)
+  };
+  const opened = importProjectToSessionSeed(openedProjectRow.project);
+  assert.equal(opened.ok, true);
+
+  const session = repairSessionState({
+    ...opened.sessionSeed,
+    meta: {
+      ...(opened.sessionSeed.meta || {}),
+      projectName: openedProjectRow.name,
+      persistedProjectId: openedProjectRow.id,
+      persistedProjectName: openedProjectRow.name,
+      persistedProjectMode: 'account'
+    },
+    operatorPreviewGraphic: {
+      graphic: opened.sessionSeed.graphics[0],
+      assets: []
+    },
+    programGraphic: {
+      graphic: opened.sessionSeed.graphics[0],
+      assets: []
+    }
+  }, 'rename-save-open');
+
+  const savedFingerprint = getProjectDirtyFingerprint(session);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'setProjectName',
+    name: 'Newest Show'
+  }), true);
+  assert.equal(session.meta.projectName, 'Newest Show');
+  assert.equal(session.meta.persistedProjectName, 'Untitled Show 2');
+  assert.notEqual(getProjectDirtyFingerprint(session), savedFingerprint);
+
+  const savePayload = createProjectSaveRequestPayload(session);
+  assert.equal(savePayload.name, 'Newest Show');
+  assert.equal(savePayload.project.name, 'Newest Show');
+  assert.equal('operatorPreviewGraphic' in savePayload.project, false);
+  assert.equal('programGraphic' in savePayload.project, false);
+
+  const sanitized = sanitizeProjectDocument(savePayload.project, {
+    name: savePayload.name,
+    fallbackName: 'Untitled Show'
+  });
+  assert.equal(sanitized.ok, true);
+  assert.equal(sanitized.name, 'Newest Show');
+  assert.equal(sanitized.project.name, 'Newest Show');
+
+  const savedProjectRow = {
+    id: openedProjectRow.id,
+    name: sanitized.name,
+    project: sanitized.project
+  };
+  const summary = createProjectSummary({
+    id: savedProjectRow.id,
+    name: savedProjectRow.name,
+    project_json: savedProjectRow.project,
+    schema_version: 1,
+    source: 'created',
+    updated_at: '2026-07-07T12:00:00Z',
+    last_opened_at: '2026-07-07T12:00:00Z'
+  });
+  assert.equal(summary.name, 'Newest Show');
+
+  const reopened = importProjectToSessionSeed(savedProjectRow.project);
+  assert.equal(reopened.ok, true);
+  const reopenedSession = repairSessionState({
+    ...reopened.sessionSeed,
+    meta: {
+      ...(reopened.sessionSeed.meta || {}),
+      projectName: savedProjectRow.name,
+      persistedProjectId: savedProjectRow.id,
+      persistedProjectName: savedProjectRow.name,
+      persistedProjectMode: 'account'
+    }
+  }, 'rename-save-open');
+
+  assert.equal(savedProjectRow.name, 'Newest Show');
+  assert.equal(savedProjectRow.project.name, 'Newest Show');
+  assert.equal(reopenedSession.meta.projectName, 'Newest Show');
+  assert.equal(getProjectNameViewModel(reopenedSession).name, 'Newest Show');
+  assert.equal(getProjectExportFileName(reopenedSession), 'newest-show.gfxproject.json');
+  assert.equal(JSON.parse(createProjectExportPayload(reopenedSession).json).name, 'Newest Show');
+  assert.equal(reopenedSession.operatorPreviewGraphic, null);
+  assert.equal(reopenedSession.programGraphic, null);
+});
+
+test('Save Show commits a visible unsubmitted topbar name before building payload', async () => {
+  const session = createDefaultSession('unsubmitted-save-name');
+  session.meta.persistedProjectId = 'project-visible-name';
+  session.meta.persistedProjectName = 'Untitled Show 2';
+  session.meta.projectName = 'Untitled Show 2';
+
+  const committed = await commitProjectNameInputBeforeSave(
+    { projectNameInput: { value: 'Newest Show' } },
+    {
+      setProjectName(name) {
+        return applyGraphicsAction(session, { type: 'setProjectName', name });
+      }
+    },
+    session,
+    () => session
+  );
+  const savePayload = createProjectSaveRequestPayload(committed);
+
+  assert.equal(committed.meta.projectName, 'Newest Show');
+  assert.equal(savePayload.name, 'Newest Show');
+  assert.equal(savePayload.project.name, 'Newest Show');
+});
+
 test('Gateway card styling keeps cards compact and actions grouped', () => {
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
@@ -2040,8 +2270,38 @@ test('Gateway card styling keeps cards compact and actions grouped', () => {
   assert.match(css, /\.gateway-stat\s*\{[^}]*padding:\s*8px 10px;/s);
   assert.match(css, /\.gateway-show-actions--management\s*\{[^}]*border-top:\s*1px solid rgba\(148,\s*163,\s*184,\s*0\.16\);/s);
   assert.match(css, /\.gateway-account-controls \.topbar-auth-controls\s*\{/);
+  assert.match(css, /\.project-save-status\[data-project-save-state="saved"\]\s*\{/);
+  assert.match(css, /\.topbar-menu-panel\s*\{/);
+  assert.match(css, /\.icon-tool-btn\s*\{/);
   assert.match(css, /\.home-template-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/s);
   assert.match(css, /\.home-template-card\[disabled\]\s*\{[^}]*cursor:\s*not-allowed;/s);
+});
+
+test('Designer and Operator topbars expose Save plus account and Show menus without inline file buttons', () => {
+  const designerRoot = createMarkupRoot();
+  const operatorRoot = createMarkupRoot();
+  const outputRoot = createMarkupRoot();
+
+  mountDesignerView(designerRoot, { viewLinks: {} });
+  mountOperatorView(operatorRoot, { viewLinks: {} });
+  mountOutputView(outputRoot);
+
+  for (const markup of [designerRoot.innerHTML, operatorRoot.innerHTML]) {
+    assert.match(markup, /data-save-project/);
+    assert.match(markup, /data-project-save-status/);
+    assert.match(markup, /data-project-file-menu-trigger/);
+    assert.match(markup, /data-project-file-menu/);
+    assert.match(markup, /data-export-project/);
+    assert.match(markup, /data-import-project-trigger/);
+    assert.match(markup, /data-project-account-menu-trigger/);
+    assert.match(markup, /data-project-account-menu-panel/);
+    assert.doesNotMatch(markup, /class="topbar-auth-controls"/);
+  }
+
+  assert.doesNotMatch(outputRoot.innerHTML, /data-save-project/);
+  assert.doesNotMatch(outputRoot.innerHTML, /data-project-file-menu/);
+  assert.doesNotMatch(outputRoot.innerHTML, /data-project-account-menu/);
+  assert.doesNotMatch(outputRoot.innerHTML, /app-topbar/);
 });
 
 test('Gateway new Show seed resets runtime state without removing starter graphics', () => {
@@ -2197,15 +2457,15 @@ test('project status topbar layout keeps status bounded away from surface naviga
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
   assert.match(css, /\.app-topbar\s*\{[^}]*display:\s*grid;/s);
-  assert.match(css, /\.app-topbar\s*\{[^}]*grid-template-columns:\s*minmax\(150px,\s*0\.6fr\) auto minmax\(330px,\s*1fr\);/s);
+  assert.match(css, /\.app-topbar\s*\{[^}]*grid-template-columns:\s*minmax\(150px,\s*0\.6fr\) auto minmax\(430px,\s*1fr\);/s);
   assert.match(css, /\.surface-nav\s*\{[^}]*display:\s*inline-flex;/s);
   assert.match(css, /\.surface-nav\s*\{[^}]*justify-self:\s*center;/s);
   assert.match(css, /\.surface-nav \.tool-btn\s*\{[^}]*border-radius:\s*999px;/s);
   assert.match(css, /\.project-workflow-controls\s*\{[^}]*display:\s*grid;/s);
-  assert.match(css, /\.project-workflow-controls\s*\{[^}]*width:\s*min\(470px,\s*40vw\);/s);
+  assert.match(css, /\.project-workflow-controls\s*\{[^}]*width:\s*min\(620px,\s*48vw\);/s);
   assert.match(css, /\.project-workflow-row\s*\{[^}]*justify-content:\s*flex-end;/s);
   assert.match(css, /@media \(max-width:\s*1180px\)/);
-  assert.match(css, /@media \(max-width:\s*1180px\)\s*\{[\s\S]*\.project-workflow-controls\s*\{[^}]*width:\s*min\(390px,\s*38vw\);/s);
+  assert.match(css, /@media \(max-width:\s*1180px\)\s*\{[\s\S]*\.project-workflow-controls\s*\{[^}]*width:\s*min\(500px,\s*45vw\);/s);
   assert.match(css, /\.project-file-status\s*\{[^}]*width:\s*100%;/s);
   assert.match(css, /\.project-file-status\s*\{[^}]*max-width:\s*100%;/s);
   assert.match(css, /\.project-file-status\s*\{[^}]*text-overflow:\s*ellipsis;/s);

@@ -78,15 +78,30 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Create New Show calls `POST /api/projects` and creates an owned Project row.
 - [ ] Repeated persisted Create New Show clicks create distinct names such as `Untitled Show 1`, `Untitled Show 2`, and `Untitled Show 3`.
 - [ ] Open Designer from a saved Show calls `GET /api/projects/:id`, loads the durable Project into the current session, and clears Preview/Program.
+- [ ] Designer topbar shows compact Show name, Save Show/status, Show menu, and account menu without inline email/sign-out crowding.
+- [ ] Saved Show status starts as `Saved`.
+- [ ] Edit a text layer; status changes to `Unsaved changes`.
+- [ ] Rename the persisted Show in the Designer or Operator topbar; status changes to `Unsaved changes`.
+- [ ] Click `Save Show`; status changes to `Saving...` and then `Saved`.
+- [ ] Refresh, sign out, sign back in, and reopen the same Show; the saved text edit and renamed Show name persist.
+- [ ] Confirm the renamed Show name appears in the Home card, topbar, exported filename, and exported JSON.
 - [ ] Open Operator from a saved Show loads Sequence/source state with Preview/Program clear.
+- [ ] Operator topbar shows compact Show name, Save Show/status, Show menu, and account menu.
+- [ ] Add or reorder Operator Sequence rows; status changes to `Unsaved changes`.
+- [ ] Click `Save Show`; refresh and reopen the same Show; Sequence changes persist.
+- [ ] Load Preview, Take, Swap, Clear Preview, Clear Program, and Clear Both do not mark durable save state dirty by themselves.
+- [ ] Reopen the same saved Show and confirm Preview/Program are clear.
 - [ ] Open Output from a saved Show keeps Output chrome-free and blank until Take.
+- [ ] Account menu shows signed-in email and Sign out; Sign out returns to the auth gate.
+- [ ] Show menu contains Export Show and Import Show.
+- [ ] Import from the Show menu replaces the working session locally and shows `Imported. Save Show to update account copy.` for persisted Shows.
 - [ ] Rename calls `PATCH /api/projects/:id` with a name and updates the card.
 - [ ] Archive calls `PATCH /api/projects/:id` with `{ "archived": true }` and removes the card from the active list.
 - [ ] Import `.gfxproject.json` calls `POST /api/projects/import` and creates a new owned Show.
 - [ ] Export from a saved Show downloads portable `.gfxproject.json` without owner ids, Project ids, Output tokens, Preview, Program, or Output state.
 - [ ] Exported Project JSON does not include `metadata.sourceSessionId`.
 - [ ] Sign out and sign back in; Home still lists saved Shows.
-- [ ] With `PROJECT_PERSISTENCE_ENABLED=false`, signed-in Home falls back to temporary/local mode with export-to-keep copy.
+- [ ] With `PROJECT_PERSISTENCE_ENABLED=false`, signed-in Home/Designer/Operator fall back to temporary/local mode with `Temporary — export to keep`.
 - [ ] No UI error message includes bearer tokens or full Project JSON.
 
 ## Staging / Online Preview Smoke

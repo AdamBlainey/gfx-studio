@@ -175,6 +175,10 @@ test('Signed-in auth gate can enter Home for persisted Show list wiring', () => 
   const viewControllerSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
   assert.match(viewControllerSource, /data-gateway-sign-out/);
   assert.match(viewControllerSource, /appContext\.onSignOut\(\)/);
+  assert.match(viewControllerSource, /projectApi\.saveProject\(projectId/);
+  assert.match(viewControllerSource, /commitProjectNameInputBeforeSave/);
+  assert.match(viewControllerSource, /getProjectDirtyFingerprint/);
+  assert.match(viewControllerSource, /Imported\. Save Show to update account copy\./);
 });
 
 test('Bearer token extraction accepts only Authorization bearer tokens', () => {
