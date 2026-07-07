@@ -1510,8 +1510,14 @@ test('Pass 14D docs cover explicit save dirty state and topbar cleanup', () => {
   assert.match(doc, /account menu contains/);
   assert.match(doc, /Output remains chrome-free/);
   assert.match(doc, /Temporary — export to keep/);
+  assert.match(doc, /editable Show name/);
+  assert.match(doc, /cog icon button/);
+  assert.match(doc, /user icon button/);
   assert.match(doc, /Future team\/group workflows/);
   assert.match(smoke, /Saved Show status starts as `Saved`/);
+  assert.match(smoke, /cog Show menu icon/);
+  assert.match(smoke, /user account icon/);
+  assert.match(smoke, /does not show a separate Rename button/);
   assert.match(smoke, /Rename the persisted Show in the Designer or Operator topbar/);
   assert.match(smoke, /renamed Show name appears in the Home card, topbar, exported filename, and exported JSON/);
   assert.match(smoke, /Click `Save Show`; status changes to `Saving\.\.\.` and then `Saved`/);
@@ -2273,6 +2279,7 @@ test('Gateway card styling keeps cards compact and actions grouped', () => {
   assert.match(css, /\.project-save-status\[data-project-save-state="saved"\]\s*\{/);
   assert.match(css, /\.topbar-menu-panel\s*\{/);
   assert.match(css, /\.icon-tool-btn\s*\{/);
+  assert.match(css, /\.topbar-icon\s*\{/);
   assert.match(css, /\.home-template-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/s);
   assert.match(css, /\.home-template-card\[disabled\]\s*\{[^}]*cursor:\s*not-allowed;/s);
 });
@@ -2287,14 +2294,25 @@ test('Designer and Operator topbars expose Save plus account and Show menus with
   mountOutputView(outputRoot);
 
   for (const markup of [designerRoot.innerHTML, operatorRoot.innerHTML]) {
+    assert.match(markup, /data-project-name-input/);
     assert.match(markup, /data-save-project/);
     assert.match(markup, /data-project-save-status/);
+    assert.match(markup, /aria-label="Show menu"/);
+    assert.match(markup, /title="Show menu"/);
+    assert.match(markup, /aria-haspopup="menu"/);
     assert.match(markup, /data-project-file-menu-trigger/);
     assert.match(markup, /data-project-file-menu/);
+    assert.match(markup, /class="topbar-icon"/);
     assert.match(markup, /data-export-project/);
     assert.match(markup, /data-import-project-trigger/);
+    assert.match(markup, /aria-label="Account"/);
+    assert.match(markup, /title="Account"/);
     assert.match(markup, /data-project-account-menu-trigger/);
     assert.match(markup, /data-project-account-menu-panel/);
+    assert.doesNotMatch(markup, /data-project-name-save/);
+    assert.doesNotMatch(markup, />Rename<\/button>/);
+    assert.doesNotMatch(markup, />Menu<\/button>/);
+    assert.doesNotMatch(markup, />Acct<\/button>/);
     assert.doesNotMatch(markup, /class="topbar-auth-controls"/);
   }
 
@@ -2423,12 +2441,16 @@ test('manual Show import export controls render on Designer and Operator only', 
     assert.match(markup, /data-project-workflow-row/);
     assert.match(markup, /data-project-name-control/);
     assert.match(markup, /data-project-name-input/);
-    assert.match(markup, /data-project-name-save/);
     assert.match(markup, />Show<\/label>/);
     assert.match(markup, /aria-label="Show name"/);
     assert.match(markup, /value="GFX Studio Demo"/);
-    assert.match(markup, />Rename<\/button>/);
+    assert.doesNotMatch(markup, /data-project-name-save/);
+    assert.doesNotMatch(markup, />Rename<\/button>/);
     assert.match(markup, /data-project-file-controls/);
+    assert.match(markup, /aria-label="Show menu"/);
+    assert.match(markup, /title="Show menu"/);
+    assert.match(markup, /aria-label="Account"/);
+    assert.match(markup, /title="Account"/);
     assert.match(markup, /data-export-project/);
     assert.match(markup, /data-import-project-trigger/);
     assert.match(markup, /data-import-project-file/);

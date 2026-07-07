@@ -363,14 +363,15 @@ function renderTopbar(surfaceLabel, viewLinks) {
                 data-project-name-input
                 aria-label="Show name"
               />
-              <button class="tool-btn secondary project-name-save" type="button" data-project-name-save>Rename</button>
             </div>
             <div class="project-save-controls" data-project-save-controls>
               <button class="tool-btn primary project-save-button" type="button" data-save-project hidden>Save Show</button>
               <span class="project-save-status" data-project-save-status role="status" aria-live="polite">Temporary — export to keep</span>
             </div>
             <div class="project-menu-control" data-project-file-controls>
-              <button class="tool-btn secondary icon-tool-btn" type="button" aria-label="Show menu" aria-expanded="false" data-project-file-menu-trigger>Menu</button>
+              <button class="tool-btn secondary icon-tool-btn" type="button" aria-label="Show menu" title="Show menu" aria-haspopup="menu" aria-expanded="false" data-project-file-menu-trigger>
+                ${renderCogIcon()}
+              </button>
               <div class="topbar-menu-panel project-file-menu" data-project-file-menu hidden>
                 <button class="topbar-menu-item" type="button" data-export-project>Export Show</button>
                 <button class="topbar-menu-item" type="button" data-import-project-trigger>Import Show</button>
@@ -384,7 +385,9 @@ function renderTopbar(surfaceLabel, viewLinks) {
               />
             </div>
             <div class="project-account-menu" data-project-account-menu hidden>
-              <button class="tool-btn secondary icon-tool-btn" type="button" aria-label="Account menu" aria-expanded="false" data-project-account-menu-trigger>Acct</button>
+              <button class="tool-btn secondary icon-tool-btn" type="button" aria-label="Account" title="Account" aria-haspopup="menu" aria-expanded="false" data-project-account-menu-trigger>
+                ${renderUserIcon()}
+              </button>
               <div class="topbar-menu-panel project-account-menu-panel" data-project-account-menu-panel hidden></div>
             </div>
           </div>
@@ -392,6 +395,24 @@ function renderTopbar(surfaceLabel, viewLinks) {
         </div>
       </div>
     </header>
+  `;
+}
+
+function renderCogIcon() {
+  return `
+    <svg class="topbar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="3.2"></circle>
+      <path d="M19.4 13.5a7.8 7.8 0 0 0 0-3l2-1.5-2-3.4-2.4 1a8 8 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.6A8 8 0 0 0 7 6.6l-2.4-1-2 3.4 2 1.5a7.8 7.8 0 0 0 0 3l-2 1.5 2 3.4 2.4-1a8 8 0 0 0 2.6 1.5l.4 2.6h4l.4-2.6a8 8 0 0 0 2.6-1.5l2.4 1 2-3.4-2-1.5Z"></path>
+    </svg>
+  `;
+}
+
+function renderUserIcon() {
+  return `
+    <svg class="topbar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="8" r="4"></circle>
+      <path d="M4.5 21a7.5 7.5 0 0 1 15 0"></path>
+    </svg>
   `;
 }
 

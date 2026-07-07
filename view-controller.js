@@ -318,14 +318,14 @@ function bindProjectFileControls(refs, store, options = {}) {
 }
 
 function bindProjectNameControls(refs, actions) {
-  if (!refs?.projectNameInput || !refs.projectNameSaveButton) return;
+  if (!refs?.projectNameInput) return;
 
   const commitProjectName = async () => {
     const renamed = await actions.setProjectName?.(refs.projectNameInput.value);
-    if (renamed) setProjectFileStatus(refs.projectFileStatus, 'Project renamed.');
+    if (renamed) setProjectFileStatus(refs.projectFileStatus, 'Show name updated. Save Show to keep it.');
   };
 
-  refs.projectNameSaveButton.addEventListener('click', commitProjectName);
+  refs.projectNameSaveButton?.addEventListener('click', commitProjectName);
   refs.projectNameInput.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return;
     event.preventDefault();

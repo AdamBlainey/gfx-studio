@@ -78,7 +78,8 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Create New Show calls `POST /api/projects` and creates an owned Project row.
 - [ ] Repeated persisted Create New Show clicks create distinct names such as `Untitled Show 1`, `Untitled Show 2`, and `Untitled Show 3`.
 - [ ] Open Designer from a saved Show calls `GET /api/projects/:id`, loads the durable Project into the current session, and clears Preview/Program.
-- [ ] Designer topbar shows compact Show name, Save Show/status, Show menu, and account menu without inline email/sign-out crowding.
+- [ ] Designer topbar shows editable Show name, Save Show/status, cog Show menu icon, and user account icon without inline email/sign-out crowding.
+- [ ] Designer/Operator topbar does not show a separate Rename button.
 - [ ] Saved Show status starts as `Saved`.
 - [ ] Edit a text layer; status changes to `Unsaved changes`.
 - [ ] Rename the persisted Show in the Designer or Operator topbar; status changes to `Unsaved changes`.
@@ -86,7 +87,7 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Refresh, sign out, sign back in, and reopen the same Show; the saved text edit and renamed Show name persist.
 - [ ] Confirm the renamed Show name appears in the Home card, topbar, exported filename, and exported JSON.
 - [ ] Open Operator from a saved Show loads Sequence/source state with Preview/Program clear.
-- [ ] Operator topbar shows compact Show name, Save Show/status, Show menu, and account menu.
+- [ ] Operator topbar shows editable Show name, Save Show/status, cog Show menu icon, and user account icon.
 - [ ] Add or reorder Operator Sequence rows; status changes to `Unsaved changes`.
 - [ ] Click `Save Show`; refresh and reopen the same Show; Sequence changes persist.
 - [ ] Load Preview, Take, Swap, Clear Preview, Clear Program, and Clear Both do not mark durable save state dirty by themselves.

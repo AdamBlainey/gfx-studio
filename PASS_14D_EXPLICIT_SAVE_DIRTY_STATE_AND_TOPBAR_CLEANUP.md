@@ -62,10 +62,10 @@ Volatile `createdAt` and `updatedAt` fields are ignored in the dirty fingerprint
 Designer and Operator now keep the primary workflow visible:
 
 - Home / Design / Operate / Output navigation
-- Show name and Rename
+- editable Show name
 - `Save Show` and compact save status
-- `Menu` for secondary Show file actions
-- `Acct` for signed-in account controls
+- cog icon button for secondary Show file actions
+- user icon button for signed-in account controls
 
 The Show menu contains:
 
@@ -128,7 +128,7 @@ Checklist:
 - Account menu shows the signed-in email.
 - Sign out works from the account menu.
 - Sign back in.
-- Open the Show menu.
+- Open the cog Show menu.
 - Show menu contains Export Show and Import Show.
 - Export from the menu downloads a portable `.gfxproject.json`.
 - Exported JSON has no `sourceSessionId`, owner id, Project id, Output token, Preview, Program, or Output state.
