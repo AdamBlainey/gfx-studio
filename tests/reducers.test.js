@@ -2145,7 +2145,13 @@ test('Persisted Home loading state avoids temporary local card flash', () => {
 
   assert.equal(model.mode, 'persisted');
   assert.equal(model.isLoading, true);
+  assert.equal(model.shows.length, 3);
+  assert.equal(model.shows.every((show) => show.isLoadingPlaceholder), true);
   assert.match(markup, /Loading saved Shows\.\.\./);
+  assert.equal((markup.match(/data-gateway-show-loading/g) || []).length, 3);
+  assert.match(markup, /Saved to account/);
+  assert.match(markup, /Open Designer/);
+  assert.match(markup, /Open Operator/);
   assert.doesNotMatch(markup, /Temporary/);
   assert.doesNotMatch(markup, /Export to keep/);
   assert.doesNotMatch(markup, /data-gateway-show-card/);
@@ -2162,6 +2168,18 @@ test('Persisted surface loading and switch cleanup are wired before Project repl
   assert.match(source, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*navigate\?\.\(view\);/);
   assert.match(source, /activeProjectId: isPersistedProjectSwitchPending \? null : activePersistedProjectId/);
   assert.match(source, /options\.onBeforeProjectSwitch\?\.\(\);[\s\S]*applyPersistedProjectImportText\(fileText, store, options\.projectApi\)/);
+});
+
+test('Generic persisted Home to Operator navigation clears runtime before Operator first render', () => {
+  const source = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+
+  assert.match(source, /async function preparePersistedAuthoringNavigation\(nextRoute\)/);
+  assert.match(source, /route\?\.view !== 'gateway' \|\| nextRoute\?\.view !== 'operator'/);
+  assert.match(source, /!session\?\.meta\?\.persistedProjectId/);
+  assert.match(source, /session\.operatorPreviewGraphic && !session\.programGraphic/);
+  assert.match(source, /await store\.replaceSessionSeed\(session\);/);
+  assert.match(source, /await preparePersistedAuthoringNavigation\(nextRoute\);[\s\S]*window\.history\.pushState/);
+  assert.match(source, /async function renderRoute\(nextRoute\) \{[\s\S]*await preparePersistedAuthoringNavigation\(nextRoute\);[\s\S]*viewController = createRouteController\(route\);/);
 });
 
 test('Designer and Operator Project switch cleanup clear transient surface state without ordinary rerender reset', () => {

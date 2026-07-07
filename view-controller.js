@@ -1147,7 +1147,7 @@ export function renderGatewayShowListMarkup(model) {
     return `<div class="empty-note">${escapeHtml(model?.emptyMessage || 'No local Shows yet.')}</div>`;
   }
 
-  return shows.map((show) => `
+  return shows.map((show) => show.isLoadingPlaceholder ? renderGatewayShowLoadingPlaceholder(show) : `
     <article class="gateway-show-item${show.isActive ? ' is-active' : ''}" data-gateway-show-card data-show-id="${escapeAttribute(show.id)}">
       <div class="gateway-show-item-heading">
         <div>
@@ -1195,6 +1195,41 @@ export function renderGatewayShowListMarkup(model) {
       </div>
     </article>
   `).join('');
+}
+
+function renderGatewayShowLoadingPlaceholder(show) {
+  return `
+    <article class="gateway-show-item gateway-show-item--loading" data-gateway-show-loading data-show-id="${escapeAttribute(show.id)}" aria-busy="true">
+      <div class="gateway-show-item-heading">
+        <div>
+          <div class="gateway-kicker">${escapeHtml(show.kickerLabel || 'Saved Show')}</div>
+          <h2>${escapeHtml(show.name || 'Loading saved Shows...')}</h2>
+        </div>
+        <div class="gateway-show-badges">
+          ${renderGatewayCardBadge(show.storageLabel || 'Saved to account')}
+        </div>
+      </div>
+      <div class="gateway-show-stats">
+        <div class="gateway-stat">
+          <span>${escapeHtml(show.savedGraphicCount)}</span>
+          <label>Saved graphics</label>
+        </div>
+        <div class="gateway-stat">
+          <span>${escapeHtml(show.sequenceItemCount)}</span>
+          <label>Sequence items</label>
+        </div>
+        <div class="gateway-stat">
+          <span>${escapeHtml(show.assetCount)}</span>
+          <label>Assets</label>
+        </div>
+      </div>
+      <div class="gateway-show-actions gateway-show-actions--primary" aria-hidden="true">
+        <span class="tool-btn primary is-disabled">Open Designer</span>
+        <span class="tool-btn is-disabled">Open Operator</span>
+        <span class="tool-btn is-disabled">Open Output</span>
+      </div>
+    </article>
+  `;
 }
 
 function renderGatewayCardBadge(label, modifier = '') {

@@ -301,6 +301,15 @@ body.view-auth {
   box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.18);
 }
 
+.gateway-show-item--loading {
+  border-style: dashed;
+  opacity: 0.82;
+}
+
+.gateway-show-item--loading .tool-btn {
+  pointer-events: none;
+}
+
 .gateway-show-item-heading {
   display: flex;
   align-items: flex-start;

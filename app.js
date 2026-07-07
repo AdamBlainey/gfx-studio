@@ -459,7 +459,7 @@ function buildAuthenticatedGatewayUrl() {
   return buildViewUrl('gateway', currentRoute.sessionId || 'auth-smoke');
 }
 
-function handleInternalNavigation(event) {
+async function handleInternalNavigation(event) {
   const link = event.target.closest('a[href]');
   if (!link || link.target === '_blank') return;
 
@@ -469,17 +469,19 @@ function handleInternalNavigation(event) {
   if ((url.searchParams.get('session') || route.sessionId) !== route.sessionId) return;
 
   event.preventDefault();
+  const nextRoute = getRouteFromUrl(url.toString());
+  await preparePersistedAuthoringNavigation(nextRoute);
   window.history.pushState({}, '', url.toString());
-  renderRoute(getRouteFromUrl(url.toString()));
+  await renderRoute(nextRoute);
 }
 
-function handlePopState() {
+async function handlePopState() {
   const nextRoute = getRoute();
   if (nextRoute.sessionId !== route.sessionId) {
     window.location.reload();
     return;
   }
-  renderRoute(nextRoute);
+  await renderRoute(nextRoute);
 }
 
 function createRouteController(nextRoute) {
@@ -497,13 +499,28 @@ function createRouteController(nextRoute) {
   });
 }
 
-function renderRoute(nextRoute) {
+async function renderRoute(nextRoute) {
+  await preparePersistedAuthoringNavigation(nextRoute);
   viewController.destroy?.();
   route = nextRoute;
   document.body.className = `view-${route.view}`;
   viewController = createRouteController(route);
   viewController.render(store.getState());
   renderAuthenticatedAppControls();
+}
+
+async function preparePersistedAuthoringNavigation(nextRoute) {
+  if (!authenticatedAppContext?.projectApi || !store?.replaceSessionSeed || route?.view !== 'gateway' || nextRoute?.view !== 'operator') {
+    return false;
+  }
+
+  const session = store.getState();
+  if (!session?.meta?.persistedProjectId || (!session.operatorPreviewGraphic && !session.programGraphic && !session.selectedOperatorRundownItemId && !session.lastLoadedPreviewRundownItemId && !session.lastTakenProgramRundownItemId)) {
+    return false;
+  }
+
+  await store.replaceSessionSeed(session);
+  return true;
 }
 
 function escapeHtml(value) {

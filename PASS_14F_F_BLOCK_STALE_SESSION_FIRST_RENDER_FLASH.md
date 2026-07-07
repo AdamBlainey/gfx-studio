@@ -71,3 +71,7 @@ Added coverage for:
 - No auth, Supabase, Render, invite/admin, autosave, teams, storage, or Output token changes.
 - No animation-only masking.
 - No changes to `archive/sports-timer-prototype`.
+
+## 14F-G Follow-Up Note
+
+14F-F blocked broad stale first-render state. Hosted smoke then isolated two remaining issues: Home's persisted loading state still caused a layout shift, and generic Home/Gateway to Operator navigation could reuse runtime Program before first Operator render. 14F-G addresses those with saved-Show loading placeholders and a scoped persisted Gateway-to-Operator runtime clear.
