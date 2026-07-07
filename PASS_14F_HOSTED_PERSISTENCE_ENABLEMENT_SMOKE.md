@@ -217,6 +217,10 @@ Data posture:
 - Import/export persistence smoke is pending.
 - Cross-user smoke is pending and should block broader beta traffic.
 
+## 14F-A Callback Fix Note
+
+Hosted smoke later found a magic-link callback URL issue where Supabase could return a fragment beginning with `##access_token` instead of `#access_token`. The app now normalizes that double-hash callback form before Supabase parses the URL, while preserving the existing single-hash callback behavior. The callback path still relies on the existing Supabase session handling to clean token fragments from the displayed URL after successful login.
+
 ## Go / No-Go Outcome
 
 No-go for broader hosted persistence beta traffic.

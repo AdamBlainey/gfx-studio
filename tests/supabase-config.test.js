@@ -27,6 +27,8 @@ import {
   getAuthConfig,
   getCurrentSession,
   normalizeAuthEmail,
+  normalizeSupabaseAuthCallbackLocation,
+  normalizeSupabaseAuthHash,
   requestBetaInviteAccess,
   requestMagicLink,
   signOut
@@ -710,6 +712,86 @@ test('Browser Supabase helper creates client only from public config', async () 
   });
 
   assert.equal(missingClient, null);
+  assert.equal(configuredClient, createdClient);
+});
+
+test('Supabase magic-link callback hash normalization handles hosted double hash', async () => {
+  const tokenHash = '#access_token=fake-access-token&refresh_token=fake-refresh-token&type=magiclink';
+  const doubleTokenHash = '##access_token=fake-access-token&refresh_token=fake-refresh-token&type=magiclink';
+
+  assert.equal(normalizeSupabaseAuthHash(tokenHash), tokenHash);
+  assert.equal(normalizeSupabaseAuthHash(doubleTokenHash), tokenHash);
+  assert.equal(normalizeSupabaseAuthHash('#view=designer'), '#view=designer');
+  assert.equal(normalizeSupabaseAuthHash(''), '');
+
+  const replacements = [];
+  const locationLike = {
+    pathname: '/',
+    search: '?view=designer&session=preview',
+    hash: doubleTokenHash
+  };
+  const result = normalizeSupabaseAuthCallbackLocation(locationLike, {
+    replaceState(state, title, url) {
+      replacements.push({ state, title, url });
+    }
+  });
+
+  assert.deepEqual(result, {
+    changed: true,
+    hash: tokenHash
+  });
+  assert.deepEqual(replacements, [{
+    state: null,
+    title: '',
+    url: '/?view=designer&session=preview#access_token=fake-access-token&refresh_token=fake-refresh-token&type=magiclink'
+  }]);
+
+  const unchanged = normalizeSupabaseAuthCallbackLocation({
+    pathname: '/',
+    search: '?view=designer',
+    hash: '#view=designer'
+  }, {
+    replaceState() {
+      assert.fail('non-auth hashes should not be rewritten');
+    }
+  });
+
+  assert.deepEqual(unchanged, {
+    changed: false,
+    hash: '#view=designer'
+  });
+  assert.equal(JSON.stringify({ tokenHash, doubleTokenHash }).includes('eyJ'), false);
+});
+
+test('Browser Supabase helper normalizes callback hash before creating client', async () => {
+  const createdClient = { auth: {} };
+  const replacements = [];
+  const locationLike = {
+    pathname: '/',
+    search: '?view=designer&session=preview',
+    hash: '##access_token=fake-access-token&refresh_token=fake-refresh-token&type=magiclink'
+  };
+  const configuredClient = await createBrowserSupabaseClient({
+    authConfigured: true,
+    publicSupabaseUrl: 'https://your-project-ref.supabase.co',
+    publicSupabaseKey: 'sb_publishable_placeholder'
+  }, {
+    location: locationLike,
+    history: {
+      replaceState(state, title, url) {
+        replacements.push({ state, title, url });
+      }
+    },
+    createClient(url, key, options) {
+      assert.equal(replacements.length, 1);
+      assert.equal(replacements[0].url, '/?view=designer&session=preview#access_token=fake-access-token&refresh_token=fake-refresh-token&type=magiclink');
+      assert.equal(url, 'https://your-project-ref.supabase.co');
+      assert.equal(key, 'sb_publishable_placeholder');
+      assert.equal(options.auth.detectSessionInUrl, true);
+      return createdClient;
+    }
+  });
+
   assert.equal(configuredClient, createdClient);
 });
 

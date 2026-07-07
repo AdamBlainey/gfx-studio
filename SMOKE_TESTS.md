@@ -126,6 +126,8 @@ Run only after Render staging is intentionally configured with `PROJECT_PERSISTE
 - [ ] Project RLS policies restrict select, insert, update, and delete to `owner_user_id = auth.uid()`.
 - [ ] PostgREST schema is reloaded after migration/grants if hosted smoke previously saw missing table/grant behavior.
 - [ ] Invited tester signs in through the hosted magic-link flow.
+- [ ] Magic-link callback handles `#access_token` and `##access_token` fragments.
+- [ ] Magic-link callback URL is cleaned after successful login so access and refresh tokens are not visible.
 - [ ] Home calls `GET /api/projects` and shows `Saved to account`.
 - [ ] Create New Show creates an owned Supabase `projects` row.
 - [ ] Open saved Show loads durable authoring state.
