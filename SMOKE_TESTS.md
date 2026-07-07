@@ -105,6 +105,40 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] With `PROJECT_PERSISTENCE_ENABLED=false`, signed-in Home/Designer/Operator fall back to temporary/local mode with `Temporary — export to keep`.
 - [ ] No UI error message includes bearer tokens or full Project JSON.
 
+## Hosted Persistence Enablement Smoke
+
+Run only after Render staging is intentionally configured with `PROJECT_PERSISTENCE_ENABLED=true`.
+
+- [ ] Current staging URL is [https://gfx-studio.onrender.com](https://gfx-studio.onrender.com).
+- [ ] Required Render env vars are configured privately: `AUTH_REQUIRED=true`, `BETA_INVITE_REQUIRED=true`, `PROJECT_PERSISTENCE_ENABLED=true`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and `PUBLIC_APP_ENV=staging`.
+- [ ] `SUPABASE_SECRET_KEY` remains server-only and is not returned from `/api/auth/config`.
+- [ ] Supabase migration `0003_project_persistence_foundation.sql` is applied.
+- [ ] `public.projects` grants include `service_role` and `authenticated`.
+- [ ] `public.projects` has no `anon` grant.
+- [ ] RLS is enabled on `public.projects`.
+- [ ] Project RLS policies restrict select, insert, update, and delete to `owner_user_id = auth.uid()`.
+- [ ] PostgREST schema is reloaded after migration/grants if hosted smoke previously saw missing table/grant behavior.
+- [ ] `/api/health` returns `{"ok":true}` after any Render cold start.
+- [ ] `/api/projects` without bearer token returns `401 auth_required`.
+- [ ] Invited tester signs in through the hosted magic-link flow.
+- [ ] Home calls `GET /api/projects` and shows `Saved to account`.
+- [ ] Create New Show creates an owned Supabase `projects` row.
+- [ ] Open saved Show loads durable authoring state.
+- [ ] Designer edits plus `Save Show` survive refresh, sign out, and sign in.
+- [ ] Operator Sequence edits plus `Save Show` survive refresh, sign out, and sign in.
+- [ ] Rename plus `Save Show` survives refresh, sign out, and sign in.
+- [ ] Import creates an account-owned copy.
+- [ ] Export remains authority-free and runtime-free.
+- [ ] Archive removes the Show from the active Home list.
+- [ ] Render sleep, restart, or deploy does not lose saved Shows.
+- [ ] Cross-user Project access is blocked: User B cannot list, open, save, rename, export, or archive User A's Project.
+- [ ] Cross-user direct Project id requests return `404 project_not_found` or an equivalent safe not-found response.
+- [ ] Project list responses remain summaries and do not include full `project_json`.
+- [ ] Exported Project JSON has no owner id, Project id, Output token, Preview, Program, Output, auth, invite, or admin data.
+- [ ] Reopening a saved Show clears Preview and Program.
+- [ ] Output remains chrome-free and Program-only.
+- [ ] Fast rollback is known: set `PROJECT_PERSISTENCE_ENABLED=false`, restart Render, and confirm temporary/export-to-keep fallback.
+
 ## Staging / Online Preview Smoke
 
 - [ ] Current staging URL is [https://gfx-studio.onrender.com](https://gfx-studio.onrender.com).

@@ -1526,6 +1526,36 @@ test('Pass 14D docs cover explicit save dirty state and topbar cleanup', () => {
   assert.match(smoke, /Temporary — export to keep/);
 });
 
+test('Pass 14E docs plan hosted persistence enablement without runtime changes', () => {
+  const doc = readFileSync(
+    new URL('../PASS_14E_HOSTED_PERSISTENCE_ENABLEMENT_PLAN.md', import.meta.url),
+    'utf8'
+  );
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /planning, documentation, and risk pass only/);
+  assert.match(doc, /https:\/\/gfx-studio\.onrender\.com/);
+  assert.match(doc, /PROJECT_PERSISTENCE_ENABLED=true/);
+  assert.match(doc, /SUPABASE_SECRET_KEY/);
+  assert.match(doc, /0003_project_persistence_foundation\.sql/);
+  assert.match(doc, /Do not grant `anon` access to `public\.projects`/);
+  assert.match(doc, /owner_user_id = auth\.uid\(\)/);
+  assert.match(doc, /Cross-user access is the highest-risk hosted check/);
+  assert.match(doc, /Export remains authority-free and runtime-free/);
+  assert.match(doc, /Render sleep, restart, or deploy does not lose saved Shows/);
+  assert.match(doc, /Set `PROJECT_PERSISTENCE_ENABLED=false` on Render/);
+  assert.match(doc, /No runtime code changes/);
+  assert.match(doc, /No Supabase schema change in this pass/);
+  assert.match(doc, /No per-Project Output tokens/);
+  assert.match(doc, /No changes to `archive\/sports-timer-prototype`/);
+  assert.match(smoke, /## Hosted Persistence Enablement Smoke/);
+  assert.match(smoke, /Run only after Render staging is intentionally configured with `PROJECT_PERSISTENCE_ENABLED=true`/);
+  assert.match(smoke, /public\.projects` has no `anon` grant/);
+  assert.match(smoke, /Cross-user Project access is blocked/);
+  assert.match(smoke, /Render sleep, restart, or deploy does not lose saved Shows/);
+  assert.match(smoke, /Fast rollback is known: set `PROJECT_PERSISTENCE_ENABLED=false`/);
+});
+
 test('Staging smoke docs cover online preview route and Output boundaries', () => {
   const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
 
