@@ -15,6 +15,7 @@ export function createSessionStore(sessionId) {
   let eventSource = null;
   let localMutationToken = 0;
   let hasPendingLocalState = false;
+  let initialHydrationComplete = false;
 
   function notify() {
     listeners.forEach((listener) => listener(state));
@@ -222,12 +223,17 @@ export function createSessionStore(sessionId) {
     eventSource.addEventListener('error', () => startPolling());
   }
 
-  hydrateFromServer();
+  const initialHydrationPromise = hydrateFromServer().finally(() => {
+    initialHydrationComplete = true;
+    notify();
+  });
   startEventStream();
 
   return {
     getState: () => state,
     getRevision: () => currentRevision,
+    isHydrated: () => initialHydrationComplete,
+    whenHydrated: () => initialHydrationPromise,
     hasLocalCache: () => localStorage.getItem(getSessionStorageKey(sessionId)) !== null,
     update,
     replaceSessionSeed,

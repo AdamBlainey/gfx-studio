@@ -46,6 +46,10 @@ function startPublicPreviewApp(options = {}) {
   authenticatedAppContext = options.authenticatedAppContext || null;
   route = getRoute();
   store = createSessionStore(route.sessionId);
+  let sessionRestoreComplete = !authenticatedAppContext?.projectApi;
+  if (authenticatedAppContext?.projectApi) {
+    authenticatedAppContext.isSessionRestorePending = () => !sessionRestoreComplete;
+  }
   actions = createGraphicsActions(store);
   viewController = createRouteController(route);
   appSurfaceStarted = true;
@@ -65,6 +69,14 @@ function startPublicPreviewApp(options = {}) {
 
   viewController.render(store.getState());
   renderAuthenticatedAppControls();
+
+  if (authenticatedAppContext?.projectApi && typeof store.whenHydrated === 'function') {
+    store.whenHydrated().finally(() => {
+      sessionRestoreComplete = true;
+      viewController?.render(store.getState());
+      renderAuthenticatedAppControls();
+    });
+  }
 
   root.addEventListener('click', handleInternalNavigation);
   window.addEventListener('popstate', handlePopState);

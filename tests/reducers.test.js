@@ -2177,6 +2177,29 @@ test('Designer and Operator Project switch cleanup clear transient surface state
   assert.doesNotMatch(source, /render\(session\) \{[\s\S]{0,120}clearDesignerTransientState\(\);/);
 });
 
+test('Signed-in persisted authoring surfaces gate first render until session restore is ready', () => {
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const storeSource = readFileSync(new URL('../session-store.js', import.meta.url), 'utf8');
+  const controllerSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+  const viewsSource = readFileSync(new URL('../views.js', import.meta.url), 'utf8');
+
+  assert.match(storeSource, /let initialHydrationComplete = false;/);
+  assert.match(storeSource, /const initialHydrationPromise = hydrateFromServer\(\)\.finally/);
+  assert.match(storeSource, /isHydrated: \(\) => initialHydrationComplete/);
+  assert.match(storeSource, /whenHydrated: \(\) => initialHydrationPromise/);
+  assert.match(appSource, /let sessionRestoreComplete = !authenticatedAppContext\?\.projectApi;/);
+  assert.match(appSource, /authenticatedAppContext\.isSessionRestorePending = \(\) => !sessionRestoreComplete;/);
+  assert.match(appSource, /store\.whenHydrated\(\)\.finally\(\(\) => \{[\s\S]*sessionRestoreComplete = true;[\s\S]*viewController\?\.render\(store\.getState\(\)\);/);
+  assert.match(controllerSource, /const restoreMessage = getPersistedAuthoringRestoreMessage\(session, appContext\);[\s\S]*renderDesignerRestoreState\(refs, restoreMessage\);[\s\S]*return;/);
+  assert.match(controllerSource, /const restoreMessage = getPersistedAuthoringRestoreMessage\(session, appContext\);[\s\S]*renderOperatorRestoreState\(refs, restoreMessage\);[\s\S]*return;/);
+  assert.match(controllerSource, /function getPersistedAuthoringRestoreMessage\(session, appContext\)[\s\S]*Restoring saved Show\.\.\.[\s\S]*Open a saved Show from Home\./);
+  assert.match(controllerSource, /renderDesignerRestoreState\(refs, message\)[\s\S]*renderGraphicOrEmpty\(refs\.previewRoot, null, message\);/);
+  assert.match(controllerSource, /renderOperatorRestoreState\(refs, message\)[\s\S]*renderGraphicOrEmpty\(refs\.programRoot, null, message\);/);
+  assert.match(viewsSource, /const persistedLoading = options\.persistedLoading === true;/);
+  assert.match(viewsSource, /const modeBadge = persistedLoading \? 'Saved to account' : 'Temporary';/);
+  assert.match(controllerSource, /persistedLoading: Boolean\(appContext\?\.projectApi\?\.listProjects\)/);
+});
+
 test('Persisted Create New Show naming picks next Untitled Show number', () => {
   assert.equal(getNextPersistedUntitledShowName([]), 'Untitled Show 1');
   assert.equal(getNextPersistedUntitledShowName([

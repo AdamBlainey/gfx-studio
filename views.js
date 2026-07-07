@@ -1,5 +1,13 @@
 export function mountGatewayView(root, options = {}) {
   const viewLinks = options.viewLinks || {};
+  const persistedLoading = options.persistedLoading === true;
+  const heroCopy = persistedLoading
+    ? 'Loading saved Shows for this account.'
+    : 'Create and operate broadcast Shows. Local drafts live in this browser session for now; export a <code>.gfxproject.json</code> copy to keep them.';
+  const modeBadge = persistedLoading ? 'Saved to account' : 'Temporary';
+  const helperCopy = persistedLoading
+    ? 'Loading saved Shows...'
+    : 'Temporary local drafts. Open a Show to work, or export <code>.gfxproject.json</code> when you want a durable copy.';
 
   root.innerHTML = `
     <div class="gateway-shell" data-gateway-root>
@@ -11,7 +19,7 @@ export function mountGatewayView(root, options = {}) {
           </div>
           <div class="gateway-hero-side">
             <div class="gateway-account-controls" data-gateway-account-controls hidden></div>
-            <p data-gateway-hero-copy>Create and operate broadcast Shows. Local drafts live in this browser session for now; export a <code>.gfxproject.json</code> copy to keep them.</p>
+            <p data-gateway-hero-copy>${heroCopy}</p>
           </div>
         </section>
         <section class="gateway-show-card" data-gateway-shell-card aria-label="Shows">
@@ -20,7 +28,7 @@ export function mountGatewayView(root, options = {}) {
               <div class="gateway-kicker">Recent Shows</div>
               <h1>Your Shows</h1>
             </div>
-            <span class="gateway-file-format" data-gateway-mode-badge>Temporary</span>
+            <span class="gateway-file-format" data-gateway-mode-badge>${modeBadge}</span>
           </div>
           <div class="gateway-show-actions gateway-show-actions--secondary">
             <button class="tool-btn primary" type="button" data-create-new-show>Create New Show</button>
@@ -33,7 +41,7 @@ export function mountGatewayView(root, options = {}) {
               data-import-project-file
             />
           </div>
-          <p class="gateway-helper" data-gateway-helper>Temporary local drafts. Open a Show to work, or export <code>.gfxproject.json</code> when you want a durable copy.</p>
+          <p class="gateway-helper" data-gateway-helper>${helperCopy}</p>
           <div class="gateway-status" data-gateway-status data-project-file-status role="status" aria-live="polite"></div>
           <div class="gateway-show-list" data-gateway-show-list></div>
         </section>

@@ -684,7 +684,8 @@ function bindTopbarMenus(refs, appContext) {
 
 function createGatewayController({ root, route, store, actions, navigate, appContext }) {
   const refs = mountGatewayView(root, {
-    viewLinks: getViewLinks(route.sessionId)
+    viewLinks: getViewLinks(route.sessionId),
+    persistedLoading: Boolean(appContext?.projectApi?.listProjects)
   });
   let latestSession = store.getState();
   let gatewayMode = 'local';
@@ -1199,6 +1200,61 @@ export function renderGatewayShowListMarkup(model) {
 function renderGatewayCardBadge(label, modifier = '') {
   if (!label) return '';
   return `<span class="gateway-card-badge${modifier ? ` ${modifier}` : ''}">${escapeHtml(label)}</span>`;
+}
+
+function getPersistedAuthoringRestoreMessage(session, appContext) {
+  if (!appContext?.projectApi) return '';
+  if (appContext.isSessionRestorePending?.()) return 'Restoring saved Show...';
+  if (!getPersistedProjectId(session)) return 'Open a saved Show from Home.';
+  return '';
+}
+
+function renderDesignerRestoreState(refs, message) {
+  renderProjectNameRestoreState(refs, message);
+  renderProjectSaveControls(refs, createGatewayNewShowSeed('restoring'));
+  setProjectFileStatus(refs.projectFileStatus, message);
+  refs.addTextButton.disabled = true;
+  refs.addRectangleButton.disabled = true;
+  refs.addAccentStripButton.disabled = true;
+  refs.addPillButton.disabled = true;
+  refs.addBadgeButton.disabled = true;
+  refs.addStarButton.disabled = true;
+  refs.uploadImageButton.disabled = true;
+  if (refs.brandCard) refs.brandCard.innerHTML = `<div class="empty-note">${escapeHtml(message)}</div>`;
+  if (refs.imageBin) refs.imageBin.innerHTML = '';
+  if (refs.graphicLibrary) refs.graphicLibrary.innerHTML = '';
+  if (refs.designerElements) refs.designerElements.innerHTML = '';
+  if (refs.layerList) refs.layerList.innerHTML = '';
+  if (refs.contextToolbar) refs.contextToolbar.innerHTML = '';
+  if (refs.layerInspector) refs.layerInspector.innerHTML = '';
+  if (refs.diagnostics) refs.diagnostics.innerHTML = '';
+  renderGraphicOrEmpty(refs.previewRoot, null, message);
+}
+
+function renderOperatorRestoreState(refs, message) {
+  renderProjectNameRestoreState(refs, message);
+  renderProjectSaveControls(refs, createGatewayNewShowSeed('restoring'));
+  setProjectFileStatus(refs.projectFileStatus, message);
+  refs.readNextButton.disabled = true;
+  refs.takeButton.disabled = true;
+  refs.swapButton.disabled = true;
+  refs.clearPreviewButton.disabled = true;
+  refs.clearProgramButton.disabled = true;
+  refs.clearBothButton.disabled = true;
+  if (refs.graphicBin) refs.graphicBin.innerHTML = `<div class="empty-note">${escapeHtml(message)}</div>`;
+  if (refs.shortcuts) refs.shortcuts.innerHTML = '';
+  if (refs.diagnostics) refs.diagnostics.innerHTML = '';
+  renderSnapshotStatus(refs.previewStatus, { state: 'empty', label: 'Empty', detail: message });
+  renderSnapshotStatus(refs.programStatus, { state: 'empty', label: 'Empty', detail: message });
+  renderGraphicOrEmpty(refs.previewRoot, null, message);
+  renderGraphicOrEmpty(refs.programRoot, null, message);
+}
+
+function renderProjectNameRestoreState(refs, message) {
+  if (!refs?.projectNameInput) return;
+  refs.projectNameInput.value = message;
+  refs.projectNameInput.setAttribute('value', message);
+  refs.projectNameInput.title = message;
 }
 
 function formatGatewayDate(value) {
@@ -1718,6 +1774,12 @@ function createDesignerController({ root, route, store, actions, appContext }) {
   const controller = {
     render(session) {
       latestSession = session;
+      const restoreMessage = getPersistedAuthoringRestoreMessage(session, appContext);
+      if (restoreMessage) {
+        clearDesignerTransientState();
+        renderDesignerRestoreState(refs, restoreMessage);
+        return;
+      }
       updateProjectSaveStateFromSession(session);
       renderProjectNameControls(refs, session);
       renderProjectSaveControls(refs, session);
@@ -2467,6 +2529,18 @@ function createOperatorController({ root, route, store, actions, appContext }) {
   const controller = {
     render(session) {
       latestSession = session;
+      const restoreMessage = getPersistedAuthoringRestoreMessage(session, appContext);
+      if (restoreMessage) {
+        clearOperatorTransientState();
+        renderOperatorRestoreState(refs, restoreMessage);
+        return;
+      }
+      refs.readNextButton.disabled = false;
+      refs.takeButton.disabled = false;
+      refs.swapButton.disabled = false;
+      refs.clearPreviewButton.disabled = false;
+      refs.clearProgramButton.disabled = false;
+      refs.clearBothButton.disabled = false;
       updateProjectSaveStateFromSession(session);
       renderProjectNameControls(refs, session);
       renderProjectSaveControls(refs, session);

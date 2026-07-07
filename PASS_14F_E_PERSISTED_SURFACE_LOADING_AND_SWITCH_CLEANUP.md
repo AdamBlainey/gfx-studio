@@ -9,6 +9,10 @@
 - Designer and Operator expose small transient cleanup helpers for Project switch/import/destroy.
 - Persisted open still replaces the session before navigating to Designer/Operator, so Operator does not mount against a previous Program snapshot when opening an account Project.
 
+## 14F-F Follow-Up Note
+
+Hosted smoke after 14F-E showed a remaining first-render flash: signed-in surfaces could still mount from cached/default session state before the initial session restore completed. 14F-F addresses that distinct class by gating signed-in persisted Designer/Operator rendering behind initial session hydration and by ensuring Home's first mounted copy is persisted-loading copy when account Project APIs are present.
+
 ## Root Causes Addressed
 
 - Home previously began in local Gateway mode while `GET /api/projects` was still in flight, which could flash `Temporary` and `Export to keep` card copy before saved cards appeared.

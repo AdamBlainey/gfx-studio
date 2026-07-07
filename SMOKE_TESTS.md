@@ -142,8 +142,11 @@ Run only after Render staging is intentionally configured with `PROJECT_PERSISTE
 - [ ] Persisted imported Show card uses kicker `Imported Show` and shows `Imported` plus `Saved to account`.
 - [ ] Active persisted Show card remains identifiable with `Current`.
 - [ ] Home does not flash temporary/local card state before persisted account cards load.
+- [ ] Home does not show first-login/default local content before saved account Shows appear.
 - [ ] Project switch/import/open does not flash stale Designer selected text, text-edit overlay, or previous Project canvas state.
+- [ ] Designer does not show default/stale text before saved persisted edits appear.
 - [ ] Home to Operator persisted open does not flash a previous Program graphic before the selected Project opens with Preview/Program clear.
+- [ ] Direct signed-in Designer/Operator route with no persisted Show open asks the user to open a saved Show from Home instead of showing the demo/default session.
 - [ ] Export remains authority-free and runtime-free.
 - [ ] Archive removes the Show from the active Home list.
 - [ ] Render sleep, restart, or deploy does not lose saved Shows.
