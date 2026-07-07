@@ -22,6 +22,7 @@ import {
   deleteGatewayShow,
   duplicateGatewayShow,
   getPersistedGatewayShowsViewModel,
+  getPersistedGatewayShowsLoadingViewModel,
   getNextPersistedUntitledShowName,
   getGatewayShowSessionSeed,
   getGatewayShowsViewModel,
@@ -2136,6 +2137,44 @@ test('Persisted Home empty state invites first saved Show', () => {
   const markup = renderGatewayShowListMarkup(model);
 
   assert.match(markup, /No saved Shows yet\. Create your first Show\./);
+});
+
+test('Persisted Home loading state avoids temporary local card flash', () => {
+  const model = getPersistedGatewayShowsLoadingViewModel();
+  const markup = renderGatewayShowListMarkup(model);
+
+  assert.equal(model.mode, 'persisted');
+  assert.equal(model.isLoading, true);
+  assert.match(markup, /Loading saved Shows\.\.\./);
+  assert.doesNotMatch(markup, /Temporary/);
+  assert.doesNotMatch(markup, /Export to keep/);
+  assert.doesNotMatch(markup, /data-gateway-show-card/);
+});
+
+test('Persisted surface loading and switch cleanup are wired before Project replacement', () => {
+  const source = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+
+  assert.match(source, /gatewayMode = 'persisted-loading';[\s\S]*renderPersistedGatewayLoading\(\);/);
+  assert.match(source, /function renderPersistedGatewayLoading\(\)[\s\S]*getPersistedGatewayShowsLoadingViewModel\(\)/);
+  assert.match(source, /if \(gatewayMode === 'persisted-loading'\)[\s\S]*Saved Shows are still loading\./);
+  assert.match(source, /function beginPersistedProjectSwitch\(projectId = null, message = 'Loading saved Show\.\.\.'\)/);
+  assert.match(source, /beginPersistedProjectSwitch\(projectId, 'Opening saved Show\.\.\.'\);[\s\S]*await projectApi\.openProject\(projectId\)/);
+  assert.match(source, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*navigate\?\.\(view\);/);
+  assert.match(source, /activeProjectId: isPersistedProjectSwitchPending \? null : activePersistedProjectId/);
+  assert.match(source, /options\.onBeforeProjectSwitch\?\.\(\);[\s\S]*applyPersistedProjectImportText\(fileText, store, options\.projectApi\)/);
+});
+
+test('Designer and Operator Project switch cleanup clear transient surface state without ordinary rerender reset', () => {
+  const source = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+
+  assert.match(source, /function clearDesignerTransientState\(\)[\s\S]*selectedLayerId = null;[\s\S]*editingTextLayerId = null;[\s\S]*editingTextDraft = null;[\s\S]*copiedDesignerLayer = null;[\s\S]*dragState = null;[\s\S]*resizeState = null;[\s\S]*rotationState = null;[\s\S]*clearDesignerUndoSnapshot\(\);/);
+  assert.match(source, /clearDesignerTransientState\(\)[\s\S]*querySelectorAll\('\[data-text-edit-layer\]'\)\.forEach\(\(editor\) => editor\.remove\(\)\)/);
+  assert.match(source, /clearDesignerTransientState\(\)[\s\S]*classList\.remove\('is-dragging-layer', 'is-resizing-layer', 'is-rotating-layer'\)/);
+  assert.match(source, /onBeforeProjectSwitch: clearDesignerTransientState/);
+  assert.match(source, /destroy\(\) \{[\s\S]*clearDesignerTransientState\(\);[\s\S]*window\.removeEventListener\('pointermove'/);
+  assert.match(source, /function clearOperatorTransientState\(\)[\s\S]*selectedOperatorGraphicId = null;/);
+  assert.match(source, /onBeforeProjectSwitch: clearOperatorTransientState/);
+  assert.doesNotMatch(source, /render\(session\) \{[\s\S]{0,120}clearDesignerTransientState\(\);/);
 });
 
 test('Persisted Create New Show naming picks next Untitled Show number', () => {

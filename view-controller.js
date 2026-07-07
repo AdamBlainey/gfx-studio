@@ -17,6 +17,7 @@ import {
   getGatewayShowSessionSeed,
   getGatewayShowsViewModel,
   getNextPersistedUntitledShowName,
+  getPersistedGatewayShowsLoadingViewModel,
   getPersistedGatewayShowsViewModel,
   renameGatewayShow,
   syncGatewayActiveShowFromSession
@@ -382,6 +383,9 @@ function bindProjectFileControls(refs, store, options = {}) {
       const previousSession = options.getSession?.() || store.getState();
       const previousProjectId = getPersistedProjectId(previousSession);
       const fileText = await file.text();
+      if (previousProjectId && options.projectApi?.importProject) {
+        options.onBeforeProjectSwitch?.();
+      }
       const result = previousProjectId && options.projectApi?.importProject
         ? await applyPersistedProjectImportText(fileText, store, options.projectApi)
         : await applyProjectImportText(fileText, store);
@@ -686,6 +690,7 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
   let gatewayMode = 'local';
   let persistedProjects = [];
   let activePersistedProjectId = latestSession?.meta?.persistedProjectId || null;
+  let isPersistedProjectSwitchPending = false;
   const projectApi = appContext?.projectApi || null;
 
   if (!gatewayShowListState) {
@@ -694,8 +699,13 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
     });
   }
 
-  configureGatewayCopy(refs, 'local');
+  configureGatewayCopy(refs, projectApi?.listProjects ? 'persisted' : 'local');
   renderGatewayAccountControls(refs, appContext);
+  if (projectApi?.listProjects) {
+    gatewayMode = 'persisted-loading';
+    renderPersistedGatewayLoading();
+    setProjectFileStatus(refs.projectFileStatus, 'Loading saved Shows...');
+  }
   initializePersistedGateway();
 
   async function initializePersistedGateway() {
@@ -707,6 +717,7 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
     const result = await projectApi.listProjects();
     if (result.ok) {
       gatewayMode = 'persisted';
+      isPersistedProjectSwitchPending = false;
       persistedProjects = Array.isArray(result.projects) ? result.projects : [];
       configureGatewayCopy(refs, 'persisted');
       renderPersistedGateway();
@@ -717,6 +728,7 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
     }
 
     gatewayMode = 'local';
+    isPersistedProjectSwitchPending = false;
     configureGatewayCopy(refs, 'local');
     renderLocalGateway();
     if (isProjectPersistenceFallback(result)) {
@@ -764,18 +776,24 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
     if (!projectApi?.listProjects) return false;
     const result = await projectApi.listProjects();
     if (!result.ok) {
+      isPersistedProjectSwitchPending = false;
+      renderPersistedGateway();
       setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
       return false;
     }
     persistedProjects = Array.isArray(result.projects) ? result.projects : [];
+    isPersistedProjectSwitchPending = false;
     renderPersistedGateway();
     if (message) setProjectFileStatus(refs.projectFileStatus, message);
     return true;
   }
 
   async function openPersistedProject(projectId, view = null, projectEnvelope = null) {
+    beginPersistedProjectSwitch(projectId, 'Opening saved Show...');
     const result = projectEnvelope || await projectApi.openProject(projectId);
     if (!result?.ok && !projectEnvelope) {
+      isPersistedProjectSwitchPending = false;
+      renderPersistedGateway();
       setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
       return false;
     }
@@ -784,6 +802,8 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
     const project = projectRow?.project;
     const imported = importProjectToSessionSeed(project);
     if (!imported.ok || typeof store.replaceSessionSeed !== 'function') {
+      isPersistedProjectSwitchPending = false;
+      renderPersistedGateway();
       setProjectFileStatus(refs.projectFileStatus, `Open Show failed: ${imported.error || 'Session replacement is unavailable.'}`);
       return false;
     }
@@ -800,6 +820,8 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
     };
     const replaced = await store.replaceSessionSeed(sessionSeed);
     if (!replaced) {
+      isPersistedProjectSwitchPending = false;
+      renderPersistedGateway();
       setProjectFileStatus(refs.projectFileStatus, 'Open Show failed.');
       return false;
     }
@@ -818,6 +840,10 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
   }
 
   async function createLocalShowFromHome() {
+    if (gatewayMode === 'persisted-loading') {
+      setProjectFileStatus(refs.projectFileStatus, 'Saved Shows are still loading.');
+      return;
+    }
     if (gatewayMode === 'persisted') {
       await createPersistedShowFromHome();
       return;
@@ -831,6 +857,7 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
   }
 
   async function createPersistedShowFromHome() {
+    beginPersistedProjectSwitch(null, 'Creating saved Show...');
     const name = getNextPersistedUntitledShowName(persistedProjects);
     const seed = createGatewayNewShowSeed(route.sessionId);
     seed.meta.projectName = name;
@@ -842,6 +869,8 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
     });
 
     if (!result.ok) {
+      isPersistedProjectSwitchPending = false;
+      renderPersistedGateway();
       setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
       return;
     }
@@ -859,7 +888,12 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
     refs.importProjectInput.value = '';
     if (!file) return;
     try {
+      if (gatewayMode === 'persisted-loading') {
+        setProjectFileStatus(refs.projectFileStatus, 'Saved Shows are still loading.');
+        return;
+      }
       if (gatewayMode === 'persisted') {
+        beginPersistedProjectSwitch(null, 'Importing Show to your account...');
         const fileText = await file.text();
         const parsed = JSON.parse(fileText);
         const result = await projectApi.importProject({
@@ -867,6 +901,8 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
           project: parsed
         });
         if (!result.ok) {
+          isPersistedProjectSwitchPending = false;
+          renderPersistedGateway();
           setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
           return;
         }
@@ -887,6 +923,10 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
         ? 'Show imported into local list. Preview and Program were cleared.'
         : 'Import failed: Session replacement was rejected.');
     } catch (error) {
+      if (gatewayMode === 'persisted') {
+        isPersistedProjectSwitchPending = false;
+        renderPersistedGateway();
+      }
       setProjectFileStatus(refs.projectFileStatus, `Import failed: ${error.message || 'Could not read project file.'}`);
     }
   });
@@ -975,10 +1015,12 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
         return;
       }
       if (activePersistedProjectId === showId) {
+        beginPersistedProjectSwitch(null, 'Archiving current Show...');
         activePersistedProjectId = null;
         await store.replaceSessionSeed?.(createGatewayNewShowSeed(route.sessionId));
       }
       persistedProjects = persistedProjects.filter((project) => project.id !== showId);
+      isPersistedProjectSwitchPending = false;
       renderPersistedGateway();
       setProjectFileStatus(refs.projectFileStatus, 'Show archived.');
       return;
@@ -1014,8 +1056,12 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
     render(session) {
       latestSession = session;
       if (gatewayMode === 'persisted') {
-        activePersistedProjectId = session?.meta?.persistedProjectId || activePersistedProjectId;
+        if (!isPersistedProjectSwitchPending) {
+          activePersistedProjectId = session?.meta?.persistedProjectId || activePersistedProjectId;
+        }
         renderPersistedGateway();
+      } else if (gatewayMode === 'persisted-loading') {
+        renderPersistedGatewayLoading();
       } else {
         gatewayShowListState = syncGatewayActiveShowFromSession(gatewayShowListState, session);
         renderLocalGateway();
@@ -1034,10 +1080,22 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
 
   function renderPersistedGateway() {
     renderGatewayShows(refs, getPersistedGatewayShowsViewModel(persistedProjects, {
-      activeProjectId: activePersistedProjectId,
+      activeProjectId: isPersistedProjectSwitchPending ? null : activePersistedProjectId,
       sessionId: route.sessionId,
       baseHref: window.location.href
     }));
+  }
+
+  function renderPersistedGatewayLoading() {
+    renderGatewayShows(refs, getPersistedGatewayShowsLoadingViewModel());
+  }
+
+  function beginPersistedProjectSwitch(projectId = null, message = 'Loading saved Show...') {
+    isPersistedProjectSwitchPending = true;
+    activePersistedProjectId = projectId;
+    renderPersistedGateway();
+    setProjectFileStatus(refs.projectFileStatus, message);
+    appContext?.onBeforeProjectSwitch?.();
   }
 }
 
@@ -1183,6 +1241,22 @@ function createDesignerController({ root, route, store, actions, appContext }) {
 
   function clearDesignerUndoSnapshot() {
     designerUndoSnapshot = null;
+  }
+
+  function clearDesignerTransientState() {
+    selectedLayerId = null;
+    editingTextLayerId = null;
+    editingTextDraft = null;
+    copiedDesignerLayer = null;
+    lastTextLayerPointerDown = null;
+    dragState = null;
+    resizeState = null;
+    rotationState = null;
+    clearDesignerUndoSnapshot();
+    root.classList.remove('is-dragging-layer', 'is-resizing-layer', 'is-rotating-layer');
+    document.body?.classList.remove('is-dragging-layer', 'is-resizing-layer', 'is-rotating-layer');
+    refs.previewRoot?.querySelectorAll('[data-text-edit-layer]').forEach((editor) => editor.remove());
+    refs.previewRoot?.querySelectorAll('.is-editing-text').forEach((node) => node.classList.remove('is-editing-text'));
   }
 
   function undoDesignerEdit() {
@@ -1466,16 +1540,9 @@ function createDesignerController({ root, route, store, actions, appContext }) {
     actions,
     appContext,
     projectApi: appContext?.projectApi,
+    onBeforeProjectSwitch: clearDesignerTransientState,
     onImported: (project, context = {}) => {
-      selectedLayerId = null;
-      editingTextLayerId = null;
-      editingTextDraft = null;
-      copiedDesignerLayer = null;
-      dragState = null;
-      resizeState = null;
-      rotationState = null;
-      lastTextLayerPointerDown = null;
-      clearDesignerUndoSnapshot();
+      clearDesignerTransientState();
       if (context.persistedImport) {
         resetProjectSaveBaseline(store.getState());
         renderProjectSaveControls(refs, store.getState());
@@ -1715,6 +1782,7 @@ function createDesignerController({ root, route, store, actions, appContext }) {
       }
     },
     destroy() {
+      clearDesignerTransientState();
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', endLayerDrag);
       window.removeEventListener('keydown', handleDesignerWindowKeyDown, { capture: true });
@@ -2356,6 +2424,10 @@ function createOperatorController({ root, route, store, actions, appContext }) {
   };
   let latestSession = store.getState();
 
+  function clearOperatorTransientState() {
+    selectedOperatorGraphicId = null;
+  }
+
   refs.readNextButton.addEventListener('click', () => actions.readNextRundownItemToPreview());
   refs.takeButton.addEventListener('click', () => actions.takePreview());
   refs.swapButton.addEventListener('click', () => actions.swapPreviewProgram());
@@ -2369,8 +2441,9 @@ function createOperatorController({ root, route, store, actions, appContext }) {
     actions,
     appContext,
     projectApi: appContext?.projectApi,
+    onBeforeProjectSwitch: clearOperatorTransientState,
     onImported: (project, context = {}) => {
-      selectedOperatorGraphicId = null;
+      clearOperatorTransientState();
       if (context.persistedImport) {
         resetProjectSaveBaseline(store.getState());
         renderProjectSaveControls(refs, store.getState());
@@ -2415,6 +2488,7 @@ function createOperatorController({ root, route, store, actions, appContext }) {
       renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, '', session.programGraphic?.assets);
     },
     destroy() {
+      clearOperatorTransientState();
       window.removeEventListener('keydown', handleOperatorWindowKeyDown);
       cleanupProjectWorkflowControls?.();
     }

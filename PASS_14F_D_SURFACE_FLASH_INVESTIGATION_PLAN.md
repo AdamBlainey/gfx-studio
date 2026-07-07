@@ -171,3 +171,14 @@ Implement A plus B/C together:
 4. Route persisted open/create/import/archive-active through the cleanup path before session replacement or pending navigation.
 
 Keep D as a follow-up only if smoke still shows stale canvas or stale active-card state after A and B/C.
+
+## 14F-E Implementation Note
+
+14F-E implements the recommended narrow cleanup:
+
+- Home uses a persisted loading state while account Projects load.
+- Persisted Project switch paths enter a pending state and suppress false current-card display while replacement is in flight.
+- Designer and Operator have named transient cleanup helpers for Project switch/import/destroy.
+- Persisted open continues to replace the sanitized session before navigating to Designer or Operator.
+
+See `PASS_14F_E_PERSISTED_SURFACE_LOADING_AND_SWITCH_CLEANUP.md` for smoke details.

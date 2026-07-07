@@ -141,8 +141,9 @@ Run only after Render staging is intentionally configured with `PROJECT_PERSISTE
 - [ ] Persisted created Show card uses kicker `Saved Show`, shows `Saved to account`, and does not show duplicate standalone `Saved` badges.
 - [ ] Persisted imported Show card uses kicker `Imported Show` and shows `Imported` plus `Saved to account`.
 - [ ] Active persisted Show card remains identifiable with `Current`.
-- [ ] Pending 14F-D fix: Home does not flash temporary/local card state before persisted account cards load.
-- [ ] Pending 14F-D fix: Project switch/import/open does not flash stale Designer selected text, text-edit overlay, or previous Project canvas state.
+- [ ] Home does not flash temporary/local card state before persisted account cards load.
+- [ ] Project switch/import/open does not flash stale Designer selected text, text-edit overlay, or previous Project canvas state.
+- [ ] Home to Operator persisted open does not flash a previous Program graphic before the selected Project opens with Preview/Program clear.
 - [ ] Export remains authority-free and runtime-free.
 - [ ] Archive removes the Show from the active Home list.
 - [ ] Render sleep, restart, or deploy does not lose saved Shows.

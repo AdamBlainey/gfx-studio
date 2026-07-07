@@ -111,6 +111,17 @@ export function getPersistedGatewayShowsViewModel(projects = [], options = {}) {
   };
 }
 
+export function getPersistedGatewayShowsLoadingViewModel() {
+  return {
+    gatewayVersion: GATEWAY_SHOW_LIST_VERSION,
+    mode: 'persisted',
+    isLoading: true,
+    activeShowId: null,
+    emptyMessage: 'Loading saved Shows...',
+    shows: []
+  };
+}
+
 export function getGatewayShowSummary(show) {
   const project = show?.project || {};
   const savedGraphics = Array.isArray(project.savedGraphics) ? project.savedGraphics : [];
