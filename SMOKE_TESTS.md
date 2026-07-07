@@ -109,7 +109,14 @@ Use these smoke tests to validate the current app before larger milestones. The 
 
 Run only after Render staging is intentionally configured with `PROJECT_PERSISTENCE_ENABLED=true`.
 
-- [ ] Current staging URL is [https://gfx-studio.onrender.com](https://gfx-studio.onrender.com).
+- [x] Current staging URL is [https://gfx-studio.onrender.com](https://gfx-studio.onrender.com).
+- [x] Pass 14F unauthenticated hosted preflight was run.
+- [x] `/api/health` returns `{"ok":true}` after any Render cold start.
+- [x] `/api/projects` without bearer token returns `401 auth_required`.
+- [x] Home route renders the private-preview auth gate.
+- [x] Output route remains chrome-free and has no auth gate.
+- [ ] Hosted persistence is enabled and visible in the Render deployment. Pass 14F found this pending because hosted Home still showed Project saving is not enabled.
+- [ ] `PUBLIC_APP_ENV=staging` is reflected by `/api/auth/config`. Pass 14F found a non-staging public app environment.
 - [ ] Required Render env vars are configured privately: `AUTH_REQUIRED=true`, `BETA_INVITE_REQUIRED=true`, `PROJECT_PERSISTENCE_ENABLED=true`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and `PUBLIC_APP_ENV=staging`.
 - [ ] `SUPABASE_SECRET_KEY` remains server-only and is not returned from `/api/auth/config`.
 - [ ] Supabase migration `0003_project_persistence_foundation.sql` is applied.
@@ -118,8 +125,6 @@ Run only after Render staging is intentionally configured with `PROJECT_PERSISTE
 - [ ] RLS is enabled on `public.projects`.
 - [ ] Project RLS policies restrict select, insert, update, and delete to `owner_user_id = auth.uid()`.
 - [ ] PostgREST schema is reloaded after migration/grants if hosted smoke previously saw missing table/grant behavior.
-- [ ] `/api/health` returns `{"ok":true}` after any Render cold start.
-- [ ] `/api/projects` without bearer token returns `401 auth_required`.
 - [ ] Invited tester signs in through the hosted magic-link flow.
 - [ ] Home calls `GET /api/projects` and shows `Saved to account`.
 - [ ] Create New Show creates an owned Supabase `projects` row.
@@ -138,6 +143,7 @@ Run only after Render staging is intentionally configured with `PROJECT_PERSISTE
 - [ ] Reopening a saved Show clears Preview and Program.
 - [ ] Output remains chrome-free and Program-only.
 - [ ] Fast rollback is known: set `PROJECT_PERSISTENCE_ENABLED=false`, restart Render, and confirm temporary/export-to-keep fallback.
+- [ ] Pass 14F signed-in, import/export, and cross-user hosted smoke are rerun after hosted persistence is enabled.
 
 ## Staging / Online Preview Smoke
 

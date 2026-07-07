@@ -1556,6 +1556,37 @@ test('Pass 14E docs plan hosted persistence enablement without runtime changes',
   assert.match(smoke, /Fast rollback is known: set `PROJECT_PERSISTENCE_ENABLED=false`/);
 });
 
+test('Pass 14F docs record hosted persistence smoke without secrets', () => {
+  const doc = readFileSync(
+    new URL('../PASS_14F_HOSTED_PERSISTENCE_ENABLEMENT_SMOKE.md', import.meta.url),
+    'utf8'
+  );
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Hosted Persistence Enablement And Smoke/);
+  assert.match(doc, /hosted enablement and smoke documentation pass/);
+  assert.match(doc, /Render Env Posture/);
+  assert.match(doc, /redacted/);
+  assert.match(doc, /\/api\/health` returned `200` with `\{"ok":true\}`/);
+  assert.match(doc, /\/api\/projects` without bearer token returned `401 auth_required`/);
+  assert.match(doc, /Home auth gate still showed Project saving is not enabled/);
+  assert.match(doc, /Signed-In Single-User Smoke Results/);
+  assert.match(doc, /Import \/ Export Smoke Results/);
+  assert.match(doc, /Cross-User Smoke Results/);
+  assert.match(doc, /pending\/blocker before broader beta traffic/);
+  assert.match(doc, /Set Render `PROJECT_PERSISTENCE_ENABLED=false`/);
+  assert.match(doc, /No-go for broader hosted persistence beta traffic/);
+  assert.match(doc, /No changes to `archive\/sports-timer-prototype`/);
+  assert.doesNotMatch(doc, /https:\/\/[a-z0-9-]+\.supabase\.co/i);
+  assert.doesNotMatch(doc, /sb_publishable_[A-Za-z0-9_-]+/);
+  assert.doesNotMatch(doc, /eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}/);
+  assert.doesNotMatch(doc, /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  assert.match(smoke, /Pass 14F unauthenticated hosted preflight was run/);
+  assert.match(smoke, /Pass 14F found this pending because hosted Home still showed Project saving is not enabled/);
+  assert.match(smoke, /Pass 14F found a non-staging public app environment/);
+  assert.match(smoke, /Pass 14F signed-in, import\/export, and cross-user hosted smoke are rerun/);
+});
+
 test('Staging smoke docs cover online preview route and Output boundaries', () => {
   const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
 
