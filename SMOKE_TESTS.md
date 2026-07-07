@@ -138,6 +138,9 @@ Run only after Render staging is intentionally configured with `PROJECT_PERSISTE
 - [ ] Import from Designer/Operator Show menu while a persisted Show is open creates a separate owned Show card, not a local replacement of the current Project.
 - [ ] After Show-menu import, the imported Show opens with the new persisted Project id and starts as `Saved`.
 - [ ] Saving after Show-menu import updates the imported Project, not the previously open Project.
+- [ ] Persisted created Show card uses kicker `Saved Show`, shows `Saved to account`, and does not show duplicate standalone `Saved` badges.
+- [ ] Persisted imported Show card uses kicker `Imported Show` and shows `Imported` plus `Saved to account`.
+- [ ] Active persisted Show card remains identifiable with `Current`.
 - [ ] Export remains authority-free and runtime-free.
 - [ ] Archive removes the Show from the active Home list.
 - [ ] Render sleep, restart, or deploy does not lose saved Shows.

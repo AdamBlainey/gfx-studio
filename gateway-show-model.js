@@ -87,22 +87,27 @@ export function getPersistedGatewayShowsViewModel(projects = [], options = {}) {
     mode: 'persisted',
     activeShowId: options.activeProjectId || null,
     emptyMessage: 'No saved Shows yet. Create your first Show.',
-    shows: rows.map((project) => ({
-      id: String(project?.id || ''),
-      name: normalizeProjectName(project?.name || 'Untitled Show'),
-      isActive: project?.id === options.activeProjectId,
-      mode: 'persisted',
-      kickerLabel: project?.id === options.activeProjectId ? 'Current Show' : 'Saved Show',
-      statusLabel: 'Saved',
-      storageLabel: 'Saved to account',
-      persistenceLabel: 'Saved',
-      savedGraphicCount: clampCount(project?.graphicCount),
-      includedGraphicCount: null,
-      sequenceItemCount: clampCount(project?.sequenceCount),
-      assetCount: clampCount(project?.assetCount),
-      updatedAt: project?.updatedAt || null,
-      links: getShowLinks(sessionId, baseHref)
-    })).filter((show) => show.id)
+    shows: rows.map((project) => {
+      const isImported = project?.source === 'imported';
+      const isActive = project?.id === options.activeProjectId;
+      return {
+        id: String(project?.id || ''),
+        name: normalizeProjectName(project?.name || 'Untitled Show'),
+        isActive,
+        mode: 'persisted',
+        kickerLabel: isImported ? 'Imported Show' : 'Saved Show',
+        statusLabel: isActive ? 'Current' : '',
+        sourceLabel: isImported ? 'Imported' : '',
+        storageLabel: 'Saved to account',
+        persistenceLabel: '',
+        savedGraphicCount: clampCount(project?.graphicCount),
+        includedGraphicCount: null,
+        sequenceItemCount: clampCount(project?.sequenceCount),
+        assetCount: clampCount(project?.assetCount),
+        updatedAt: project?.updatedAt || null,
+        links: getShowLinks(sessionId, baseHref)
+      };
+    }).filter((show) => show.id)
   };
 }
 

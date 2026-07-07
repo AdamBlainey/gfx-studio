@@ -240,6 +240,25 @@ Hosted smoke retry:
 - Confirm Preview and Program are clear after opening the imported Show.
 - Confirm Output remains blank until Take.
 
+## 14F-C Persisted Home Badge Clarity Note
+
+Hosted imported-copy smoke showed that persisted Home cards could display redundant badges such as `Saved | Saved to account | Saved`, and imported copies were hard to distinguish from original saved Shows. 14F-C clarifies persisted card labels without changing persistence behavior.
+
+Expected persisted Home card labels:
+
+- Created saved Show: kicker `Saved Show`, badges `Saved to account`, plus `Current` when active.
+- Imported saved Show: kicker `Imported Show`, badges `Imported` and `Saved to account`, plus `Current` when active.
+- Local fallback cards still communicate `Temporary` and `Export to keep`.
+
+Hosted smoke retry:
+
+- Open Home while signed in with at least one created saved Show and one imported saved Show.
+- Confirm created saved Show cards do not show duplicate standalone `Saved` badges.
+- Confirm imported Show cards show `Imported Show` and an `Imported` badge.
+- Confirm all persisted cards still show `Saved to account`.
+- Confirm the active/open Show still shows `Current`.
+- Confirm temporary/local fallback cards still say `Temporary` and `Export to keep`.
+
 ## Go / No-Go Outcome
 
 No-go for broader hosted persistence beta traffic.

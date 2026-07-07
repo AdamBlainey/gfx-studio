@@ -2077,10 +2077,19 @@ test('Persisted Home mode renders saved Project summaries without full Project J
   const model = getPersistedGatewayShowsViewModel([{
     id: 'project-one',
     name: 'Friday Saved Show',
+    source: 'created',
     updatedAt: '2026-07-06T12:00:00.000Z',
     graphicCount: 4,
     sequenceCount: 3,
     assetCount: 2
+  }, {
+    id: 'project-imported',
+    name: 'Imported Friday Show',
+    source: 'imported',
+    updatedAt: '2026-07-06T13:00:00.000Z',
+    graphicCount: 2,
+    sequenceCount: 1,
+    assetCount: 0
   }], {
     activeProjectId: 'project-one',
     sessionId: 'home-persisted',
@@ -2092,8 +2101,25 @@ test('Persisted Home mode renders saved Project summaries without full Project J
   assert.equal(model.shows[0].savedGraphicCount, 4);
   assert.equal(model.shows[0].sequenceItemCount, 3);
   assert.equal(model.shows[0].assetCount, 2);
+  assert.equal(model.shows[0].kickerLabel, 'Saved Show');
+  assert.equal(model.shows[0].statusLabel, 'Current');
+  assert.equal(model.shows[0].sourceLabel, '');
+  assert.equal(model.shows[0].storageLabel, 'Saved to account');
+  assert.equal(model.shows[0].persistenceLabel, '');
+  assert.equal(model.shows[1].kickerLabel, 'Imported Show');
+  assert.equal(model.shows[1].statusLabel, '');
+  assert.equal(model.shows[1].sourceLabel, 'Imported');
+  assert.equal(model.shows[1].storageLabel, 'Saved to account');
+  assert.equal(model.shows[1].persistenceLabel, '');
   assert.match(markup, /Friday Saved Show/);
+  assert.match(markup, /Imported Friday Show/);
+  assert.match(markup, /Saved Show/);
+  assert.match(markup, /Imported Show/);
+  assert.match(markup, />Current<\/span>/);
+  assert.match(markup, />Imported<\/span>/);
   assert.match(markup, /Saved to account/);
+  assert.equal((markup.match(/>Saved<\/span>/g) || []).length, 0);
+  assert.equal((markup.match(/Saved to account/g) || []).length, 2);
   assert.match(markup, /data-gateway-show-action="archive"/);
   assert.match(markup, />Archive<\/button>/);
   assert.match(markup, />Export<\/button>/);

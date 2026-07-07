@@ -1097,9 +1097,10 @@ export function renderGatewayShowListMarkup(model) {
           ${show.updatedAt ? `<p class="gateway-show-updated">Updated ${escapeHtml(formatGatewayDate(show.updatedAt))}</p>` : ''}
         </div>
         <div class="gateway-show-badges">
-          <span class="gateway-card-badge">${escapeHtml(show.statusLabel)}</span>
-          <span class="gateway-card-badge">${escapeHtml(show.storageLabel)}</span>
-          <span class="gateway-card-badge gateway-card-badge--warning">${escapeHtml(show.persistenceLabel)}</span>
+          ${renderGatewayCardBadge(show.statusLabel)}
+          ${renderGatewayCardBadge(show.sourceLabel)}
+          ${renderGatewayCardBadge(show.storageLabel)}
+          ${renderGatewayCardBadge(show.persistenceLabel, 'gateway-card-badge--warning')}
         </div>
       </div>
       <div class="gateway-show-stats">
@@ -1135,6 +1136,11 @@ export function renderGatewayShowListMarkup(model) {
       </div>
     </article>
   `).join('');
+}
+
+function renderGatewayCardBadge(label, modifier = '') {
+  if (!label) return '';
+  return `<span class="gateway-card-badge${modifier ? ` ${modifier}` : ''}">${escapeHtml(label)}</span>`;
 }
 
 function formatGatewayDate(value) {
