@@ -1,5 +1,13 @@
 export function mountGatewayView(root, options = {}) {
   const viewLinks = options.viewLinks || {};
+  const persistedLoading = options.persistedLoading === true;
+  const heroCopy = persistedLoading
+    ? 'Loading saved Shows for this account.'
+    : 'Create and operate broadcast Shows. Local drafts live in this browser session for now; export a <code>.gfxproject.json</code> copy to keep them.';
+  const modeBadge = persistedLoading ? 'Saved to account' : 'Temporary';
+  const helperCopy = persistedLoading
+    ? 'Loading saved Shows...'
+    : 'Temporary local drafts. Open a Show to work, or export <code>.gfxproject.json</code> when you want a durable copy.';
 
   root.innerHTML = `
     <div class="gateway-shell" data-gateway-root>
@@ -9,15 +17,18 @@ export function mountGatewayView(root, options = {}) {
             <div class="brand">GFX Studio</div>
             <div class="surface-label">Home</div>
           </div>
-          <p>Create and operate broadcast Shows. Local drafts live in this browser session for now; export a <code>.gfxproject.json</code> copy to keep them.</p>
+          <div class="gateway-hero-side">
+            <div class="gateway-account-controls" data-gateway-account-controls hidden></div>
+            <p data-gateway-hero-copy>${heroCopy}</p>
+          </div>
         </section>
-        <section class="gateway-show-card" data-gateway-shell-card aria-label="Local Shows">
+        <section class="gateway-show-card" data-gateway-shell-card aria-label="Shows">
           <div class="gateway-show-heading">
             <div>
               <div class="gateway-kicker">Recent Shows</div>
               <h1>Your Shows</h1>
             </div>
-            <span class="gateway-file-format">.gfxproject.json</span>
+            <span class="gateway-file-format" data-gateway-mode-badge>${modeBadge}</span>
           </div>
           <div class="gateway-show-actions gateway-show-actions--secondary">
             <button class="tool-btn primary" type="button" data-create-new-show>Create New Show</button>
@@ -30,7 +41,7 @@ export function mountGatewayView(root, options = {}) {
               data-import-project-file
             />
           </div>
-          <p class="gateway-helper">Temporary local drafts. Open a Show to work, or export <code>.gfxproject.json</code> when you want a durable copy.</p>
+          <p class="gateway-helper" data-gateway-helper>${helperCopy}</p>
           <div class="gateway-status" data-gateway-status data-project-file-status role="status" aria-live="polite"></div>
           <div class="gateway-show-list" data-gateway-show-list></div>
         </section>
@@ -81,6 +92,10 @@ export function mountGatewayView(root, options = {}) {
 
   return collectRefs(root, {
     gatewayRoot: '[data-gateway-root]',
+    gatewayHeroCopy: '[data-gateway-hero-copy]',
+    gatewayAccountControls: '[data-gateway-account-controls]',
+    gatewayModeBadge: '[data-gateway-mode-badge]',
+    gatewayHelper: '[data-gateway-helper]',
     showList: '[data-gateway-show-list]',
     createNewShowButton: '[data-create-new-show]',
     templateCreateShowButton: '[data-template-create-show]',
@@ -210,6 +225,14 @@ export function mountDesignerView(root, options = {}) {
     importProjectButton: '[data-import-project-trigger]',
     importProjectInput: '[data-import-project-file]',
     projectFileStatus: '[data-project-file-status]',
+    projectSaveControls: '[data-project-save-controls]',
+    projectSaveButton: '[data-save-project]',
+    projectSaveStatus: '[data-project-save-status]',
+    projectFileMenu: '[data-project-file-menu]',
+    projectFileMenuButton: '[data-project-file-menu-trigger]',
+    projectAccountMenu: '[data-project-account-menu]',
+    projectAccountMenuButton: '[data-project-account-menu-trigger]',
+    projectAccountMenuPanel: '[data-project-account-menu-panel]',
     projectNameInput: '[data-project-name-input]',
     projectNameSaveButton: '[data-project-name-save]',
     resetButton: '[data-reset-session]',
@@ -292,6 +315,14 @@ export function mountOperatorView(root, options = {}) {
     importProjectButton: '[data-import-project-trigger]',
     importProjectInput: '[data-import-project-file]',
     projectFileStatus: '[data-project-file-status]',
+    projectSaveControls: '[data-project-save-controls]',
+    projectSaveButton: '[data-save-project]',
+    projectSaveStatus: '[data-project-save-status]',
+    projectFileMenu: '[data-project-file-menu]',
+    projectFileMenuButton: '[data-project-file-menu-trigger]',
+    projectAccountMenu: '[data-project-account-menu]',
+    projectAccountMenuButton: '[data-project-account-menu-trigger]',
+    projectAccountMenuPanel: '[data-project-account-menu-panel]',
     projectNameInput: '[data-project-name-input]',
     projectNameSaveButton: '[data-project-name-save]',
     resetButton: '[data-reset-session]',
@@ -340,11 +371,19 @@ function renderTopbar(surfaceLabel, viewLinks) {
                 data-project-name-input
                 aria-label="Show name"
               />
-              <button class="tool-btn secondary project-name-save" type="button" data-project-name-save>Rename</button>
             </div>
-            <div class="project-file-controls" data-project-file-controls>
-              <button class="tool-btn secondary" type="button" data-export-project>Export Show</button>
-              <button class="tool-btn secondary" type="button" data-import-project-trigger>Import Show</button>
+            <div class="project-save-controls" data-project-save-controls>
+              <button class="tool-btn primary project-save-button" type="button" data-save-project hidden>Save Show</button>
+              <span class="project-save-status" data-project-save-status role="status" aria-live="polite">Temporary — export to keep</span>
+            </div>
+            <div class="project-menu-control" data-project-file-controls>
+              <button class="tool-btn secondary icon-tool-btn" type="button" aria-label="Show menu" title="Show menu" aria-haspopup="menu" aria-expanded="false" data-project-file-menu-trigger>
+                ${renderCogIcon()}
+              </button>
+              <div class="topbar-menu-panel project-file-menu" data-project-file-menu hidden>
+                <button class="topbar-menu-item" type="button" data-export-project>Export Show</button>
+                <button class="topbar-menu-item" type="button" data-import-project-trigger>Import Show</button>
+              </div>
               <input
                 class="hidden-file-input"
                 type="file"
@@ -353,11 +392,35 @@ function renderTopbar(surfaceLabel, viewLinks) {
                 data-import-project-file
               />
             </div>
+            <div class="project-account-menu" data-project-account-menu hidden>
+              <button class="tool-btn secondary icon-tool-btn" type="button" aria-label="Account" title="Account" aria-haspopup="menu" aria-expanded="false" data-project-account-menu-trigger>
+                ${renderUserIcon()}
+              </button>
+              <div class="topbar-menu-panel project-account-menu-panel" data-project-account-menu-panel hidden></div>
+            </div>
           </div>
           <span class="project-file-status" data-project-file-status role="status" aria-live="polite"></span>
         </div>
       </div>
     </header>
+  `;
+}
+
+function renderCogIcon() {
+  return `
+    <svg class="topbar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="3.2"></circle>
+      <path d="M19.4 13.5a7.8 7.8 0 0 0 0-3l2-1.5-2-3.4-2.4 1a8 8 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.6A8 8 0 0 0 7 6.6l-2.4-1-2 3.4 2 1.5a7.8 7.8 0 0 0 0 3l-2 1.5 2 3.4 2.4-1a8 8 0 0 0 2.6 1.5l.4 2.6h4l.4-2.6a8 8 0 0 0 2.6-1.5l2.4 1 2-3.4-2-1.5Z"></path>
+    </svg>
+  `;
+}
+
+function renderUserIcon() {
+  return `
+    <svg class="topbar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="8" r="4"></circle>
+      <path d="M4.5 21a7.5 7.5 0 0 1 15 0"></path>
+    </svg>
   `;
 }
 

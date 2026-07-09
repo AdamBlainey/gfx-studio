@@ -77,6 +77,68 @@ export function getGatewayShowsViewModel(gatewayState, options = {}) {
   };
 }
 
+export function getPersistedGatewayShowsViewModel(projects = [], options = {}) {
+  const sessionId = options.sessionId || 'demo';
+  const baseHref = options.baseHref || 'http://localhost:8000/?view=gateway&session=demo';
+  const rows = Array.isArray(projects) ? projects : [];
+
+  return {
+    gatewayVersion: GATEWAY_SHOW_LIST_VERSION,
+    mode: 'persisted',
+    activeShowId: options.activeProjectId || null,
+    emptyMessage: 'No saved Shows yet. Create your first Show.',
+    shows: rows.map((project) => {
+      const isImported = project?.source === 'imported';
+      const isActive = project?.id === options.activeProjectId;
+      return {
+        id: String(project?.id || ''),
+        name: normalizeProjectName(project?.name || 'Untitled Show'),
+        isActive,
+        mode: 'persisted',
+        kickerLabel: isImported ? 'Imported Show' : 'Saved Show',
+        statusLabel: isActive ? 'Current' : '',
+        sourceLabel: isImported ? 'Imported' : '',
+        storageLabel: 'Saved to account',
+        persistenceLabel: '',
+        savedGraphicCount: clampCount(project?.graphicCount),
+        includedGraphicCount: null,
+        sequenceItemCount: clampCount(project?.sequenceCount),
+        assetCount: clampCount(project?.assetCount),
+        updatedAt: project?.updatedAt || null,
+        links: getShowLinks(sessionId, baseHref)
+      };
+    }).filter((show) => show.id)
+  };
+}
+
+export function getPersistedGatewayShowsLoadingViewModel() {
+  return {
+    gatewayVersion: GATEWAY_SHOW_LIST_VERSION,
+    mode: 'persisted',
+    isLoading: true,
+    activeShowId: null,
+    emptyMessage: 'Loading saved Shows...',
+    shows: Array.from({ length: 3 }, (_, index) => ({
+      id: `loading-saved-show-${index + 1}`,
+      name: 'Loading saved Shows...',
+      isActive: false,
+      isLoadingPlaceholder: true,
+      mode: 'persisted',
+      kickerLabel: 'Saved Show',
+      statusLabel: '',
+      sourceLabel: '',
+      storageLabel: 'Saved to account',
+      persistenceLabel: '',
+      savedGraphicCount: '...',
+      includedGraphicCount: null,
+      sequenceItemCount: '...',
+      assetCount: '...',
+      updatedAt: null,
+      links: {}
+    }))
+  };
+}
+
 export function getGatewayShowSummary(show) {
   const project = show?.project || {};
   const savedGraphics = Array.isArray(project.savedGraphics) ? project.savedGraphics : [];
@@ -95,6 +157,19 @@ export function getGatewayShowSummary(show) {
     sequenceItemCount: sequenceItems.length,
     assetCount: Object.keys(assets).length
   };
+}
+
+export function getGatewayShowFileName(name) {
+  return getShowExportFileName(name);
+}
+
+export function getNextPersistedUntitledShowName(projects = []) {
+  const names = new Set((Array.isArray(projects) ? projects : [])
+    .map((project) => normalizeProjectName(project?.name || project?.project?.name || '', ''))
+    .filter(Boolean));
+  let index = 1;
+  while (names.has(`Untitled Show ${index}`)) index += 1;
+  return `Untitled Show ${index}`;
 }
 
 export function syncGatewayActiveShowFromSession(gatewayState, session) {
@@ -303,6 +378,11 @@ function normalizeShowId(value) {
     .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     || 'show';
+}
+
+function clampCount(value) {
+  const count = Number(value);
+  return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
 }
 
 function cloneJson(value) {

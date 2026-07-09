@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 import {
   checkInviteForAuthenticatedUser,
+  createAccessRequestNotificationPayload,
   evaluateInviteForUser,
   formatInviteFunnelRow,
   getAuthContext,
@@ -16,6 +17,8 @@ import {
   isSupabaseConfigured,
   normalizeBetaInviteRequest,
   normalizeInviteEmail,
+  sendAccessRequestNotification,
+  shouldSendAccessRequestNotification,
   submitBetaInviteRequest,
   validateAdminDashboardRequest
 } from '../supabase-config.js';
@@ -27,10 +30,17 @@ import {
   getAuthConfig,
   getCurrentSession,
   normalizeAuthEmail,
+  normalizeSupabaseAuthCallbackLocation,
+  normalizeSupabaseAuthHash,
   requestBetaInviteAccess,
   requestMagicLink,
   signOut
 } from '../supabase-client.js';
+import {
+  createProjectApiClient,
+  getProjectApiStatusMessage,
+  isProjectPersistenceFallback
+} from '../project-api-client.js';
 
 test('Supabase public config never exposes server-only secret key', () => {
   const env = {
@@ -39,7 +49,11 @@ test('Supabase public config never exposes server-only secret key', () => {
     SUPABASE_SECRET_KEY: 'sb_secret_your_server_only_secret_key',
     AUTH_REQUIRED: 'true',
     BETA_INVITE_REQUIRED: 'true',
-    PUBLIC_APP_ENV: 'test'
+    PUBLIC_APP_ENV: 'test',
+    ACCESS_REQUEST_NOTIFY_ENABLED: 'true',
+    ACCESS_REQUEST_NOTIFY_TO: 'notify@example.com',
+    ACCESS_REQUEST_NOTIFY_FROM: 'GFX Studio <notifications@mixup.live>',
+    RESEND_API_KEY: 're_server_only_key'
   };
 
   const serverConfig = getSupabaseServerConfig(env);
@@ -54,6 +68,11 @@ test('Supabase public config never exposes server-only secret key', () => {
   assert.equal(JSON.stringify(publicConfig).includes('sb_secret_your_server_only_secret_key'), false);
   assert.equal('secretKey' in publicConfig, false);
   assert.equal('SUPABASE_SECRET_KEY' in publicConfig, false);
+  assert.equal('RESEND_API_KEY' in publicConfig, false);
+  assert.equal('ACCESS_REQUEST_NOTIFY_TO' in publicConfig, false);
+  assert.equal('ACCESS_REQUEST_NOTIFY_FROM' in publicConfig, false);
+  assert.equal(JSON.stringify(publicConfig).includes('notify@example.com'), false);
+  assert.equal(JSON.stringify(publicConfig).includes('notifications@mixup.live'), false);
 });
 
 test('Missing Supabase env keeps public preview safe when auth is disabled', () => {
@@ -86,7 +105,12 @@ test('Supabase env example uses placeholders and keeps env files ignored', () =>
   assert.match(envExample, /SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_publishable_key/);
   assert.match(envExample, /SUPABASE_SECRET_KEY=sb_secret_your_server_only_secret_key/);
   assert.match(envExample, /AUTH_REQUIRED=false/);
+  assert.match(envExample, /PROJECT_PERSISTENCE_ENABLED=false/);
   assert.match(envExample, /ADMIN_DASHBOARD_TOKEN=replace-with-private-admin-token/);
+  assert.match(envExample, /ACCESS_REQUEST_NOTIFY_ENABLED=false/);
+  assert.match(envExample, /ACCESS_REQUEST_NOTIFY_TO=beta@mixup\.live/);
+  assert.match(envExample, /ACCESS_REQUEST_NOTIFY_FROM=GFX Studio <notifications@mixup\.live>/);
+  assert.match(envExample, /RESEND_API_KEY=re_server_only_resend_api_key/);
   assert.match(envExample, /Never commit a real `\.env` file/);
   assert.match(envExample, /server-only/);
   assert.match(gitignore, /^\.env$/m);
@@ -119,6 +143,23 @@ test('Supabase schema draft includes project ownership RLS and invite safety', (
   assert.match(requestMigration, /Do not grant beta_invites read access to anon or authenticated/);
 });
 
+test('Pass 14B Project persistence migration grants API roles without anon access', () => {
+  const migration = readFileSync(
+    new URL('../supabase/migrations/0003_project_persistence_foundation.sql', import.meta.url),
+    'utf8'
+  );
+
+  assert.match(migration, /alter table public\.projects enable row level security/);
+  assert.match(migration, /owner_user_id = auth\.uid\(\)/);
+  assert.match(migration, /grant usage on schema public to service_role/);
+  assert.match(migration, /grant select, insert, update, delete on table public\.projects to service_role/);
+  assert.match(migration, /grant usage on schema public to authenticated/);
+  assert.match(migration, /grant select, insert, update, delete on table public\.projects to authenticated/);
+  assert.match(migration, /service_role[\s\S]*server-only[\s\S]*bypasses RLS/);
+  assert.match(migration, /notify pgrst, 'reload schema'/);
+  assert.doesNotMatch(migration, /grant .*public\.projects to anon/);
+});
+
 test('Server and client auth spike stay gated and do not expose secrets', () => {
   const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
   const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
@@ -128,7 +169,7 @@ test('Server and client auth spike stay gated and do not expose secrets', () => 
 
   assert.match(serverSource, /\/api\/auth\/config/);
   assert.match(serverSource, /\/api\/projects/);
-  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(serverSource, /handleProjectPersistenceRequest/);
   assert.match(appSource, /getAuthConfig/);
   assert.match(appSource, /if \(authConfig\.authRequired\)/);
   assert.match(appSource, /view-auth/);
@@ -140,6 +181,22 @@ test('Server and client auth spike stay gated and do not expose secrets', () => 
   assert.match(smoke, /Cross-user Project access is blocked/);
   assert.doesNotMatch(serverSource, /SUPABASE_SECRET_KEY.*sendJson/);
   assert.doesNotMatch(appSource, /SUPABASE_SECRET_KEY/);
+});
+
+test('Signed-in auth gate can enter Home for persisted Show list wiring', () => {
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+
+  assert.match(appSource, /\['gateway', 'designer', 'operator', 'output'\]\.includes\(nextRoute\?\.view\)/);
+  assert.match(appSource, /projectApi: createProjectApiClient\(authClient\)/);
+  assert.match(appSource, /onSignOut: signOutAuthenticatedApp/);
+  assert.match(appSource, /async function signOutAuthenticatedApp/);
+  const viewControllerSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+  assert.match(viewControllerSource, /data-gateway-sign-out/);
+  assert.match(viewControllerSource, /appContext\.onSignOut\(\)/);
+  assert.match(viewControllerSource, /projectApi\.saveProject\(projectId/);
+  assert.match(viewControllerSource, /commitProjectNameInputBeforeSave/);
+  assert.match(viewControllerSource, /getProjectDirtyFingerprint/);
+  assert.match(viewControllerSource, /Imported\. Save Show to update account copy\./);
 });
 
 test('Bearer token extraction accepts only Authorization bearer tokens', () => {
@@ -460,6 +517,131 @@ test('Invite request helper logs safe diagnostics without exposing request detai
   assert.doesNotMatch(warnings.join('\n'), /sb_secret/);
 });
 
+test('Access request Resend notification is skipped safely when not configured', async () => {
+  const messages = [];
+  const result = await sendAccessRequestNotification(
+    { email: 'requester@example.com', name: 'Requester' },
+    { timestamp: '2026-07-09T12:00:00.000Z' },
+    {
+      env: {},
+      logger: { info: (message) => messages.push(message) },
+      fetch: () => {
+        throw new Error('fetch should not be called');
+      }
+    }
+  );
+
+  assert.equal(shouldSendAccessRequestNotification({}), false);
+  assert.deepEqual(result, { ok: true, skipped: true, reason: 'not_configured' });
+  assert.match(messages.join('\n'), /not configured/);
+});
+
+test('Access request Resend notification sends safe payload when configured', async () => {
+  const env = {
+    ACCESS_REQUEST_NOTIFY_ENABLED: 'true',
+    ACCESS_REQUEST_NOTIFY_TO: 'beta@mixup.live',
+    ACCESS_REQUEST_NOTIFY_FROM: 'GFX Studio <notifications@mixup.live>',
+    RESEND_API_KEY: 're_test_server_only_key',
+    PUBLIC_APP_ENV: 'staging'
+  };
+  const calls = [];
+  const result = await sendAccessRequestNotification(
+    {
+      email: ' Requester@Example.COM ',
+      name: ' Ada\nProducer ',
+      context: ' Friday show\r\nneeds live lower thirds ',
+      status: 'invited',
+      token: 'bearer-token-fixture',
+      cookie: 'session-cookie-fixture',
+      project_json: { name: 'Private Project' },
+      SUPABASE_SECRET_KEY: 'sb_secret_fixture'
+    },
+    {
+      timestamp: '2026-07-09T12:00:00.000Z',
+      origin: 'https://gfx-studio.onrender.com',
+      environment: 'staging'
+    },
+    {
+      env,
+      fetch: async (url, init) => {
+        calls.push({ url, init });
+        return { ok: true, status: 200 };
+      }
+    }
+  );
+
+  assert.equal(shouldSendAccessRequestNotification(env), true);
+  assert.deepEqual(result, { ok: true, sent: true });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://api.resend.com/emails');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer re_test_server_only_key');
+
+  const payload = JSON.parse(calls[0].init.body);
+  assert.equal(payload.from, 'GFX Studio <notifications@mixup.live>');
+  assert.deepEqual(payload.to, ['beta@mixup.live']);
+  assert.equal(payload.subject, 'New GFX Studio access request');
+  assert.match(payload.text, /New GFX Studio access request/);
+  assert.match(payload.text, /Email: requester@example\.com/);
+  assert.match(payload.text, /Name: Ada Producer/);
+  assert.match(payload.text, /Context: Friday show needs live lower thirds/);
+  assert.match(payload.text, /Environment: staging/);
+  assert.match(payload.text, /Submitted: 2026-07-09T12:00:00\.000Z/);
+  assert.match(payload.text, /Request origin: https:\/\/gfx-studio\.onrender\.com/);
+  assert.match(payload.text, /Review the request in Supabase beta_invites \/ invite requests\./);
+  assert.doesNotMatch(JSON.stringify(payload), /bearer-token-fixture/);
+  assert.doesNotMatch(JSON.stringify(payload), /session-cookie-fixture/);
+  assert.doesNotMatch(JSON.stringify(payload), /sb_secret_fixture/);
+  assert.doesNotMatch(JSON.stringify(payload), /Private Project/);
+  assert.doesNotMatch(JSON.stringify(payload), /invited/);
+});
+
+test('Access request Resend failure does not fail Request Access semantics', async () => {
+  const warnings = [];
+  const env = {
+    ACCESS_REQUEST_NOTIFY_ENABLED: 'true',
+    ACCESS_REQUEST_NOTIFY_TO: 'beta@mixup.live',
+    ACCESS_REQUEST_NOTIFY_FROM: 'GFX Studio <notifications@mixup.live>',
+    RESEND_API_KEY: 're_test_server_only_key'
+  };
+  const notifyResult = await sendAccessRequestNotification(
+    { email: 'requester@example.com' },
+    { timestamp: '2026-07-09T12:00:00.000Z' },
+    {
+      env,
+      logger: { warn: (message) => warnings.push(message) },
+      fetch: async () => ({ ok: false, status: 500 })
+    }
+  );
+  const requestResult = await submitBetaInviteRequest({ email: 'requester@example.com' }, {
+    from(table) {
+      assert.equal(table, 'beta_invites');
+      return {
+        async insert(payload) {
+          assert.equal(payload.email, 'requester@example.com');
+          return { error: null };
+        }
+      };
+    }
+  });
+
+  assert.deepEqual(notifyResult, { ok: true, skipped: true, reason: 'send_failed' });
+  assert.equal(requestResult.ok, true);
+  assert.equal(requestResult.message, 'Request received. If approved, you’ll be able to sign in with this email.');
+  assert.match(warnings.join('\n'), /access request notification failed: status=500/);
+  assert.doesNotMatch(warnings.join('\n'), /requester@example\.com/);
+  assert.doesNotMatch(warnings.join('\n'), /re_test/);
+});
+
+test('Access request notification payload is null for invalid request email', () => {
+  assert.equal(createAccessRequestNotificationPayload({ email: 'bad' }, {
+    timestamp: '2026-07-09T12:00:00.000Z'
+  }, {
+    ACCESS_REQUEST_NOTIFY_FROM: 'GFX Studio <notifications@mixup.live>',
+    ACCESS_REQUEST_NOTIFY_TO: 'beta@mixup.live'
+  }), null);
+});
+
 test('Admin dashboard token validation fails closed and accepts only bearer token match', () => {
   const env = { ADMIN_DASHBOARD_TOKEN: 'private-admin-token' };
 
@@ -622,7 +804,7 @@ test('Pass 11Y docs and route boundary keep persistence disabled until secure va
   assert.match(risks, /Fake Auth Validation Enables Private Data Exposure/);
   assert.match(smoke, /Auth-required Project routes reject missing or malformed bearer tokens/);
   assert.match(serverSource, /getAuthContext/);
-  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(serverSource, /handleProjectPersistenceRequest/);
   assert.match(helperSource, /auth\.getUser\(token\)/);
   assert.doesNotMatch(helperSource, /owner_user_id/);
 });
@@ -671,6 +853,86 @@ test('Browser Supabase helper creates client only from public config', async () 
   });
 
   assert.equal(missingClient, null);
+  assert.equal(configuredClient, createdClient);
+});
+
+test('Supabase magic-link callback hash normalization handles hosted double hash', async () => {
+  const tokenHash = '#access_token=fake-access-token&refresh_token=fake-refresh-token&type=magiclink';
+  const doubleTokenHash = '##access_token=fake-access-token&refresh_token=fake-refresh-token&type=magiclink';
+
+  assert.equal(normalizeSupabaseAuthHash(tokenHash), tokenHash);
+  assert.equal(normalizeSupabaseAuthHash(doubleTokenHash), tokenHash);
+  assert.equal(normalizeSupabaseAuthHash('#view=designer'), '#view=designer');
+  assert.equal(normalizeSupabaseAuthHash(''), '');
+
+  const replacements = [];
+  const locationLike = {
+    pathname: '/',
+    search: '?view=designer&session=preview',
+    hash: doubleTokenHash
+  };
+  const result = normalizeSupabaseAuthCallbackLocation(locationLike, {
+    replaceState(state, title, url) {
+      replacements.push({ state, title, url });
+    }
+  });
+
+  assert.deepEqual(result, {
+    changed: true,
+    hash: tokenHash
+  });
+  assert.deepEqual(replacements, [{
+    state: null,
+    title: '',
+    url: '/?view=designer&session=preview#access_token=fake-access-token&refresh_token=fake-refresh-token&type=magiclink'
+  }]);
+
+  const unchanged = normalizeSupabaseAuthCallbackLocation({
+    pathname: '/',
+    search: '?view=designer',
+    hash: '#view=designer'
+  }, {
+    replaceState() {
+      assert.fail('non-auth hashes should not be rewritten');
+    }
+  });
+
+  assert.deepEqual(unchanged, {
+    changed: false,
+    hash: '#view=designer'
+  });
+  assert.equal(JSON.stringify({ tokenHash, doubleTokenHash }).includes('eyJ'), false);
+});
+
+test('Browser Supabase helper normalizes callback hash before creating client', async () => {
+  const createdClient = { auth: {} };
+  const replacements = [];
+  const locationLike = {
+    pathname: '/',
+    search: '?view=designer&session=preview',
+    hash: '##access_token=fake-access-token&refresh_token=fake-refresh-token&type=magiclink'
+  };
+  const configuredClient = await createBrowserSupabaseClient({
+    authConfigured: true,
+    publicSupabaseUrl: 'https://your-project-ref.supabase.co',
+    publicSupabaseKey: 'sb_publishable_placeholder'
+  }, {
+    location: locationLike,
+    history: {
+      replaceState(state, title, url) {
+        replacements.push({ state, title, url });
+      }
+    },
+    createClient(url, key, options) {
+      assert.equal(replacements.length, 1);
+      assert.equal(replacements[0].url, '/?view=designer&session=preview#access_token=fake-access-token&refresh_token=fake-refresh-token&type=magiclink');
+      assert.equal(url, 'https://your-project-ref.supabase.co');
+      assert.equal(key, 'sb_publishable_placeholder');
+      assert.equal(options.auth.detectSessionInUrl, true);
+      return createdClient;
+    }
+  });
+
   assert.equal(configuredClient, createdClient);
 });
 
@@ -766,6 +1028,115 @@ test('Browser session helpers expose safe session state sign out and disabled pe
   assert.equal(smoke.authenticated, true);
   assert.equal(smoke.status, 'not_implemented');
   assert.equal(JSON.stringify(smoke).includes('mock-access-token'), false);
+});
+
+test('Browser Project API client sends bearer token and keeps list summaries JSON-light', async () => {
+  const client = {
+    auth: {
+      async getSession() {
+        return {
+          data: {
+            session: {
+              access_token: 'mock-project-token',
+              user: { email: 'tester@example.com' }
+            }
+          },
+          error: null
+        };
+      }
+    }
+  };
+  const calls = [];
+  const projectApi = createProjectApiClient(client, {
+    async fetchImpl(url, options) {
+      calls.push({ url, options });
+      assert.equal(options.headers.Authorization, 'Bearer mock-project-token');
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return {
+            ok: true,
+            projects: [{
+              id: 'project-one',
+              name: 'Friday Show',
+              graphicCount: 2,
+              sequenceCount: 1,
+              assetCount: 0
+            }]
+          };
+        }
+      };
+    }
+  });
+
+  const result = await projectApi.listProjects();
+
+  assert.equal(calls[0].url, '/api/projects');
+  assert.equal(result.ok, true);
+  assert.equal(result.projects[0].name, 'Friday Show');
+  assert.equal('project_json' in result.projects[0], false);
+  assert.equal(JSON.stringify(result).includes('mock-project-token'), false);
+});
+
+test('Browser Project API client posts lifecycle requests and maps fallback errors safely', async () => {
+  const client = {
+    auth: {
+      async getSession() {
+        return {
+          data: {
+            session: {
+              access_token: 'mock-project-token',
+              user: { email: 'tester@example.com' }
+            }
+          },
+          error: null
+        };
+      }
+    }
+  };
+  const calls = [];
+  const projectApi = createProjectApiClient(client, {
+    async fetchImpl(url, options) {
+      calls.push({ url, options });
+      return {
+        ok: url !== '/api/projects',
+        status: url === '/api/projects' ? 503 : 200,
+        async json() {
+          if (url === '/api/projects') {
+            return {
+              ok: false,
+              code: 'persistence_disabled',
+              message: 'Project persistence is disabled.'
+            };
+          }
+          return {
+            ok: true,
+            project: { id: 'project-one', name: 'Friday Show' }
+          };
+        }
+      };
+    }
+  });
+
+  const create = await projectApi.createProject({ name: 'Friday Show', project: { name: 'Friday Show' } });
+  const rename = await projectApi.patchProject('project-one', { name: 'Renamed Show' });
+  const archive = await projectApi.patchProject('project-one', { archived: true });
+  const imported = await projectApi.importProject({ name: 'Imported Show', project: { name: 'Imported Show' } });
+  const fallback = await projectApi.listProjects();
+
+  assert.equal(create.ok, false);
+  assert.equal(rename.ok, true);
+  assert.equal(archive.ok, true);
+  assert.equal(imported.ok, true);
+  assert.equal(calls[0].url, '/api/projects');
+  assert.equal(calls[0].options.method, 'POST');
+  assert.equal(calls[1].url, '/api/projects/project-one');
+  assert.equal(calls[1].options.method, 'PATCH');
+  assert.deepEqual(JSON.parse(calls[2].options.body), { archived: true });
+  assert.equal(calls[3].url, '/api/projects/import');
+  assert.equal(isProjectPersistenceFallback(fallback), true);
+  assert.match(getProjectApiStatusMessage(fallback), /Temporary local mode/);
 });
 
 test('Browser invite status helper sends bearer token without rendering token details', async () => {
@@ -922,9 +1293,10 @@ test('Pass 12B records live auth smoke and keeps post-auth UX scoped', () => {
   assert.match(appSource, /buildAuthenticatedGatewayUrl/);
   assert.match(appSource, /buildViewUrl\('gateway', currentRoute\.sessionId \|\| 'auth-smoke'\)/);
   assert.match(appSource, /function hasExplicitViewRequest/);
-  assert.match(appSource, /return hasExplicitViewRequest\(\) && \['designer', 'operator', 'output'\]\.includes\(nextRoute\?\.view\)/);
+  assert.match(appSource, /return hasExplicitViewRequest\(\) && \['gateway', 'designer', 'operator', 'output'\]\.includes\(nextRoute\?\.view\)/);
   assert.match(appSource, /\['designer', 'operator'\]\.includes\(route\?\.view\)/);
   assert.match(appSource, /data-auth-app-sign-out/);
+  assert.match(appSource, /await signOutAuthenticatedApp\(\)/);
   assert.match(appSource, /await signOut\(authenticatedAppContext\.client\)/);
   assert.match(css, /\.topbar-auth-controls\s*\{/);
   assert.doesNotMatch(passDoc, /sb_secret_(?!your_server_only_secret_key)/);
@@ -955,7 +1327,7 @@ test('Pass 12C invite allowlist docs and route keep Project persistence disabled
   assert.match(smoke, /Live invite allowlist database smoke/);
   assert.match(serverSource, /sendBetaInviteCheckResponse/);
   assert.match(serverSource, /checkInviteForAuthenticatedUser\(authContext\.user, supabaseClient\)/);
-  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(serverSource, /handleProjectPersistenceRequest/);
   assert.match(helperSource, /from\('beta_invites'\)/);
   assert.match(helperSource, /eq\('email', email\)/);
   assert.match(helperSource, /select\('email,status,expires_at,accepted_at'\)/);
@@ -987,7 +1359,7 @@ test('Auth-required invited sessions can reach clean Output without authenticate
   assert.match(appSource, /function isExplicitOutputTarget/);
   assert.match(appSource, /document\.body\.className = 'view-output'/);
   assert.match(appSource, /root\.innerHTML = ''/);
-  assert.match(appSource, /return hasExplicitViewRequest\(\) && \['designer', 'operator', 'output'\]\.includes\(nextRoute\?\.view\)/);
+  assert.match(appSource, /return hasExplicitViewRequest\(\) && \['gateway', 'designer', 'operator', 'output'\]\.includes\(nextRoute\?\.view\)/);
   assert.match(appSource, /return hasExplicitViewRequest\(\) && nextRoute\?\.view === 'output'/);
   assert.match(appSource, /function isCurrentRoutePublicOutput/);
   assert.match(appSource, /OBS Browser Source does not share the authenticated app session\/cookies/);
@@ -997,7 +1369,7 @@ test('Auth-required invited sessions can reach clean Output without authenticate
   assert.match(appSource, /data-auth-invite-blocked/);
   assert.match(serverSource, /sendBetaInviteCheckResponse/);
   assert.match(serverSource, /checkInviteForAuthenticatedUser\(authContext\.user, supabaseClient\)/);
-  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(serverSource, /handleProjectPersistenceRequest/);
   assert.match(outputMarkup, /data-output-root/);
   assert.doesNotMatch(outputMarkup, /data-authenticated-shell/);
   assert.doesNotMatch(outputMarkup, /data-auth-sign-out/);
@@ -1021,7 +1393,7 @@ test('Pass 13B OBS-safe output bypasses auth gate without weakening app or API r
   assert.match(appSource, /GFX Studio Private Preview/);
   assert.match(serverSource, /\/api\/beta-invites\/check/);
   assert.match(serverSource, /\/api\/projects/);
-  assert.match(serverSource, /getDisabledProjectPersistencePayload/);
+  assert.match(serverSource, /handleProjectPersistenceRequest/);
   assert.match(passDoc, /OBS Browser Source/);
   assert.match(passDoc, /render-only/);
   assert.match(passDoc, /does not bypass Designer, Operator, Home, API routes, invite checks, or Project persistence/);
@@ -1056,7 +1428,7 @@ test('Pass 13D auth gate product framing keeps login request access and output b
   assert.match(appSource, /Operator/);
   assert.match(appSource, /Output/);
   assert.match(appSource, /Enter GFX Studio/);
-  assert.match(appSource, /Use your invited email to receive a magic link/);
+  assert.match(appSource, /Already invited\? Enter your invited email to receive a magic link/);
   assert.match(appSource, /Not invited yet\? Request access and Adam will review it manually/);
   assert.match(appSource, /Project saving is not enabled yet/);
   assert.match(appSource, /\.gfxproject\.json/);

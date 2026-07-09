@@ -13,11 +13,19 @@ import {
   createGatewayShowListFromSession,
   deleteGatewayShow,
   duplicateGatewayShow,
+  getGatewayShowFileName,
   getGatewayShowSessionSeed,
   getGatewayShowsViewModel,
+  getNextPersistedUntitledShowName,
+  getPersistedGatewayShowsLoadingViewModel,
+  getPersistedGatewayShowsViewModel,
   renameGatewayShow,
   syncGatewayActiveShowFromSession
 } from './gateway-show-model.js';
+import {
+  getProjectApiStatusMessage,
+  isProjectPersistenceFallback
+} from './project-api-client.js';
 import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession, createDefaultStarLayer, createDefaultTextLayer, getBrandElementDefaults, getBrandTextDefaults, getGraphicById, normalizeProjectName } from './session-model.js';
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountGatewayView, mountOperatorView, mountOutputView } from './views.js';
@@ -109,20 +117,20 @@ const SUPPORTED_IMAGE_EXTENSION_TYPES = {
 
 let gatewayShowListState = null;
 
-export function createViewController({ root, route, store, actions, navigate }) {
+export function createViewController({ root, route, store, actions, navigate, appContext }) {
   if (route.view === 'gateway') {
-    return createGatewayController({ root, route, store, navigate });
+    return createGatewayController({ root, route, store, actions, navigate, appContext });
   }
 
   if (route.view === 'operator') {
-    return createOperatorController({ root, route, store, actions });
+    return createOperatorController({ root, route, store, actions, appContext });
   }
 
   if (route.view === 'output') {
     return createOutputController({ root });
   }
 
-  return createDesignerController({ root, route, store, actions });
+  return createDesignerController({ root, route, store, actions, appContext });
 }
 
 export function getProjectExportFileName(session) {
@@ -222,7 +230,15 @@ export function createProjectExportPayload(session) {
   };
 }
 
-export async function applyProjectImportText(fileText, store) {
+export function createProjectSaveRequestPayload(session) {
+  const payload = createProjectExportPayload(session);
+  return {
+    name: getProjectNameViewModel(session).name,
+    project: payload.project
+  };
+}
+
+export async function applyProjectImportText(fileText, store, options = {}) {
   const result = importProjectToSessionSeed(fileText);
   if (!result.ok) {
     return {
@@ -240,7 +256,16 @@ export async function applyProjectImportText(fileText, store) {
     };
   }
 
-  const replaced = await store.replaceSessionSeed(result.sessionSeed);
+  const sessionSeed = options.mergeMeta && typeof options.mergeMeta === 'object'
+    ? {
+        ...result.sessionSeed,
+        meta: {
+          ...(result.sessionSeed.meta || {}),
+          ...options.mergeMeta
+        }
+      }
+    : result.sessionSeed;
+  const replaced = await store.replaceSessionSeed(sessionSeed);
   if (!replaced) {
     return {
       ok: false,
@@ -253,6 +278,91 @@ export async function applyProjectImportText(fileText, store) {
     ok: true,
     message: 'Project imported. Preview and Program were cleared.',
     project: result.project
+  };
+}
+
+export async function applyPersistedProjectImportText(fileText, store, projectApi, options = {}) {
+  const parsed = importProjectToSessionSeed(fileText);
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      message: `Import failed: ${parsed.error}`,
+      project: null,
+      projectRow: null
+    };
+  }
+
+  if (!projectApi?.importProject) {
+    return {
+      ok: false,
+      message: 'Import failed: Saved Shows are unavailable right now.',
+      project: null,
+      projectRow: null
+    };
+  }
+
+  const importedResult = await projectApi.importProject({
+    name: parsed.project?.name || 'Imported Show',
+    project: parsed.project
+  });
+  if (!importedResult.ok) {
+    return {
+      ok: false,
+      message: getProjectApiStatusMessage(importedResult),
+      project: null,
+      projectRow: null
+    };
+  }
+
+  const projectRow = importedResult.project;
+  if (!projectRow?.id) {
+    return {
+      ok: false,
+      message: 'Import failed: Saved Show copy was not returned.',
+      project: null,
+      projectRow: null
+    };
+  }
+
+  const imported = importProjectToSessionSeed(projectRow?.project);
+  if (!imported.ok || typeof store?.replaceSessionSeed !== 'function') {
+    return {
+      ok: false,
+      message: `Import failed: ${imported.error || 'Session replacement is unavailable.'}`,
+      project: null,
+      projectRow: null
+    };
+  }
+
+  const sessionSeed = {
+    ...imported.sessionSeed,
+    meta: {
+      ...(imported.sessionSeed.meta || {}),
+      projectName: projectRow.name || imported.project.name,
+      persistedProjectId: projectRow.id,
+      persistedProjectName: projectRow.name || imported.project.name,
+      persistedProjectMode: 'account'
+    }
+  };
+  const replaced = await store.replaceSessionSeed(sessionSeed);
+  if (!replaced) {
+    return {
+      ok: false,
+      message: 'Import failed: Session replacement was rejected.',
+      project: null,
+      projectRow: null
+    };
+  }
+  options.onPersistedProjectReady?.();
+  await store.startRemoteSync?.();
+
+  resetProjectSaveBaseline(store.getState?.() || sessionSeed);
+
+  return {
+    ok: true,
+    message: 'Show imported to your account. Preview and Program were cleared.',
+    project: imported.project,
+    projectRow
   };
 }
 
@@ -272,11 +382,24 @@ function bindProjectFileControls(refs, store, options = {}) {
     if (!file) return;
 
     try {
-      const result = await applyProjectImportText(await file.text(), store);
+      const previousSession = options.getSession?.() || store.getState();
+      const previousProjectId = getPersistedProjectId(previousSession);
+      const fileText = await file.text();
+      if (previousProjectId && options.projectApi?.importProject) {
+        options.onBeforeProjectSwitch?.();
+      }
+      const result = previousProjectId && options.projectApi?.importProject
+        ? await applyPersistedProjectImportText(fileText, store, options.projectApi, {
+            onPersistedProjectReady: () => options.appContext?.markPersistedAuthoringReady?.()
+          })
+        : await applyProjectImportText(fileText, store);
+      if (result.ok && result.projectRow) {
+        resetProjectSaveBaseline(options.getSession?.() || store.getState());
+      }
       setProjectFileStatus(refs.projectFileStatus, result.ok && options.importSuccessMessage
         ? options.importSuccessMessage
         : result.message);
-      if (result.ok) options.onImported?.(result.project);
+      if (result.ok) options.onImported?.(result.project, { persistedImport: Boolean(result.projectRow), projectRow: result.projectRow || null });
     } catch (error) {
       setProjectFileStatus(refs.projectFileStatus, `Import failed: ${error.message || 'Could not read project file.'}`);
     }
@@ -284,14 +407,14 @@ function bindProjectFileControls(refs, store, options = {}) {
 }
 
 function bindProjectNameControls(refs, actions) {
-  if (!refs?.projectNameInput || !refs.projectNameSaveButton) return;
+  if (!refs?.projectNameInput) return;
 
   const commitProjectName = async () => {
     const renamed = await actions.setProjectName?.(refs.projectNameInput.value);
-    if (renamed) setProjectFileStatus(refs.projectFileStatus, 'Project renamed.');
+    if (renamed) setProjectFileStatus(refs.projectFileStatus, 'Show name updated. Save Show to keep it.');
   };
 
-  refs.projectNameSaveButton.addEventListener('click', commitProjectName);
+  refs.projectNameSaveButton?.addEventListener('click', commitProjectName);
   refs.projectNameInput.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
@@ -329,16 +452,297 @@ function setProjectFileStatus(root, message) {
   root.textContent = message || '';
 }
 
-function createGatewayController({ root, route, store, navigate }) {
+const PROJECT_SAVE_STATUS = {
+  temporary: 'temporary',
+  saved: 'saved',
+  unsaved: 'unsaved',
+  saving: 'saving',
+  failed: 'failed',
+  imported: 'imported'
+};
+
+const projectSaveState = {
+  projectId: null,
+  savedFingerprint: '',
+  status: PROJECT_SAVE_STATUS.temporary,
+  message: ''
+};
+
+export function getProjectSaveStatusViewModel(session, state = projectSaveState) {
+  const projectId = getPersistedProjectId(session);
+  if (!projectId) {
+    return {
+      projectId: null,
+      isPersisted: false,
+      canSave: false,
+      status: PROJECT_SAVE_STATUS.temporary,
+      label: 'Temporary — export to keep'
+    };
+  }
+
+  if (state.projectId !== projectId) {
+    return {
+      projectId,
+      isPersisted: true,
+      canSave: true,
+      status: PROJECT_SAVE_STATUS.saved,
+      label: 'Saved'
+    };
+  }
+
+  const status = state.status || PROJECT_SAVE_STATUS.saved;
+  const labels = {
+    [PROJECT_SAVE_STATUS.saved]: 'Saved',
+    [PROJECT_SAVE_STATUS.unsaved]: 'Unsaved changes',
+    [PROJECT_SAVE_STATUS.saving]: 'Saving...',
+    [PROJECT_SAVE_STATUS.failed]: 'Save failed',
+    [PROJECT_SAVE_STATUS.imported]: 'Imported. Save Show to update account copy.',
+    [PROJECT_SAVE_STATUS.temporary]: 'Temporary — export to keep'
+  };
+
+  return {
+    projectId,
+    isPersisted: true,
+    canSave: status !== PROJECT_SAVE_STATUS.saving,
+    status,
+    label: state.message || labels[status] || labels[PROJECT_SAVE_STATUS.saved]
+  };
+}
+
+export function getProjectDirtyFingerprint(session) {
+  const project = exportProjectFromSession(session);
+  const portableProject = JSON.parse(serializeProject(project, {
+    pretty: false,
+    trailingNewline: false
+  }));
+  stripVolatileProjectTimestamps(portableProject);
+  return JSON.stringify(portableProject);
+}
+
+function stripVolatileProjectTimestamps(value) {
+  if (!value || typeof value !== 'object') return;
+  if (Object.prototype.hasOwnProperty.call(value, 'createdAt')) {
+    delete value.createdAt;
+  }
+  if (Object.prototype.hasOwnProperty.call(value, 'updatedAt')) {
+    delete value.updatedAt;
+  }
+  if (Array.isArray(value)) {
+    value.forEach(stripVolatileProjectTimestamps);
+    return;
+  }
+  Object.values(value).forEach(stripVolatileProjectTimestamps);
+}
+
+function getPersistedProjectId(session) {
+  return session?.meta?.persistedProjectId || null;
+}
+
+function resetProjectSaveBaseline(session, status = PROJECT_SAVE_STATUS.saved, message = '') {
+  const projectId = getPersistedProjectId(session);
+  projectSaveState.projectId = projectId;
+  projectSaveState.savedFingerprint = projectId ? getProjectDirtyFingerprint(session) : '';
+  projectSaveState.status = projectId ? status : PROJECT_SAVE_STATUS.temporary;
+  projectSaveState.message = message;
+}
+
+function updateProjectSaveStateFromSession(session) {
+  const projectId = getPersistedProjectId(session);
+  if (!projectId) {
+    projectSaveState.projectId = null;
+    projectSaveState.savedFingerprint = '';
+    projectSaveState.status = PROJECT_SAVE_STATUS.temporary;
+    projectSaveState.message = '';
+    return;
+  }
+
+  if (projectSaveState.projectId !== projectId) {
+    resetProjectSaveBaseline(session);
+    return;
+  }
+
+  if ([PROJECT_SAVE_STATUS.saving, PROJECT_SAVE_STATUS.failed, PROJECT_SAVE_STATUS.imported].includes(projectSaveState.status)) {
+    return;
+  }
+
+  const fingerprint = getProjectDirtyFingerprint(session);
+  projectSaveState.status = fingerprint === projectSaveState.savedFingerprint
+    ? PROJECT_SAVE_STATUS.saved
+    : PROJECT_SAVE_STATUS.unsaved;
+  projectSaveState.message = '';
+}
+
+function renderProjectSaveControls(refs, session) {
+  if (!refs?.projectSaveStatus) return;
+  const model = getProjectSaveStatusViewModel(session);
+  if (refs.projectSaveButton) {
+    refs.projectSaveButton.hidden = !model.isPersisted;
+    refs.projectSaveButton.disabled = !model.canSave;
+  }
+  refs.projectSaveStatus.textContent = model.label;
+  refs.projectSaveStatus.dataset.projectSaveState = model.status;
+}
+
+function bindProjectWorkflowControls(refs, store, options = {}) {
+  bindProjectFileControls(refs, store, options);
+  const cleanupMenus = bindTopbarMenus(refs, options.appContext);
+
+  refs.projectSaveButton?.addEventListener('click', async () => {
+    let session = options.getSession?.() || store.getState();
+    session = await commitProjectNameInputBeforeSave(refs, options.actions, session, options.getSession || (() => store.getState()));
+    const projectId = getPersistedProjectId(session);
+    if (!projectId || !options.projectApi?.saveProject) {
+      projectSaveState.status = PROJECT_SAVE_STATUS.temporary;
+      projectSaveState.message = '';
+      renderProjectSaveControls(refs, session);
+      return;
+    }
+
+    projectSaveState.projectId = projectId;
+    projectSaveState.status = PROJECT_SAVE_STATUS.saving;
+    projectSaveState.message = '';
+    renderProjectSaveControls(refs, session);
+
+    const result = await options.projectApi.saveProject(projectId, createProjectSaveRequestPayload(session));
+
+    if (!result.ok) {
+      projectSaveState.status = PROJECT_SAVE_STATUS.failed;
+      projectSaveState.message = 'Save failed';
+      setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+      renderProjectSaveControls(refs, options.getSession?.() || store.getState());
+      return;
+    }
+
+    const normalizedName = result.project?.name;
+    if (normalizedName && normalizedName !== getProjectNameViewModel(store.getState()).name) {
+      await options.actions?.setProjectName?.(normalizedName);
+      session = options.getSession?.() || store.getState();
+    }
+
+    resetProjectSaveBaseline(session);
+    renderProjectSaveControls(refs, session);
+    setProjectFileStatus(refs.projectFileStatus, 'Show saved.');
+  });
+
+  return () => cleanupMenus?.();
+}
+
+export async function commitProjectNameInputBeforeSave(refs, actions, session, getSession) {
+  const input = refs?.projectNameInput;
+  if (!input || !actions?.setProjectName) return session;
+  const visibleName = String(input.value || '');
+  const currentName = getProjectNameViewModel(session).name;
+  if (normalizeProjectName(visibleName, currentName) === currentName) return session;
+
+  await actions.setProjectName(visibleName);
+  return getSession?.() || session;
+}
+
+function bindTopbarMenus(refs, appContext) {
+  const menuPairs = [
+    [refs.projectFileMenuButton, refs.projectFileMenu],
+    [refs.projectAccountMenuButton, refs.projectAccountMenuPanel]
+  ].filter(([button, panel]) => button && panel);
+
+  if (appContext?.client && refs.projectAccountMenu && refs.projectAccountMenuPanel) {
+    const email = appContext.user?.email || 'Signed in';
+    refs.projectAccountMenu.hidden = false;
+    refs.projectAccountMenuPanel.innerHTML = `
+      <div class="topbar-menu-user" title="${escapeAttribute(email)}">${escapeHtml(email)}</div>
+      <button class="topbar-menu-item" type="button" data-project-account-sign-out>Sign out</button>
+    `;
+    refs.projectAccountMenuPanel.querySelector('[data-project-account-sign-out]')?.addEventListener('click', async () => {
+      await appContext.onSignOut?.();
+    });
+  }
+
+  const closeMenus = () => {
+    menuPairs.forEach(([button, panel]) => {
+      panel.hidden = true;
+      button.setAttribute('aria-expanded', 'false');
+    });
+  };
+
+  menuPairs.forEach(([button, panel]) => {
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const nextHidden = !panel.hidden;
+      closeMenus();
+      panel.hidden = nextHidden;
+      button.setAttribute('aria-expanded', String(!nextHidden));
+    });
+    panel.addEventListener('click', (event) => event.stopPropagation());
+  });
+
+  const handleDocumentKeyDown = (event) => {
+    if (event.key === 'Escape') closeMenus();
+  };
+  document.addEventListener('click', closeMenus);
+  document.addEventListener('keydown', handleDocumentKeyDown);
+
+  return () => {
+    document.removeEventListener('click', closeMenus);
+    document.removeEventListener('keydown', handleDocumentKeyDown);
+  };
+}
+
+function createGatewayController({ root, route, store, actions, navigate, appContext }) {
   const refs = mountGatewayView(root, {
-    viewLinks: getViewLinks(route.sessionId)
+    viewLinks: getViewLinks(route.sessionId),
+    persistedLoading: Boolean(appContext?.projectApi?.listProjects)
   });
   let latestSession = store.getState();
+  let gatewayMode = 'local';
+  let persistedProjects = [];
+  let activePersistedProjectId = appContext?.isPersistedAuthoringReady?.()
+    ? latestSession?.meta?.persistedProjectId || null
+    : null;
+  let isPersistedProjectSwitchPending = false;
+  const projectApi = appContext?.projectApi || null;
 
   if (!gatewayShowListState) {
     gatewayShowListState = createGatewayShowListFromSession(latestSession, {
       id: route.sessionId
     });
+  }
+
+  configureGatewayCopy(refs, projectApi?.listProjects ? 'persisted' : 'local');
+  renderGatewayAccountControls(refs, appContext);
+  if (projectApi?.listProjects) {
+    gatewayMode = 'persisted-loading';
+    renderPersistedGatewayLoading();
+    setProjectFileStatus(refs.projectFileStatus, 'Loading saved Shows...');
+  }
+  initializePersistedGateway();
+
+  async function initializePersistedGateway() {
+    if (!projectApi?.listProjects) {
+      renderLocalGateway();
+      return;
+    }
+
+    const result = await projectApi.listProjects();
+    if (result.ok) {
+      gatewayMode = 'persisted';
+      isPersistedProjectSwitchPending = false;
+      persistedProjects = Array.isArray(result.projects) ? result.projects : [];
+      configureGatewayCopy(refs, 'persisted');
+      renderPersistedGateway();
+      setProjectFileStatus(refs.projectFileStatus, persistedProjects.length
+        ? 'Saved Shows loaded.'
+        : '');
+      return;
+    }
+
+    gatewayMode = 'local';
+    isPersistedProjectSwitchPending = false;
+    configureGatewayCopy(refs, 'local');
+    renderLocalGateway();
+    if (isProjectPersistenceFallback(result)) {
+      setProjectFileStatus(refs.projectFileStatus, 'Saved Shows are not enabled here. Temporary local mode is active.');
+    } else {
+      setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+    }
   }
 
   async function activateShow(showId, view = null) {
@@ -375,12 +779,113 @@ function createGatewayController({ root, route, store, navigate }) {
     return true;
   }
 
+  async function refreshPersistedProjects(message = '') {
+    if (!projectApi?.listProjects) return false;
+    const result = await projectApi.listProjects();
+    if (!result.ok) {
+      isPersistedProjectSwitchPending = false;
+      renderPersistedGateway();
+      setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+      return false;
+    }
+    persistedProjects = Array.isArray(result.projects) ? result.projects : [];
+    isPersistedProjectSwitchPending = false;
+    renderPersistedGateway();
+    if (message) setProjectFileStatus(refs.projectFileStatus, message);
+    return true;
+  }
+
+  async function openPersistedProject(projectId, view = null, projectEnvelope = null) {
+    beginPersistedProjectSwitch(projectId, 'Opening saved Show...');
+    const result = projectEnvelope || await projectApi.openProject(projectId);
+    if (!result?.ok && !projectEnvelope) {
+      isPersistedProjectSwitchPending = false;
+      renderPersistedGateway();
+      setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+      return false;
+    }
+
+    const projectRow = projectEnvelope?.project || result.project;
+    const project = projectRow?.project;
+    const imported = importProjectToSessionSeed(project);
+    if (!imported.ok || typeof store.replaceSessionSeed !== 'function') {
+      isPersistedProjectSwitchPending = false;
+      renderPersistedGateway();
+      setProjectFileStatus(refs.projectFileStatus, `Open Show failed: ${imported.error || 'Session replacement is unavailable.'}`);
+      return false;
+    }
+
+    const sessionSeed = {
+      ...imported.sessionSeed,
+      meta: {
+        ...(imported.sessionSeed.meta || {}),
+        projectName: projectRow.name || imported.project.name,
+        persistedProjectId: projectRow.id || projectId,
+        persistedProjectName: projectRow.name || imported.project.name,
+        persistedProjectMode: 'account'
+      }
+    };
+    const replaced = await store.replaceSessionSeed(sessionSeed);
+    if (!replaced) {
+      isPersistedProjectSwitchPending = false;
+      renderPersistedGateway();
+      setProjectFileStatus(refs.projectFileStatus, 'Open Show failed.');
+      return false;
+    }
+    appContext?.markPersistedAuthoringReady?.();
+    await store.startRemoteSync?.();
+
+    resetProjectSaveBaseline(sessionSeed);
+    activePersistedProjectId = projectRow.id || projectId;
+    await refreshPersistedProjects('Show opened. Preview and Program were cleared.');
+    if (view) {
+      if (view === 'output') {
+        window.open(getViewLinks(route.sessionId, window.location.href).output, '_blank', 'noreferrer');
+      } else {
+        navigate?.(view);
+      }
+    }
+    return true;
+  }
+
   async function createLocalShowFromHome() {
+    if (gatewayMode === 'persisted-loading') {
+      setProjectFileStatus(refs.projectFileStatus, 'Saved Shows are still loading.');
+      return;
+    }
+    if (gatewayMode === 'persisted') {
+      await createPersistedShowFromHome();
+      return;
+    }
+
     gatewayShowListState = addGatewayNewShow(gatewayShowListState);
     const created = await activateShow(gatewayShowListState.activeShowId);
     setProjectFileStatus(refs.projectFileStatus, created
       ? 'New local Show created. Preview and Program were cleared.'
       : 'Create New Show failed.');
+  }
+
+  async function createPersistedShowFromHome() {
+    beginPersistedProjectSwitch(null, 'Creating saved Show...');
+    const name = getNextPersistedUntitledShowName(persistedProjects);
+    const seed = createGatewayNewShowSeed(route.sessionId);
+    seed.meta.projectName = name;
+    const payload = createProjectExportPayload(seed);
+    const result = await projectApi.createProject({
+      name,
+      project: payload.project,
+      source: 'created'
+    });
+
+    if (!result.ok) {
+      isPersistedProjectSwitchPending = false;
+      renderPersistedGateway();
+      setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+      return;
+    }
+
+    await openPersistedProject(result.project.id, null, result);
+    setProjectFileStatus(refs.projectFileStatus, 'New saved Show created. Preview and Program were cleared.');
   }
 
   refs.createNewShowButton?.addEventListener('click', createLocalShowFromHome);
@@ -392,6 +897,29 @@ function createGatewayController({ root, route, store, navigate }) {
     refs.importProjectInput.value = '';
     if (!file) return;
     try {
+      if (gatewayMode === 'persisted-loading') {
+        setProjectFileStatus(refs.projectFileStatus, 'Saved Shows are still loading.');
+        return;
+      }
+      if (gatewayMode === 'persisted') {
+        beginPersistedProjectSwitch(null, 'Importing Show to your account...');
+        const fileText = await file.text();
+        const parsed = JSON.parse(fileText);
+        const result = await projectApi.importProject({
+          name: parsed?.name || parsed?.project?.name || 'Imported Show',
+          project: parsed
+        });
+        if (!result.ok) {
+          isPersistedProjectSwitchPending = false;
+          renderPersistedGateway();
+          setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+          return;
+        }
+        await refreshPersistedProjects('Show imported to your account.');
+        await openPersistedProject(result.project.id, null, result);
+        return;
+      }
+
       const result = addImportedGatewayShow(gatewayShowListState, await file.text());
       if (!result.ok) {
         setProjectFileStatus(refs.projectFileStatus, `Import failed: ${result.error}`);
@@ -404,6 +932,10 @@ function createGatewayController({ root, route, store, navigate }) {
         ? 'Show imported into local list. Preview and Program were cleared.'
         : 'Import failed: Session replacement was rejected.');
     } catch (error) {
+      if (gatewayMode === 'persisted') {
+        isPersistedProjectSwitchPending = false;
+        renderPersistedGateway();
+      }
       setProjectFileStatus(refs.projectFileStatus, `Import failed: ${error.message || 'Could not read project file.'}`);
     }
   });
@@ -415,13 +947,19 @@ function createGatewayController({ root, route, store, navigate }) {
     if (!control) return;
 
     const showId = control.dataset.showId;
-    const show = gatewayShowListState?.shows?.find((item) => item.id === showId);
+    const show = gatewayMode === 'persisted'
+      ? persistedProjects.find((item) => item.id === showId)
+      : gatewayShowListState?.shows?.find((item) => item.id === showId);
     if (!show) return;
 
     event.preventDefault();
     const action = control.dataset.gatewayOpenShow || control.dataset.gatewayShowAction;
 
     if (action === 'designer' || action === 'operator' || action === 'output') {
+      if (gatewayMode === 'persisted') {
+        await openPersistedProject(showId, action);
+        return;
+      }
       await activateShow(showId, action);
       return;
     }
@@ -429,6 +967,18 @@ function createGatewayController({ root, route, store, navigate }) {
     if (action === 'rename') {
       const nextName = window.prompt('Rename Show', show.name);
       if (nextName === null) return;
+      if (gatewayMode === 'persisted') {
+        const result = await projectApi.patchProject(showId, { name: nextName });
+        if (!result.ok) {
+          setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+          return;
+        }
+        await refreshPersistedProjects('Show renamed.');
+        if (activePersistedProjectId === showId) {
+          await actions?.setProjectName?.(result.project?.name || nextName);
+        }
+        return;
+      }
       gatewayShowListState = renameGatewayShow(gatewayShowListState, showId, nextName);
       const activated = gatewayShowListState.activeShowId === showId
         ? await activateShow(showId)
@@ -438,6 +988,7 @@ function createGatewayController({ root, route, store, navigate }) {
     }
 
     if (action === 'duplicate') {
+      if (gatewayMode === 'persisted') return;
       gatewayShowListState = duplicateGatewayShow(gatewayShowListState, showId);
       const activated = await activateShow(gatewayShowListState.activeShowId);
       setProjectFileStatus(refs.projectFileStatus, activated
@@ -465,7 +1016,42 @@ function createGatewayController({ root, route, store, navigate }) {
       return;
     }
 
+    if (action === 'archive') {
+      if (gatewayMode !== 'persisted') return;
+      const result = await projectApi.patchProject(showId, { archived: true });
+      if (!result.ok) {
+        setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+        return;
+      }
+      if (activePersistedProjectId === showId) {
+        beginPersistedProjectSwitch(null, 'Archiving current Show...');
+        activePersistedProjectId = null;
+        appContext?.clearPersistedAuthoringReady?.();
+        await store.replaceSessionSeed?.(createGatewayNewShowSeed(route.sessionId));
+      }
+      persistedProjects = persistedProjects.filter((project) => project.id !== showId);
+      isPersistedProjectSwitchPending = false;
+      renderPersistedGateway();
+      setProjectFileStatus(refs.projectFileStatus, 'Show archived.');
+      return;
+    }
+
     if (action === 'export') {
+      if (gatewayMode === 'persisted') {
+        const result = await projectApi.exportProject(showId);
+        if (!result.ok || !result.project) {
+          setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+          return;
+        }
+        triggerProjectDownload({
+          project: result.project,
+          json: serializeProject(result.project),
+          fileName: result.fileName || getGatewayShowFileName(show.name),
+          mimeType: 'application/json'
+        });
+        setProjectFileStatus(refs.projectFileStatus, 'Show exported.');
+        return;
+      }
       const payload = createGatewayShowExportPayload(show);
       if (!payload) {
         setProjectFileStatus(refs.projectFileStatus, 'Export failed.');
@@ -479,15 +1065,48 @@ function createGatewayController({ root, route, store, navigate }) {
   const controller = {
     render(session) {
       latestSession = session;
-      gatewayShowListState = syncGatewayActiveShowFromSession(gatewayShowListState, session);
-      renderGatewayShows(refs, getGatewayShowsViewModel(gatewayShowListState, {
-        sessionId: route.sessionId,
-        baseHref: window.location.href
-      }));
+      if (gatewayMode === 'persisted') {
+        if (!isPersistedProjectSwitchPending && appContext?.isPersistedAuthoringReady?.()) {
+          activePersistedProjectId = session?.meta?.persistedProjectId || activePersistedProjectId;
+        }
+        renderPersistedGateway();
+      } else if (gatewayMode === 'persisted-loading') {
+        renderPersistedGatewayLoading();
+      } else {
+        gatewayShowListState = syncGatewayActiveShowFromSession(gatewayShowListState, session);
+        renderLocalGateway();
+      }
     }
   };
 
   return controller;
+
+  function renderLocalGateway() {
+    renderGatewayShows(refs, getGatewayShowsViewModel(gatewayShowListState, {
+      sessionId: route.sessionId,
+      baseHref: window.location.href
+    }));
+  }
+
+  function renderPersistedGateway() {
+    renderGatewayShows(refs, getPersistedGatewayShowsViewModel(persistedProjects, {
+      activeProjectId: isPersistedProjectSwitchPending ? null : activePersistedProjectId,
+      sessionId: route.sessionId,
+      baseHref: window.location.href
+    }));
+  }
+
+  function renderPersistedGatewayLoading() {
+    renderGatewayShows(refs, getPersistedGatewayShowsLoadingViewModel());
+  }
+
+  function beginPersistedProjectSwitch(projectId = null, message = 'Loading saved Show...') {
+    isPersistedProjectSwitchPending = true;
+    activePersistedProjectId = projectId;
+    renderPersistedGateway();
+    setProjectFileStatus(refs.projectFileStatus, message);
+    appContext?.onBeforeProjectSwitch?.();
+  }
 }
 
 function renderGatewayShows(refs, model) {
@@ -495,23 +1114,61 @@ function renderGatewayShows(refs, model) {
   refs.showList.innerHTML = renderGatewayShowListMarkup(model);
 }
 
+function configureGatewayCopy(refs, mode) {
+  if (!refs) return;
+  const persisted = mode === 'persisted';
+  if (refs.gatewayHeroCopy) {
+    refs.gatewayHeroCopy.innerHTML = persisted
+      ? 'Saved Shows live in your account. Live Preview and Program state are not saved.'
+      : 'Create and operate broadcast Shows. Local drafts live in this browser session for now; export a <code>.gfxproject.json</code> copy to keep them.';
+  }
+  if (refs.gatewayModeBadge) {
+    refs.gatewayModeBadge.textContent = persisted ? 'Saved to account' : 'Temporary';
+  }
+  if (refs.gatewayHelper) {
+    refs.gatewayHelper.innerHTML = persisted
+      ? 'Open a saved Show to work. Use Export for a portable copy. Explicit cloud save for edits is coming next.'
+      : 'Temporary local drafts. Open a Show to work, or export <code>.gfxproject.json</code> when you want a durable copy.';
+  }
+}
+
+function renderGatewayAccountControls(refs, appContext) {
+  const root = refs?.gatewayAccountControls;
+  if (!root || !appContext?.client || !appContext?.onSignOut) return;
+
+  const email = appContext.user?.email || 'Signed in';
+  root.hidden = false;
+  root.innerHTML = `
+    <div class="topbar-auth-controls" data-gateway-auth-controls>
+      <span class="topbar-auth-user" title="${escapeAttribute(email)}">${escapeHtml(email)}</span>
+      <button class="tool-btn secondary" type="button" data-gateway-sign-out>Sign out</button>
+    </div>
+  `;
+
+  root.querySelector('[data-gateway-sign-out]')?.addEventListener('click', () => {
+    appContext.onSignOut();
+  });
+}
+
 export function renderGatewayShowListMarkup(model) {
   const shows = Array.isArray(model?.shows) ? model.shows : [];
   if (!shows.length) {
-    return '<div class="empty-note">No local Shows yet.</div>';
+    return `<div class="empty-note">${escapeHtml(model?.emptyMessage || 'No local Shows yet.')}</div>`;
   }
 
-  return shows.map((show) => `
+  return shows.map((show) => show.isLoadingPlaceholder ? renderGatewayShowLoadingPlaceholder(show) : `
     <article class="gateway-show-item${show.isActive ? ' is-active' : ''}" data-gateway-show-card data-show-id="${escapeAttribute(show.id)}">
       <div class="gateway-show-item-heading">
         <div>
-          <div class="gateway-kicker">${escapeHtml(show.isActive ? 'Current Show' : 'Local Show')}</div>
+          <div class="gateway-kicker">${escapeHtml(show.kickerLabel || (show.isActive ? 'Current Show' : 'Local Show'))}</div>
           <h2>${escapeHtml(show.name)}</h2>
+          ${show.updatedAt ? `<p class="gateway-show-updated">Updated ${escapeHtml(formatGatewayDate(show.updatedAt))}</p>` : ''}
         </div>
         <div class="gateway-show-badges">
-          <span class="gateway-card-badge">${escapeHtml(show.statusLabel)}</span>
-          <span class="gateway-card-badge">${escapeHtml(show.storageLabel)}</span>
-          <span class="gateway-card-badge gateway-card-badge--warning">${escapeHtml(show.persistenceLabel)}</span>
+          ${renderGatewayCardBadge(show.statusLabel)}
+          ${renderGatewayCardBadge(show.sourceLabel)}
+          ${renderGatewayCardBadge(show.storageLabel)}
+          ${renderGatewayCardBadge(show.persistenceLabel, 'gateway-card-badge--warning')}
         </div>
       </div>
       <div class="gateway-show-stats">
@@ -519,10 +1176,10 @@ export function renderGatewayShowListMarkup(model) {
           <span>${show.savedGraphicCount}</span>
           <label>Saved graphics</label>
         </div>
-        <div class="gateway-stat">
+        ${show.includedGraphicCount === null ? '' : `<div class="gateway-stat">
           <span>${show.includedGraphicCount}</span>
           <label>Included</label>
-        </div>
+        </div>`}
         <div class="gateway-stat">
           <span>${show.sequenceItemCount}</span>
           <label>Sequence items</label>
@@ -539,15 +1196,124 @@ export function renderGatewayShowListMarkup(model) {
       </div>
       <div class="gateway-show-actions gateway-show-actions--management" aria-label="Manage Show card">
         <button class="tool-btn secondary" type="button" data-gateway-show-action="rename" data-show-id="${escapeAttribute(show.id)}">Rename</button>
-        <button class="tool-btn secondary" type="button" data-gateway-show-action="duplicate" data-show-id="${escapeAttribute(show.id)}">Duplicate</button>
-        <button class="tool-btn secondary" type="button" title="Export this Show card as a .gfxproject.json file" data-gateway-show-action="export" data-show-id="${escapeAttribute(show.id)}">Export This Show</button>
-        <button class="tool-btn secondary danger-subtle" type="button" title="Delete this session-only Show card" data-gateway-show-action="delete" data-show-id="${escapeAttribute(show.id)}">Delete</button>
+        ${show.mode === 'persisted' ? '' : `<button class="tool-btn secondary" type="button" data-gateway-show-action="duplicate" data-show-id="${escapeAttribute(show.id)}">Duplicate</button>`}
+        <button class="tool-btn secondary" type="button" title="Export this Show card as a .gfxproject.json file" data-gateway-show-action="export" data-show-id="${escapeAttribute(show.id)}">Export${show.mode === 'persisted' ? '' : ' This Show'}</button>
+        ${show.mode === 'persisted'
+          ? `<button class="tool-btn secondary danger-subtle" type="button" title="Archive this saved Show" data-gateway-show-action="archive" data-show-id="${escapeAttribute(show.id)}">Archive</button>`
+          : `<button class="tool-btn secondary danger-subtle" type="button" title="Delete this session-only Show card" data-gateway-show-action="delete" data-show-id="${escapeAttribute(show.id)}">Delete</button>`}
       </div>
     </article>
   `).join('');
 }
 
-function createDesignerController({ root, route, store, actions }) {
+function renderGatewayShowLoadingPlaceholder(show) {
+  return `
+    <article class="gateway-show-item gateway-show-item--loading" data-gateway-show-loading data-show-id="${escapeAttribute(show.id)}" aria-busy="true">
+      <div class="gateway-show-item-heading">
+        <div>
+          <div class="gateway-kicker">${escapeHtml(show.kickerLabel || 'Saved Show')}</div>
+          <h2>${escapeHtml(show.name || 'Loading saved Shows...')}</h2>
+        </div>
+        <div class="gateway-show-badges">
+          ${renderGatewayCardBadge(show.storageLabel || 'Saved to account')}
+        </div>
+      </div>
+      <div class="gateway-show-stats">
+        <div class="gateway-stat">
+          <span>${escapeHtml(show.savedGraphicCount)}</span>
+          <label>Saved graphics</label>
+        </div>
+        <div class="gateway-stat">
+          <span>${escapeHtml(show.sequenceItemCount)}</span>
+          <label>Sequence items</label>
+        </div>
+        <div class="gateway-stat">
+          <span>${escapeHtml(show.assetCount)}</span>
+          <label>Assets</label>
+        </div>
+      </div>
+      <div class="gateway-show-actions gateway-show-actions--primary" aria-hidden="true">
+        <span class="tool-btn primary is-disabled">Open Designer</span>
+        <span class="tool-btn is-disabled">Open Operator</span>
+        <span class="tool-btn is-disabled">Open Output</span>
+      </div>
+    </article>
+  `;
+}
+
+function renderGatewayCardBadge(label, modifier = '') {
+  if (!label) return '';
+  return `<span class="gateway-card-badge${modifier ? ` ${modifier}` : ''}">${escapeHtml(label)}</span>`;
+}
+
+export function getPersistedAuthoringRestoreMessage(session, appContext) {
+  if (!appContext?.projectApi) return '';
+  if (appContext.isSessionRestorePending?.()) return 'Restoring saved Show...';
+  if (!appContext.isPersistedAuthoringReady?.()) return 'Open a saved Show from Home.';
+  if (!getPersistedProjectId(session)) return 'Open a saved Show from Home.';
+  return '';
+}
+
+function renderDesignerRestoreState(refs, message) {
+  renderProjectNameRestoreState(refs, message);
+  renderProjectSaveControls(refs, createGatewayNewShowSeed('restoring'));
+  setProjectFileStatus(refs.projectFileStatus, message);
+  refs.addTextButton.disabled = true;
+  refs.addRectangleButton.disabled = true;
+  refs.addAccentStripButton.disabled = true;
+  refs.addPillButton.disabled = true;
+  refs.addBadgeButton.disabled = true;
+  refs.addStarButton.disabled = true;
+  refs.uploadImageButton.disabled = true;
+  if (refs.brandCard) refs.brandCard.innerHTML = `<div class="empty-note">${escapeHtml(message)}</div>`;
+  if (refs.imageBin) refs.imageBin.innerHTML = '';
+  if (refs.graphicLibrary) refs.graphicLibrary.innerHTML = '';
+  if (refs.designerElements) refs.designerElements.innerHTML = '';
+  if (refs.layerList) refs.layerList.innerHTML = '';
+  if (refs.contextToolbar) refs.contextToolbar.innerHTML = '';
+  if (refs.layerInspector) refs.layerInspector.innerHTML = '';
+  if (refs.diagnostics) refs.diagnostics.innerHTML = '';
+  renderGraphicOrEmpty(refs.previewRoot, null, message);
+}
+
+function renderOperatorRestoreState(refs, message) {
+  renderProjectNameRestoreState(refs, message);
+  renderProjectSaveControls(refs, createGatewayNewShowSeed('restoring'));
+  setProjectFileStatus(refs.projectFileStatus, message);
+  refs.readNextButton.disabled = true;
+  refs.takeButton.disabled = true;
+  refs.swapButton.disabled = true;
+  refs.clearPreviewButton.disabled = true;
+  refs.clearProgramButton.disabled = true;
+  refs.clearBothButton.disabled = true;
+  if (refs.graphicBin) refs.graphicBin.innerHTML = `<div class="empty-note">${escapeHtml(message)}</div>`;
+  if (refs.shortcuts) refs.shortcuts.innerHTML = '';
+  if (refs.diagnostics) refs.diagnostics.innerHTML = '';
+  renderSnapshotStatus(refs.previewStatus, { state: 'empty', label: 'Empty', detail: message });
+  renderSnapshotStatus(refs.programStatus, { state: 'empty', label: 'Empty', detail: message });
+  renderGraphicOrEmpty(refs.previewRoot, null, message);
+  renderGraphicOrEmpty(refs.programRoot, null, message);
+}
+
+function renderProjectNameRestoreState(refs, message) {
+  if (!refs?.projectNameInput) return;
+  refs.projectNameInput.value = message;
+  refs.projectNameInput.setAttribute('value', message);
+  refs.projectNameInput.title = message;
+}
+
+function formatGatewayDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'recently';
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit'
+  });
+}
+
+function createDesignerController({ root, route, store, actions, appContext }) {
   const refs = mountDesignerView(root, {
     viewLinks: getViewLinks(route.sessionId)
   });
@@ -576,6 +1342,22 @@ function createDesignerController({ root, route, store, actions }) {
 
   function clearDesignerUndoSnapshot() {
     designerUndoSnapshot = null;
+  }
+
+  function clearDesignerTransientState() {
+    selectedLayerId = null;
+    editingTextLayerId = null;
+    editingTextDraft = null;
+    copiedDesignerLayer = null;
+    lastTextLayerPointerDown = null;
+    dragState = null;
+    resizeState = null;
+    rotationState = null;
+    clearDesignerUndoSnapshot();
+    root.classList.remove('is-dragging-layer', 'is-resizing-layer', 'is-rotating-layer');
+    document.body?.classList.remove('is-dragging-layer', 'is-resizing-layer', 'is-rotating-layer');
+    refs.previewRoot?.querySelectorAll('[data-text-edit-layer]').forEach((editor) => editor.remove());
+    refs.previewRoot?.querySelectorAll('.is-editing-text').forEach((node) => node.classList.remove('is-editing-text'));
   }
 
   function undoDesignerEdit() {
@@ -854,18 +1636,25 @@ function createDesignerController({ root, route, store, actions }) {
   refs.layerInspector.addEventListener('focusin', exitTextEditingForDesignerControl);
   refs.resetButton.addEventListener('click', () => store.resetSession());
   bindProjectNameControls(refs, actions);
-  bindProjectFileControls(refs, store, {
+  const cleanupProjectWorkflowControls = bindProjectWorkflowControls(refs, store, {
     getSession: () => latestSession,
-    onImported: () => {
-      selectedLayerId = null;
-      editingTextLayerId = null;
-      editingTextDraft = null;
-      copiedDesignerLayer = null;
-      dragState = null;
-      resizeState = null;
-      rotationState = null;
-      lastTextLayerPointerDown = null;
-      clearDesignerUndoSnapshot();
+    actions,
+    appContext,
+    projectApi: appContext?.projectApi,
+    onBeforeProjectSwitch: clearDesignerTransientState,
+    onImported: (project, context = {}) => {
+      clearDesignerTransientState();
+      if (context.persistedImport) {
+        resetProjectSaveBaseline(store.getState());
+        renderProjectSaveControls(refs, store.getState());
+        return;
+      }
+      if (getPersistedProjectId(store.getState())) {
+        projectSaveState.projectId = getPersistedProjectId(store.getState());
+        projectSaveState.status = PROJECT_SAVE_STATUS.imported;
+        projectSaveState.message = 'Imported. Save Show to update account copy.';
+        renderProjectSaveControls(refs, store.getState());
+      }
     }
   });
   refs.addTextButton.addEventListener('click', async () => {
@@ -1030,7 +1819,15 @@ function createDesignerController({ root, route, store, actions }) {
   const controller = {
     render(session) {
       latestSession = session;
+      const restoreMessage = getPersistedAuthoringRestoreMessage(session, appContext);
+      if (restoreMessage) {
+        clearDesignerTransientState();
+        renderDesignerRestoreState(refs, restoreMessage);
+        return;
+      }
+      updateProjectSaveStateFromSession(session);
       renderProjectNameControls(refs, session);
+      renderProjectSaveControls(refs, session);
       const graphic = getGraphicById(session, session.activeDesignGraphicId);
       const selectedLayer = graphic?.layers.find((layer) => layer.id === selectedLayerId) || null;
       if (selectedLayerId && !selectedLayer) selectedLayerId = null;
@@ -1092,9 +1889,11 @@ function createDesignerController({ root, route, store, actions }) {
       }
     },
     destroy() {
+      clearDesignerTransientState();
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', endLayerDrag);
       window.removeEventListener('keydown', handleDesignerWindowKeyDown, { capture: true });
+      cleanupProjectWorkflowControls?.();
     }
   };
 
@@ -1721,7 +2520,7 @@ function getResizeDraft(state, dx, dy) {
   };
 }
 
-function createOperatorController({ root, route, store, actions }) {
+function createOperatorController({ root, route, store, actions, appContext }) {
   const refs = mountOperatorView(root, {
     viewLinks: getViewLinks(route.sessionId)
   });
@@ -1732,6 +2531,10 @@ function createOperatorController({ root, route, store, actions }) {
   };
   let latestSession = store.getState();
 
+  function clearOperatorTransientState() {
+    selectedOperatorGraphicId = null;
+  }
+
   refs.readNextButton.addEventListener('click', () => actions.readNextRundownItemToPreview());
   refs.takeButton.addEventListener('click', () => actions.takePreview());
   refs.swapButton.addEventListener('click', () => actions.swapPreviewProgram());
@@ -1740,10 +2543,25 @@ function createOperatorController({ root, route, store, actions }) {
   refs.clearBothButton.addEventListener('click', () => actions.clearBoth());
   refs.resetButton.addEventListener('click', () => store.resetSession());
   bindProjectNameControls(refs, actions);
-  bindProjectFileControls(refs, store, {
+  const cleanupProjectWorkflowControls = bindProjectWorkflowControls(refs, store, {
     getSession: () => latestSession,
-    onImported: () => {
-      selectedOperatorGraphicId = null;
+    actions,
+    appContext,
+    projectApi: appContext?.projectApi,
+    onBeforeProjectSwitch: clearOperatorTransientState,
+    onImported: (project, context = {}) => {
+      clearOperatorTransientState();
+      if (context.persistedImport) {
+        resetProjectSaveBaseline(store.getState());
+        renderProjectSaveControls(refs, store.getState());
+        return;
+      }
+      if (getPersistedProjectId(store.getState())) {
+        projectSaveState.projectId = getPersistedProjectId(store.getState());
+        projectSaveState.status = PROJECT_SAVE_STATUS.imported;
+        projectSaveState.message = 'Imported. Save Show to update account copy.';
+        renderProjectSaveControls(refs, store.getState());
+      }
     }
   });
   const handleOperatorWindowKeyDown = (event) => {
@@ -1756,7 +2574,21 @@ function createOperatorController({ root, route, store, actions }) {
   const controller = {
     render(session) {
       latestSession = session;
+      const restoreMessage = getPersistedAuthoringRestoreMessage(session, appContext);
+      if (restoreMessage) {
+        clearOperatorTransientState();
+        renderOperatorRestoreState(refs, restoreMessage);
+        return;
+      }
+      refs.readNextButton.disabled = false;
+      refs.takeButton.disabled = false;
+      refs.swapButton.disabled = false;
+      refs.clearPreviewButton.disabled = false;
+      refs.clearProgramButton.disabled = false;
+      refs.clearBothButton.disabled = false;
+      updateProjectSaveStateFromSession(session);
       renderProjectNameControls(refs, session);
+      renderProjectSaveControls(refs, session);
       const model = getOperatorGraphicBinViewModel(session, selectedOperatorGraphicId);
       selectedOperatorGraphicId = model.selectedGraphicId || null;
       renderGraphicBin(refs.graphicBin, session, actions, {
@@ -1775,7 +2607,9 @@ function createOperatorController({ root, route, store, actions }) {
       renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, '', session.programGraphic?.assets);
     },
     destroy() {
+      clearOperatorTransientState();
       window.removeEventListener('keydown', handleOperatorWindowKeyDown);
+      cleanupProjectWorkflowControls?.();
     }
   };
 

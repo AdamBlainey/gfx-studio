@@ -7,7 +7,13 @@ import {
   getDesignerStarterPresets
 } from '../designer-starter-presets.js';
 import { applyGraphicsAction } from '../graphics-actions.js';
-import { serializeProject } from '../project-io.js';
+import { importProjectToSessionSeed, serializeProject } from '../project-io.js';
+import {
+  createProjectInsertRow,
+  createProjectSummary,
+  handleProjectPersistenceRequest,
+  sanitizeProjectDocument
+} from '../project-persistence.js';
 import {
   addGatewayNewShow,
   addImportedGatewayShow,
@@ -15,12 +21,16 @@ import {
   createGatewayShowListFromSession,
   deleteGatewayShow,
   duplicateGatewayShow,
+  getPersistedGatewayShowsViewModel,
+  getPersistedGatewayShowsLoadingViewModel,
+  getNextPersistedUntitledShowName,
   getGatewayShowSessionSeed,
   getGatewayShowsViewModel,
   renameGatewayShow,
   syncGatewayActiveShowFromSession
 } from '../gateway-show-model.js';
 import { getRouteFromUrl, getValidViews, getViewLinks, normalizeView } from '../router.js';
+import { createSessionStore, shouldApplyRemoteSnapshot } from '../session-store.js';
 import { isEmptyCanvasPointerTarget } from '../graphics-renderer.js';
 import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession as createDefaultSessionModel, createDefaultStarLayer, createDefaultTextLayer, getDefaultBrandSettings, getGraphicById, getRundownItemById, repairBrandSettings, repairSessionState } from '../session-model.js';
 import {
@@ -39,7 +49,10 @@ import {
   handleDesignerKeyboardShortcut,
   createDesignerUndoSnapshot,
   applyProjectImportText,
+  applyPersistedProjectImportText,
+  commitProjectNameInputBeforeSave,
   createProjectExportPayload,
+  createProjectSaveRequestPayload,
   getProjectExportFileName,
   getProjectNameViewModel,
   createPastedDesignerLayerPayload,
@@ -56,6 +69,8 @@ import {
   getGenericThumbnailKind,
   getLayerVisualKind,
   getOutputRenderState,
+  getProjectDirtyFingerprint,
+  getProjectSaveStatusViewModel,
   getPreviewSnapshotStatus,
   getProgramSnapshotStatus,
   getOperatorRundownItemIdForNumberKey,
@@ -80,6 +95,7 @@ import {
   renderDesignerImageBinMarkup,
   renderDesignerContextToolbarMarkup,
   renderLayerInspector,
+  getPersistedAuthoringRestoreMessage,
   runOperatorRundownCommand,
   runOperatorRundownDragReorder
 } from '../view-controller.js';
@@ -101,6 +117,77 @@ function createDefaultSession(sessionId = 'demo') {
     rundownItemId: 'rundown-item-lower-third-demo'
   });
   return session;
+}
+
+function createMemoryLocalStorage() {
+  const values = new Map();
+  return {
+    getItem(key) {
+      return values.has(key) ? values.get(key) : null;
+    },
+    setItem(key, value) {
+      values.set(key, String(value));
+    },
+    removeItem(key) {
+      values.delete(key);
+    },
+    clear() {
+      values.clear();
+    }
+  };
+}
+
+function installBrowserSessionStoreMocks(t, options = {}) {
+  const originalWindow = globalThis.window;
+  const originalLocalStorage = globalThis.localStorage;
+  const originalFetch = globalThis.fetch;
+  const originalEventSource = globalThis.EventSource;
+  const calls = {
+    fetch: [],
+    eventSource: [],
+    intervals: 0
+  };
+  const storage = createMemoryLocalStorage();
+  const fetchImpl = options.fetchImpl || (async (url) => {
+    calls.fetch.push(String(url));
+    return {
+      ok: true,
+      json: async () => ({
+        revision: 0,
+        state: createDefaultSessionModel(options.sessionId || 'deferred-session')
+      })
+    };
+  });
+  class MockEventSource {
+    constructor(url) {
+      calls.eventSource.push(String(url));
+    }
+    addEventListener() {}
+  }
+
+  globalThis.localStorage = storage;
+  globalThis.fetch = fetchImpl;
+  globalThis.EventSource = MockEventSource;
+  globalThis.window = {
+    location: { href: 'http://localhost:8000/?view=gateway&session=test' },
+    setTimeout: globalThis.setTimeout,
+    clearTimeout: globalThis.clearTimeout,
+    setInterval: (...args) => {
+      calls.intervals += 1;
+      return globalThis.setInterval(...args);
+    },
+    clearInterval: globalThis.clearInterval,
+    EventSource: MockEventSource
+  };
+
+  t.after(() => {
+    globalThis.window = originalWindow;
+    globalThis.localStorage = originalLocalStorage;
+    globalThis.fetch = originalFetch;
+    globalThis.EventSource = originalEventSource;
+  });
+
+  return { calls, storage };
 }
 
 function createTestImageAsset(overrides = {}) {
@@ -221,6 +308,393 @@ function createOperatorActions(session) {
     clearBoth: () => applyGraphicsAction(session, { type: 'clearBoth' })
   };
 }
+
+function createProjectApiResponseRecorder() {
+  return {
+    status: null,
+    payload: null,
+    sendJson(_response, status, payload) {
+      this.status = status;
+      this.payload = payload;
+      return payload;
+    }
+  };
+}
+
+function createProjectApiRequest(method = 'GET') {
+  return {
+    method,
+    headers: {
+      authorization: 'Bearer test-token'
+    }
+  };
+}
+
+function createMockProjectSupabase(rows = []) {
+  const calls = [];
+  const tableRows = [...rows];
+
+  function createBuilder(table) {
+    const builder = {
+      table,
+      filters: [],
+      selected: '',
+      insertPayload: null,
+      updatePayload: null,
+      maybeSingleRequested: false,
+      singleRequested: false,
+      select(value) {
+        this.selected = value;
+        return this;
+      },
+      eq(column, value) {
+        this.filters.push({ type: 'eq', column, value });
+        return this;
+      },
+      is(column, value) {
+        this.filters.push({ type: 'is', column, value });
+        return this;
+      },
+      order(column, options) {
+        this.orderBy = { column, options };
+        return Promise.resolve({ data: tableRows, error: null });
+      },
+      insert(payload) {
+        this.insertPayload = payload;
+        calls.push({ type: 'insert', table, payload });
+        return this;
+      },
+      update(payload) {
+        this.updatePayload = payload;
+        calls.push({ type: 'update', table, payload, builder: this });
+        return this;
+      },
+      single() {
+        this.singleRequested = true;
+        const inserted = {
+          id: 'project-created',
+          created_at: '2026-07-06T00:00:00.000Z',
+          updated_at: '2026-07-06T00:00:00.000Z',
+          last_opened_at: null,
+          archived_at: null,
+          ...this.insertPayload
+        };
+        return Promise.resolve({ data: inserted, error: null });
+      },
+      maybeSingle() {
+        this.maybeSingleRequested = true;
+        const idFilter = this.filters.find((filter) => filter.column === 'id')?.value;
+        const ownerFilter = this.filters.find((filter) => filter.column === 'owner_user_id')?.value;
+        const row = tableRows.find((candidate) => (
+          (!idFilter || candidate.id === idFilter) &&
+          (!ownerFilter || candidate.owner_user_id === ownerFilter)
+        ));
+
+        if (!row) return Promise.resolve({ data: null, error: null });
+
+        return Promise.resolve({
+          data: {
+            ...row,
+            ...this.updatePayload
+          },
+          error: null
+        });
+      }
+    };
+
+    calls.push({ type: 'from', table, builder });
+    return builder;
+  }
+
+  return {
+    calls,
+    auth: {
+      async getUser() {
+        return {
+          data: {
+            user: {
+              id: 'auth-user-1',
+              email: 'tester@example.com'
+            }
+          },
+          error: null
+        };
+      }
+    },
+    from: createBuilder
+  };
+}
+
+test('Pass 14B project sanitation strips authority and live runtime fields', () => {
+  const result = sanitizeProjectDocument({
+    name: '  Friday Show  ',
+    owner_user_id: 'client-owner',
+    ownerUserId: 'client-owner',
+    projectId: 'client-project',
+    outputToken: 'secret-output-token',
+    output_token_hash: 'secret-output-hash',
+    auth: { accessToken: 'secret' },
+    invite: { email: 'tester@example.com' },
+    admin: { token: 'admin-secret' },
+    operatorPreviewGraphic: { id: 'preview' },
+    programGraphic: { id: 'program' },
+    outputState: { live: true },
+    selectedLayerId: 'text-1',
+    undoStack: [{ id: 'old-state' }],
+    clipboard: { copiedLayer: 'text-1' },
+    savedGraphics: [{
+      id: 'graphic-one',
+      name: 'Lower Third',
+      layers: [{
+        id: 'text-1',
+        type: 'text',
+        text: 'Hello',
+        metadata: {
+          outputToken: 'nested-secret'
+        }
+      }]
+    }],
+    operatorSequences: [{
+      id: 'main',
+      name: 'Main',
+      items: [
+        { id: 'row-1', graphicId: 'graphic-one' },
+        { id: 'row-2', graphicId: 'missing-graphic' }
+      ],
+      metadata: {
+        ownerUserId: 'nested-owner'
+      }
+    }],
+    metadata: {
+      outputTokenHash: 'nested-token-hash'
+    }
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.project.name, 'Friday Show');
+  assert.equal(result.project.operatorSequences[0].items.length, 1);
+  assert.equal(result.project.operatorSequences[0].items[0].graphicId, 'graphic-one');
+
+  const serialized = JSON.stringify(result.project);
+  assert.equal(serialized.includes('client-owner'), false);
+  assert.equal(serialized.includes('secret-output-token'), false);
+  assert.equal(serialized.includes('secret-output-hash'), false);
+  assert.equal(serialized.includes('nested-secret'), false);
+  assert.equal(serialized.includes('preview'), false);
+  assert.equal(serialized.includes('program'), false);
+  assert.equal(serialized.includes('tester@example.com'), false);
+});
+
+test('Pass 14B project sanitation rejects unsafe embedded assets and oversized documents', () => {
+  const unsupportedAsset = sanitizeProjectDocument({
+    name: 'Unsafe Asset',
+    assets: {
+      logo: {
+        id: 'logo',
+        type: 'image',
+        mimeType: 'image/svg+xml',
+        dataUrl: 'data:image/svg+xml;base64,PHN2Zy8+'
+      }
+    },
+    assetOrder: ['logo']
+  });
+
+  const oversized = sanitizeProjectDocument({
+    name: 'Huge Show',
+    savedGraphics: [{
+      id: 'graphic-one',
+      name: 'Huge Graphic',
+      layers: [{
+        id: 'text-one',
+        type: 'text',
+        text: 'x'.repeat(5 * 1024 * 1024 + 1)
+      }]
+    }]
+  });
+
+  assert.equal(unsupportedAsset.ok, false);
+  assert.equal(unsupportedAsset.status, 400);
+  assert.equal(unsupportedAsset.code, 'unsupported_asset');
+  assert.equal(oversized.ok, false);
+  assert.equal(oversized.status, 413);
+  assert.equal(oversized.code, 'project_too_large');
+});
+
+test('Pass 14B project summaries omit full Project JSON', () => {
+  const summary = createProjectSummary({
+    id: 'project-one',
+    name: 'Show One',
+    schema_version: 1,
+    source: 'created',
+    updated_at: '2026-07-06T00:00:00.000Z',
+    last_opened_at: null,
+    project_json: {
+      name: 'Show One',
+      savedGraphics: [{ id: 'graphic-one', name: 'One' }],
+      operatorSequences: [{ id: 'main', items: [{ id: 'row-one', graphicId: 'graphic-one' }] }],
+      assets: {
+        logo: {
+          id: 'logo',
+          type: 'image',
+          mimeType: 'image/png'
+        }
+      }
+    }
+  });
+
+  assert.deepEqual(summary, {
+    id: 'project-one',
+    name: 'Show One',
+    schemaVersion: 1,
+    source: 'created',
+    updatedAt: '2026-07-06T00:00:00.000Z',
+    lastOpenedAt: null,
+    graphicCount: 1,
+    sequenceCount: 1,
+    assetCount: 1
+  });
+  assert.equal('project_json' in summary, false);
+  assert.equal('project' in summary, false);
+});
+
+test('Pass 14B Project API rejects missing auth before disabled persistence response', async () => {
+  const recorder = createProjectApiResponseRecorder();
+
+  await handleProjectPersistenceRequest(
+    { method: 'GET', headers: {} },
+    {},
+    new URL('http://localhost/api/projects'),
+    {
+      env: {
+        PROJECT_PERSISTENCE_ENABLED: 'false',
+        AUTH_REQUIRED: 'true',
+        SUPABASE_URL: 'https://example.supabase.co',
+        SUPABASE_PUBLISHABLE_KEY: 'public-key',
+        SUPABASE_SECRET_KEY: 'secret-key'
+      },
+      supabaseClient: createMockProjectSupabase(),
+      sendJson: recorder.sendJson.bind(recorder),
+      readJsonBody: async () => ({})
+    }
+  );
+
+  assert.equal(recorder.status, 401);
+  assert.equal(recorder.payload.code, 'auth_required');
+});
+
+test('Pass 14B Project API creates owned rows from authenticated user id', async () => {
+  const recorder = createProjectApiResponseRecorder();
+  const supabase = createMockProjectSupabase();
+
+  await handleProjectPersistenceRequest(
+    createProjectApiRequest('POST'),
+    {},
+    new URL('http://localhost/api/projects'),
+    {
+      env: {
+        PROJECT_PERSISTENCE_ENABLED: 'true',
+        AUTH_REQUIRED: 'true',
+        SUPABASE_URL: 'https://example.supabase.co',
+        SUPABASE_PUBLISHABLE_KEY: 'public-key',
+        SUPABASE_SECRET_KEY: 'secret-key'
+      },
+      supabaseClient: supabase,
+      sendJson: recorder.sendJson.bind(recorder),
+      readJsonBody: async () => ({
+        name: 'Owned Show',
+        owner_user_id: 'client-owner',
+        project: {
+          name: 'Owned Show',
+          owner_user_id: 'client-owner',
+          outputToken: 'secret',
+          savedGraphics: [{ id: 'graphic-one', name: 'Graphic One' }]
+        }
+      })
+    }
+  );
+
+  const insertCall = supabase.calls.find((call) => call.type === 'insert');
+  const insertedJson = JSON.stringify(insertCall.payload.project_json);
+
+  assert.equal(recorder.status, 201);
+  assert.equal(insertCall.payload.owner_user_id, 'auth-user-1');
+  assert.equal(insertCall.payload.owner_user_id === 'client-owner', false);
+  assert.equal(insertedJson.includes('client-owner'), false);
+  assert.equal(insertedJson.includes('secret'), false);
+});
+
+test('Pass 14B Project API owner-scopes open and update queries', async () => {
+  const projectRow = createProjectInsertRow({
+    ownerUserId: 'auth-user-1',
+    name: 'Owned Show',
+    project: sanitizeProjectDocument({
+      name: 'Owned Show',
+      savedGraphics: [{ id: 'graphic-one', name: 'Graphic One' }]
+    }).project,
+    schemaVersion: 1,
+    source: 'created',
+    documentBytes: 200
+  });
+  const supabase = createMockProjectSupabase([{
+    id: 'project-one',
+    created_at: '2026-07-06T00:00:00.000Z',
+    updated_at: '2026-07-06T00:00:00.000Z',
+    last_opened_at: null,
+    archived_at: null,
+    ...projectRow
+  }]);
+  const openRecorder = createProjectApiResponseRecorder();
+  const saveRecorder = createProjectApiResponseRecorder();
+  const env = {
+    PROJECT_PERSISTENCE_ENABLED: 'true',
+    AUTH_REQUIRED: 'true',
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'public-key',
+    SUPABASE_SECRET_KEY: 'secret-key'
+  };
+
+  await handleProjectPersistenceRequest(
+    createProjectApiRequest('GET'),
+    {},
+    new URL('http://localhost/api/projects/project-one'),
+    {
+      env,
+      supabaseClient: supabase,
+      sendJson: openRecorder.sendJson.bind(openRecorder),
+      readJsonBody: async () => ({})
+    }
+  );
+
+  await handleProjectPersistenceRequest(
+    createProjectApiRequest('PUT'),
+    {},
+    new URL('http://localhost/api/projects/project-one'),
+    {
+      env,
+      supabaseClient: supabase,
+      sendJson: saveRecorder.sendJson.bind(saveRecorder),
+      readJsonBody: async () => ({
+        name: 'Renamed Owned Show',
+        project: {
+          name: 'Renamed Owned Show',
+          programGraphic: { id: 'live' },
+          savedGraphics: [{ id: 'graphic-one', name: 'Graphic One' }]
+        }
+      })
+    }
+  );
+
+  const projectBuilders = supabase.calls
+    .filter((call) => call.type === 'from' && call.table === 'projects')
+    .map((call) => call.builder);
+  const scopedBuilders = projectBuilders.filter((builder) => (
+    builder.filters.some((filter) => filter.column === 'owner_user_id' && filter.value === 'auth-user-1')
+  ));
+
+  assert.equal(openRecorder.status, 200);
+  assert.equal(saveRecorder.status, 200);
+  assert.ok(scopedBuilders.length >= 2);
+});
 
 function getOperatorRowStatusMap(session) {
   return Object.fromEntries(getOperatorRundownViewModel(session).items.map((item) => [
@@ -1067,6 +1541,192 @@ test('Pass 14A Project persistence plan preserves live-state and security bounda
   assert.match(smoke, /Imported files do not carry owner ids, Project ids, Supabase ids, Output tokens, Preview, Program, or Output state/);
 });
 
+test('Pass 14C docs cover signed-in Home persistence wiring without autosave claims', () => {
+  const doc = readFileSync(
+    new URL('../PASS_14C_SIGNED_IN_HOME_PROJECT_LIST_WIRING.md', import.meta.url),
+    'utf8'
+  );
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Signed-in Home can enter persisted mode from `GET \/api\/projects`/);
+  assert.match(doc, /Signed-in Home account controls with email and Sign out/);
+  assert.match(doc, /Create New Show creates an owned Project row with an incremented default name/);
+  assert.match(doc, /Opening a saved Show converts the durable Project document into the current session seed/);
+  assert.match(doc, /does not implement autosave/);
+  assert.match(doc, /metadata\.sourceSessionId/);
+  assert.match(doc, /Future team\/group workflows need a stronger separation/);
+  assert.match(doc, /No per-Project Output tokens/);
+  assert.match(smoke, /Signed-In Home Project Persistence Smoke/);
+  assert.match(smoke, /Signed-in Home shows account email and a Sign out button/);
+  assert.match(smoke, /Repeated persisted Create New Show clicks create distinct names/);
+  assert.match(smoke, /Open Output from a saved Show keeps Output chrome-free and blank until Take/);
+  assert.match(smoke, /Exported Project JSON does not include `metadata\.sourceSessionId`/);
+  assert.match(smoke, /No UI error message includes bearer tokens or full Project JSON/);
+});
+
+test('Pass 14D docs cover explicit save dirty state and topbar cleanup', () => {
+  const doc = readFileSync(
+    new URL('../PASS_14D_EXPLICIT_SAVE_DIRTY_STATE_AND_TOPBAR_CLEANUP.md', import.meta.url),
+    'utf8'
+  );
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /explicit `Save Show` flow/);
+  assert.match(doc, /calls `PUT \/api\/projects\/:projectId`/);
+  assert.match(doc, /unsubmitted rename/);
+  assert.match(doc, /`projects\.name` is the authoritative account-list and Home card name/);
+  assert.match(doc, /`project_json\.name` should match the saved Show name/);
+  assert.match(doc, /`session\.meta\.projectName` is the current editable topbar Show name/);
+  assert.match(doc, /No autosave/);
+  assert.match(doc, /Volatile `createdAt` and `updatedAt` fields are ignored/);
+  assert.match(doc, /Load Preview/);
+  assert.match(doc, /Take/);
+  assert.match(doc, /Preview, Program, Output/);
+  assert.match(doc, /account menu contains/);
+  assert.match(doc, /Output remains chrome-free/);
+  assert.match(doc, /Temporary — export to keep/);
+  assert.match(doc, /editable Show name/);
+  assert.match(doc, /cog icon button/);
+  assert.match(doc, /user icon button/);
+  assert.match(doc, /Future team\/group workflows/);
+  assert.match(smoke, /Saved Show status starts as `Saved`/);
+  assert.match(smoke, /cog Show menu icon/);
+  assert.match(smoke, /user account icon/);
+  assert.match(smoke, /does not show a separate Rename button/);
+  assert.match(smoke, /Rename the persisted Show in the Designer or Operator topbar/);
+  assert.match(smoke, /renamed Show name appears in the Home card, topbar, exported filename, and exported JSON/);
+  assert.match(smoke, /Click `Save Show`; status changes to `Saving\.\.\.` and then `Saved`/);
+  assert.match(smoke, /Load Preview, Take, Swap, Clear Preview, Clear Program, and Clear Both do not mark durable save state dirty/);
+  assert.match(smoke, /Show menu contains Export Show and Import Show/);
+  assert.match(smoke, /Temporary — export to keep/);
+});
+
+test('Pass 14E docs plan hosted persistence enablement without runtime changes', () => {
+  const doc = readFileSync(
+    new URL('../PASS_14E_HOSTED_PERSISTENCE_ENABLEMENT_PLAN.md', import.meta.url),
+    'utf8'
+  );
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /planning, documentation, and risk pass only/);
+  assert.match(doc, /https:\/\/gfx-studio\.onrender\.com/);
+  assert.match(doc, /PROJECT_PERSISTENCE_ENABLED=true/);
+  assert.match(doc, /SUPABASE_SECRET_KEY/);
+  assert.match(doc, /0003_project_persistence_foundation\.sql/);
+  assert.match(doc, /Do not grant `anon` access to `public\.projects`/);
+  assert.match(doc, /owner_user_id = auth\.uid\(\)/);
+  assert.match(doc, /Cross-user access is the highest-risk hosted check/);
+  assert.match(doc, /Export remains authority-free and runtime-free/);
+  assert.match(doc, /Render sleep, restart, or deploy does not lose saved Shows/);
+  assert.match(doc, /Set `PROJECT_PERSISTENCE_ENABLED=false` on Render/);
+  assert.match(doc, /No runtime code changes/);
+  assert.match(doc, /No Supabase schema change in this pass/);
+  assert.match(doc, /No per-Project Output tokens/);
+  assert.match(doc, /No changes to `archive\/sports-timer-prototype`/);
+  assert.match(smoke, /## Hosted Persistence Enablement Smoke/);
+  assert.match(smoke, /Run only after Render staging is intentionally configured with `PROJECT_PERSISTENCE_ENABLED=true`/);
+  assert.match(smoke, /public\.projects` has no `anon` grant/);
+  assert.match(smoke, /Cross-user Project access is blocked/);
+  assert.match(smoke, /Render sleep, restart, or deploy does not lose saved Shows/);
+  assert.match(smoke, /Fast rollback is known: set `PROJECT_PERSISTENCE_ENABLED=false`/);
+});
+
+test('Pass 14F docs record hosted persistence smoke without secrets', () => {
+  const doc = readFileSync(
+    new URL('../PASS_14F_HOSTED_PERSISTENCE_ENABLEMENT_SMOKE.md', import.meta.url),
+    'utf8'
+  );
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+
+  assert.match(doc, /Hosted Persistence Enablement And Smoke/);
+  assert.match(doc, /hosted enablement and smoke documentation pass/);
+  assert.match(doc, /Render Env Posture/);
+  assert.match(doc, /redacted/);
+  assert.match(doc, /\/api\/health` returned `200` with `\{"ok":true\}`/);
+  assert.match(doc, /\/api\/projects` without bearer token returned `401 auth_required`/);
+  assert.match(doc, /Home auth gate still showed Project saving is not enabled/);
+  assert.match(doc, /Signed-In Single-User Smoke Results/);
+  assert.match(doc, /Import \/ Export Smoke Results/);
+  assert.match(doc, /Cross-User Smoke Results/);
+  assert.match(doc, /pending\/blocker before broader beta traffic/);
+  assert.match(doc, /Set Render `PROJECT_PERSISTENCE_ENABLED=false`/);
+  assert.match(doc, /No-go for broader hosted persistence beta traffic/);
+  assert.match(doc, /No changes to `archive\/sports-timer-prototype`/);
+  assert.doesNotMatch(doc, /https:\/\/[a-z0-9-]+\.supabase\.co/i);
+  assert.doesNotMatch(doc, /sb_publishable_[A-Za-z0-9_-]+/);
+  assert.doesNotMatch(doc, /eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}/);
+  assert.doesNotMatch(doc, /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  assert.match(smoke, /Pass 14F unauthenticated hosted preflight was run/);
+  assert.match(smoke, /Pass 14F found this pending because hosted Home still showed Project saving is not enabled/);
+  assert.match(smoke, /Pass 14F found a non-staging public app environment/);
+  assert.match(smoke, /Pass 14F signed-in, import\/export, and cross-user hosted smoke are rerun/);
+});
+
+test('Pass 14G docs and wiring cover best-effort Request Access notification', () => {
+  const doc = readFileSync(
+    new URL('../PASS_14G_REQUEST_ACCESS_RESEND_NOTIFICATION.md', import.meta.url),
+    'utf8'
+  );
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const configSource = readFileSync(new URL('../supabase-config.js', import.meta.url), 'utf8');
+
+  assert.match(doc, /Request Access Resend Notification/);
+  assert.match(doc, /ACCESS_REQUEST_NOTIFY_ENABLED=true/);
+  assert.match(doc, /ACCESS_REQUEST_NOTIFY_TO/);
+  assert.match(doc, /ACCESS_REQUEST_NOTIFY_FROM/);
+  assert.match(doc, /RESEND_API_KEY/);
+  assert.match(doc, /verified Resend sender/);
+  assert.match(doc, /best-effort/i);
+  assert.match(doc, /does not fail the user request/);
+  assert.match(doc, /does not include bearer tokens, cookies, magic-link URLs, Supabase keys, Resend keys, Project JSON/);
+  assert.match(doc, /No approval emails/);
+  assert.match(doc, /No Project persistence behavior change/);
+  assert.match(smoke, /With Resend notification env vars absent, Request Access still returns the generic success response/);
+  assert.match(smoke, /Resend send failure logs only a safe warning and does not fail the Request Access response/);
+  assert.match(smoke, /\/api\/auth\/config` does not expose `RESEND_API_KEY`, notify recipient, or notify sender/);
+  assert.match(serverSource, /sendAccessRequestNotification/);
+  assert.match(serverSource, /shouldNotifyForInviteRequestResult/);
+  assert.match(configSource, /shouldNotifyForInviteRequestResult/);
+  assert.match(configSource, /\['created', 'duplicate_or_existing'\]/);
+  assert.match(configSource, /https:\/\/api\.resend\.com\/emails/);
+  assert.doesNotMatch(configSource, /document\./);
+  assert.doesNotMatch(configSource, /window\./);
+});
+
+test('Pass 14H auth copy separates invited sign-in from Request Access', () => {
+  const doc = readFileSync(
+    new URL('../PASS_14H_INVITE_SIGN_IN_COPY_CLARITY.md', import.meta.url),
+    'utf8'
+  );
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const outputMarkup = readFileSync(new URL('../views.js', import.meta.url), 'utf8');
+
+  assert.match(doc, /Invite Sign-In Copy Clarity/);
+  assert.match(doc, /Already invited\? Enter your invited email to receive a magic link/);
+  assert.match(doc, /Magic link sent\. If this email is invited, the link will open GFX Studio\. If not, request access below\./);
+  assert.match(doc, /Not invited yet\? Request access and Adam will review it manually/);
+  assert.match(doc, /This email is signed in but is not on the GFX Studio private-preview invite list/);
+  assert.match(doc, /does not pre-check whether an email is invited before sending a magic link/);
+  assert.match(doc, /does not reveal invite status before sign-in/);
+  assert.match(doc, /No Request Access backend changes/);
+  assert.match(doc, /No Resend notification changes/);
+  assert.match(smoke, /Sign-in helper says `Already invited\? Enter your invited email to receive a magic link\.`/);
+  assert.match(smoke, /Magic-link success state says `Magic link sent\. If this email is invited/);
+  assert.match(smoke, /Invite-required blocked state does not mention Project persistence/);
+  assert.match(appSource, /Already invited\? Enter your invited email to receive a magic link\./);
+  assert.match(appSource, /Magic link sent\. If this email is invited, the link will open GFX Studio\. If not, request access below\./);
+  assert.match(appSource, /Not invited yet\? Request access and Adam will review it manually\./);
+  assert.match(appSource, /This email is signed in but is not on the GFX Studio private-preview invite list\. Sign out and request access, or use an invited email\./);
+  assert.doesNotMatch(appSource, /Use your invited email to receive a magic link\./);
+  assert.doesNotMatch(appSource, /Magic link sent\. Check your email\./);
+  assert.doesNotMatch(appSource, /This private preview is invite-only\. Project persistence is still disabled\./);
+  assert.doesNotMatch(outputMarkup, /Already invited\?/);
+  assert.doesNotMatch(outputMarkup, /request access below/);
+  assert.doesNotMatch(outputMarkup, /private-preview invite list/);
+});
+
 test('Staging smoke docs cover online preview route and Output boundaries', () => {
   const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
 
@@ -1552,6 +2212,470 @@ test('Gateway show card markup renders multiple card actions and session-only st
   assert.match(markup, /Export to keep/);
 });
 
+test('Persisted Home mode renders saved Project summaries without full Project JSON', () => {
+  const model = getPersistedGatewayShowsViewModel([{
+    id: 'project-one',
+    name: 'Friday Saved Show',
+    source: 'created',
+    updatedAt: '2026-07-06T12:00:00.000Z',
+    graphicCount: 4,
+    sequenceCount: 3,
+    assetCount: 2
+  }, {
+    id: 'project-imported',
+    name: 'Imported Friday Show',
+    source: 'imported',
+    updatedAt: '2026-07-06T13:00:00.000Z',
+    graphicCount: 2,
+    sequenceCount: 1,
+    assetCount: 0
+  }], {
+    activeProjectId: 'project-one',
+    sessionId: 'home-persisted',
+    baseHref: 'http://localhost:8000/?view=gateway&session=home-persisted'
+  });
+  const markup = renderGatewayShowListMarkup(model);
+
+  assert.equal(model.mode, 'persisted');
+  assert.equal(model.shows[0].savedGraphicCount, 4);
+  assert.equal(model.shows[0].sequenceItemCount, 3);
+  assert.equal(model.shows[0].assetCount, 2);
+  assert.equal(model.shows[0].kickerLabel, 'Saved Show');
+  assert.equal(model.shows[0].statusLabel, 'Current');
+  assert.equal(model.shows[0].sourceLabel, '');
+  assert.equal(model.shows[0].storageLabel, 'Saved to account');
+  assert.equal(model.shows[0].persistenceLabel, '');
+  assert.equal(model.shows[1].kickerLabel, 'Imported Show');
+  assert.equal(model.shows[1].statusLabel, '');
+  assert.equal(model.shows[1].sourceLabel, 'Imported');
+  assert.equal(model.shows[1].storageLabel, 'Saved to account');
+  assert.equal(model.shows[1].persistenceLabel, '');
+  assert.match(markup, /Friday Saved Show/);
+  assert.match(markup, /Imported Friday Show/);
+  assert.match(markup, /Saved Show/);
+  assert.match(markup, /Imported Show/);
+  assert.match(markup, />Current<\/span>/);
+  assert.match(markup, />Imported<\/span>/);
+  assert.match(markup, /Saved to account/);
+  assert.equal((markup.match(/>Saved<\/span>/g) || []).length, 0);
+  assert.equal((markup.match(/Saved to account/g) || []).length, 2);
+  assert.match(markup, /data-gateway-show-action="archive"/);
+  assert.match(markup, />Archive<\/button>/);
+  assert.match(markup, />Export<\/button>/);
+  assert.doesNotMatch(markup, /data-gateway-show-action="duplicate"/);
+  assert.doesNotMatch(markup, /data-gateway-show-action="delete"/);
+  assert.doesNotMatch(markup, /project_json/);
+});
+
+test('Persisted Home empty state invites first saved Show', () => {
+  const model = getPersistedGatewayShowsViewModel([], {
+    sessionId: 'home-empty',
+    baseHref: 'http://localhost:8000/?view=gateway&session=home-empty'
+  });
+  const markup = renderGatewayShowListMarkup(model);
+
+  assert.match(markup, /No saved Shows yet\. Create your first Show\./);
+});
+
+test('Persisted Home loading state avoids temporary local card flash', () => {
+  const model = getPersistedGatewayShowsLoadingViewModel();
+  const markup = renderGatewayShowListMarkup(model);
+
+  assert.equal(model.mode, 'persisted');
+  assert.equal(model.isLoading, true);
+  assert.equal(model.shows.length, 3);
+  assert.equal(model.shows.every((show) => show.isLoadingPlaceholder), true);
+  assert.match(markup, /Loading saved Shows\.\.\./);
+  assert.equal((markup.match(/data-gateway-show-loading/g) || []).length, 3);
+  assert.match(markup, /Saved to account/);
+  assert.match(markup, /Open Designer/);
+  assert.match(markup, /Open Operator/);
+  assert.doesNotMatch(markup, /Temporary/);
+  assert.doesNotMatch(markup, /Export to keep/);
+  assert.doesNotMatch(markup, /data-gateway-show-card/);
+});
+
+test('Deferred persisted session store does not hydrate sessions or open SSE on construction', async (t) => {
+  const { calls } = installBrowserSessionStoreMocks(t, { sessionId: 'deferred-authoring' });
+  const store = createSessionStore('deferred-authoring', { deferRemoteHydration: true });
+
+  await store.whenHydrated();
+
+  assert.equal(store.isHydrated(), false);
+  assert.equal(store.isRemoteSyncStarted(), false);
+  assert.deepEqual(calls.fetch, []);
+  assert.deepEqual(calls.eventSource, []);
+});
+
+test('Deferred persisted session store starts remote sync once on demand', async (t) => {
+  const { calls } = installBrowserSessionStoreMocks(t, { sessionId: 'deferred-start' });
+  const store = createSessionStore('deferred-start', { deferRemoteHydration: true });
+
+  await store.startRemoteSync();
+  await store.startRemoteSync();
+
+  assert.equal(store.isHydrated(), true);
+  assert.equal(store.isRemoteSyncStarted(), true);
+  assert.equal(calls.fetch.length, 1);
+  assert.equal(calls.fetch[0], '/api/sessions/deferred-start');
+  assert.equal(calls.eventSource.length, 1);
+  assert.match(calls.eventSource[0], /\/api\/sessions\/deferred-start\/events/);
+});
+
+test('Persisted session remote snapshots cannot replace the current Project with default or different Project state', () => {
+  const current = createDefaultSessionModel('persisted-current');
+  current.meta.persistedProjectId = 'project-current';
+  const defaultRemote = createDefaultSessionModel('persisted-current');
+  const otherRemote = createDefaultSessionModel('persisted-current');
+  otherRemote.meta.persistedProjectId = 'project-other';
+  const matchingRemote = createDefaultSessionModel('persisted-current');
+  matchingRemote.meta.persistedProjectId = 'project-current';
+
+  assert.equal(shouldApplyRemoteSnapshot(current, defaultRemote), false);
+  assert.equal(shouldApplyRemoteSnapshot(current, otherRemote), false);
+  assert.equal(shouldApplyRemoteSnapshot(current, matchingRemote), true);
+  assert.equal(shouldApplyRemoteSnapshot(current, defaultRemote, { force: true }), true);
+  assert.equal(shouldApplyRemoteSnapshot(defaultRemote, otherRemote), true);
+});
+
+test('Signed-in persisted authoring routes defer remote session hydration while Output keeps runtime transport', () => {
+  const source = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const authoringRouteBody = source.match(/function isPersistedAuthoringRoute\(nextRoute\) \{([\s\S]*?)\n\}/)?.[1] || '';
+
+  assert.match(source, /const deferRemoteHydration = Boolean\(authenticatedAppContext\?\.projectApi && isPersistedAuthoringRoute\(route\)\);/);
+  assert.match(source, /store = createSessionStore\(route\.sessionId, \{ deferRemoteHydration \}\);/);
+  assert.match(source, /function isPersistedAuthoringRoute\(nextRoute\) \{[\s\S]*\['gateway', 'designer', 'operator'\]\.includes\(nextRoute\?\.view\)/);
+  assert.doesNotMatch(authoringRouteBody, /output/);
+});
+
+test('Persisted Project replacement starts session remote sync only after the Project seed is written', () => {
+  const viewSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+
+  assert.match(viewSource, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*if \(!replaced\)[\s\S]*appContext\?\.markPersistedAuthoringReady\?\.\(\);[\s\S]*await store\.startRemoteSync\?\.\(\);[\s\S]*resetProjectSaveBaseline\(sessionSeed\);/);
+  assert.match(viewSource, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*if \(!replaced\)[\s\S]*options\.onPersistedProjectReady\?\.\(\);[\s\S]*await store\.startRemoteSync\?\.\(\);[\s\S]*resetProjectSaveBaseline\(store\.getState\?\.\(\) \|\| sessionSeed\);/);
+  assert.match(appSource, /await store\.replaceSessionSeed\(session\);[\s\S]*await store\.startRemoteSync\?\.\(\);/);
+});
+
+test('Persisted authoring direct routes ignore cached Project ids until lifecycle restore marks ready', () => {
+  const session = createDefaultSessionModel('cached-authoring');
+  session.meta.persistedProjectId = 'cached-project';
+  session.meta.projectName = 'Cached unsaved Show';
+  session.graphics[0].layers[0].text = 'GFX Studio 999';
+  session.programGraphic = {
+    sourceGraphicId: 'lower-third-demo',
+    graphic: structuredClone(session.graphics[0]),
+    assets: {},
+    playback: { state: 'program' }
+  };
+
+  const notReadyContext = {
+    projectApi: {},
+    isSessionRestorePending: () => false,
+    isPersistedAuthoringReady: () => false
+  };
+  const readyContext = {
+    projectApi: {},
+    isSessionRestorePending: () => false,
+    isPersistedAuthoringReady: () => true
+  };
+
+  assert.equal(getPersistedAuthoringRestoreMessage(session, notReadyContext), 'Open a saved Show from Home.');
+  assert.equal(getPersistedAuthoringRestoreMessage(session, readyContext), '');
+  assert.equal(getPersistedAuthoringRestoreMessage(session, null), '');
+});
+
+test('Persisted authoring readiness is lifecycle based and not derived from cached session meta', () => {
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const controllerSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+
+  assert.match(appSource, /let persistedAuthoringReady = false;/);
+  assert.match(appSource, /authenticatedAppContext\.isPersistedAuthoringReady = \(\) => persistedAuthoringReady;/);
+  assert.match(appSource, /authenticatedAppContext\.markPersistedAuthoringReady = \(\) => \{[\s\S]*persistedAuthoringReady = true;/);
+  assert.match(appSource, /authenticatedAppContext\.clearPersistedAuthoringReady = \(\) => \{[\s\S]*persistedAuthoringReady = false;/);
+  assert.match(appSource, /if \(!authenticatedAppContext\.isPersistedAuthoringReady\?\.\(\)\) \{[\s\S]*return false;[\s\S]*\}/);
+  assert.match(controllerSource, /let activePersistedProjectId = appContext\?\.isPersistedAuthoringReady\?\.\(\)[\s\S]*latestSession\?\.meta\?\.persistedProjectId \|\| null[\s\S]*: null;/);
+  assert.match(controllerSource, /if \(!appContext\.isPersistedAuthoringReady\?\.\(\)\) return 'Open a saved Show from Home\.';/);
+  assert.match(controllerSource, /onPersistedProjectReady: \(\) => options\.appContext\?\.markPersistedAuthoringReady\?\.\(\)/);
+  assert.match(controllerSource, /appContext\?\.clearPersistedAuthoringReady\?\.\(\);[\s\S]*await store\.replaceSessionSeed\?\.\(createGatewayNewShowSeed\(route\.sessionId\)\)/);
+});
+
+test('Persisted surface loading and switch cleanup are wired before Project replacement', () => {
+  const source = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+
+  assert.match(source, /gatewayMode = 'persisted-loading';[\s\S]*renderPersistedGatewayLoading\(\);/);
+  assert.match(source, /function renderPersistedGatewayLoading\(\)[\s\S]*getPersistedGatewayShowsLoadingViewModel\(\)/);
+  assert.match(source, /if \(gatewayMode === 'persisted-loading'\)[\s\S]*Saved Shows are still loading\./);
+  assert.match(source, /function beginPersistedProjectSwitch\(projectId = null, message = 'Loading saved Show\.\.\.'\)/);
+  assert.match(source, /beginPersistedProjectSwitch\(projectId, 'Opening saved Show\.\.\.'\);[\s\S]*await projectApi\.openProject\(projectId\)/);
+  assert.match(source, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*navigate\?\.\(view\);/);
+  assert.match(source, /activeProjectId: isPersistedProjectSwitchPending \? null : activePersistedProjectId/);
+  assert.match(source, /options\.onBeforeProjectSwitch\?\.\(\);[\s\S]*applyPersistedProjectImportText\(fileText, store, options\.projectApi, \{/);
+});
+
+test('Generic persisted Home to Operator navigation clears runtime before Operator first render', () => {
+  const source = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+
+  assert.match(source, /async function preparePersistedAuthoringNavigation\(nextRoute\)/);
+  assert.match(source, /route\?\.view !== 'gateway' \|\| nextRoute\?\.view !== 'operator'/);
+  assert.match(source, /!session\?\.meta\?\.persistedProjectId/);
+  assert.match(source, /session\.operatorPreviewGraphic && !session\.programGraphic/);
+  assert.match(source, /await store\.replaceSessionSeed\(session\);/);
+  assert.match(source, /await preparePersistedAuthoringNavigation\(nextRoute\);[\s\S]*window\.history\.pushState/);
+  assert.match(source, /async function renderRoute\(nextRoute\) \{[\s\S]*await preparePersistedAuthoringNavigation\(nextRoute\);[\s\S]*viewController = createRouteController\(route\);/);
+});
+
+test('Designer and Operator Project switch cleanup clear transient surface state without ordinary rerender reset', () => {
+  const source = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+
+  assert.match(source, /function clearDesignerTransientState\(\)[\s\S]*selectedLayerId = null;[\s\S]*editingTextLayerId = null;[\s\S]*editingTextDraft = null;[\s\S]*copiedDesignerLayer = null;[\s\S]*dragState = null;[\s\S]*resizeState = null;[\s\S]*rotationState = null;[\s\S]*clearDesignerUndoSnapshot\(\);/);
+  assert.match(source, /clearDesignerTransientState\(\)[\s\S]*querySelectorAll\('\[data-text-edit-layer\]'\)\.forEach\(\(editor\) => editor\.remove\(\)\)/);
+  assert.match(source, /clearDesignerTransientState\(\)[\s\S]*classList\.remove\('is-dragging-layer', 'is-resizing-layer', 'is-rotating-layer'\)/);
+  assert.match(source, /onBeforeProjectSwitch: clearDesignerTransientState/);
+  assert.match(source, /destroy\(\) \{[\s\S]*clearDesignerTransientState\(\);[\s\S]*window\.removeEventListener\('pointermove'/);
+  assert.match(source, /function clearOperatorTransientState\(\)[\s\S]*selectedOperatorGraphicId = null;/);
+  assert.match(source, /onBeforeProjectSwitch: clearOperatorTransientState/);
+  assert.doesNotMatch(source, /render\(session\) \{[\s\S]{0,120}clearDesignerTransientState\(\);/);
+});
+
+test('Signed-in persisted authoring surfaces gate first render until session restore is ready', () => {
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const storeSource = readFileSync(new URL('../session-store.js', import.meta.url), 'utf8');
+  const controllerSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+  const viewsSource = readFileSync(new URL('../views.js', import.meta.url), 'utf8');
+
+  assert.match(storeSource, /let initialHydrationComplete = false;/);
+  assert.match(storeSource, /let remoteSyncStarted = false;/);
+  assert.match(storeSource, /function startRemoteSync\(\)/);
+  assert.match(storeSource, /if \(!deferRemoteHydration\) \{[\s\S]*startRemoteSync\(\);[\s\S]*\}/);
+  assert.match(storeSource, /isHydrated: \(\) => initialHydrationComplete/);
+  assert.match(storeSource, /whenHydrated: \(\) => initialHydrationPromise/);
+  assert.match(storeSource, /startRemoteSync,/);
+  assert.match(appSource, /let sessionRestoreComplete = !authenticatedAppContext\?\.projectApi \|\| deferRemoteHydration;/);
+  assert.match(appSource, /authenticatedAppContext\.isSessionRestorePending = \(\) => !sessionRestoreComplete;/);
+  assert.match(appSource, /store\.whenHydrated\(\)\.finally\(\(\) => \{[\s\S]*sessionRestoreComplete = true;[\s\S]*viewController\?\.render\(store\.getState\(\)\);/);
+  assert.match(controllerSource, /const restoreMessage = getPersistedAuthoringRestoreMessage\(session, appContext\);[\s\S]*renderDesignerRestoreState\(refs, restoreMessage\);[\s\S]*return;/);
+  assert.match(controllerSource, /const restoreMessage = getPersistedAuthoringRestoreMessage\(session, appContext\);[\s\S]*renderOperatorRestoreState\(refs, restoreMessage\);[\s\S]*return;/);
+  assert.match(controllerSource, /function getPersistedAuthoringRestoreMessage\(session, appContext\)[\s\S]*Restoring saved Show\.\.\.[\s\S]*Open a saved Show from Home\./);
+  assert.match(controllerSource, /renderDesignerRestoreState\(refs, message\)[\s\S]*renderGraphicOrEmpty\(refs\.previewRoot, null, message\);/);
+  assert.match(controllerSource, /renderOperatorRestoreState\(refs, message\)[\s\S]*renderGraphicOrEmpty\(refs\.programRoot, null, message\);/);
+  assert.match(viewsSource, /const persistedLoading = options\.persistedLoading === true;/);
+  assert.match(viewsSource, /const modeBadge = persistedLoading \? 'Saved to account' : 'Temporary';/);
+  assert.match(controllerSource, /persistedLoading: Boolean\(appContext\?\.projectApi\?\.listProjects\)/);
+});
+
+test('Persisted Create New Show naming picks next Untitled Show number', () => {
+  assert.equal(getNextPersistedUntitledShowName([]), 'Untitled Show 1');
+  assert.equal(getNextPersistedUntitledShowName([
+    { name: 'Untitled Show' }
+  ]), 'Untitled Show 1');
+  assert.equal(getNextPersistedUntitledShowName([
+    { name: 'Untitled Show' },
+    { name: 'Untitled Show 1' },
+    { name: 'Untitled Show 2' },
+    { name: 'Friday Show' }
+  ]), 'Untitled Show 3');
+  assert.equal(getNextPersistedUntitledShowName([
+    { name: 'Untitled Show 2' },
+    { name: 'Untitled Show 4' }
+  ]), 'Untitled Show 1');
+});
+
+test('Project save dirty fingerprint ignores live runtime and detects durable authoring edits', () => {
+  const session = createDefaultSession('dirty-state');
+  session.meta.persistedProjectId = 'project-123';
+  const savedFingerprint = getProjectDirtyFingerprint(session);
+
+  applyGraphicsAction(session, { type: 'takePreview' });
+  applyGraphicsAction(session, { type: 'swapPreviewProgram' });
+  applyGraphicsAction(session, { type: 'clearPreviewGraphic' });
+  assert.equal(getProjectDirtyFingerprint(session), savedFingerprint);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addTextLayer',
+    graphicId: session.activeDesignGraphicId,
+    layer: createDefaultTextLayer({ id: 'dirty-text-layer', text: 'Unsaved copy' })
+  }), true);
+  assert.notEqual(getProjectDirtyFingerprint(session), savedFingerprint);
+});
+
+test('Project save dirty fingerprint detects Operator Sequence authoring edits', () => {
+  const session = createDefaultSession('operator-dirty-state');
+  session.meta.persistedProjectId = 'project-operator';
+  session.operatorRundownItems = [];
+  const savedFingerprint = getProjectDirtyFingerprint(session);
+
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addGraphicToRundown',
+    graphicId: session.activeDesignGraphicId,
+    item: { id: 'operator-dirty-row' }
+  }), true);
+  assert.notEqual(getProjectDirtyFingerprint(session), savedFingerprint);
+});
+
+test('Project save status model distinguishes persisted and temporary Shows', () => {
+  const localSession = createDefaultSession('local-save-status');
+  const persistedSession = createDefaultSession('persisted-save-status');
+  persistedSession.meta.persistedProjectId = 'project-save-status';
+
+  assert.deepEqual(getProjectSaveStatusViewModel(localSession), {
+    projectId: null,
+    isPersisted: false,
+    canSave: false,
+    status: 'temporary',
+    label: 'Temporary — export to keep'
+  });
+  assert.deepEqual(getProjectSaveStatusViewModel(persistedSession, {
+    projectId: 'project-save-status',
+    savedFingerprint: getProjectDirtyFingerprint(persistedSession),
+    status: 'saved',
+    message: ''
+  }), {
+    projectId: 'project-save-status',
+    isPersisted: true,
+    canSave: true,
+    status: 'saved',
+    label: 'Saved'
+  });
+  assert.equal(getProjectSaveStatusViewModel(persistedSession, {
+    projectId: 'project-save-status',
+    savedFingerprint: '',
+    status: 'unsaved',
+    message: ''
+  }).label, 'Unsaved changes');
+  assert.equal(getProjectSaveStatusViewModel(persistedSession, {
+    projectId: 'project-save-status',
+    savedFingerprint: '',
+    status: 'saving',
+    message: ''
+  }).label, 'Saving...');
+  assert.equal(getProjectSaveStatusViewModel(persistedSession, {
+    projectId: 'project-save-status',
+    savedFingerprint: '',
+    status: 'failed',
+    message: ''
+  }).label, 'Save failed');
+});
+
+test('Persisted Show rename is saved to row name project JSON session and export after reopen', () => {
+  const openedProjectRow = {
+    id: 'project-rename-save',
+    name: 'Untitled Show 2',
+    project: JSON.parse(createProjectExportPayload({
+      ...createDefaultSession('rename-save-open'),
+      meta: {
+        ...createDefaultSession('rename-save-open').meta,
+        projectName: 'Untitled Show 2'
+      }
+    }).json)
+  };
+  const opened = importProjectToSessionSeed(openedProjectRow.project);
+  assert.equal(opened.ok, true);
+
+  const session = repairSessionState({
+    ...opened.sessionSeed,
+    meta: {
+      ...(opened.sessionSeed.meta || {}),
+      projectName: openedProjectRow.name,
+      persistedProjectId: openedProjectRow.id,
+      persistedProjectName: openedProjectRow.name,
+      persistedProjectMode: 'account'
+    },
+    operatorPreviewGraphic: {
+      graphic: opened.sessionSeed.graphics[0],
+      assets: []
+    },
+    programGraphic: {
+      graphic: opened.sessionSeed.graphics[0],
+      assets: []
+    }
+  }, 'rename-save-open');
+
+  const savedFingerprint = getProjectDirtyFingerprint(session);
+  assert.equal(applyGraphicsAction(session, {
+    type: 'setProjectName',
+    name: 'Newest Show'
+  }), true);
+  assert.equal(session.meta.projectName, 'Newest Show');
+  assert.equal(session.meta.persistedProjectName, 'Untitled Show 2');
+  assert.notEqual(getProjectDirtyFingerprint(session), savedFingerprint);
+
+  const savePayload = createProjectSaveRequestPayload(session);
+  assert.equal(savePayload.name, 'Newest Show');
+  assert.equal(savePayload.project.name, 'Newest Show');
+  assert.equal('operatorPreviewGraphic' in savePayload.project, false);
+  assert.equal('programGraphic' in savePayload.project, false);
+
+  const sanitized = sanitizeProjectDocument(savePayload.project, {
+    name: savePayload.name,
+    fallbackName: 'Untitled Show'
+  });
+  assert.equal(sanitized.ok, true);
+  assert.equal(sanitized.name, 'Newest Show');
+  assert.equal(sanitized.project.name, 'Newest Show');
+
+  const savedProjectRow = {
+    id: openedProjectRow.id,
+    name: sanitized.name,
+    project: sanitized.project
+  };
+  const summary = createProjectSummary({
+    id: savedProjectRow.id,
+    name: savedProjectRow.name,
+    project_json: savedProjectRow.project,
+    schema_version: 1,
+    source: 'created',
+    updated_at: '2026-07-07T12:00:00Z',
+    last_opened_at: '2026-07-07T12:00:00Z'
+  });
+  assert.equal(summary.name, 'Newest Show');
+
+  const reopened = importProjectToSessionSeed(savedProjectRow.project);
+  assert.equal(reopened.ok, true);
+  const reopenedSession = repairSessionState({
+    ...reopened.sessionSeed,
+    meta: {
+      ...(reopened.sessionSeed.meta || {}),
+      projectName: savedProjectRow.name,
+      persistedProjectId: savedProjectRow.id,
+      persistedProjectName: savedProjectRow.name,
+      persistedProjectMode: 'account'
+    }
+  }, 'rename-save-open');
+
+  assert.equal(savedProjectRow.name, 'Newest Show');
+  assert.equal(savedProjectRow.project.name, 'Newest Show');
+  assert.equal(reopenedSession.meta.projectName, 'Newest Show');
+  assert.equal(getProjectNameViewModel(reopenedSession).name, 'Newest Show');
+  assert.equal(getProjectExportFileName(reopenedSession), 'newest-show.gfxproject.json');
+  assert.equal(JSON.parse(createProjectExportPayload(reopenedSession).json).name, 'Newest Show');
+  assert.equal(reopenedSession.operatorPreviewGraphic, null);
+  assert.equal(reopenedSession.programGraphic, null);
+});
+
+test('Save Show commits a visible unsubmitted topbar name before building payload', async () => {
+  const session = createDefaultSession('unsubmitted-save-name');
+  session.meta.persistedProjectId = 'project-visible-name';
+  session.meta.persistedProjectName = 'Untitled Show 2';
+  session.meta.projectName = 'Untitled Show 2';
+
+  const committed = await commitProjectNameInputBeforeSave(
+    { projectNameInput: { value: 'Newest Show' } },
+    {
+      setProjectName(name) {
+        return applyGraphicsAction(session, { type: 'setProjectName', name });
+      }
+    },
+    session,
+    () => session
+  );
+  const savePayload = createProjectSaveRequestPayload(committed);
+
+  assert.equal(committed.meta.projectName, 'Newest Show');
+  assert.equal(savePayload.name, 'Newest Show');
+  assert.equal(savePayload.project.name, 'Newest Show');
+});
+
 test('Gateway card styling keeps cards compact and actions grouped', () => {
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
@@ -1565,8 +2689,51 @@ test('Gateway card styling keeps cards compact and actions grouped', () => {
   assert.match(css, /\.gateway-stat\s*\{[^}]*display:\s*flex;/s);
   assert.match(css, /\.gateway-stat\s*\{[^}]*padding:\s*8px 10px;/s);
   assert.match(css, /\.gateway-show-actions--management\s*\{[^}]*border-top:\s*1px solid rgba\(148,\s*163,\s*184,\s*0\.16\);/s);
+  assert.match(css, /\.gateway-account-controls \.topbar-auth-controls\s*\{/);
+  assert.match(css, /\.project-save-status\[data-project-save-state="saved"\]\s*\{/);
+  assert.match(css, /\.topbar-menu-panel\s*\{/);
+  assert.match(css, /\.icon-tool-btn\s*\{/);
+  assert.match(css, /\.topbar-icon\s*\{/);
   assert.match(css, /\.home-template-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/s);
   assert.match(css, /\.home-template-card\[disabled\]\s*\{[^}]*cursor:\s*not-allowed;/s);
+});
+
+test('Designer and Operator topbars expose Save plus account and Show menus without inline file buttons', () => {
+  const designerRoot = createMarkupRoot();
+  const operatorRoot = createMarkupRoot();
+  const outputRoot = createMarkupRoot();
+
+  mountDesignerView(designerRoot, { viewLinks: {} });
+  mountOperatorView(operatorRoot, { viewLinks: {} });
+  mountOutputView(outputRoot);
+
+  for (const markup of [designerRoot.innerHTML, operatorRoot.innerHTML]) {
+    assert.match(markup, /data-project-name-input/);
+    assert.match(markup, /data-save-project/);
+    assert.match(markup, /data-project-save-status/);
+    assert.match(markup, /aria-label="Show menu"/);
+    assert.match(markup, /title="Show menu"/);
+    assert.match(markup, /aria-haspopup="menu"/);
+    assert.match(markup, /data-project-file-menu-trigger/);
+    assert.match(markup, /data-project-file-menu/);
+    assert.match(markup, /class="topbar-icon"/);
+    assert.match(markup, /data-export-project/);
+    assert.match(markup, /data-import-project-trigger/);
+    assert.match(markup, /aria-label="Account"/);
+    assert.match(markup, /title="Account"/);
+    assert.match(markup, /data-project-account-menu-trigger/);
+    assert.match(markup, /data-project-account-menu-panel/);
+    assert.doesNotMatch(markup, /data-project-name-save/);
+    assert.doesNotMatch(markup, />Rename<\/button>/);
+    assert.doesNotMatch(markup, />Menu<\/button>/);
+    assert.doesNotMatch(markup, />Acct<\/button>/);
+    assert.doesNotMatch(markup, /class="topbar-auth-controls"/);
+  }
+
+  assert.doesNotMatch(outputRoot.innerHTML, /data-save-project/);
+  assert.doesNotMatch(outputRoot.innerHTML, /data-project-file-menu/);
+  assert.doesNotMatch(outputRoot.innerHTML, /data-project-account-menu/);
+  assert.doesNotMatch(outputRoot.innerHTML, /app-topbar/);
 });
 
 test('Gateway new Show seed resets runtime state without removing starter graphics', () => {
@@ -1630,6 +2797,7 @@ test('Home renders local Show entry point without Designer Operator or Output ch
   assert.match(root.innerHTML, /Temporary local drafts/);
   assert.match(root.innerHTML, /export <code>\.gfxproject\.json<\/code> when you want a durable copy/);
   assert.match(root.innerHTML, /data-gateway-show-list/);
+  assert.match(root.innerHTML, /data-gateway-account-controls hidden/);
   assert.match(root.innerHTML, />Create New Show<\/button>/);
   assert.match(root.innerHTML, />Import Show \/ Project File<\/button>/);
   assert.match(root.innerHTML, /data-home-template-section/);
@@ -1687,12 +2855,16 @@ test('manual Show import export controls render on Designer and Operator only', 
     assert.match(markup, /data-project-workflow-row/);
     assert.match(markup, /data-project-name-control/);
     assert.match(markup, /data-project-name-input/);
-    assert.match(markup, /data-project-name-save/);
     assert.match(markup, />Show<\/label>/);
     assert.match(markup, /aria-label="Show name"/);
     assert.match(markup, /value="GFX Studio Demo"/);
-    assert.match(markup, />Rename<\/button>/);
+    assert.doesNotMatch(markup, /data-project-name-save/);
+    assert.doesNotMatch(markup, />Rename<\/button>/);
     assert.match(markup, /data-project-file-controls/);
+    assert.match(markup, /aria-label="Show menu"/);
+    assert.match(markup, /title="Show menu"/);
+    assert.match(markup, /aria-label="Account"/);
+    assert.match(markup, /title="Account"/);
     assert.match(markup, /data-export-project/);
     assert.match(markup, /data-import-project-trigger/);
     assert.match(markup, /data-import-project-file/);
@@ -1721,15 +2893,15 @@ test('project status topbar layout keeps status bounded away from surface naviga
   const css = readFileSync(new URL('../surfaces.css', import.meta.url), 'utf8');
 
   assert.match(css, /\.app-topbar\s*\{[^}]*display:\s*grid;/s);
-  assert.match(css, /\.app-topbar\s*\{[^}]*grid-template-columns:\s*minmax\(150px,\s*0\.6fr\) auto minmax\(330px,\s*1fr\);/s);
+  assert.match(css, /\.app-topbar\s*\{[^}]*grid-template-columns:\s*minmax\(150px,\s*0\.6fr\) auto minmax\(430px,\s*1fr\);/s);
   assert.match(css, /\.surface-nav\s*\{[^}]*display:\s*inline-flex;/s);
   assert.match(css, /\.surface-nav\s*\{[^}]*justify-self:\s*center;/s);
   assert.match(css, /\.surface-nav \.tool-btn\s*\{[^}]*border-radius:\s*999px;/s);
   assert.match(css, /\.project-workflow-controls\s*\{[^}]*display:\s*grid;/s);
-  assert.match(css, /\.project-workflow-controls\s*\{[^}]*width:\s*min\(470px,\s*40vw\);/s);
+  assert.match(css, /\.project-workflow-controls\s*\{[^}]*width:\s*min\(620px,\s*48vw\);/s);
   assert.match(css, /\.project-workflow-row\s*\{[^}]*justify-content:\s*flex-end;/s);
   assert.match(css, /@media \(max-width:\s*1180px\)/);
-  assert.match(css, /@media \(max-width:\s*1180px\)\s*\{[\s\S]*\.project-workflow-controls\s*\{[^}]*width:\s*min\(390px,\s*38vw\);/s);
+  assert.match(css, /@media \(max-width:\s*1180px\)\s*\{[\s\S]*\.project-workflow-controls\s*\{[^}]*width:\s*min\(500px,\s*45vw\);/s);
   assert.match(css, /\.project-file-status\s*\{[^}]*width:\s*100%;/s);
   assert.match(css, /\.project-file-status\s*\{[^}]*max-width:\s*100%;/s);
   assert.match(css, /\.project-file-status\s*\{[^}]*text-overflow:\s*ellipsis;/s);
@@ -1823,6 +2995,26 @@ test('project export payload uses repaired schema filename and excludes live sta
   assert.equal('activeTextEditLayerId' in exported, false);
   assert.equal('clipboard' in exported, false);
   assert.equal('hoverState' in exported, false);
+  assert.equal(exported.metadata.sourceSessionId, undefined);
+});
+
+test('serializeProject strips sourceSessionId while preserving portable metadata', () => {
+  const json = serializeProject({
+    name: 'Metadata Show',
+    metadata: {
+      sourceSessionId: 'local-session-id',
+      userNote: 'portable'
+    },
+    savedGraphics: [{
+      id: 'graphic-one',
+      name: 'Graphic One'
+    }]
+  });
+  const exported = JSON.parse(json);
+
+  assert.equal(exported.metadata.sourceSessionId, undefined);
+  assert.equal(exported.metadata.userNote, 'portable');
+  assert.equal(exported.savedGraphics.length, 1);
 });
 
 test('manual Project import applies safe session seed and clears live state', async () => {
@@ -1871,6 +3063,97 @@ test('manual Project import applies safe session seed and clears live state', as
   assert.equal('selectedLayerId' in state, false);
   assert.equal('activeTextEditLayerId' in state, false);
   assert.equal('clipboard' in state, false);
+});
+
+test('persisted Show-menu import creates a new owned Project context without overwriting previous Project', async () => {
+  const previous = createDefaultSession('persisted-import');
+  previous.meta.projectName = 'Previous Saved Show';
+  previous.meta.persistedProjectId = 'project-old';
+  previous.meta.persistedProjectName = 'Previous Saved Show';
+  previous.meta.persistedProjectMode = 'account';
+  applyGraphicsAction(previous, { type: 'takePreview' });
+
+  const importedSource = createDefaultSession('imported-owned-copy');
+  importedSource.meta.projectName = 'Imported Hosted Copy';
+  importedSource.owner_user_id = 'malicious-owner';
+  importedSource.project_id = 'malicious-project';
+  importedSource.metadata = { sourceSessionId: 'old-session' };
+  importedSource.outputToken = 'not-portable';
+  importedSource.auth = { session: 'not-portable' };
+  importedSource.betaInvites = [{ email: 'nobody@example.invalid' }];
+  addSecondGraphic(importedSource, { name: 'Imported Graphic' });
+  applyGraphicsAction(importedSource, {
+    type: 'addGraphicToRundown',
+    graphicId: 'second-graphic',
+    item: { id: 'imported-sequence-row' }
+  });
+  applyGraphicsAction(importedSource, {
+    type: 'loadRundownItemToPreview',
+    rundownItemId: 'imported-sequence-row'
+  });
+  applyGraphicsAction(importedSource, { type: 'takePreview' });
+
+  const fileText = serializeProject(createProjectExportPayload(importedSource).project);
+  let state = repairSessionState(previous, 'persisted-import');
+  const events = [];
+  const store = {
+    getState() {
+      return state;
+    },
+    replaceSessionSeed(seed) {
+      events.push('replace');
+      state = repairSessionState(seed, 'persisted-import');
+      return true;
+    },
+    async startRemoteSync() {
+      events.push('sync');
+    }
+  };
+  const calls = [];
+  const projectApi = {
+    async importProject(payload) {
+      events.push('import-api');
+      calls.push(payload);
+      assert.equal(payload.name, 'Imported Hosted Copy');
+      assert.equal(payload.project.name, 'Imported Hosted Copy');
+      const payloadText = JSON.stringify(payload.project);
+      assert.equal(payloadText.includes('project-old'), false);
+      assert.equal(payloadText.includes('malicious-owner'), false);
+      assert.equal(payloadText.includes('malicious-project'), false);
+      assert.equal(payloadText.includes('not-portable'), false);
+      assert.equal(payloadText.includes('sourceSessionId'), false);
+      assert.equal(payloadText.includes('nobody@example.invalid'), false);
+      assert.equal(payloadText.includes('operatorPreviewGraphic'), false);
+      assert.equal(payloadText.includes('programGraphic'), false);
+      assert.equal(payloadText.includes('outputRenderState'), false);
+      return {
+        ok: true,
+        project: {
+          id: 'project-new',
+          name: 'Imported Hosted Copy',
+          project: payload.project
+        }
+      };
+    }
+  };
+
+  const result = await applyPersistedProjectImportText(fileText, store, projectApi, {
+    onPersistedProjectReady: () => events.push('ready')
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.projectRow.id, 'project-new');
+  assert.equal(calls.length, 1);
+  assert.deepEqual(events, ['import-api', 'replace', 'ready', 'sync']);
+  assert.equal(state.meta.projectName, 'Imported Hosted Copy');
+  assert.equal(state.meta.persistedProjectId, 'project-new');
+  assert.equal(state.meta.persistedProjectName, 'Imported Hosted Copy');
+  assert.equal(state.meta.persistedProjectId === previous.meta.persistedProjectId, false);
+  assert.equal(state.operatorPreviewGraphic, null);
+  assert.equal(state.programGraphic, null);
+  assert.deepEqual(getOutputRenderState(state), { graphic: null, assets: null });
+  assert.equal(getProjectSaveStatusViewModel(state).status, 'saved');
+  assert.equal(createProjectSaveRequestPayload(state).name, 'Imported Hosted Copy');
 });
 
 test('imported Project restores an immediately operable Operator Sequence', async () => {

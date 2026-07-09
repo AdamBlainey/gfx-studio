@@ -61,9 +61,111 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Non-active Show cards do not mutate when the active Show is edited.
 - [ ] Export from a non-active Show exports that Show's Project data.
 - [ ] Output remains chrome-free and Program-only.
-- [ ] Refresh loss of the in-memory list is expected until persistence is explicitly scoped.
+- [ ] Refresh loss of the in-memory list is expected only in temporary/local fallback mode.
 - [ ] Designer multi-select remains documented in `PASS_12A_DESIGNER_MULTI_SELECT_PLAN.md` and is not implemented as a quick patch.
 - [ ] Operator Fast Access Keys remain documented in `PASS_12B_OPERATOR_FAST_ACCESS_KEYS_PLAN.md`; current 1-9 shortcuts are known row-index shortcuts only.
+
+## Signed-In Home Project Persistence Smoke
+
+- [ ] With `PROJECT_PERSISTENCE_ENABLED=true` and a signed-in trusted-preview user, Home calls `GET /api/projects`.
+- [ ] Signed-in Home shows account email and a Sign out button.
+- [ ] Sign out from Home returns to the auth gate.
+- [ ] Persisted Home shows `Saved to account`.
+- [ ] Empty persisted Home says `No saved Shows yet. Create your first Show.`
+- [ ] Saved Show cards render Show name, updated time if available, saved graphics count, sequence item count, and asset count.
+- [ ] Saved Show cards show Open Designer, Open Operator, Open Output, Rename, Export, and Archive.
+- [ ] `GET /api/projects` list responses are treated as summaries and do not require full `project_json`.
+- [ ] Create New Show calls `POST /api/projects` and creates an owned Project row.
+- [ ] Repeated persisted Create New Show clicks create distinct names such as `Untitled Show 1`, `Untitled Show 2`, and `Untitled Show 3`.
+- [ ] Open Designer from a saved Show calls `GET /api/projects/:id`, loads the durable Project into the current session, and clears Preview/Program.
+- [ ] Designer topbar shows editable Show name, Save Show/status, cog Show menu icon, and user account icon without inline email/sign-out crowding.
+- [ ] Designer/Operator topbar does not show a separate Rename button.
+- [ ] Saved Show status starts as `Saved`.
+- [ ] Edit a text layer; status changes to `Unsaved changes`.
+- [ ] Rename the persisted Show in the Designer or Operator topbar; status changes to `Unsaved changes`.
+- [ ] Click `Save Show`; status changes to `Saving...` and then `Saved`.
+- [ ] Refresh, sign out, sign back in, and reopen the same Show; the saved text edit and renamed Show name persist.
+- [ ] Confirm the renamed Show name appears in the Home card, topbar, exported filename, and exported JSON.
+- [ ] Open Operator from a saved Show loads Sequence/source state with Preview/Program clear.
+- [ ] Operator topbar shows editable Show name, Save Show/status, cog Show menu icon, and user account icon.
+- [ ] Add or reorder Operator Sequence rows; status changes to `Unsaved changes`.
+- [ ] Click `Save Show`; refresh and reopen the same Show; Sequence changes persist.
+- [ ] Load Preview, Take, Swap, Clear Preview, Clear Program, and Clear Both do not mark durable save state dirty by themselves.
+- [ ] Reopen the same saved Show and confirm Preview/Program are clear.
+- [ ] Open Output from a saved Show keeps Output chrome-free and blank until Take.
+- [ ] Account menu shows signed-in email and Sign out; Sign out returns to the auth gate.
+- [ ] Show menu contains Export Show and Import Show.
+- [ ] Import from the Show menu replaces the working session locally and shows `Imported. Save Show to update account copy.` for persisted Shows.
+- [ ] Rename calls `PATCH /api/projects/:id` with a name and updates the card.
+- [ ] Archive calls `PATCH /api/projects/:id` with `{ "archived": true }` and removes the card from the active list.
+- [ ] Import `.gfxproject.json` calls `POST /api/projects/import` and creates a new owned Show.
+- [ ] Export from a saved Show downloads portable `.gfxproject.json` without owner ids, Project ids, Output tokens, Preview, Program, or Output state.
+- [ ] Exported Project JSON does not include `metadata.sourceSessionId`.
+- [ ] Sign out and sign back in; Home still lists saved Shows.
+- [ ] With `PROJECT_PERSISTENCE_ENABLED=false`, signed-in Home/Designer/Operator fall back to temporary/local mode with `Temporary — export to keep`.
+- [ ] No UI error message includes bearer tokens or full Project JSON.
+
+## Hosted Persistence Enablement Smoke
+
+Run only after Render staging is intentionally configured with `PROJECT_PERSISTENCE_ENABLED=true`.
+
+- [x] Current staging URL is [https://gfx-studio.onrender.com](https://gfx-studio.onrender.com).
+- [x] Pass 14F unauthenticated hosted preflight was run.
+- [x] `/api/health` returns `{"ok":true}` after any Render cold start.
+- [x] `/api/projects` without bearer token returns `401 auth_required`.
+- [x] Home route renders the private-preview auth gate.
+- [x] Output route remains chrome-free and has no auth gate.
+- [ ] Hosted persistence is enabled and visible in the Render deployment. Pass 14F found this pending because hosted Home still showed Project saving is not enabled.
+- [ ] `PUBLIC_APP_ENV=staging` is reflected by `/api/auth/config`. Pass 14F found a non-staging public app environment.
+- [ ] Required Render env vars are configured privately: `AUTH_REQUIRED=true`, `BETA_INVITE_REQUIRED=true`, `PROJECT_PERSISTENCE_ENABLED=true`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and `PUBLIC_APP_ENV=staging`.
+- [ ] `SUPABASE_SECRET_KEY` remains server-only and is not returned from `/api/auth/config`.
+- [ ] Supabase migration `0003_project_persistence_foundation.sql` is applied.
+- [ ] `public.projects` grants include `service_role` and `authenticated`.
+- [ ] `public.projects` has no `anon` grant.
+- [ ] RLS is enabled on `public.projects`.
+- [ ] Project RLS policies restrict select, insert, update, and delete to `owner_user_id = auth.uid()`.
+- [ ] PostgREST schema is reloaded after migration/grants if hosted smoke previously saw missing table/grant behavior.
+- [ ] Invited tester signs in through the hosted magic-link flow.
+- [ ] Magic-link callback handles `#access_token` and `##access_token` fragments.
+- [ ] Magic-link callback URL is cleaned after successful login so access and refresh tokens are not visible.
+- [ ] Home calls `GET /api/projects` and shows `Saved to account`.
+- [ ] Create New Show creates an owned Supabase `projects` row.
+- [ ] Open saved Show loads durable authoring state.
+- [ ] Designer edits plus `Save Show` survive refresh, sign out, and sign in.
+- [ ] Operator Sequence edits plus `Save Show` survive refresh, sign out, and sign in.
+- [ ] Rename plus `Save Show` survives refresh, sign out, and sign in.
+- [ ] Import creates an account-owned copy.
+- [ ] Import from Designer/Operator Show menu while a persisted Show is open creates a separate owned Show card, not a local replacement of the current Project.
+- [ ] After Show-menu import, the imported Show opens with the new persisted Project id and starts as `Saved`.
+- [ ] Saving after Show-menu import updates the imported Project, not the previously open Project.
+- [ ] Persisted created Show card uses kicker `Saved Show`, shows `Saved to account`, and does not show duplicate standalone `Saved` badges.
+- [ ] Persisted imported Show card uses kicker `Imported Show` and shows `Imported` plus `Saved to account`.
+- [ ] Active persisted Show card remains identifiable with `Current`.
+- [ ] Signed-in persisted Home, Designer, and Operator treat `/api/projects` as the authoring source of truth and do not hydrate `/api/sessions` before a Project is opened/restored.
+- [ ] Direct signed-in Designer refresh does not show unsaved localStorage text before a saved Project is opened from Home.
+- [ ] Direct signed-in Operator refresh does not show cached Program state before a saved Project is opened from Home.
+- [ ] Cached `meta.persistedProjectId` alone does not make Designer/Operator render authoring state in a new app lifecycle.
+- [ ] Home does not flash temporary/local card state before persisted account cards load.
+- [ ] Home does not show first-login/default local content before saved account Shows appear.
+- [ ] Home persisted loading uses stable saved-Show placeholders and does not jump from a tiny/default state when saved cards arrive.
+- [ ] Render cold-start/default `/api/sessions` state does not overwrite a restored persisted Project.
+- [ ] Remote session snapshots for a different persisted Project do not replace the currently opened Project.
+- [ ] Project switch/import/open does not flash stale Designer selected text, text-edit overlay, or previous Project canvas state.
+- [ ] Designer does not show default/stale text before saved persisted edits appear.
+- [ ] Home to Operator persisted open does not flash a previous Program graphic before the selected Project opens with Preview/Program clear.
+- [ ] Generic Home/Gateway to Operator navigation in persisted mode clears runtime Preview/Program before Operator first render.
+- [ ] Direct signed-in Designer/Operator route with no persisted Show open asks the user to open a saved Show from Home instead of showing the demo/default session.
+- [ ] Export remains authority-free and runtime-free.
+- [ ] Archive removes the Show from the active Home list.
+- [ ] Render sleep, restart, or deploy does not lose saved Shows.
+- [ ] Cross-user Project access is blocked: User B cannot list, open, save, rename, export, or archive User A's Project.
+- [ ] Cross-user direct Project id requests return `404 project_not_found` or an equivalent safe not-found response.
+- [ ] Project list responses remain summaries and do not include full `project_json`.
+- [ ] Exported Project JSON has no owner id, Project id, Output token, Preview, Program, Output, auth, invite, or admin data.
+- [ ] Reopening a saved Show clears Preview and Program.
+- [ ] Output remains chrome-free and Program-only.
+- [ ] Fast rollback is known: set `PROJECT_PERSISTENCE_ENABLED=false`, restart Render, and confirm temporary/export-to-keep fallback.
+- [ ] Pass 14F signed-in, import/export, and cross-user hosted smoke are rerun after hosted persistence is enabled.
 
 ## Staging / Online Preview Smoke
 
@@ -153,14 +255,22 @@ Run only after a first-party Request Access flow is explicitly implemented.
 - [ ] Auth gate hero says `Live graphics for modern streams.`
 - [ ] Auth gate describes Designer, Operator, and Output workflow points.
 - [ ] Auth card title says `Enter GFX Studio`.
-- [ ] Sign-in helper says `Use your invited email to receive a magic link.`
+- [ ] Sign-in helper says `Already invited? Enter your invited email to receive a magic link.`
 - [ ] Existing magic-link sign-in flow still works for invited users.
+- [ ] Magic-link success state says `Magic link sent. If this email is invited, the link will open GFX Studio. If not, request access below.`
 - [ ] Request Access form renders below sign-in form.
 - [ ] Request Access helper says uninvited users can request access for manual review.
 - [ ] Request Access requires email.
 - [ ] Request Access accepts optional name.
 - [ ] Request Access accepts optional lightweight company/show/use-case context.
 - [ ] Request Access success state says `Request received. If approved, you’ll be able to sign in with this email.`
+- [ ] With Resend notification env vars absent, Request Access still returns the generic success response.
+- [ ] With `ACCESS_REQUEST_NOTIFY_ENABLED=true`, `ACCESS_REQUEST_NOTIFY_TO`, `ACCESS_REQUEST_NOTIFY_FROM`, and `RESEND_API_KEY` configured, a Request Access submission sends Adam a notification email.
+- [ ] Request Access notification email includes requester email, optional name/context, submitted timestamp, environment label, and request origin when available.
+- [ ] Request Access notification email does not include bearer tokens, cookies, magic-link URLs, Supabase keys, Resend keys, Project JSON, invite table internals, or approval status.
+- [ ] Resend send failure logs only a safe warning and does not fail the Request Access response.
+- [ ] `/api/auth/config` does not expose `RESEND_API_KEY`, notify recipient, or notify sender.
+- [ ] `ACCESS_REQUEST_NOTIFY_FROM` uses a verified Resend sender or verified domain address.
 - [ ] Export-to-keep note says Project saving is not enabled and `.gfxproject.json` export keeps preview work.
 - [ ] `supabase/migrations/0002_beta_invite_requests.sql` is applied.
 - [ ] Service role has `insert` on `public.beta_invites`.
@@ -172,6 +282,8 @@ Run only after a first-party Request Access flow is explicitly implemented.
 - [ ] Client-supplied status is ignored and cannot approve access.
 - [ ] Pending status does not pass invite gate.
 - [ ] Revoked status does not pass invite gate.
+- [ ] Signed-in but non-invited user sees `This email is signed in but is not on the GFX Studio private-preview invite list. Sign out and request access, or use an invited email.`
+- [ ] Invite-required blocked state does not mention Project persistence.
 - [ ] Invited and accepted still pass invite gate.
 - [ ] `/api/beta-invites/check` without bearer token remains `401`.
 - [ ] `/api/projects` remains disabled.
@@ -315,7 +427,7 @@ Live local email-link verification has passed with private `.env` values:
 - [x] `node --env-file=.env server.js` starts with private local config.
 - [x] Auth shell appears at the Designer URL when `AUTH_REQUIRED=true`.
 - [x] Send magic link accepts a valid tester email.
-- [x] Success state says `Magic link sent. Check your email.`
+- [x] Success state says `Magic link sent. If this email is invited, the link will open GFX Studio. If not, request access below.`
 - [x] Email callback returns to localhost.
 - [x] Signed-in state appears without rendering raw tokens.
 - [x] Continue to Studio works.
@@ -601,6 +713,25 @@ Badges and shortcuts:
 - [ ] Clear Both blanks Output.
 - [ ] Output renders text, image, rectangle, strip, pill, badge, star, rotation, and shape skew from Program snapshots.
 
+## Project Persistence API Smoke
+
+- [ ] With auth required, `/api/projects` without a bearer token returns `401 auth_required`.
+- [ ] With `PROJECT_PERSISTENCE_ENABLED=false`, authenticated `/api/projects` fails closed with `503 persistence_disabled`.
+- [ ] With `PROJECT_PERSISTENCE_ENABLED=true` and Supabase server config present, authenticated `GET /api/projects` returns Project summaries only.
+- [ ] `GET /api/projects` does not include full `project_json`.
+- [ ] Authenticated `POST /api/projects` creates a Project owned by the authenticated user, not any client-supplied owner field.
+- [ ] Authenticated `GET /api/projects/:id` opens only an owned Project and updates `last_opened_at`.
+- [ ] Authenticated `PUT /api/projects/:id` saves a sanitized whole Project document.
+- [ ] Authenticated `PATCH /api/projects/:id` renames a Project.
+- [ ] Authenticated `PATCH /api/projects/:id` archives a Project.
+- [ ] Authenticated `POST /api/projects/import` creates a new owned imported copy.
+- [ ] Optional `GET /api/projects/:id/export` returns portable authority-free `.gfxproject.json` content.
+- [ ] Missing or cross-user Project access returns `404 project_not_found`.
+- [ ] Saved/imported/exported Project documents contain no Preview, Program, Output, Output token, auth, invite, admin, or owner authority fields.
+- [ ] Unsupported embedded assets are rejected with `unsupported_asset`.
+- [ ] Oversized Project documents are rejected with `project_too_large`.
+- [ ] Output remains Program-only and unchanged by Project API calls.
+
 ## Full Rehearsal Smoke
 
 Run the fuller script in `PASS_10K_REHEARSAL_CHECKLIST_AND_BETA_GAPS.md` before 11B Local Project/Show Gateway UI prototype work. This shorter list is a quick smoke companion:
@@ -624,5 +755,5 @@ Run the fuller script in `PASS_10K_REHEARSAL_CHECKLIST_AND_BETA_GAPS.md` before 
 
 - [ ] Exact Designer/Operator drag insertion-marker parity remains deferred unless a future pass proves it without breaking reorder.
 - [ ] Sports widgets/clocks/scores are future Elements/modules, not current MVP smoke.
-- [ ] Persistence/project management is not implemented and should not be smoke-tested as if it exists.
+- [ ] Home/Designer/Operator UI wiring to persisted Projects is not implemented and should not be smoke-tested as if it exists.
 - [ ] True rendered thumbnail/cache architecture is deferred until project model planning.

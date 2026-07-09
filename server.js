@@ -4,15 +4,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { applyGraphicsAction } from './graphics-actions.js';
+import { handleProjectPersistenceRequest } from './project-persistence.js';
 import { createDefaultSession, repairSessionState } from './session-model.js';
 import {
   checkInviteForAuthenticatedUser,
   createSupabaseServerClient,
   getInviteFunnelAdminPayload,
   getAuthContext,
-  getDisabledProjectPersistencePayload,
   getPublicSupabaseConfig,
   getSupabaseServerConfig,
+  sendAccessRequestNotification,
+  shouldNotifyForInviteRequestResult,
   submitBetaInviteRequest,
   validateAdminDashboardRequest
 } from './supabase-config.js';
@@ -57,7 +59,10 @@ const server = http.createServer(async (request, response) => {
     }
 
     if (url.pathname === '/api/projects' || url.pathname.startsWith('/api/projects/')) {
-      return sendDisabledProjectPersistenceResponse(request, response);
+      return handleProjectPersistenceRequest(request, response, url, {
+        sendJson,
+        readJsonBody
+      });
     }
 
     if (url.pathname.startsWith('/api/sessions/')) {
@@ -74,23 +79,6 @@ const server = http.createServer(async (request, response) => {
 server.listen(PORT, HOST, () => {
   console.log(`GFX Studio server listening on http://localhost:${PORT}`);
 });
-
-async function sendDisabledProjectPersistenceResponse(request, response) {
-  const config = getSupabaseServerConfig();
-
-  if (config.authRequired) {
-    const authContext = await getAuthContext(request);
-    if (!authContext.ok) {
-      return sendJson(response, authContext.status, authContext);
-    }
-
-    return sendJson(response, 501, getDisabledProjectPersistencePayload(process.env, {
-      authenticated: true
-    }));
-  }
-
-  return sendJson(response, 501, getDisabledProjectPersistencePayload());
-}
 
 async function sendBetaInviteCheckResponse(request, response) {
   const config = getSupabaseServerConfig();
@@ -156,6 +144,13 @@ async function sendBetaInviteRequestResponse(request, response) {
   }
 
   const result = await submitBetaInviteRequest(body, createSupabaseServerClient());
+  if (result.ok && shouldNotifyForInviteRequestResult(result)) {
+    await sendAccessRequestNotification(body, {
+      environment: getSupabaseServerConfig().publicAppEnv,
+      origin: getRequestOrigin(request)
+    });
+  }
+
   return sendJson(response, result.ok ? 200 : 400, {
     ok: result.ok,
     code: result.code,
@@ -344,4 +339,11 @@ async function readJsonBody(request, maxBytes = 1024 * 1024) {
 
 function sanitizeSessionId(raw) {
   return String(raw || 'demo').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-') || 'demo';
+}
+
+function getRequestOrigin(request) {
+  const origin = request?.headers?.origin || request?.headers?.Origin || '';
+  if (origin) return origin;
+  const host = request?.headers?.host || request?.headers?.Host || '';
+  return host ? `https://${host}` : '';
 }

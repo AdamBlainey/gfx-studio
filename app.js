@@ -1,4 +1,5 @@
 import { createGraphicsActions } from './graphics-actions.js';
+import { createProjectApiClient } from './project-api-client.js';
 import { buildViewUrl, getRoute, getRouteFromUrl, removeResetParam } from './router.js';
 import { createSessionStore } from './session-store.js';
 import {
@@ -44,7 +45,20 @@ function startPublicPreviewApp(options = {}) {
   stopPublicPreviewApp();
   authenticatedAppContext = options.authenticatedAppContext || null;
   route = getRoute();
-  store = createSessionStore(route.sessionId);
+  const deferRemoteHydration = Boolean(authenticatedAppContext?.projectApi && isPersistedAuthoringRoute(route));
+  store = createSessionStore(route.sessionId, { deferRemoteHydration });
+  let sessionRestoreComplete = !authenticatedAppContext?.projectApi || deferRemoteHydration;
+  let persistedAuthoringReady = false;
+  if (authenticatedAppContext?.projectApi) {
+    authenticatedAppContext.isSessionRestorePending = () => !sessionRestoreComplete;
+    authenticatedAppContext.isPersistedAuthoringReady = () => persistedAuthoringReady;
+    authenticatedAppContext.markPersistedAuthoringReady = () => {
+      persistedAuthoringReady = true;
+    };
+    authenticatedAppContext.clearPersistedAuthoringReady = () => {
+      persistedAuthoringReady = false;
+    };
+  }
   actions = createGraphicsActions(store);
   viewController = createRouteController(route);
   appSurfaceStarted = true;
@@ -64,6 +78,14 @@ function startPublicPreviewApp(options = {}) {
 
   viewController.render(store.getState());
   renderAuthenticatedAppControls();
+
+  if (authenticatedAppContext?.projectApi && typeof store.whenHydrated === 'function') {
+    store.whenHydrated().finally(() => {
+      sessionRestoreComplete = true;
+      viewController?.render(store.getState());
+      renderAuthenticatedAppControls();
+    });
+  }
 
   root.addEventListener('click', handleInternalNavigation);
   window.addEventListener('popstate', handlePopState);
@@ -125,7 +147,7 @@ async function renderAuthGate(authConfig) {
 function renderSignInGate(authConfig, authClient) {
   const configured = authConfig.authConfigured === true && authClient;
   const statusText = configured
-    ? 'Use your invited email to receive a magic link.'
+    ? 'Already invited? Enter your invited email to receive a magic link.'
     : 'Authentication is required but Supabase is not configured for this environment.';
 
   root.innerHTML = `
@@ -212,7 +234,7 @@ function renderSignInGate(authConfig, authClient) {
 
     const result = await requestMagicLink(authClient, emailInput.value, window.location.href);
     if (result.ok) {
-      status.textContent = 'Magic link sent. Check your email.';
+      status.textContent = 'Magic link sent. If this email is invited, the link will open GFX Studio. If not, request access below.';
     } else {
       status.textContent = result.message || 'Could not send magic link.';
     }
@@ -264,7 +286,9 @@ async function renderAuthenticatedGate(authClient, sessionState, authConfig = {}
     startPublicPreviewApp({
       authenticatedAppContext: {
         client: authClient,
-        user: sessionState.user
+        user: sessionState.user,
+        projectApi: createProjectApiClient(authClient),
+        onSignOut: signOutAuthenticatedApp
       }
     });
     return;
@@ -277,7 +301,7 @@ async function renderAuthenticatedGate(authClient, sessionState, authConfig = {}
         <div class="surface-label">Private Preview</div>
         <h1>Signed in</h1>
         <p data-auth-user>Signed in as ${escapeHtml(email)}.</p>
-        <p class="auth-note">Authenticated Project saving is still disabled. Exported <code>.gfxproject.json</code> files remain the portable keep-work path.</p>
+        <p class="auth-note">Continue to Home to see saved Shows when account persistence is enabled. Exported <code>.gfxproject.json</code> files remain the portable keep-work path.</p>
         <div class="auth-actions">
           <button class="tool-btn primary" type="button" data-auth-continue>Continue to Studio</button>
           <button class="tool-btn secondary" type="button" data-auth-sign-out>Sign out</button>
@@ -296,7 +320,9 @@ async function renderAuthenticatedGate(authClient, sessionState, authConfig = {}
     startPublicPreviewApp({
       authenticatedAppContext: {
         client: authClient,
-        user: sessionState.user
+        user: sessionState.user,
+        projectApi: createProjectApiClient(authClient),
+        onSignOut: signOutAuthenticatedApp
       }
     });
   });
@@ -342,7 +368,7 @@ function renderInviteBlockedGate(authClient, email) {
         <div class="surface-label">Private Preview</div>
         <h1>Invite required</h1>
         <p data-auth-user>Signed in as ${escapeHtml(email)}.</p>
-        <p class="auth-note">This private preview is invite-only. Project persistence is still disabled.</p>
+        <p class="auth-note">This email is signed in but is not on the GFX Studio private-preview invite list. Sign out and request access, or use an invited email.</p>
         <div class="auth-actions">
           <button class="tool-btn secondary" type="button" data-auth-sign-out>Sign out</button>
         </div>
@@ -357,7 +383,11 @@ function renderInviteBlockedGate(authClient, email) {
 }
 
 function shouldRenderAuthenticatedSurface(nextRoute) {
-  return hasExplicitViewRequest() && ['designer', 'operator', 'output'].includes(nextRoute?.view);
+  return hasExplicitViewRequest() && ['gateway', 'designer', 'operator', 'output'].includes(nextRoute?.view);
+}
+
+function isPersistedAuthoringRoute(nextRoute) {
+  return ['gateway', 'designer', 'operator'].includes(nextRoute?.view);
 }
 
 function isExplicitOutputTarget(nextRoute) {
@@ -391,6 +421,10 @@ async function smokeAuthenticatedProjectRoute(session, status) {
 
   try {
     const result = await checkDisabledProjectPersistence(accessToken);
+    if (result.ok && Array.isArray(result.projects)) {
+      status.textContent = 'Signed in. Home can load saved Shows for this account.';
+      return;
+    }
     if (result.authenticated && result.status === 'not_implemented') {
       status.textContent = 'Server auth boundary passed. Project persistence is still disabled.';
       return;
@@ -403,6 +437,7 @@ async function smokeAuthenticatedProjectRoute(session, status) {
 
 function renderAuthenticatedAppControls() {
   if (!authenticatedAppContext || !['designer', 'operator'].includes(route?.view)) return;
+  if (root.querySelector('[data-project-account-menu]')) return;
 
   const topbarActions = root.querySelector('.topbar-actions');
   if (!topbarActions || topbarActions.querySelector('[data-auth-app-controls]')) return;
@@ -417,13 +452,19 @@ function renderAuthenticatedAppControls() {
   `;
 
   controls.querySelector('[data-auth-app-sign-out]')?.addEventListener('click', async () => {
-    await signOut(authenticatedAppContext.client);
-    authenticatedAppContext = null;
-    stopPublicPreviewApp();
-    await renderAuthGate(await fetchAuthConfig());
+    await signOutAuthenticatedApp();
   });
 
   topbarActions.appendChild(controls);
+}
+
+async function signOutAuthenticatedApp() {
+  if (authenticatedAppContext?.client) {
+    await signOut(authenticatedAppContext.client);
+  }
+  authenticatedAppContext = null;
+  stopPublicPreviewApp();
+  await renderAuthGate(await fetchAuthConfig());
 }
 
 function buildAuthenticatedGatewayUrl() {
@@ -431,7 +472,7 @@ function buildAuthenticatedGatewayUrl() {
   return buildViewUrl('gateway', currentRoute.sessionId || 'auth-smoke');
 }
 
-function handleInternalNavigation(event) {
+async function handleInternalNavigation(event) {
   const link = event.target.closest('a[href]');
   if (!link || link.target === '_blank') return;
 
@@ -441,17 +482,19 @@ function handleInternalNavigation(event) {
   if ((url.searchParams.get('session') || route.sessionId) !== route.sessionId) return;
 
   event.preventDefault();
+  const nextRoute = getRouteFromUrl(url.toString());
+  await preparePersistedAuthoringNavigation(nextRoute);
   window.history.pushState({}, '', url.toString());
-  renderRoute(getRouteFromUrl(url.toString()));
+  await renderRoute(nextRoute);
 }
 
-function handlePopState() {
+async function handlePopState() {
   const nextRoute = getRoute();
   if (nextRoute.sessionId !== route.sessionId) {
     window.location.reload();
     return;
   }
-  renderRoute(nextRoute);
+  await renderRoute(nextRoute);
 }
 
 function createRouteController(nextRoute) {
@@ -460,6 +503,7 @@ function createRouteController(nextRoute) {
     route: nextRoute,
     store,
     actions,
+    appContext: authenticatedAppContext,
     navigate(view) {
       const href = buildViewUrl(view, nextRoute.sessionId);
       window.history.pushState({}, '', href);
@@ -468,13 +512,32 @@ function createRouteController(nextRoute) {
   });
 }
 
-function renderRoute(nextRoute) {
+async function renderRoute(nextRoute) {
+  await preparePersistedAuthoringNavigation(nextRoute);
   viewController.destroy?.();
   route = nextRoute;
   document.body.className = `view-${route.view}`;
   viewController = createRouteController(route);
   viewController.render(store.getState());
   renderAuthenticatedAppControls();
+}
+
+async function preparePersistedAuthoringNavigation(nextRoute) {
+  if (!authenticatedAppContext?.projectApi || !store?.replaceSessionSeed || route?.view !== 'gateway' || nextRoute?.view !== 'operator') {
+    return false;
+  }
+  if (!authenticatedAppContext.isPersistedAuthoringReady?.()) {
+    return false;
+  }
+
+  const session = store.getState();
+  if (!session?.meta?.persistedProjectId || (!session.operatorPreviewGraphic && !session.programGraphic && !session.selectedOperatorRundownItemId && !session.lastLoadedPreviewRundownItemId && !session.lastTakenProgramRundownItemId)) {
+    return false;
+  }
+
+  await store.replaceSessionSeed(session);
+  await store.startRemoteSync?.();
+  return true;
 }
 
 function escapeHtml(value) {

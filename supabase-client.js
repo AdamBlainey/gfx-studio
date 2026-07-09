@@ -19,6 +19,8 @@ export async function getAuthConfig(fetchImpl = globalThis.fetch) {
 export async function createBrowserSupabaseClient(config, options = {}) {
   if (!config?.authConfigured) return null;
 
+  normalizeSupabaseAuthCallbackLocation(options.location || globalThis.location, options.history || globalThis.history);
+
   const createClient = options.createClient || await getBrowserCreateClient(options);
   if (!createClient) return null;
 
@@ -179,6 +181,47 @@ export async function checkBetaInviteStatus(accessToken, fetchImpl = globalThis.
 
 export function normalizeAuthEmail(email) {
   return typeof email === 'string' ? email.trim().toLowerCase() : '';
+}
+
+export function normalizeSupabaseAuthHash(hash = '') {
+  const value = String(hash || '');
+  if (value.startsWith('##access_token=')) {
+    return `#${value.slice(2)}`;
+  }
+  return value;
+}
+
+export function normalizeSupabaseAuthCallbackLocation(locationLike, historyLike) {
+  if (!locationLike) {
+    return {
+      changed: false,
+      hash: ''
+    };
+  }
+
+  const currentHash = typeof locationLike.hash === 'string' ? locationLike.hash : '';
+  const normalizedHash = normalizeSupabaseAuthHash(currentHash);
+  if (normalizedHash === currentHash) {
+    return {
+      changed: false,
+      hash: currentHash
+    };
+  }
+
+  const pathname = typeof locationLike.pathname === 'string' ? locationLike.pathname : '';
+  const search = typeof locationLike.search === 'string' ? locationLike.search : '';
+  const nextUrl = `${pathname}${search}${normalizedHash}`;
+
+  if (historyLike?.replaceState) {
+    historyLike.replaceState(null, '', nextUrl);
+  } else {
+    locationLike.hash = normalizedHash;
+  }
+
+  return {
+    changed: true,
+    hash: normalizedHash
+  };
 }
 
 async function getBrowserCreateClient(options = {}) {

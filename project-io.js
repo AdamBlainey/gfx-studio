@@ -15,10 +15,21 @@ export function exportProjectFromSession(session) {
 }
 
 export function serializeProject(projectOrSessionProject, options = {}) {
-  const repairedProject = repairProject(projectOrSessionProject);
+  const repairedProject = stripPortableExportRuntimeMetadata(repairProject(projectOrSessionProject));
   const spacing = options.pretty === false ? 0 : 2;
   const json = JSON.stringify(repairedProject, null, spacing);
   return options.trailingNewline === false ? json : `${json}\n`;
+}
+
+export function stripPortableExportRuntimeMetadata(projectInput) {
+  const project = repairProject(projectInput);
+  const metadata = isObject(project.metadata) ? { ...project.metadata } : {};
+  delete metadata.sourceSessionId;
+
+  return {
+    ...project,
+    metadata
+  };
 }
 
 export function parseProjectJson(jsonInput) {
