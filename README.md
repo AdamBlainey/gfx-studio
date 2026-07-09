@@ -2,6 +2,8 @@
 
 GFX Studio is a browser-based broadcast graphics studio for broadcasters and streamers.
 
+See `DOCS_INDEX.md` for the current documentation map and historical pass-doc cleanup plan.
+
 The new product direction is inspired by:
 - Canva-style graphic design
 - NewBlue Titler-style live graphics
