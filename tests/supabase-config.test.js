@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 import {
   checkInviteForAuthenticatedUser,
+  createAccessRequestNotificationPayload,
   evaluateInviteForUser,
   formatInviteFunnelRow,
   getAuthContext,
@@ -16,6 +17,8 @@ import {
   isSupabaseConfigured,
   normalizeBetaInviteRequest,
   normalizeInviteEmail,
+  sendAccessRequestNotification,
+  shouldSendAccessRequestNotification,
   submitBetaInviteRequest,
   validateAdminDashboardRequest
 } from '../supabase-config.js';
@@ -46,7 +49,11 @@ test('Supabase public config never exposes server-only secret key', () => {
     SUPABASE_SECRET_KEY: 'sb_secret_your_server_only_secret_key',
     AUTH_REQUIRED: 'true',
     BETA_INVITE_REQUIRED: 'true',
-    PUBLIC_APP_ENV: 'test'
+    PUBLIC_APP_ENV: 'test',
+    ACCESS_REQUEST_NOTIFY_ENABLED: 'true',
+    ACCESS_REQUEST_NOTIFY_TO: 'notify@example.com',
+    ACCESS_REQUEST_NOTIFY_FROM: 'GFX Studio <notifications@mixup.live>',
+    RESEND_API_KEY: 're_server_only_key'
   };
 
   const serverConfig = getSupabaseServerConfig(env);
@@ -61,6 +68,11 @@ test('Supabase public config never exposes server-only secret key', () => {
   assert.equal(JSON.stringify(publicConfig).includes('sb_secret_your_server_only_secret_key'), false);
   assert.equal('secretKey' in publicConfig, false);
   assert.equal('SUPABASE_SECRET_KEY' in publicConfig, false);
+  assert.equal('RESEND_API_KEY' in publicConfig, false);
+  assert.equal('ACCESS_REQUEST_NOTIFY_TO' in publicConfig, false);
+  assert.equal('ACCESS_REQUEST_NOTIFY_FROM' in publicConfig, false);
+  assert.equal(JSON.stringify(publicConfig).includes('notify@example.com'), false);
+  assert.equal(JSON.stringify(publicConfig).includes('notifications@mixup.live'), false);
 });
 
 test('Missing Supabase env keeps public preview safe when auth is disabled', () => {
@@ -95,6 +107,10 @@ test('Supabase env example uses placeholders and keeps env files ignored', () =>
   assert.match(envExample, /AUTH_REQUIRED=false/);
   assert.match(envExample, /PROJECT_PERSISTENCE_ENABLED=false/);
   assert.match(envExample, /ADMIN_DASHBOARD_TOKEN=replace-with-private-admin-token/);
+  assert.match(envExample, /ACCESS_REQUEST_NOTIFY_ENABLED=false/);
+  assert.match(envExample, /ACCESS_REQUEST_NOTIFY_TO=beta@mixup\.live/);
+  assert.match(envExample, /ACCESS_REQUEST_NOTIFY_FROM=GFX Studio <notifications@mixup\.live>/);
+  assert.match(envExample, /RESEND_API_KEY=re_server_only_resend_api_key/);
   assert.match(envExample, /Never commit a real `\.env` file/);
   assert.match(envExample, /server-only/);
   assert.match(gitignore, /^\.env$/m);
@@ -499,6 +515,131 @@ test('Invite request helper logs safe diagnostics without exposing request detai
   assert.doesNotMatch(warnings.join('\n'), /tester@example\.com/);
   assert.doesNotMatch(warnings.join('\n'), /your-project-ref/);
   assert.doesNotMatch(warnings.join('\n'), /sb_secret/);
+});
+
+test('Access request Resend notification is skipped safely when not configured', async () => {
+  const messages = [];
+  const result = await sendAccessRequestNotification(
+    { email: 'requester@example.com', name: 'Requester' },
+    { timestamp: '2026-07-09T12:00:00.000Z' },
+    {
+      env: {},
+      logger: { info: (message) => messages.push(message) },
+      fetch: () => {
+        throw new Error('fetch should not be called');
+      }
+    }
+  );
+
+  assert.equal(shouldSendAccessRequestNotification({}), false);
+  assert.deepEqual(result, { ok: true, skipped: true, reason: 'not_configured' });
+  assert.match(messages.join('\n'), /not configured/);
+});
+
+test('Access request Resend notification sends safe payload when configured', async () => {
+  const env = {
+    ACCESS_REQUEST_NOTIFY_ENABLED: 'true',
+    ACCESS_REQUEST_NOTIFY_TO: 'beta@mixup.live',
+    ACCESS_REQUEST_NOTIFY_FROM: 'GFX Studio <notifications@mixup.live>',
+    RESEND_API_KEY: 're_test_server_only_key',
+    PUBLIC_APP_ENV: 'staging'
+  };
+  const calls = [];
+  const result = await sendAccessRequestNotification(
+    {
+      email: ' Requester@Example.COM ',
+      name: ' Ada\nProducer ',
+      context: ' Friday show\r\nneeds live lower thirds ',
+      status: 'invited',
+      token: 'bearer-token-fixture',
+      cookie: 'session-cookie-fixture',
+      project_json: { name: 'Private Project' },
+      SUPABASE_SECRET_KEY: 'sb_secret_fixture'
+    },
+    {
+      timestamp: '2026-07-09T12:00:00.000Z',
+      origin: 'https://gfx-studio.onrender.com',
+      environment: 'staging'
+    },
+    {
+      env,
+      fetch: async (url, init) => {
+        calls.push({ url, init });
+        return { ok: true, status: 200 };
+      }
+    }
+  );
+
+  assert.equal(shouldSendAccessRequestNotification(env), true);
+  assert.deepEqual(result, { ok: true, sent: true });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://api.resend.com/emails');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer re_test_server_only_key');
+
+  const payload = JSON.parse(calls[0].init.body);
+  assert.equal(payload.from, 'GFX Studio <notifications@mixup.live>');
+  assert.deepEqual(payload.to, ['beta@mixup.live']);
+  assert.equal(payload.subject, 'New GFX Studio access request');
+  assert.match(payload.text, /New GFX Studio access request/);
+  assert.match(payload.text, /Email: requester@example\.com/);
+  assert.match(payload.text, /Name: Ada Producer/);
+  assert.match(payload.text, /Context: Friday show needs live lower thirds/);
+  assert.match(payload.text, /Environment: staging/);
+  assert.match(payload.text, /Submitted: 2026-07-09T12:00:00\.000Z/);
+  assert.match(payload.text, /Request origin: https:\/\/gfx-studio\.onrender\.com/);
+  assert.match(payload.text, /Review the request in Supabase beta_invites \/ invite requests\./);
+  assert.doesNotMatch(JSON.stringify(payload), /bearer-token-fixture/);
+  assert.doesNotMatch(JSON.stringify(payload), /session-cookie-fixture/);
+  assert.doesNotMatch(JSON.stringify(payload), /sb_secret_fixture/);
+  assert.doesNotMatch(JSON.stringify(payload), /Private Project/);
+  assert.doesNotMatch(JSON.stringify(payload), /invited/);
+});
+
+test('Access request Resend failure does not fail Request Access semantics', async () => {
+  const warnings = [];
+  const env = {
+    ACCESS_REQUEST_NOTIFY_ENABLED: 'true',
+    ACCESS_REQUEST_NOTIFY_TO: 'beta@mixup.live',
+    ACCESS_REQUEST_NOTIFY_FROM: 'GFX Studio <notifications@mixup.live>',
+    RESEND_API_KEY: 're_test_server_only_key'
+  };
+  const notifyResult = await sendAccessRequestNotification(
+    { email: 'requester@example.com' },
+    { timestamp: '2026-07-09T12:00:00.000Z' },
+    {
+      env,
+      logger: { warn: (message) => warnings.push(message) },
+      fetch: async () => ({ ok: false, status: 500 })
+    }
+  );
+  const requestResult = await submitBetaInviteRequest({ email: 'requester@example.com' }, {
+    from(table) {
+      assert.equal(table, 'beta_invites');
+      return {
+        async insert(payload) {
+          assert.equal(payload.email, 'requester@example.com');
+          return { error: null };
+        }
+      };
+    }
+  });
+
+  assert.deepEqual(notifyResult, { ok: true, skipped: true, reason: 'send_failed' });
+  assert.equal(requestResult.ok, true);
+  assert.equal(requestResult.message, 'Request received. If approved, you’ll be able to sign in with this email.');
+  assert.match(warnings.join('\n'), /access request notification failed: status=500/);
+  assert.doesNotMatch(warnings.join('\n'), /requester@example\.com/);
+  assert.doesNotMatch(warnings.join('\n'), /re_test/);
+});
+
+test('Access request notification payload is null for invalid request email', () => {
+  assert.equal(createAccessRequestNotificationPayload({ email: 'bad' }, {
+    timestamp: '2026-07-09T12:00:00.000Z'
+  }, {
+    ACCESS_REQUEST_NOTIFY_FROM: 'GFX Studio <notifications@mixup.live>',
+    ACCESS_REQUEST_NOTIFY_TO: 'beta@mixup.live'
+  }), null);
 });
 
 test('Admin dashboard token validation fails closed and accepts only bearer token match', () => {

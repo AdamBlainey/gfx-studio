@@ -263,6 +263,13 @@ Run only after a first-party Request Access flow is explicitly implemented.
 - [ ] Request Access accepts optional name.
 - [ ] Request Access accepts optional lightweight company/show/use-case context.
 - [ ] Request Access success state says `Request received. If approved, you’ll be able to sign in with this email.`
+- [ ] With Resend notification env vars absent, Request Access still returns the generic success response.
+- [ ] With `ACCESS_REQUEST_NOTIFY_ENABLED=true`, `ACCESS_REQUEST_NOTIFY_TO`, `ACCESS_REQUEST_NOTIFY_FROM`, and `RESEND_API_KEY` configured, a Request Access submission sends Adam a notification email.
+- [ ] Request Access notification email includes requester email, optional name/context, submitted timestamp, environment label, and request origin when available.
+- [ ] Request Access notification email does not include bearer tokens, cookies, magic-link URLs, Supabase keys, Resend keys, Project JSON, invite table internals, or approval status.
+- [ ] Resend send failure logs only a safe warning and does not fail the Request Access response.
+- [ ] `/api/auth/config` does not expose `RESEND_API_KEY`, notify recipient, or notify sender.
+- [ ] `ACCESS_REQUEST_NOTIFY_FROM` uses a verified Resend sender or verified domain address.
 - [ ] Export-to-keep note says Project saving is not enabled and `.gfxproject.json` export keeps preview work.
 - [ ] `supabase/migrations/0002_beta_invite_requests.sql` is applied.
 - [ ] Service role has `insert` on `public.beta_invites`.

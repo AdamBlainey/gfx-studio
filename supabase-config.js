@@ -42,6 +42,17 @@ export function getPublicSupabaseConfig(env = process.env) {
   };
 }
 
+export function shouldSendAccessRequestNotification(env = process.env) {
+  return normalizeBoolean(env.ACCESS_REQUEST_NOTIFY_ENABLED, false)
+    && Boolean(normalizeEnvValue(env.ACCESS_REQUEST_NOTIFY_TO))
+    && Boolean(normalizeEnvValue(env.ACCESS_REQUEST_NOTIFY_FROM))
+    && Boolean(normalizeEnvValue(env.RESEND_API_KEY));
+}
+
+export function shouldNotifyForInviteRequestResult(result) {
+  return ['created', 'duplicate_or_existing'].includes(result?.internalStatus);
+}
+
 export function isSupabaseConfigured(env = process.env) {
   return getSupabaseServerConfig(env).configured;
 }
@@ -172,6 +183,83 @@ export async function submitBetaInviteRequest(payload, supabaseClient, options =
   }
 
   return createInviteRequestSuccess('created');
+}
+
+export function createAccessRequestNotificationPayload(requestData = {}, context = {}, env = process.env) {
+  const request = normalizeBetaInviteRequest(requestData);
+  if (!request.ok) return null;
+
+  const name = normalizeRequestText(requestData.name, 80);
+  const requestContext = normalizeRequestText(
+    requestData.context || requestData.company || requestData.useCase || requestData.use_case,
+    240
+  );
+  const timestamp = normalizeEnvValue(context.timestamp) || new Date().toISOString();
+  const environment = normalizeRequestText(context.environment || context.envLabel || env.PUBLIC_APP_ENV || 'unknown', 80);
+  const origin = normalizeRequestText(context.origin || context.requestOrigin || '', 240);
+  const lines = [
+    'New GFX Studio access request',
+    '',
+    `Email: ${request.email}`,
+    name ? `Name: ${name}` : 'Name: (not provided)',
+    requestContext ? `Context: ${requestContext}` : 'Context: (not provided)',
+    `Environment: ${environment || 'unknown'}`,
+    `Submitted: ${timestamp}`,
+    origin ? `Request origin: ${origin}` : '',
+    '',
+    'Review the request in Supabase beta_invites / invite requests.'
+  ].filter(Boolean);
+
+  return {
+    from: normalizeEnvValue(env.ACCESS_REQUEST_NOTIFY_FROM),
+    to: [normalizeEnvValue(env.ACCESS_REQUEST_NOTIFY_TO)],
+    subject: 'New GFX Studio access request',
+    text: lines.join('\n')
+  };
+}
+
+export async function sendAccessRequestNotification(requestData = {}, context = {}, options = {}) {
+  const env = options.env || process.env;
+  const logger = options.logger || console;
+  const fetchImpl = options.fetch || globalThis.fetch;
+
+  if (!shouldSendAccessRequestNotification(env)) {
+    logInviteRequestInfo(logger, 'access request notification skipped: Resend notification is not configured');
+    return { ok: true, skipped: true, reason: 'not_configured' };
+  }
+
+  if (typeof fetchImpl !== 'function') {
+    logInviteRequestWarning(logger, 'access request notification skipped: fetch unavailable');
+    return { ok: true, skipped: true, reason: 'fetch_unavailable' };
+  }
+
+  const payload = createAccessRequestNotificationPayload(requestData, context, env);
+  if (!payload) {
+    logInviteRequestWarning(logger, 'access request notification skipped: invalid request payload');
+    return { ok: true, skipped: true, reason: 'invalid_request' };
+  }
+
+  try {
+    const response = await fetchImpl('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${normalizeEnvValue(env.RESEND_API_KEY)}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (!response?.ok) {
+      const status = Number(response?.status) || 0;
+      logInviteRequestWarning(logger, `access request notification failed: status=${status || 'unknown'}`);
+      return { ok: true, skipped: true, reason: 'send_failed' };
+    }
+
+    return { ok: true, sent: true };
+  } catch {
+    logInviteRequestWarning(logger, 'access request notification failed: request exception');
+    return { ok: true, skipped: true, reason: 'send_exception' };
+  }
 }
 
 export async function getInviteFunnelAdminPayload(supabaseClient, options = {}) {
@@ -419,6 +507,10 @@ function isDuplicateInviteRequestError(error) {
 
 function logInviteRequestWarning(logger, message) {
   if (typeof logger?.warn === 'function') logger.warn(message);
+}
+
+function logInviteRequestInfo(logger, message) {
+  if (typeof logger?.info === 'function') logger.info(message);
 }
 
 function sanitizeDiagnosticValue(value) {

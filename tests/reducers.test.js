@@ -1662,6 +1662,38 @@ test('Pass 14F docs record hosted persistence smoke without secrets', () => {
   assert.match(smoke, /Pass 14F signed-in, import\/export, and cross-user hosted smoke are rerun/);
 });
 
+test('Pass 14G docs and wiring cover best-effort Request Access notification', () => {
+  const doc = readFileSync(
+    new URL('../PASS_14G_REQUEST_ACCESS_RESEND_NOTIFICATION.md', import.meta.url),
+    'utf8'
+  );
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const serverSource = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const configSource = readFileSync(new URL('../supabase-config.js', import.meta.url), 'utf8');
+
+  assert.match(doc, /Request Access Resend Notification/);
+  assert.match(doc, /ACCESS_REQUEST_NOTIFY_ENABLED=true/);
+  assert.match(doc, /ACCESS_REQUEST_NOTIFY_TO/);
+  assert.match(doc, /ACCESS_REQUEST_NOTIFY_FROM/);
+  assert.match(doc, /RESEND_API_KEY/);
+  assert.match(doc, /verified Resend sender/);
+  assert.match(doc, /best-effort/i);
+  assert.match(doc, /does not fail the user request/);
+  assert.match(doc, /does not include bearer tokens, cookies, magic-link URLs, Supabase keys, Resend keys, Project JSON/);
+  assert.match(doc, /No approval emails/);
+  assert.match(doc, /No Project persistence behavior change/);
+  assert.match(smoke, /With Resend notification env vars absent, Request Access still returns the generic success response/);
+  assert.match(smoke, /Resend send failure logs only a safe warning and does not fail the Request Access response/);
+  assert.match(smoke, /\/api\/auth\/config` does not expose `RESEND_API_KEY`, notify recipient, or notify sender/);
+  assert.match(serverSource, /sendAccessRequestNotification/);
+  assert.match(serverSource, /shouldNotifyForInviteRequestResult/);
+  assert.match(configSource, /shouldNotifyForInviteRequestResult/);
+  assert.match(configSource, /\['created', 'duplicate_or_existing'\]/);
+  assert.match(configSource, /https:\/\/api\.resend\.com\/emails/);
+  assert.doesNotMatch(configSource, /document\./);
+  assert.doesNotMatch(configSource, /window\./);
+});
+
 test('Staging smoke docs cover online preview route and Output boundaries', () => {
   const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
 

@@ -13,6 +13,8 @@ import {
   getAuthContext,
   getPublicSupabaseConfig,
   getSupabaseServerConfig,
+  sendAccessRequestNotification,
+  shouldNotifyForInviteRequestResult,
   submitBetaInviteRequest,
   validateAdminDashboardRequest
 } from './supabase-config.js';
@@ -142,6 +144,13 @@ async function sendBetaInviteRequestResponse(request, response) {
   }
 
   const result = await submitBetaInviteRequest(body, createSupabaseServerClient());
+  if (result.ok && shouldNotifyForInviteRequestResult(result)) {
+    await sendAccessRequestNotification(body, {
+      environment: getSupabaseServerConfig().publicAppEnv,
+      origin: getRequestOrigin(request)
+    });
+  }
+
   return sendJson(response, result.ok ? 200 : 400, {
     ok: result.ok,
     code: result.code,
@@ -330,4 +339,11 @@ async function readJsonBody(request, maxBytes = 1024 * 1024) {
 
 function sanitizeSessionId(raw) {
   return String(raw || 'demo').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-') || 'demo';
+}
+
+function getRequestOrigin(request) {
+  const origin = request?.headers?.origin || request?.headers?.Origin || '';
+  if (origin) return origin;
+  const host = request?.headers?.host || request?.headers?.Host || '';
+  return host ? `https://${host}` : '';
 }
