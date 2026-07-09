@@ -281,7 +281,7 @@ export async function applyProjectImportText(fileText, store, options = {}) {
   };
 }
 
-export async function applyPersistedProjectImportText(fileText, store, projectApi) {
+export async function applyPersistedProjectImportText(fileText, store, projectApi, options = {}) {
   const parsed = importProjectToSessionSeed(fileText);
   if (!parsed.ok) {
     return {
@@ -353,6 +353,7 @@ export async function applyPersistedProjectImportText(fileText, store, projectAp
       projectRow: null
     };
   }
+  options.onPersistedProjectReady?.();
   await store.startRemoteSync?.();
 
   resetProjectSaveBaseline(store.getState?.() || sessionSeed);
@@ -388,7 +389,9 @@ function bindProjectFileControls(refs, store, options = {}) {
         options.onBeforeProjectSwitch?.();
       }
       const result = previousProjectId && options.projectApi?.importProject
-        ? await applyPersistedProjectImportText(fileText, store, options.projectApi)
+        ? await applyPersistedProjectImportText(fileText, store, options.projectApi, {
+            onPersistedProjectReady: () => options.appContext?.markPersistedAuthoringReady?.()
+          })
         : await applyProjectImportText(fileText, store);
       if (result.ok && result.projectRow) {
         resetProjectSaveBaseline(options.getSession?.() || store.getState());
@@ -691,7 +694,9 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
   let latestSession = store.getState();
   let gatewayMode = 'local';
   let persistedProjects = [];
-  let activePersistedProjectId = latestSession?.meta?.persistedProjectId || null;
+  let activePersistedProjectId = appContext?.isPersistedAuthoringReady?.()
+    ? latestSession?.meta?.persistedProjectId || null
+    : null;
   let isPersistedProjectSwitchPending = false;
   const projectApi = appContext?.projectApi || null;
 
@@ -827,6 +832,7 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
       setProjectFileStatus(refs.projectFileStatus, 'Open Show failed.');
       return false;
     }
+    appContext?.markPersistedAuthoringReady?.();
     await store.startRemoteSync?.();
 
     resetProjectSaveBaseline(sessionSeed);
@@ -1020,6 +1026,7 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
       if (activePersistedProjectId === showId) {
         beginPersistedProjectSwitch(null, 'Archiving current Show...');
         activePersistedProjectId = null;
+        appContext?.clearPersistedAuthoringReady?.();
         await store.replaceSessionSeed?.(createGatewayNewShowSeed(route.sessionId));
       }
       persistedProjects = persistedProjects.filter((project) => project.id !== showId);
@@ -1059,7 +1066,7 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
     render(session) {
       latestSession = session;
       if (gatewayMode === 'persisted') {
-        if (!isPersistedProjectSwitchPending) {
+        if (!isPersistedProjectSwitchPending && appContext?.isPersistedAuthoringReady?.()) {
           activePersistedProjectId = session?.meta?.persistedProjectId || activePersistedProjectId;
         }
         renderPersistedGateway();
@@ -1239,9 +1246,10 @@ function renderGatewayCardBadge(label, modifier = '') {
   return `<span class="gateway-card-badge${modifier ? ` ${modifier}` : ''}">${escapeHtml(label)}</span>`;
 }
 
-function getPersistedAuthoringRestoreMessage(session, appContext) {
+export function getPersistedAuthoringRestoreMessage(session, appContext) {
   if (!appContext?.projectApi) return '';
   if (appContext.isSessionRestorePending?.()) return 'Restoring saved Show...';
+  if (!appContext.isPersistedAuthoringReady?.()) return 'Open a saved Show from Home.';
   if (!getPersistedProjectId(session)) return 'Open a saved Show from Home.';
   return '';
 }

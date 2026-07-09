@@ -48,8 +48,16 @@ function startPublicPreviewApp(options = {}) {
   const deferRemoteHydration = Boolean(authenticatedAppContext?.projectApi && isPersistedAuthoringRoute(route));
   store = createSessionStore(route.sessionId, { deferRemoteHydration });
   let sessionRestoreComplete = !authenticatedAppContext?.projectApi || deferRemoteHydration;
+  let persistedAuthoringReady = false;
   if (authenticatedAppContext?.projectApi) {
     authenticatedAppContext.isSessionRestorePending = () => !sessionRestoreComplete;
+    authenticatedAppContext.isPersistedAuthoringReady = () => persistedAuthoringReady;
+    authenticatedAppContext.markPersistedAuthoringReady = () => {
+      persistedAuthoringReady = true;
+    };
+    authenticatedAppContext.clearPersistedAuthoringReady = () => {
+      persistedAuthoringReady = false;
+    };
   }
   actions = createGraphicsActions(store);
   viewController = createRouteController(route);
@@ -516,6 +524,9 @@ async function renderRoute(nextRoute) {
 
 async function preparePersistedAuthoringNavigation(nextRoute) {
   if (!authenticatedAppContext?.projectApi || !store?.replaceSessionSeed || route?.view !== 'gateway' || nextRoute?.view !== 'operator') {
+    return false;
+  }
+  if (!authenticatedAppContext.isPersistedAuthoringReady?.()) {
     return false;
   }
 

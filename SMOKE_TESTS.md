@@ -142,6 +142,9 @@ Run only after Render staging is intentionally configured with `PROJECT_PERSISTE
 - [ ] Persisted imported Show card uses kicker `Imported Show` and shows `Imported` plus `Saved to account`.
 - [ ] Active persisted Show card remains identifiable with `Current`.
 - [ ] Signed-in persisted Home, Designer, and Operator treat `/api/projects` as the authoring source of truth and do not hydrate `/api/sessions` before a Project is opened/restored.
+- [ ] Direct signed-in Designer refresh does not show unsaved localStorage text before a saved Project is opened from Home.
+- [ ] Direct signed-in Operator refresh does not show cached Program state before a saved Project is opened from Home.
+- [ ] Cached `meta.persistedProjectId` alone does not make Designer/Operator render authoring state in a new app lifecycle.
 - [ ] Home does not flash temporary/local card state before persisted account cards load.
 - [ ] Home does not show first-login/default local content before saved account Shows appear.
 - [ ] Home persisted loading uses stable saved-Show placeholders and does not jump from a tiny/default state when saved cards arrive.

@@ -95,6 +95,7 @@ import {
   renderDesignerImageBinMarkup,
   renderDesignerContextToolbarMarkup,
   renderLayerInspector,
+  getPersistedAuthoringRestoreMessage,
   runOperatorRundownCommand,
   runOperatorRundownDragReorder
 } from '../view-controller.js';
@@ -2286,9 +2287,52 @@ test('Persisted Project replacement starts session remote sync only after the Pr
   const viewSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
   const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 
-  assert.match(viewSource, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*if \(!replaced\)[\s\S]*await store\.startRemoteSync\?\.\(\);[\s\S]*resetProjectSaveBaseline\(sessionSeed\);/);
-  assert.match(viewSource, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*if \(!replaced\)[\s\S]*await store\.startRemoteSync\?\.\(\);[\s\S]*resetProjectSaveBaseline\(store\.getState\?\.\(\) \|\| sessionSeed\);/);
+  assert.match(viewSource, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*if \(!replaced\)[\s\S]*appContext\?\.markPersistedAuthoringReady\?\.\(\);[\s\S]*await store\.startRemoteSync\?\.\(\);[\s\S]*resetProjectSaveBaseline\(sessionSeed\);/);
+  assert.match(viewSource, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*if \(!replaced\)[\s\S]*options\.onPersistedProjectReady\?\.\(\);[\s\S]*await store\.startRemoteSync\?\.\(\);[\s\S]*resetProjectSaveBaseline\(store\.getState\?\.\(\) \|\| sessionSeed\);/);
   assert.match(appSource, /await store\.replaceSessionSeed\(session\);[\s\S]*await store\.startRemoteSync\?\.\(\);/);
+});
+
+test('Persisted authoring direct routes ignore cached Project ids until lifecycle restore marks ready', () => {
+  const session = createDefaultSessionModel('cached-authoring');
+  session.meta.persistedProjectId = 'cached-project';
+  session.meta.projectName = 'Cached unsaved Show';
+  session.graphics[0].layers[0].text = 'GFX Studio 999';
+  session.programGraphic = {
+    sourceGraphicId: 'lower-third-demo',
+    graphic: structuredClone(session.graphics[0]),
+    assets: {},
+    playback: { state: 'program' }
+  };
+
+  const notReadyContext = {
+    projectApi: {},
+    isSessionRestorePending: () => false,
+    isPersistedAuthoringReady: () => false
+  };
+  const readyContext = {
+    projectApi: {},
+    isSessionRestorePending: () => false,
+    isPersistedAuthoringReady: () => true
+  };
+
+  assert.equal(getPersistedAuthoringRestoreMessage(session, notReadyContext), 'Open a saved Show from Home.');
+  assert.equal(getPersistedAuthoringRestoreMessage(session, readyContext), '');
+  assert.equal(getPersistedAuthoringRestoreMessage(session, null), '');
+});
+
+test('Persisted authoring readiness is lifecycle based and not derived from cached session meta', () => {
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const controllerSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+
+  assert.match(appSource, /let persistedAuthoringReady = false;/);
+  assert.match(appSource, /authenticatedAppContext\.isPersistedAuthoringReady = \(\) => persistedAuthoringReady;/);
+  assert.match(appSource, /authenticatedAppContext\.markPersistedAuthoringReady = \(\) => \{[\s\S]*persistedAuthoringReady = true;/);
+  assert.match(appSource, /authenticatedAppContext\.clearPersistedAuthoringReady = \(\) => \{[\s\S]*persistedAuthoringReady = false;/);
+  assert.match(appSource, /if \(!authenticatedAppContext\.isPersistedAuthoringReady\?\.\(\)\) \{[\s\S]*return false;[\s\S]*\}/);
+  assert.match(controllerSource, /let activePersistedProjectId = appContext\?\.isPersistedAuthoringReady\?\.\(\)[\s\S]*latestSession\?\.meta\?\.persistedProjectId \|\| null[\s\S]*: null;/);
+  assert.match(controllerSource, /if \(!appContext\.isPersistedAuthoringReady\?\.\(\)\) return 'Open a saved Show from Home\.';/);
+  assert.match(controllerSource, /onPersistedProjectReady: \(\) => options\.appContext\?\.markPersistedAuthoringReady\?\.\(\)/);
+  assert.match(controllerSource, /appContext\?\.clearPersistedAuthoringReady\?\.\(\);[\s\S]*await store\.replaceSessionSeed\?\.\(createGatewayNewShowSeed\(route\.sessionId\)\)/);
 });
 
 test('Persisted surface loading and switch cleanup are wired before Project replacement', () => {
@@ -2301,7 +2345,7 @@ test('Persisted surface loading and switch cleanup are wired before Project repl
   assert.match(source, /beginPersistedProjectSwitch\(projectId, 'Opening saved Show\.\.\.'\);[\s\S]*await projectApi\.openProject\(projectId\)/);
   assert.match(source, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*navigate\?\.\(view\);/);
   assert.match(source, /activeProjectId: isPersistedProjectSwitchPending \? null : activePersistedProjectId/);
-  assert.match(source, /options\.onBeforeProjectSwitch\?\.\(\);[\s\S]*applyPersistedProjectImportText\(fileText, store, options\.projectApi\)/);
+  assert.match(source, /options\.onBeforeProjectSwitch\?\.\(\);[\s\S]*applyPersistedProjectImportText\(fileText, store, options\.projectApi, \{/);
 });
 
 test('Generic persisted Home to Operator navigation clears runtime before Operator first render', () => {
@@ -2986,18 +3030,24 @@ test('persisted Show-menu import creates a new owned Project context without ove
 
   const fileText = serializeProject(createProjectExportPayload(importedSource).project);
   let state = repairSessionState(previous, 'persisted-import');
+  const events = [];
   const store = {
     getState() {
       return state;
     },
     replaceSessionSeed(seed) {
+      events.push('replace');
       state = repairSessionState(seed, 'persisted-import');
       return true;
+    },
+    async startRemoteSync() {
+      events.push('sync');
     }
   };
   const calls = [];
   const projectApi = {
     async importProject(payload) {
+      events.push('import-api');
       calls.push(payload);
       assert.equal(payload.name, 'Imported Hosted Copy');
       assert.equal(payload.project.name, 'Imported Hosted Copy');
@@ -3022,11 +3072,14 @@ test('persisted Show-menu import creates a new owned Project context without ove
     }
   };
 
-  const result = await applyPersistedProjectImportText(fileText, store, projectApi);
+  const result = await applyPersistedProjectImportText(fileText, store, projectApi, {
+    onPersistedProjectReady: () => events.push('ready')
+  });
 
   assert.equal(result.ok, true);
   assert.equal(result.projectRow.id, 'project-new');
   assert.equal(calls.length, 1);
+  assert.deepEqual(events, ['import-api', 'replace', 'ready', 'sync']);
   assert.equal(state.meta.projectName, 'Imported Hosted Copy');
   assert.equal(state.meta.persistedProjectId, 'project-new');
   assert.equal(state.meta.persistedProjectName, 'Imported Hosted Copy');

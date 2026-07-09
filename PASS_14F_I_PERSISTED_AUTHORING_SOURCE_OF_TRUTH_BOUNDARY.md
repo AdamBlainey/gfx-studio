@@ -81,3 +81,7 @@ Added/updated coverage for:
 - No UI redesign.
 - No autosave, teams, storage, or Output tokens.
 - No changes to `archive/sports-timer-prototype`.
+
+## 14F-J Follow-Up Note
+
+14F-I deferred remote `/api/sessions` transport, but localStorage/current-session state could still first-paint on direct signed-in Designer/Operator refresh. 14F-J adds an app-lifecycle persisted authoring readiness guard so cached `meta.persistedProjectId`, unsaved Designer edits, and cached Operator Program state do not render until a Project has been explicitly opened/restored from `/api/projects` in the current app lifecycle.
