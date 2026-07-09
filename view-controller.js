@@ -353,6 +353,7 @@ export async function applyPersistedProjectImportText(fileText, store, projectAp
       projectRow: null
     };
   }
+  await store.startRemoteSync?.();
 
   resetProjectSaveBaseline(store.getState?.() || sessionSeed);
 
@@ -826,6 +827,7 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
       setProjectFileStatus(refs.projectFileStatus, 'Open Show failed.');
       return false;
     }
+    await store.startRemoteSync?.();
 
     resetProjectSaveBaseline(sessionSeed);
     activePersistedProjectId = projectRow.id || projectId;

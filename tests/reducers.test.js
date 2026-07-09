@@ -30,6 +30,7 @@ import {
   syncGatewayActiveShowFromSession
 } from '../gateway-show-model.js';
 import { getRouteFromUrl, getValidViews, getViewLinks, normalizeView } from '../router.js';
+import { createSessionStore, shouldApplyRemoteSnapshot } from '../session-store.js';
 import { isEmptyCanvasPointerTarget } from '../graphics-renderer.js';
 import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession as createDefaultSessionModel, createDefaultStarLayer, createDefaultTextLayer, getDefaultBrandSettings, getGraphicById, getRundownItemById, repairBrandSettings, repairSessionState } from '../session-model.js';
 import {
@@ -115,6 +116,77 @@ function createDefaultSession(sessionId = 'demo') {
     rundownItemId: 'rundown-item-lower-third-demo'
   });
   return session;
+}
+
+function createMemoryLocalStorage() {
+  const values = new Map();
+  return {
+    getItem(key) {
+      return values.has(key) ? values.get(key) : null;
+    },
+    setItem(key, value) {
+      values.set(key, String(value));
+    },
+    removeItem(key) {
+      values.delete(key);
+    },
+    clear() {
+      values.clear();
+    }
+  };
+}
+
+function installBrowserSessionStoreMocks(t, options = {}) {
+  const originalWindow = globalThis.window;
+  const originalLocalStorage = globalThis.localStorage;
+  const originalFetch = globalThis.fetch;
+  const originalEventSource = globalThis.EventSource;
+  const calls = {
+    fetch: [],
+    eventSource: [],
+    intervals: 0
+  };
+  const storage = createMemoryLocalStorage();
+  const fetchImpl = options.fetchImpl || (async (url) => {
+    calls.fetch.push(String(url));
+    return {
+      ok: true,
+      json: async () => ({
+        revision: 0,
+        state: createDefaultSessionModel(options.sessionId || 'deferred-session')
+      })
+    };
+  });
+  class MockEventSource {
+    constructor(url) {
+      calls.eventSource.push(String(url));
+    }
+    addEventListener() {}
+  }
+
+  globalThis.localStorage = storage;
+  globalThis.fetch = fetchImpl;
+  globalThis.EventSource = MockEventSource;
+  globalThis.window = {
+    location: { href: 'http://localhost:8000/?view=gateway&session=test' },
+    setTimeout: globalThis.setTimeout,
+    clearTimeout: globalThis.clearTimeout,
+    setInterval: (...args) => {
+      calls.intervals += 1;
+      return globalThis.setInterval(...args);
+    },
+    clearInterval: globalThis.clearInterval,
+    EventSource: MockEventSource
+  };
+
+  t.after(() => {
+    globalThis.window = originalWindow;
+    globalThis.localStorage = originalLocalStorage;
+    globalThis.fetch = originalFetch;
+    globalThis.EventSource = originalEventSource;
+  });
+
+  return { calls, storage };
 }
 
 function createTestImageAsset(overrides = {}) {
@@ -2157,6 +2229,68 @@ test('Persisted Home loading state avoids temporary local card flash', () => {
   assert.doesNotMatch(markup, /data-gateway-show-card/);
 });
 
+test('Deferred persisted session store does not hydrate sessions or open SSE on construction', async (t) => {
+  const { calls } = installBrowserSessionStoreMocks(t, { sessionId: 'deferred-authoring' });
+  const store = createSessionStore('deferred-authoring', { deferRemoteHydration: true });
+
+  await store.whenHydrated();
+
+  assert.equal(store.isHydrated(), false);
+  assert.equal(store.isRemoteSyncStarted(), false);
+  assert.deepEqual(calls.fetch, []);
+  assert.deepEqual(calls.eventSource, []);
+});
+
+test('Deferred persisted session store starts remote sync once on demand', async (t) => {
+  const { calls } = installBrowserSessionStoreMocks(t, { sessionId: 'deferred-start' });
+  const store = createSessionStore('deferred-start', { deferRemoteHydration: true });
+
+  await store.startRemoteSync();
+  await store.startRemoteSync();
+
+  assert.equal(store.isHydrated(), true);
+  assert.equal(store.isRemoteSyncStarted(), true);
+  assert.equal(calls.fetch.length, 1);
+  assert.equal(calls.fetch[0], '/api/sessions/deferred-start');
+  assert.equal(calls.eventSource.length, 1);
+  assert.match(calls.eventSource[0], /\/api\/sessions\/deferred-start\/events/);
+});
+
+test('Persisted session remote snapshots cannot replace the current Project with default or different Project state', () => {
+  const current = createDefaultSessionModel('persisted-current');
+  current.meta.persistedProjectId = 'project-current';
+  const defaultRemote = createDefaultSessionModel('persisted-current');
+  const otherRemote = createDefaultSessionModel('persisted-current');
+  otherRemote.meta.persistedProjectId = 'project-other';
+  const matchingRemote = createDefaultSessionModel('persisted-current');
+  matchingRemote.meta.persistedProjectId = 'project-current';
+
+  assert.equal(shouldApplyRemoteSnapshot(current, defaultRemote), false);
+  assert.equal(shouldApplyRemoteSnapshot(current, otherRemote), false);
+  assert.equal(shouldApplyRemoteSnapshot(current, matchingRemote), true);
+  assert.equal(shouldApplyRemoteSnapshot(current, defaultRemote, { force: true }), true);
+  assert.equal(shouldApplyRemoteSnapshot(defaultRemote, otherRemote), true);
+});
+
+test('Signed-in persisted authoring routes defer remote session hydration while Output keeps runtime transport', () => {
+  const source = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const authoringRouteBody = source.match(/function isPersistedAuthoringRoute\(nextRoute\) \{([\s\S]*?)\n\}/)?.[1] || '';
+
+  assert.match(source, /const deferRemoteHydration = Boolean\(authenticatedAppContext\?\.projectApi && isPersistedAuthoringRoute\(route\)\);/);
+  assert.match(source, /store = createSessionStore\(route\.sessionId, \{ deferRemoteHydration \}\);/);
+  assert.match(source, /function isPersistedAuthoringRoute\(nextRoute\) \{[\s\S]*\['gateway', 'designer', 'operator'\]\.includes\(nextRoute\?\.view\)/);
+  assert.doesNotMatch(authoringRouteBody, /output/);
+});
+
+test('Persisted Project replacement starts session remote sync only after the Project seed is written', () => {
+  const viewSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+
+  assert.match(viewSource, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*if \(!replaced\)[\s\S]*await store\.startRemoteSync\?\.\(\);[\s\S]*resetProjectSaveBaseline\(sessionSeed\);/);
+  assert.match(viewSource, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*if \(!replaced\)[\s\S]*await store\.startRemoteSync\?\.\(\);[\s\S]*resetProjectSaveBaseline\(store\.getState\?\.\(\) \|\| sessionSeed\);/);
+  assert.match(appSource, /await store\.replaceSessionSeed\(session\);[\s\S]*await store\.startRemoteSync\?\.\(\);/);
+});
+
 test('Persisted surface loading and switch cleanup are wired before Project replacement', () => {
   const source = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
 
@@ -2202,10 +2336,13 @@ test('Signed-in persisted authoring surfaces gate first render until session res
   const viewsSource = readFileSync(new URL('../views.js', import.meta.url), 'utf8');
 
   assert.match(storeSource, /let initialHydrationComplete = false;/);
-  assert.match(storeSource, /const initialHydrationPromise = hydrateFromServer\(\)\.finally/);
+  assert.match(storeSource, /let remoteSyncStarted = false;/);
+  assert.match(storeSource, /function startRemoteSync\(\)/);
+  assert.match(storeSource, /if \(!deferRemoteHydration\) \{[\s\S]*startRemoteSync\(\);[\s\S]*\}/);
   assert.match(storeSource, /isHydrated: \(\) => initialHydrationComplete/);
   assert.match(storeSource, /whenHydrated: \(\) => initialHydrationPromise/);
-  assert.match(appSource, /let sessionRestoreComplete = !authenticatedAppContext\?\.projectApi;/);
+  assert.match(storeSource, /startRemoteSync,/);
+  assert.match(appSource, /let sessionRestoreComplete = !authenticatedAppContext\?\.projectApi \|\| deferRemoteHydration;/);
   assert.match(appSource, /authenticatedAppContext\.isSessionRestorePending = \(\) => !sessionRestoreComplete;/);
   assert.match(appSource, /store\.whenHydrated\(\)\.finally\(\(\) => \{[\s\S]*sessionRestoreComplete = true;[\s\S]*viewController\?\.render\(store\.getState\(\)\);/);
   assert.match(controllerSource, /const restoreMessage = getPersistedAuthoringRestoreMessage\(session, appContext\);[\s\S]*renderDesignerRestoreState\(refs, restoreMessage\);[\s\S]*return;/);

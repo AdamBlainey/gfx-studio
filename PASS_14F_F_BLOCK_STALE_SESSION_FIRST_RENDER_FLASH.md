@@ -75,3 +75,7 @@ Added coverage for:
 ## 14F-G Follow-Up Note
 
 14F-F blocked broad stale first-render state. Hosted smoke then isolated two remaining issues: Home's persisted loading state still caused a layout shift, and generic Home/Gateway to Operator navigation could reuse runtime Program before first Operator render. 14F-G addresses those with saved-Show loading placeholders and a scoped persisted Gateway-to-Operator runtime clear.
+
+## 14F-I Follow-Up Note
+
+14F-H later confirmed that the remaining hosted flashes came from a source-of-truth race: signed-in persisted authoring still allowed `/api/sessions` to hydrate before `/api/projects` established the account Project. 14F-I replaces the session-hydration-first assumption with a persisted authoring boundary: `/api/projects` owns authoring restore, while `/api/sessions` starts only after a persisted Project seed is written for runtime/output transport.

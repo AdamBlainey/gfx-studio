@@ -68,3 +68,7 @@ Added/updated coverage for:
 - No Preview/Program persistence.
 - No auth, Supabase, Render, invite/admin, autosave, teams, storage, Output, or Output token changes.
 - No changes to `archive/sports-timer-prototype`.
+
+## 14F-I Follow-Up Note
+
+14F-G stabilized visible Home loading and scoped a runtime clear for generic Home/Gateway to Operator navigation. Hosted smoke still showed deeper flashes, and 14F-H diagnosed the root cause as competing persisted authoring sources. 14F-I addresses that boundary directly by deferring `/api/sessions` remote sync on signed-in persisted authoring routes until an account Project from `/api/projects` has been opened/restored.

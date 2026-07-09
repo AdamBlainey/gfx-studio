@@ -4,9 +4,10 @@ const STORAGE_PREFIX = 'gfxStudio:graphics-session:';
 const FLUSH_DELAY_MS = 75;
 const POLL_INTERVAL_MS = 1500;
 
-export function createSessionStore(sessionId) {
+export function createSessionStore(sessionId, options = {}) {
   const clientId = createClientId();
   const listeners = new Set();
+  const deferRemoteHydration = options.deferRemoteHydration === true;
 
   let state = loadCachedSession(sessionId);
   let currentRevision = 0;
@@ -16,6 +17,8 @@ export function createSessionStore(sessionId) {
   let localMutationToken = 0;
   let hasPendingLocalState = false;
   let initialHydrationComplete = false;
+  let remoteSyncStarted = false;
+  let initialHydrationPromise = Promise.resolve(false);
 
   function notify() {
     listeners.forEach((listener) => listener(state));
@@ -32,6 +35,7 @@ export function createSessionStore(sessionId) {
   function applyRemoteSnapshot(nextState, revision, options = {}) {
     if (hasPendingLocalState && !options.force) return;
     if (typeof revision === 'number' && revision < currentRevision) return;
+    if (!shouldApplyRemoteSnapshot(state, nextState, options)) return;
     state = repairSessionState(nextState, sessionId);
     currentRevision = Math.max(currentRevision, revision || 0);
     cacheState();
@@ -223,17 +227,28 @@ export function createSessionStore(sessionId) {
     eventSource.addEventListener('error', () => startPolling());
   }
 
-  const initialHydrationPromise = hydrateFromServer().finally(() => {
-    initialHydrationComplete = true;
-    notify();
-  });
-  startEventStream();
+  function startRemoteSync() {
+    if (remoteSyncStarted) return initialHydrationPromise;
+    remoteSyncStarted = true;
+    initialHydrationPromise = hydrateFromServer().finally(() => {
+      initialHydrationComplete = true;
+      notify();
+    });
+    startEventStream();
+    return initialHydrationPromise;
+  }
+
+  if (!deferRemoteHydration) {
+    startRemoteSync();
+  }
 
   return {
     getState: () => state,
     getRevision: () => currentRevision,
     isHydrated: () => initialHydrationComplete,
     whenHydrated: () => initialHydrationPromise,
+    isRemoteSyncStarted: () => remoteSyncStarted,
+    startRemoteSync,
     hasLocalCache: () => localStorage.getItem(getSessionStorageKey(sessionId)) !== null,
     update,
     replaceSessionSeed,
@@ -241,6 +256,16 @@ export function createSessionStore(sessionId) {
     resetSession,
     subscribe
   };
+}
+
+export function shouldApplyRemoteSnapshot(currentState, nextState, options = {}) {
+  if (options.force) return true;
+
+  const currentProjectId = currentState?.meta?.persistedProjectId || '';
+  if (!currentProjectId) return true;
+
+  const nextProjectId = nextState?.meta?.persistedProjectId || '';
+  return nextProjectId === currentProjectId;
 }
 
 export function getSessionVersion() {

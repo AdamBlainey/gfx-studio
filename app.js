@@ -45,8 +45,9 @@ function startPublicPreviewApp(options = {}) {
   stopPublicPreviewApp();
   authenticatedAppContext = options.authenticatedAppContext || null;
   route = getRoute();
-  store = createSessionStore(route.sessionId);
-  let sessionRestoreComplete = !authenticatedAppContext?.projectApi;
+  const deferRemoteHydration = Boolean(authenticatedAppContext?.projectApi && isPersistedAuthoringRoute(route));
+  store = createSessionStore(route.sessionId, { deferRemoteHydration });
+  let sessionRestoreComplete = !authenticatedAppContext?.projectApi || deferRemoteHydration;
   if (authenticatedAppContext?.projectApi) {
     authenticatedAppContext.isSessionRestorePending = () => !sessionRestoreComplete;
   }
@@ -377,6 +378,10 @@ function shouldRenderAuthenticatedSurface(nextRoute) {
   return hasExplicitViewRequest() && ['gateway', 'designer', 'operator', 'output'].includes(nextRoute?.view);
 }
 
+function isPersistedAuthoringRoute(nextRoute) {
+  return ['gateway', 'designer', 'operator'].includes(nextRoute?.view);
+}
+
 function isExplicitOutputTarget(nextRoute) {
   return hasExplicitViewRequest() && nextRoute?.view === 'output';
 }
@@ -520,6 +525,7 @@ async function preparePersistedAuthoringNavigation(nextRoute) {
   }
 
   await store.replaceSessionSeed(session);
+  await store.startRemoteSync?.();
   return true;
 }
 

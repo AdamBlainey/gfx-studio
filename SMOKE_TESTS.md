@@ -141,9 +141,12 @@ Run only after Render staging is intentionally configured with `PROJECT_PERSISTE
 - [ ] Persisted created Show card uses kicker `Saved Show`, shows `Saved to account`, and does not show duplicate standalone `Saved` badges.
 - [ ] Persisted imported Show card uses kicker `Imported Show` and shows `Imported` plus `Saved to account`.
 - [ ] Active persisted Show card remains identifiable with `Current`.
+- [ ] Signed-in persisted Home, Designer, and Operator treat `/api/projects` as the authoring source of truth and do not hydrate `/api/sessions` before a Project is opened/restored.
 - [ ] Home does not flash temporary/local card state before persisted account cards load.
 - [ ] Home does not show first-login/default local content before saved account Shows appear.
 - [ ] Home persisted loading uses stable saved-Show placeholders and does not jump from a tiny/default state when saved cards arrive.
+- [ ] Render cold-start/default `/api/sessions` state does not overwrite a restored persisted Project.
+- [ ] Remote session snapshots for a different persisted Project do not replace the currently opened Project.
 - [ ] Project switch/import/open does not flash stale Designer selected text, text-edit overlay, or previous Project canvas state.
 - [ ] Designer does not show default/stale text before saved persisted edits appear.
 - [ ] Home to Operator persisted open does not flash a previous Program graphic before the selected Project opens with Preview/Program clear.
