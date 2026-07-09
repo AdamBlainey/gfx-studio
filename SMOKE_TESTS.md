@@ -255,8 +255,9 @@ Run only after a first-party Request Access flow is explicitly implemented.
 - [ ] Auth gate hero says `Live graphics for modern streams.`
 - [ ] Auth gate describes Designer, Operator, and Output workflow points.
 - [ ] Auth card title says `Enter GFX Studio`.
-- [ ] Sign-in helper says `Use your invited email to receive a magic link.`
+- [ ] Sign-in helper says `Already invited? Enter your invited email to receive a magic link.`
 - [ ] Existing magic-link sign-in flow still works for invited users.
+- [ ] Magic-link success state says `Magic link sent. If this email is invited, the link will open GFX Studio. If not, request access below.`
 - [ ] Request Access form renders below sign-in form.
 - [ ] Request Access helper says uninvited users can request access for manual review.
 - [ ] Request Access requires email.
@@ -281,6 +282,8 @@ Run only after a first-party Request Access flow is explicitly implemented.
 - [ ] Client-supplied status is ignored and cannot approve access.
 - [ ] Pending status does not pass invite gate.
 - [ ] Revoked status does not pass invite gate.
+- [ ] Signed-in but non-invited user sees `This email is signed in but is not on the GFX Studio private-preview invite list. Sign out and request access, or use an invited email.`
+- [ ] Invite-required blocked state does not mention Project persistence.
 - [ ] Invited and accepted still pass invite gate.
 - [ ] `/api/beta-invites/check` without bearer token remains `401`.
 - [ ] `/api/projects` remains disabled.
@@ -424,7 +427,7 @@ Live local email-link verification has passed with private `.env` values:
 - [x] `node --env-file=.env server.js` starts with private local config.
 - [x] Auth shell appears at the Designer URL when `AUTH_REQUIRED=true`.
 - [x] Send magic link accepts a valid tester email.
-- [x] Success state says `Magic link sent. Check your email.`
+- [x] Success state says `Magic link sent. If this email is invited, the link will open GFX Studio. If not, request access below.`
 - [x] Email callback returns to localhost.
 - [x] Signed-in state appears without rendering raw tokens.
 - [x] Continue to Studio works.

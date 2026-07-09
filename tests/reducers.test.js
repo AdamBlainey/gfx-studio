@@ -1694,6 +1694,39 @@ test('Pass 14G docs and wiring cover best-effort Request Access notification', (
   assert.doesNotMatch(configSource, /window\./);
 });
 
+test('Pass 14H auth copy separates invited sign-in from Request Access', () => {
+  const doc = readFileSync(
+    new URL('../PASS_14H_INVITE_SIGN_IN_COPY_CLARITY.md', import.meta.url),
+    'utf8'
+  );
+  const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const outputMarkup = readFileSync(new URL('../views.js', import.meta.url), 'utf8');
+
+  assert.match(doc, /Invite Sign-In Copy Clarity/);
+  assert.match(doc, /Already invited\? Enter your invited email to receive a magic link/);
+  assert.match(doc, /Magic link sent\. If this email is invited, the link will open GFX Studio\. If not, request access below\./);
+  assert.match(doc, /Not invited yet\? Request access and Adam will review it manually/);
+  assert.match(doc, /This email is signed in but is not on the GFX Studio private-preview invite list/);
+  assert.match(doc, /does not pre-check whether an email is invited before sending a magic link/);
+  assert.match(doc, /does not reveal invite status before sign-in/);
+  assert.match(doc, /No Request Access backend changes/);
+  assert.match(doc, /No Resend notification changes/);
+  assert.match(smoke, /Sign-in helper says `Already invited\? Enter your invited email to receive a magic link\.`/);
+  assert.match(smoke, /Magic-link success state says `Magic link sent\. If this email is invited/);
+  assert.match(smoke, /Invite-required blocked state does not mention Project persistence/);
+  assert.match(appSource, /Already invited\? Enter your invited email to receive a magic link\./);
+  assert.match(appSource, /Magic link sent\. If this email is invited, the link will open GFX Studio\. If not, request access below\./);
+  assert.match(appSource, /Not invited yet\? Request access and Adam will review it manually\./);
+  assert.match(appSource, /This email is signed in but is not on the GFX Studio private-preview invite list\. Sign out and request access, or use an invited email\./);
+  assert.doesNotMatch(appSource, /Use your invited email to receive a magic link\./);
+  assert.doesNotMatch(appSource, /Magic link sent\. Check your email\./);
+  assert.doesNotMatch(appSource, /This private preview is invite-only\. Project persistence is still disabled\./);
+  assert.doesNotMatch(outputMarkup, /Already invited\?/);
+  assert.doesNotMatch(outputMarkup, /request access below/);
+  assert.doesNotMatch(outputMarkup, /private-preview invite list/);
+});
+
 test('Staging smoke docs cover online preview route and Output boundaries', () => {
   const smoke = readFileSync(new URL('../SMOKE_TESTS.md', import.meta.url), 'utf8');
 

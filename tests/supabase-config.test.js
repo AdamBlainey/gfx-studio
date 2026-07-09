@@ -1428,7 +1428,7 @@ test('Pass 13D auth gate product framing keeps login request access and output b
   assert.match(appSource, /Operator/);
   assert.match(appSource, /Output/);
   assert.match(appSource, /Enter GFX Studio/);
-  assert.match(appSource, /Use your invited email to receive a magic link/);
+  assert.match(appSource, /Already invited\? Enter your invited email to receive a magic link/);
   assert.match(appSource, /Not invited yet\? Request access and Adam will review it manually/);
   assert.match(appSource, /Project saving is not enabled yet/);
   assert.match(appSource, /\.gfxproject\.json/);

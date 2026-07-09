@@ -147,7 +147,7 @@ async function renderAuthGate(authConfig) {
 function renderSignInGate(authConfig, authClient) {
   const configured = authConfig.authConfigured === true && authClient;
   const statusText = configured
-    ? 'Use your invited email to receive a magic link.'
+    ? 'Already invited? Enter your invited email to receive a magic link.'
     : 'Authentication is required but Supabase is not configured for this environment.';
 
   root.innerHTML = `
@@ -234,7 +234,7 @@ function renderSignInGate(authConfig, authClient) {
 
     const result = await requestMagicLink(authClient, emailInput.value, window.location.href);
     if (result.ok) {
-      status.textContent = 'Magic link sent. Check your email.';
+      status.textContent = 'Magic link sent. If this email is invited, the link will open GFX Studio. If not, request access below.';
     } else {
       status.textContent = result.message || 'Could not send magic link.';
     }
@@ -368,7 +368,7 @@ function renderInviteBlockedGate(authClient, email) {
         <div class="surface-label">Private Preview</div>
         <h1>Invite required</h1>
         <p data-auth-user>Signed in as ${escapeHtml(email)}.</p>
-        <p class="auth-note">This private preview is invite-only. Project persistence is still disabled.</p>
+        <p class="auth-note">This email is signed in but is not on the GFX Studio private-preview invite list. Sign out and request access, or use an invited email.</p>
         <div class="auth-actions">
           <button class="tool-btn secondary" type="button" data-auth-sign-out>Sign out</button>
         </div>
