@@ -63,6 +63,7 @@ test('Supabase public config never exposes server-only secret key', () => {
   assert.equal(publicConfig.authConfigured, true);
   assert.equal(publicConfig.authRequired, true);
   assert.equal(publicConfig.betaInviteRequired, true);
+  assert.equal(publicConfig.publicAppBaseUrl, 'http://localhost:8000');
   assert.equal(publicConfig.publicSupabaseUrl, 'https://your-project-ref.supabase.co');
   assert.equal(publicConfig.publicSupabaseKey, 'sb_publishable_placeholder');
   assert.equal(JSON.stringify(publicConfig).includes('sb_secret_your_server_only_secret_key'), false);

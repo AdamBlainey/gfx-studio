@@ -986,6 +986,17 @@ test('Gateway surface links preserve session id and remove stale reset params', 
   assert.equal(new URL(links.output).searchParams.get('view'), 'output');
 });
 
+test('Gateway surface links use configured canonical origin without changing output route identity', () => {
+  const links = getViewLinks('sync001', 'https://gfx-studio.onrender.com/?view=gateway&session=sync001&reset=1', {
+    publicAppBaseUrl: 'https://gfxstudio.mixup.live'
+  });
+
+  assert.equal(new URL(links.gateway).origin, 'https://gfxstudio.mixup.live');
+  assert.equal(new URL(links.output).origin, 'https://gfxstudio.mixup.live');
+  assert.equal(new URL(links.output).searchParams.get('view'), 'output');
+  assert.equal(new URL(links.output).searchParams.get('session'), 'sync001');
+});
+
 test('Pass 10I project gateway plan documents future show management boundaries', () => {
   const doc = readFileSync(new URL('../PASS_10I_PROJECT_GATEWAY_AND_SHOWS_PLAN.md', import.meta.url), 'utf8');
 
@@ -1983,7 +1994,7 @@ test('Gateway active Show surface opens do not replace session seed or clear liv
 
   assert.match(source, /const isAlreadyActiveShow = gatewayShowListState\?\.activeShowId === showId/);
   assert.match(source, /if \(!isAlreadyActiveShow\) \{\s*const replaced = await store\.replaceSessionSeed\(seed\);/s);
-  assert.match(source, /if \(view === 'output'\) \{\s*window\.open\(getViewLinks\(route\.sessionId, window\.location\.href\)\.output/s);
+  assert.match(source, /if \(view === 'output'\) \{\s*window\.open\(getAppViewLinks\(route\.sessionId, appContext\)\.output/s);
 });
 
 test('Gateway active Show syncs current session edits into the card summary', () => {

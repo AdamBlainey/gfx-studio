@@ -1,3 +1,5 @@
+import { createTrustedAppUrl } from './origin-policy.js';
+
 const VALID_VIEWS = new Set(['gateway', 'designer', 'operator', 'output']);
 const LEGACY_VIEW_MAP = {
   home: 'gateway',
@@ -19,22 +21,22 @@ export function getRouteFromUrl(href) {
   return { view, sessionId, reset };
 }
 
-export function buildViewUrl(view, sessionId, baseHref = window.location.href) {
+export function buildViewUrl(view, sessionId, baseHref = window.location.href, options = {}) {
   const safeView = normalizeView(view);
   const safeSessionId = sanitizeSessionId(sessionId || 'demo');
-  const url = new URL(baseHref);
+  const url = new URL(createTrustedAppUrl(baseHref, options));
   url.searchParams.set('view', safeView);
   url.searchParams.set('session', safeSessionId);
   url.searchParams.delete('reset');
   return url.toString();
 }
 
-export function getViewLinks(sessionId, baseHref = window.location.href) {
+export function getViewLinks(sessionId, baseHref = window.location.href, options = {}) {
   return {
-    gateway: buildViewUrl('gateway', sessionId, baseHref),
-    designer: buildViewUrl('designer', sessionId, baseHref),
-    operator: buildViewUrl('operator', sessionId, baseHref),
-    output: buildViewUrl('output', sessionId, baseHref)
+    gateway: buildViewUrl('gateway', sessionId, baseHref, options),
+    designer: buildViewUrl('designer', sessionId, baseHref, options),
+    operator: buildViewUrl('operator', sessionId, baseHref, options),
+    output: buildViewUrl('output', sessionId, baseHref, options)
   };
 }
 

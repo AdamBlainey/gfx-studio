@@ -1,4 +1,5 @@
 import { createGraphicsActions } from './graphics-actions.js';
+import { createAuthRedirectUrl } from './origin-policy.js';
 import { createProjectApiClient } from './project-api-client.js';
 import { buildViewUrl, getRoute, getRouteFromUrl, removeResetParam } from './router.js';
 import { createSessionStore } from './session-store.js';
@@ -232,7 +233,11 @@ function renderSignInGate(authConfig, authClient) {
     submitButton.disabled = true;
     submitButton.textContent = 'Sending...';
 
-    const result = await requestMagicLink(authClient, emailInput.value, window.location.href);
+    const result = await requestMagicLink(
+      authClient,
+      emailInput.value,
+      createAuthRedirectUrl(window.location.href, authConfig)
+    );
     if (result.ok) {
       status.textContent = 'Magic link sent. If this email is invited, the link will open GFX Studio. If not, request access below.';
     } else {
@@ -287,6 +292,7 @@ async function renderAuthenticatedGate(authClient, sessionState, authConfig = {}
       authenticatedAppContext: {
         client: authClient,
         user: sessionState.user,
+        publicAppBaseUrl: authConfig.publicAppBaseUrl,
         projectApi: createProjectApiClient(authClient),
         onSignOut: signOutAuthenticatedApp
       }
@@ -321,6 +327,7 @@ async function renderAuthenticatedGate(authClient, sessionState, authConfig = {}
       authenticatedAppContext: {
         client: authClient,
         user: sessionState.user,
+        publicAppBaseUrl: authConfig.publicAppBaseUrl,
         projectApi: createProjectApiClient(authClient),
         onSignOut: signOutAuthenticatedApp
       }

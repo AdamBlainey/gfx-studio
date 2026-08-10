@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { LOCAL_DEVELOPMENT_ORIGIN, normalizeOrigin } from './origin-policy.js';
 
 const TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
 
@@ -10,7 +11,7 @@ export function getSupabaseServerConfig(env = process.env) {
   const betaInviteRequired = normalizeBoolean(env.BETA_INVITE_REQUIRED, false);
   const projectPersistenceEnabled = normalizeBoolean(env.PROJECT_PERSISTENCE_ENABLED, false);
   const publicAppEnv = normalizeEnvValue(env.PUBLIC_APP_ENV) || 'local';
-  const appBaseUrl = normalizeEnvValue(env.APP_BASE_URL) || 'http://localhost:8000';
+  const appBaseUrl = normalizeOrigin(env.APP_BASE_URL) || LOCAL_DEVELOPMENT_ORIGIN;
   const configured = Boolean(supabaseUrl && publishableKey && secretKey);
   const publicConfigured = Boolean(supabaseUrl && publishableKey);
 
@@ -36,6 +37,7 @@ export function getPublicSupabaseConfig(env = process.env) {
     authRequired: config.authRequired,
     betaInviteRequired: config.betaInviteRequired,
     publicAppEnv: config.publicAppEnv,
+    publicAppBaseUrl: config.appBaseUrl,
     publicSupabaseUrl: config.publicConfigured ? config.supabaseUrl : null,
     publicSupabaseKey: config.publicConfigured ? config.publishableKey : null,
     status: getAuthStatus(config)

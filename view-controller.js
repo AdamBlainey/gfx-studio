@@ -205,7 +205,9 @@ export function getGatewayShowViewModel(session, options = {}) {
     sequenceItemCount: sequenceItems.length,
     assetCount: assets.length,
     updatedAt: session?.meta?.updatedAt || null,
-    links: getViewLinks(sessionId, baseHref)
+    links: getViewLinks(sessionId, baseHref, {
+      publicAppBaseUrl: options.publicAppBaseUrl
+    })
   };
 }
 
@@ -688,7 +690,7 @@ function bindTopbarMenus(refs, appContext) {
 
 function createGatewayController({ root, route, store, actions, navigate, appContext }) {
   const refs = mountGatewayView(root, {
-    viewLinks: getViewLinks(route.sessionId),
+    viewLinks: getAppViewLinks(route.sessionId, appContext),
     persistedLoading: Boolean(appContext?.projectApi?.listProjects)
   });
   let latestSession = store.getState();
@@ -767,11 +769,12 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
 
     renderGatewayShows(refs, getGatewayShowsViewModel(gatewayShowListState, {
       sessionId: route.sessionId,
-      baseHref: window.location.href
+      baseHref: window.location.href,
+      publicAppBaseUrl: appContext?.publicAppBaseUrl
     }));
     if (view) {
       if (view === 'output') {
-        window.open(getViewLinks(route.sessionId, window.location.href).output, '_blank', 'noreferrer');
+        window.open(getAppViewLinks(route.sessionId, appContext).output, '_blank', 'noreferrer');
       } else {
         navigate?.(view);
       }
@@ -840,7 +843,7 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
     await refreshPersistedProjects('Show opened. Preview and Program were cleared.');
     if (view) {
       if (view === 'output') {
-        window.open(getViewLinks(route.sessionId, window.location.href).output, '_blank', 'noreferrer');
+        window.open(getAppViewLinks(route.sessionId, appContext).output, '_blank', 'noreferrer');
       } else {
         navigate?.(view);
       }
@@ -1084,7 +1087,8 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
   function renderLocalGateway() {
     renderGatewayShows(refs, getGatewayShowsViewModel(gatewayShowListState, {
       sessionId: route.sessionId,
-      baseHref: window.location.href
+      baseHref: window.location.href,
+      publicAppBaseUrl: appContext?.publicAppBaseUrl
     }));
   }
 
@@ -1092,7 +1096,8 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
     renderGatewayShows(refs, getPersistedGatewayShowsViewModel(persistedProjects, {
       activeProjectId: isPersistedProjectSwitchPending ? null : activePersistedProjectId,
       sessionId: route.sessionId,
-      baseHref: window.location.href
+      baseHref: window.location.href,
+      publicAppBaseUrl: appContext?.publicAppBaseUrl
     }));
   }
 
@@ -1313,9 +1318,15 @@ function formatGatewayDate(value) {
   });
 }
 
+function getAppViewLinks(sessionId, appContext = {}) {
+  return getViewLinks(sessionId, window.location.href, {
+    publicAppBaseUrl: appContext?.publicAppBaseUrl
+  });
+}
+
 function createDesignerController({ root, route, store, actions, appContext }) {
   const refs = mountDesignerView(root, {
-    viewLinks: getViewLinks(route.sessionId)
+    viewLinks: getAppViewLinks(route.sessionId, appContext)
   });
   let selectedLayerId = null;
   let latestSession = store.getState();
@@ -2522,7 +2533,7 @@ function getResizeDraft(state, dx, dy) {
 
 function createOperatorController({ root, route, store, actions, appContext }) {
   const refs = mountOperatorView(root, {
-    viewLinks: getViewLinks(route.sessionId)
+    viewLinks: getAppViewLinks(route.sessionId, appContext)
   });
   let selectedOperatorGraphicId = null;
   const sectionCollapseState = {
