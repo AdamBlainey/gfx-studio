@@ -20,6 +20,20 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] `npm test` passes.
 - [ ] `git diff --check` passes.
 
+## Pass 15A Canonical Beta Domain Smoke
+
+- [ ] `/api/auth/config` returns `publicAppBaseUrl: "https://gfxstudio.mixup.live"` on hosted beta when Render env `APP_BASE_URL=https://gfxstudio.mixup.live` is configured.
+- [ ] `/api/auth/config` does not expose `SUPABASE_SECRET_KEY`, `RESEND_API_KEY`, notify recipient/from values, bearer tokens, cookies, or magic-link URLs.
+- [ ] Magic-link requests from the hosted beta use `https://gfxstudio.mixup.live` as the redirect origin while preserving the relative app route.
+- [ ] Magic-link callback lands on `https://gfxstudio.mixup.live` and the callback URL is cleaned after successful session handling.
+- [ ] Local development magic-link requests keep the active local origin, such as `http://localhost:<port>`.
+- [ ] Home, Designer, and Operator links presented to beta users use the canonical domain where hosted config permits.
+- [ ] Newly opened Output/browser-source links use the canonical domain where hosted config permits, preserve `view=output` and the existing `session` id, and do not create a new output identity.
+- [ ] Direct Render infrastructure URLs still load for deployment verification and rollback.
+- [ ] `?view=output&session=...` on the Render host still renders clean Output without an automatic redirect.
+- [ ] OBS Browser Source verifies the canonical Output URL before replacing any existing Render-host browser-source URL.
+- [ ] Wirecast browser/web source verifies the canonical Output URL before replacing any existing Render-host browser-source URL.
+
 ## Route / Session Smoke
 
 - [ ] `/?view=designer&session=smoke001&reset=1` loads Designer.

@@ -3,6 +3,7 @@ import {
   importProjectToSessionSeed,
   serializeProject
 } from './project-io.js';
+import { createTrustedAppUrl } from './origin-policy.js';
 import { createDefaultSession, normalizeProjectName } from './session-model.js';
 
 export const GATEWAY_SHOW_LIST_VERSION = 1;
@@ -71,7 +72,9 @@ export function getGatewayShowsViewModel(gatewayState, options = {}) {
         statusLabel: show.id === gatewayState?.activeShowId ? 'Current' : 'Local',
         storageLabel: 'Temporary',
         persistenceLabel: 'Export to keep',
-        links: getShowLinks(sessionId, baseHref)
+        links: getShowLinks(sessionId, baseHref, {
+          publicAppBaseUrl: options.publicAppBaseUrl
+        })
       };
     })
   };
@@ -105,7 +108,9 @@ export function getPersistedGatewayShowsViewModel(projects = [], options = {}) {
         sequenceItemCount: clampCount(project?.sequenceCount),
         assetCount: clampCount(project?.assetCount),
         updatedAt: project?.updatedAt || null,
-        links: getShowLinks(sessionId, baseHref)
+        links: getShowLinks(sessionId, baseHref, {
+          publicAppBaseUrl: options.publicAppBaseUrl
+        })
       };
     }).filter((show) => show.id)
   };
@@ -338,17 +343,17 @@ export function getShowExportFileName(name) {
   return `${safeName}.gfxproject.json`;
 }
 
-function getShowLinks(sessionId, baseHref) {
+function getShowLinks(sessionId, baseHref, options = {}) {
   return {
-    gateway: buildShowViewUrl('gateway', sessionId, baseHref),
-    designer: buildShowViewUrl('designer', sessionId, baseHref),
-    operator: buildShowViewUrl('operator', sessionId, baseHref),
-    output: buildShowViewUrl('output', sessionId, baseHref)
+    gateway: buildShowViewUrl('gateway', sessionId, baseHref, options),
+    designer: buildShowViewUrl('designer', sessionId, baseHref, options),
+    operator: buildShowViewUrl('operator', sessionId, baseHref, options),
+    output: buildShowViewUrl('output', sessionId, baseHref, options)
   };
 }
 
-function buildShowViewUrl(view, sessionId, baseHref) {
-  const url = new URL(baseHref);
+function buildShowViewUrl(view, sessionId, baseHref, options = {}) {
+  const url = new URL(createTrustedAppUrl(baseHref, options));
   url.searchParams.set('view', view);
   url.searchParams.set('session', sessionId || 'demo');
   url.searchParams.delete('reset');
