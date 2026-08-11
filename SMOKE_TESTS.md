@@ -161,7 +161,9 @@ Run only after Render staging is intentionally configured with `PROJECT_PERSISTE
 - [ ] Cached `meta.persistedProjectId` alone does not make Designer/Operator render authoring state in a new app lifecycle.
 - [ ] Home does not flash temporary/local card state before persisted account cards load.
 - [ ] Home does not show first-login/default local content before saved account Shows appear.
-- [ ] Home persisted loading uses stable saved-Show placeholders and does not jump from a tiny/default state when saved cards arrive.
+- [ ] Home persisted loading uses one stable, account-neutral busy state with no fake Show cards or authored content.
+- [ ] A genuine empty-account state appears only after Project hydration completes.
+- [ ] Opening a persisted Show waits for hydration before mounting Designer or Operator; no stage-only or monitor-only intermediate surface appears.
 - [ ] Render cold-start/default `/api/sessions` state does not overwrite a restored persisted Project.
 - [ ] Remote session snapshots for a different persisted Project do not replace the currently opened Project.
 - [ ] Project switch/import/open does not flash stale Designer selected text, text-edit overlay, or previous Project canvas state.
@@ -665,13 +667,11 @@ Sequence workflow:
 
 - [ ] Sequence rows render.
 - [ ] Sequence row thumbnails render.
-- [ ] Add Graphic rows render.
-- [ ] Add Graphic thumbnails render.
-- [ ] Add Graphic plus adds the correct saved graphic to Sequence.
+- [ ] The removed Add Graphic section, plus control, and collapse control do not render.
+- [ ] Send to Show remains deferred; no replacement graphic-add workflow appears.
 - [ ] Row select selects the row without loading Preview.
 - [ ] Row Load loads Preview only.
 - [ ] Row delete removes only the Sequence row.
-- [ ] Removed saved graphic remains available in Add Graphic.
 - [ ] Sequence drag reorder works upward.
 - [ ] Sequence drag reorder works downward.
 - [ ] Sequence drag reorder works to top.

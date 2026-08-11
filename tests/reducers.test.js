@@ -29,7 +29,13 @@ import {
   renameGatewayShow,
   syncGatewayActiveShowFromSession
 } from '../gateway-show-model.js';
-import { getRouteFromUrl, getValidViews, getViewLinks, normalizeView } from '../router.js';
+import {
+  getRouteFromUrl,
+  getValidViews,
+  getViewLinks,
+  normalizeView,
+  shouldHandleInternalNavigationEvent
+} from '../router.js';
 import { createSessionStore, shouldApplyRemoteSnapshot } from '../session-store.js';
 import { isEmptyCanvasPointerTarget } from '../graphics-renderer.js';
 import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession as createDefaultSessionModel, createDefaultStarLayer, createDefaultTextLayer, getDefaultBrandSettings, getGraphicById, getRundownItemById, repairBrandSettings, repairSessionState } from '../session-model.js';
@@ -2294,16 +2300,23 @@ test('Persisted Home loading state avoids temporary local card flash', () => {
 
   assert.equal(model.mode, 'persisted');
   assert.equal(model.isLoading, true);
-  assert.equal(model.shows.length, 3);
-  assert.equal(model.shows.every((show) => show.isLoadingPlaceholder), true);
+  assert.equal(model.shows.length, 0);
   assert.match(markup, /Loading saved Shows\.\.\./);
-  assert.equal((markup.match(/data-gateway-show-loading/g) || []).length, 3);
-  assert.match(markup, /Saved to account/);
-  assert.match(markup, /Open Designer/);
-  assert.match(markup, /Open Operator/);
+  assert.equal((markup.match(/data-gateway-loading/g) || []).length, 1);
+  assert.match(markup, /aria-busy="true"/);
+  assert.doesNotMatch(markup, /Saved to account/);
+  assert.doesNotMatch(markup, /Open Designer|Open Operator|Open Output/);
+  assert.doesNotMatch(markup, /Saved graphics|Sequence items|Assets/);
   assert.doesNotMatch(markup, /Temporary/);
   assert.doesNotMatch(markup, /Export to keep/);
   assert.doesNotMatch(markup, /data-gateway-show-card/);
+  assert.doesNotMatch(markup, /No saved Shows yet/);
+});
+
+test('Internal navigation respects synchronous event ownership', () => {
+  assert.equal(shouldHandleInternalNavigationEvent({ defaultPrevented: false }), true);
+  assert.equal(shouldHandleInternalNavigationEvent({ defaultPrevented: true }), false);
+  assert.equal(shouldHandleInternalNavigationEvent(null), true);
 });
 
 test('Deferred persisted session store does not hydrate sessions or open SSE on construction', async (t) => {
@@ -2413,6 +2426,13 @@ test('Persisted authoring readiness is lifecycle based and not derived from cach
 
 test('Persisted surface loading and switch cleanup are wired before Project replacement', () => {
   const source = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
+  const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const openStart = source.indexOf('async function openPersistedProject');
+  const openEnd = source.indexOf('async function createLocalShowFromHome', openStart);
+  const openSource = source.slice(openStart, openEnd);
+  const gatewayClickStart = source.indexOf("refs.showList?.addEventListener('click'");
+  const gatewayClickEnd = source.indexOf('const controller = {', gatewayClickStart);
+  const gatewayClickSource = source.slice(gatewayClickStart, gatewayClickEnd);
 
   assert.match(source, /gatewayMode = 'persisted-loading';[\s\S]*renderPersistedGatewayLoading\(\);/);
   assert.match(source, /function renderPersistedGatewayLoading\(\)[\s\S]*getPersistedGatewayShowsLoadingViewModel\(\)/);
@@ -2422,6 +2442,14 @@ test('Persisted surface loading and switch cleanup are wired before Project repl
   assert.match(source, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*navigate\?\.\(view\);/);
   assert.match(source, /activeProjectId: isPersistedProjectSwitchPending \? null : activePersistedProjectId/);
   assert.match(source, /options\.onBeforeProjectSwitch\?\.\(\);[\s\S]*applyPersistedProjectImportText\(fileText, store, options\.projectApi, \{/);
+  assert.match(appSource, /async function handleInternalNavigation\(event\) \{\s*if \(!shouldHandleInternalNavigationEvent\(event\)\) return;/);
+  assert.ok(gatewayClickSource.indexOf('event.preventDefault();') > -1);
+  assert.ok(gatewayClickSource.indexOf('event.preventDefault();') < gatewayClickSource.indexOf('await openPersistedProject(showId, action);'));
+  assert.ok(openSource.indexOf('await projectApi.openProject(projectId)') < openSource.indexOf('await store.replaceSessionSeed(sessionSeed)'));
+  assert.ok(openSource.indexOf('await store.replaceSessionSeed(sessionSeed)') < openSource.indexOf('appContext?.markPersistedAuthoringReady?.()'));
+  assert.ok(openSource.indexOf('appContext?.markPersistedAuthoringReady?.()') < openSource.indexOf('navigate?.(view)'));
+  assert.equal((openSource.match(/navigate\?\.\(view\)/g) || []).length, 1);
+  assert.match(openSource, /if \(!result\?\.ok && !projectEnvelope\) \{[\s\S]*return false;[\s\S]*\}/);
 });
 
 test('Generic persisted Home to Operator navigation clears runtime before Operator first render', () => {
@@ -2436,7 +2464,7 @@ test('Generic persisted Home to Operator navigation clears runtime before Operat
   assert.match(source, /async function renderRoute\(nextRoute\) \{[\s\S]*await preparePersistedAuthoringNavigation\(nextRoute\);[\s\S]*viewController = createRouteController\(route\);/);
 });
 
-test('Designer and Operator Project switch cleanup clear transient surface state without ordinary rerender reset', () => {
+test('Designer Project switch cleanup remains while Operator has no obsolete graphic-bin selection state', () => {
   const source = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
 
   assert.match(source, /function clearDesignerTransientState\(\)[\s\S]*selectedLayerId = null;[\s\S]*editingTextLayerId = null;[\s\S]*editingTextDraft = null;[\s\S]*copiedDesignerLayer = null;[\s\S]*dragState = null;[\s\S]*resizeState = null;[\s\S]*rotationState = null;[\s\S]*clearDesignerUndoSnapshot\(\);/);
@@ -2444,8 +2472,7 @@ test('Designer and Operator Project switch cleanup clear transient surface state
   assert.match(source, /clearDesignerTransientState\(\)[\s\S]*classList\.remove\('is-dragging-layer', 'is-resizing-layer', 'is-rotating-layer'\)/);
   assert.match(source, /onBeforeProjectSwitch: clearDesignerTransientState/);
   assert.match(source, /destroy\(\) \{[\s\S]*clearDesignerTransientState\(\);[\s\S]*window\.removeEventListener\('pointermove'/);
-  assert.match(source, /function clearOperatorTransientState\(\)[\s\S]*selectedOperatorGraphicId = null;/);
-  assert.match(source, /onBeforeProjectSwitch: clearOperatorTransientState/);
+  assert.doesNotMatch(source, /selectedOperatorGraphicId|clearOperatorTransientState/);
   assert.doesNotMatch(source, /render\(session\) \{[\s\S]{0,120}clearDesignerTransientState\(\);/);
 });
 
@@ -4207,21 +4234,17 @@ test('Operator layout promotes Preview Program Live Controls and bottom Sequence
   assert.doesNotMatch(root.innerHTML, /Sequence \/ Rundown/);
 });
 
-test('Operator Sequence and Add Graphic render as sibling workflow sections', () => {
+test('Operator renders Sequence without the removed Add Graphic section', () => {
   const session = createDefaultSessionModel('operator-sibling-sections');
   const markup = renderOperatorGraphicBinMarkup(session);
   const sequenceStart = markup.indexOf('data-operator-collapsible-section="sequence"');
-  const addGraphicsStart = markup.indexOf('data-operator-collapsible-section="addGraphics"');
-  const sequenceMarkup = markup.slice(sequenceStart, addGraphicsStart);
 
   assert.ok(sequenceStart > -1);
-  assert.ok(addGraphicsStart > -1);
-  assert.ok(sequenceStart < addGraphicsStart);
   assert.match(markup, /operator-collapsible-section--sequence/);
-  assert.match(markup, /operator-collapsible-section--add-graphics/);
   assert.doesNotMatch(markup, /operator-sequence-tool--add/);
-  assert.doesNotMatch(sequenceMarkup, /data-operator-collapsible-section="addGraphics"/);
-  assert.doesNotMatch(sequenceMarkup, /data-add-rundown-graphic=/);
+  assert.doesNotMatch(markup, /Add Graphic/);
+  assert.doesNotMatch(markup, /data-operator-collapsible-section="addGraphics"/);
+  assert.doesNotMatch(markup, /data-add-rundown-graphic=/);
 });
 
 test('Operator layout keeps live controls below monitors without the old side rail', () => {
@@ -4713,22 +4736,33 @@ test('default session starts with blank Operator live state and saved graphics a
   assert.deepEqual(getOutputRenderState(session), { graphic: null, assets: null });
 });
 
-test('default Operator Add Graphic list remains populated with a blank Sequence', () => {
+test('default Operator keeps a visible blank Sequence without Add Graphic controls', () => {
   const session = createDefaultSessionModel('blank-sequence-ui');
   const markup = renderOperatorGraphicBinMarkup(session);
 
   assert.match(markup, /data-toggle-operator-section="sequence"/);
   assert.match(markup, /Sequence[\s\S]*0 items/);
   assert.match(markup, /operator-collapsible-section--sequence[\s\S]*data-toggle-operator-section="sequence"[\s\S]*No sequence items available\./);
-  assert.match(markup, /data-toggle-operator-section="addGraphics"/);
-  assert.match(markup, /Add Graphic[\s\S]*1 saved graphic/);
   assert.match(markup, /No sequence items available\./);
   assert.doesNotMatch(markup, /data-rundown-item-row=/);
-  assert.match(markup, /data-add-rundown-graphic="lower-third-demo"/);
-  assert.match(markup, /Demo Lower Third/);
+  assert.doesNotMatch(markup, /data-toggle-operator-section="addGraphics"/);
+  assert.doesNotMatch(markup, /data-add-rundown-graphic=/);
+  assert.doesNotMatch(markup, /Add Graphic/);
 });
 
-test('Operator Add Graphic remains unfiltered by Include in Show', () => {
+test('Operator keeps an empty Sequence visible when no saved graphics exist', () => {
+  const session = createDefaultSessionModel('operator-no-saved-graphics');
+  session.graphics = [];
+  session.operatorRundownItems = [];
+  const markup = renderOperatorGraphicBinMarkup(session);
+
+  assert.match(markup, /data-operator-collapsible-section="sequence"/);
+  assert.match(markup, /Sequence[\s\S]*0 items/);
+  assert.match(markup, /No sequence items available\./);
+  assert.doesNotMatch(markup, /No saved graphics available|Add Graphic|data-add-rundown-graphic=/);
+});
+
+test('Operator does not expose saved graphics outside Sequence', () => {
   const session = createDefaultSessionModel('operator-include-unfiltered');
   addSecondGraphic(session, {
     name: 'Designer Draft',
@@ -4741,13 +4775,11 @@ test('Operator Add Graphic remains unfiltered by Include in Show', () => {
   }), true);
   const markup = renderOperatorGraphicBinMarkup(session);
 
-  assert.match(markup, /data-add-rundown-graphic="lower-third-demo"/);
-  assert.match(markup, /data-add-rundown-graphic="second-graphic"/);
-  assert.match(markup, /Demo Lower Third/);
-  assert.match(markup, /Designer Draft/);
+  assert.doesNotMatch(markup, /data-add-rundown-graphic=/);
+  assert.doesNotMatch(markup, /Demo Lower Third|Designer Draft/);
 });
 
-test('Operator Sequence and Add Graphic sections render collapsed states without mutating session data', () => {
+test('Operator Sequence renders collapsed state without mutating session data', () => {
   const session = createDefaultSession('operator-collapsed-sections');
   addSecondGraphic(session);
   applyGraphicsAction(session, {
@@ -4758,20 +4790,17 @@ test('Operator Sequence and Add Graphic sections render collapsed states without
   const before = structuredClone(session);
 
   const sequenceCollapsed = renderOperatorGraphicBinMarkup(session, 'second-graphic', {
-    collapsedSections: { sequence: true, addGraphics: false }
+    collapsedSections: { sequence: true }
   });
-  const addCollapsed = renderOperatorGraphicBinMarkup(session, 'second-graphic', {
-    collapsedSections: { sequence: false, addGraphics: true }
+  const sequenceExpanded = renderOperatorGraphicBinMarkup(session, 'second-graphic', {
+    collapsedSections: { sequence: false }
   });
 
   assert.match(sequenceCollapsed, /data-toggle-operator-section="sequence"[\s\S]*aria-expanded="false"/);
   assert.match(sequenceCollapsed, /Sequence[\s\S]*2 items[\s\S]*Added: L3 - Host/);
   assert.doesNotMatch(sequenceCollapsed, /data-rundown-item-row="second-rundown"/);
-  assert.match(sequenceCollapsed, /data-add-rundown-graphic="second-graphic"/);
-  assert.match(addCollapsed, /data-toggle-operator-section="addGraphics"[\s\S]*aria-expanded="false"/);
-  assert.match(addCollapsed, /Add Graphic[\s\S]*2 saved graphics/);
-  assert.match(addCollapsed, /data-rundown-item-row="second-rundown"/);
-  assert.doesNotMatch(addCollapsed, /data-add-rundown-graphic="second-graphic"/);
+  assert.match(sequenceExpanded, /data-rundown-item-row="second-rundown"/);
+  assert.doesNotMatch(sequenceExpanded, /data-operator-collapsible-section="addGraphics"|data-add-rundown-graphic=/);
   assert.deepEqual(session, before);
 });
 
@@ -4782,7 +4811,7 @@ test('Adding while Sequence is collapsed updates item count and last-added heade
   });
 
   let markup = renderOperatorGraphicBinMarkup(session, 'second-graphic', {
-    collapsedSections: { sequence: true, addGraphics: false }
+    collapsedSections: { sequence: true }
   });
   assert.match(markup, /Sequence[\s\S]*0 items/);
   assert.equal(applyGraphicsAction(session, {
@@ -4791,12 +4820,12 @@ test('Adding while Sequence is collapsed updates item count and last-added heade
     item: { id: 'host-l3-row' }
   }), true);
   markup = renderOperatorGraphicBinMarkup(session, 'second-graphic', {
-    collapsedSections: { sequence: true, addGraphics: false }
+    collapsedSections: { sequence: true }
   });
 
   assert.match(markup, /Sequence[\s\S]*1 item[\s\S]*Added: L3 - Host/);
   assert.doesNotMatch(markup, /data-rundown-item-row="host-l3-row"/);
-  assert.match(markup, /data-add-rundown-graphic="second-graphic"/);
+  assert.doesNotMatch(markup, /data-add-rundown-graphic=/);
 });
 
 test('createRundownFromSavedGraphics creates saved graphic references only', () => {
@@ -5532,32 +5561,28 @@ test('operator rundown management controls render', () => {
   assert.doesNotMatch(binMarkup, /data-duplicate-rundown-item/);
   assert.doesNotMatch(binMarkup, /data-move-rundown-item/);
   assert.doesNotMatch(binMarkup, /data-rundown-add-graphic-select/);
-  assert.match(binMarkup, /data-add-rundown-graphic="second-graphic"/);
-  assert.match(binMarkup, /aria-label="Add Second Graphic to Sequence"/);
+  assert.doesNotMatch(binMarkup, /data-add-rundown-graphic=/);
+  assert.match(binMarkup, /data-rundown-item-row=/);
 });
 
-test('operator sequence workflow presents sibling Sequence and Add Graphic controls', () => {
+test('operator sequence workflow presents Sequence without a sibling graphic-add workflow', () => {
   const session = createDefaultSession('operator-layout-hierarchy');
   addSecondGraphic(session);
   const markup = renderOperatorGraphicBinMarkup(session, 'second-graphic');
 
   const rundownStart = markup.indexOf('data-surface-section="operator-rundown"');
-  const sourceStart = markup.indexOf('data-surface-section="operator-fast-actions"');
   const shortcutStart = markup.indexOf('data-operator-shortcut-help');
 
   assert.ok(rundownStart > -1);
-  assert.ok(sourceStart > rundownStart);
   assert.equal(shortcutStart, -1);
   assert.doesNotMatch(markup, /operator-rundown-live-actions/);
   assert.doesNotMatch(markup, /Read Next to Preview/);
   assert.match(markup, /operator-rundown-primary/);
   assert.match(markup, /operator-collapsible-section--sequence/);
-  assert.match(markup, /operator-collapsible-section--add-graphics/);
   assert.doesNotMatch(markup, /operator-sequence-tool--add/);
-  assert.match(markup, /Add Graphic/);
-  assert.match(markup, /aria-label="Saved Designer graphics"/);
-  assert.match(markup, /data-add-rundown-graphic="second-graphic"/);
-  assert.match(markup, /data-add-rundown-graphic="second-graphic"[\s\S]*>\+<\/button>/);
+  assert.doesNotMatch(markup, /Add Graphic/);
+  assert.doesNotMatch(markup, /aria-label="Saved Designer graphics"/);
+  assert.doesNotMatch(markup, /data-add-rundown-graphic=/);
   assert.doesNotMatch(markup, />Add to Sequence<\/button>/);
   assert.doesNotMatch(markup, /Saved Designer Graphic/);
   assert.doesNotMatch(markup, /Available Graphic/);
@@ -5894,8 +5919,8 @@ test('operator sequence row delete removes only that row and keeps source graphi
   assert.deepEqual(getOutputRenderState(session), outputBefore);
 
   const binMarkup = renderOperatorGraphicBinMarkup(session, 'second-graphic');
-  assert.match(binMarkup, /data-add-rundown-graphic="second-graphic"/);
-  assert.match(binMarkup, /Second Graphic/);
+  assert.doesNotMatch(binMarkup, /data-add-rundown-graphic=/);
+  assert.match(binMarkup, /data-toggle-operator-section="sequence"/);
 });
 
 test('operator Duplicate selected rundown item duplicates the reference only', () => {
@@ -6089,7 +6114,7 @@ test('Designer active graphic selection remains separate from rundown selection'
   assert.equal(session.selectedOperatorRundownItemId, 'rundown-item-lower-third-demo');
 });
 
-test('operator graphic bin view model and markup render saved graphics', () => {
+test('operator graphic bin view model retains saved graphics while markup stays Sequence-only', () => {
   const session = createDefaultSession('demo');
   addSecondGraphic(session);
   applyGraphicsAction(session, { type: 'setActiveDesignGraphic', graphicId: 'second-graphic' });
@@ -6107,13 +6132,10 @@ test('operator graphic bin view model and markup render saved graphics', () => {
   assert.doesNotMatch(markup, /data-operator-select-row="lower-third-demo"/);
   assert.doesNotMatch(markup, /data-operator-select-row="second-graphic"/);
   assert.doesNotMatch(markup, /data-load-row-preview="second-graphic"/);
-  assert.match(markup, /operator-add-graphic-row/);
-  assert.match(markup, /data-operator-graphic-thumbnail/);
-  assert.match(markup, /operator-graphic-thumb--text/);
+  assert.doesNotMatch(markup, /operator-add-graphic-row/);
   assert.doesNotMatch(markup, /resize-handle|designer-layer|data-layer-handle/);
-  assert.match(markup, /operator-fast-action-hotkey">2/);
-  assert.match(markup, /data-add-rundown-graphic="lower-third-demo"/);
-  assert.match(markup, /data-add-rundown-graphic="second-graphic"/);
+  assert.doesNotMatch(markup, /data-add-rundown-graphic=/);
+  assert.match(markup, /data-operator-collapsible-section="sequence"/);
   assert.doesNotMatch(markup, /data-read-next-preview/);
   assert.doesNotMatch(markup, /Read Next/);
 });
@@ -6238,7 +6260,7 @@ test('operator empty snapshot statuses remain clear and safe', () => {
   });
 });
 
-test('operator Add Graphic rows render saved graphics with compact add buttons', () => {
+test('operator saved graphics do not render an Add Graphic section or controls', () => {
   const session = createDefaultSession('demo');
   addSecondGraphic(session);
   const model = getOperatorGraphicBinViewModel(session, 'second-graphic');
@@ -6246,16 +6268,16 @@ test('operator Add Graphic rows render saved graphics with compact add buttons',
 
   assert.deepEqual(model.graphics.map((graphic) => graphic.id), ['lower-third-demo', 'second-graphic']);
   assert.equal(model.graphics.find((graphic) => graphic.id === 'second-graphic').selected, true);
-  assert.match(markup, /role="list" aria-label="Saved Designer graphics"/);
-  assert.match(markup, /data-operator-graphic-row="lower-third-demo"/);
-  assert.match(markup, /data-operator-graphic-row="second-graphic"/);
-  assert.match(markup, /data-add-rundown-graphic="lower-third-demo"[\s\S]*>\+<\/button>/);
-  assert.match(markup, /data-add-rundown-graphic="second-graphic"[\s\S]*>\+<\/button>/);
+  assert.doesNotMatch(markup, /aria-label="Saved Designer graphics"/);
+  assert.doesNotMatch(markup, /data-operator-graphic-row=/);
+  assert.doesNotMatch(markup, /data-add-rundown-graphic=/);
+  assert.doesNotMatch(markup, /data-toggle-operator-section="addGraphics"/);
+  assert.doesNotMatch(markup, /Add Graphic/);
   assert.doesNotMatch(markup, /data-operator-select-row/);
   assert.doesNotMatch(markup, /data-load-row-preview/);
 });
 
-test('operator Add Graphic plus action adds the correct saved graphic to Sequence', () => {
+test('underlying rundown add command still adds a saved graphic reference', () => {
   const session = createDefaultSession('demo');
   addSecondGraphic(session);
   const beforeLength = session.operatorRundownItems.length;

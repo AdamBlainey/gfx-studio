@@ -45,7 +45,7 @@
 
 - [ ] Preview / Program monitors render
 - [ ] Live Controls work: Next, Take, Swap, Clear Preview, Clear Program, Clear Both
-- [ ] Sequence rows and Add Graphic rows render thumbnails
+- [ ] Sequence rows render thumbnails; the separate Add Graphic section remains absent
 - [ ] Row select, Row Load, row delete, and Sequence drag reorder work
 - [ ] Preview / Program badges are accurate
 - [ ] Shortcuts card matches implemented shortcuts

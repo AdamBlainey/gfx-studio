@@ -1156,12 +1156,20 @@ function renderGatewayAccountControls(refs, appContext) {
 }
 
 export function renderGatewayShowListMarkup(model) {
+  if (model?.isLoading) {
+    return `
+      <div class="gateway-loading-state" data-gateway-loading role="status" aria-live="polite" aria-busy="true">
+        <span>Loading saved Shows...</span>
+      </div>
+    `;
+  }
+
   const shows = Array.isArray(model?.shows) ? model.shows : [];
   if (!shows.length) {
     return `<div class="empty-note">${escapeHtml(model?.emptyMessage || 'No local Shows yet.')}</div>`;
   }
 
-  return shows.map((show) => show.isLoadingPlaceholder ? renderGatewayShowLoadingPlaceholder(show) : `
+  return shows.map((show) => `
     <article class="gateway-show-item${show.isActive ? ' is-active' : ''}" data-gateway-show-card data-show-id="${escapeAttribute(show.id)}">
       <div class="gateway-show-item-heading">
         <div>
@@ -1209,41 +1217,6 @@ export function renderGatewayShowListMarkup(model) {
       </div>
     </article>
   `).join('');
-}
-
-function renderGatewayShowLoadingPlaceholder(show) {
-  return `
-    <article class="gateway-show-item gateway-show-item--loading" data-gateway-show-loading data-show-id="${escapeAttribute(show.id)}" aria-busy="true">
-      <div class="gateway-show-item-heading">
-        <div>
-          <div class="gateway-kicker">${escapeHtml(show.kickerLabel || 'Saved Show')}</div>
-          <h2>${escapeHtml(show.name || 'Loading saved Shows...')}</h2>
-        </div>
-        <div class="gateway-show-badges">
-          ${renderGatewayCardBadge(show.storageLabel || 'Saved to account')}
-        </div>
-      </div>
-      <div class="gateway-show-stats">
-        <div class="gateway-stat">
-          <span>${escapeHtml(show.savedGraphicCount)}</span>
-          <label>Saved graphics</label>
-        </div>
-        <div class="gateway-stat">
-          <span>${escapeHtml(show.sequenceItemCount)}</span>
-          <label>Sequence items</label>
-        </div>
-        <div class="gateway-stat">
-          <span>${escapeHtml(show.assetCount)}</span>
-          <label>Assets</label>
-        </div>
-      </div>
-      <div class="gateway-show-actions gateway-show-actions--primary" aria-hidden="true">
-        <span class="tool-btn primary is-disabled">Open Designer</span>
-        <span class="tool-btn is-disabled">Open Operator</span>
-        <span class="tool-btn is-disabled">Open Output</span>
-      </div>
-    </article>
-  `;
 }
 
 function renderGatewayCardBadge(label, modifier = '') {
@@ -2535,16 +2508,10 @@ function createOperatorController({ root, route, store, actions, appContext }) {
   const refs = mountOperatorView(root, {
     viewLinks: getAppViewLinks(route.sessionId, appContext)
   });
-  let selectedOperatorGraphicId = null;
   const sectionCollapseState = {
-    sequence: false,
-    addGraphics: false
+    sequence: false
   };
   let latestSession = store.getState();
-
-  function clearOperatorTransientState() {
-    selectedOperatorGraphicId = null;
-  }
 
   refs.readNextButton.addEventListener('click', () => actions.readNextRundownItemToPreview());
   refs.takeButton.addEventListener('click', () => actions.takePreview());
@@ -2559,9 +2526,7 @@ function createOperatorController({ root, route, store, actions, appContext }) {
     actions,
     appContext,
     projectApi: appContext?.projectApi,
-    onBeforeProjectSwitch: clearOperatorTransientState,
     onImported: (project, context = {}) => {
-      clearOperatorTransientState();
       if (context.persistedImport) {
         resetProjectSaveBaseline(store.getState());
         renderProjectSaveControls(refs, store.getState());
@@ -2587,7 +2552,6 @@ function createOperatorController({ root, route, store, actions, appContext }) {
       latestSession = session;
       const restoreMessage = getPersistedAuthoringRestoreMessage(session, appContext);
       if (restoreMessage) {
-        clearOperatorTransientState();
         renderOperatorRestoreState(refs, restoreMessage);
         return;
       }
@@ -2600,14 +2564,8 @@ function createOperatorController({ root, route, store, actions, appContext }) {
       updateProjectSaveStateFromSession(session);
       renderProjectNameControls(refs, session);
       renderProjectSaveControls(refs, session);
-      const model = getOperatorGraphicBinViewModel(session, selectedOperatorGraphicId);
-      selectedOperatorGraphicId = model.selectedGraphicId || null;
       renderGraphicBin(refs.graphicBin, session, actions, {
-        selectedGraphicId: selectedOperatorGraphicId,
         collapsedSections: sectionCollapseState,
-        onSelect: (graphicId) => {
-          selectedOperatorGraphicId = graphicId;
-        },
         rerender: () => controller.render(latestSession)
       });
       refs.shortcuts.innerHTML = renderOperatorShortcutHelpMarkup();
@@ -2618,7 +2576,6 @@ function createOperatorController({ root, route, store, actions, appContext }) {
       renderGraphicOrEmpty(refs.programRoot, session.programGraphic?.graphic, '', session.programGraphic?.assets);
     },
     destroy() {
-      clearOperatorTransientState();
       window.removeEventListener('keydown', handleOperatorWindowKeyDown);
       cleanupProjectWorkflowControls?.();
     }
@@ -2992,42 +2949,10 @@ export function renderOperatorRundownManagementMarkup(session, selectedGraphicId
   return '';
 }
 
-export function renderOperatorGraphicBinMarkup(session, selectedGraphicId = null, options = {}) {
-  const model = getOperatorGraphicBinViewModel(session, selectedGraphicId);
+export function renderOperatorGraphicBinMarkup(session, _selectedGraphicId = null, options = {}) {
   const sequenceCollapsed = !!options.collapsedSections?.sequence;
-  const addGraphicsCollapsed = !!options.collapsedSections?.addGraphics;
 
-  if (!model.graphics.length) {
-    return '<div class="empty-note">No saved graphics available.</div>';
-  }
-
-  return `
-    ${renderOperatorRundownMarkup(session, { collapsed: sequenceCollapsed })}
-    <section class="operator-collapsible-section operator-collapsible-section--add-graphics${addGraphicsCollapsed ? ' is-collapsed' : ''}" data-surface-section="operator-fast-actions" data-operator-collapsible-section="addGraphics" aria-label="Add saved graphics to sequence">
-      ${renderOperatorSectionHeaderMarkup({
-        id: 'addGraphics',
-        label: 'Add Graphic',
-        summary: `${model.graphics.length} saved ${model.graphics.length === 1 ? 'graphic' : 'graphics'}`,
-        collapsed: addGraphicsCollapsed
-      })}
-      ${addGraphicsCollapsed ? '' : `
-        <div class="operator-secondary-body" id="operator-section-addGraphics">
-          <div class="operator-add-graphic-list" role="list" aria-label="Saved Designer graphics">
-            ${model.graphics.map((graphic) => `
-              <div class="operator-add-graphic-row" role="listitem" data-operator-graphic-row="${escapeAttribute(graphic.id)}">
-                <div class="operator-add-graphic-summary">
-                  <span class="operator-fast-action-hotkey">${escapeHtml(graphic.hotkey)}</span>
-                  ${renderGraphicThumbnailMarkup(graphic.thumbnail, graphic.name)}
-                  <span class="operator-fast-action-name">${escapeHtml(graphic.name)}</span>
-                </div>
-                <button class="tool-btn operator-add-graphic-button" type="button" data-add-rundown-graphic="${escapeAttribute(graphic.id)}" title="Add to Sequence" aria-label="Add ${escapeAttribute(graphic.name)} to Sequence">+</button>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      `}
-    </section>
-  `;
+  return renderOperatorRundownMarkup(session, { collapsed: sequenceCollapsed });
 }
 
 export function handleOperatorRundownCommand(command, session, actions) {
@@ -3430,7 +3355,6 @@ function renderGraphicBin(root, session, actions, options = {}) {
   });
 
   const sectionToggleButtons = root.querySelectorAll('[data-toggle-operator-section]');
-  const addRundownButtons = root.querySelectorAll('[data-add-rundown-graphic]');
   const removeRundownButtons = root.querySelectorAll('[data-remove-rundown-item]');
   const duplicateRundownButton = root.querySelector('[data-duplicate-rundown-item]');
   const moveRundownButtons = root.querySelectorAll('[data-move-rundown-item]');
@@ -3528,15 +3452,6 @@ function renderGraphicBin(root, session, actions, options = {}) {
     });
   });
 
-  addRundownButtons.forEach((button) => {
-    button.addEventListener('click', async () => {
-      const graphicId = button.dataset.addRundownGraphic || options.selectedGraphicId;
-      options.onSelect?.(graphicId);
-      await runOperatorRundownCommand({ type: 'add', graphicId }, session, actions, {
-        rerender: options.rerender
-      });
-    });
-  });
   removeRundownButtons.forEach((button) => {
     button.addEventListener('click', async () => {
       const rundownItemId = button.dataset.removeRundownItem || session.selectedOperatorRundownItemId;
