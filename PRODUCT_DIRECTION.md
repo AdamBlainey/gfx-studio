@@ -66,7 +66,6 @@ Current Operator capabilities include:
 - Preview / Program workflow
 - Live Controls: Next, Take, Swap, Clear Preview, Clear Program, Clear Both
 - Sequence rows with thumbnails
-- Add Graphic rows with thumbnails
 - Row select
 - Row Load
 - Row delete
@@ -77,7 +76,7 @@ Current Operator capabilities include:
 Future Operator capabilities may include:
 
 - Guarded direct-to-Program / Read Program behavior
-- Graphic bins beyond the current Sequence/Add Graphic workflow
+- A deliberate Send to Show or other graphic-add workflow
 - Take
 - Clear
 - Sequences

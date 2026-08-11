@@ -1,7 +1,13 @@
 import { createGraphicsActions } from './graphics-actions.js';
 import { createAuthRedirectUrl } from './origin-policy.js';
 import { createProjectApiClient } from './project-api-client.js';
-import { buildViewUrl, getRoute, getRouteFromUrl, removeResetParam } from './router.js';
+import {
+  buildViewUrl,
+  getRoute,
+  getRouteFromUrl,
+  removeResetParam,
+  shouldHandleInternalNavigationEvent
+} from './router.js';
 import { createSessionStore } from './session-store.js';
 import {
   checkBetaInviteStatus,
@@ -480,6 +486,8 @@ function buildAuthenticatedGatewayUrl() {
 }
 
 async function handleInternalNavigation(event) {
+  if (!shouldHandleInternalNavigationEvent(event)) return;
+
   const link = event.target.closest('a[href]');
   if (!link || link.target === '_blank') return;
 

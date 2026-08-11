@@ -56,6 +56,10 @@ export function removeResetParam(baseHref = window.location.href) {
   return url.toString();
 }
 
+export function shouldHandleInternalNavigationEvent(event) {
+  return !event?.defaultPrevented;
+}
+
 function sanitizeSessionId(raw) {
   return String(raw).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-') || 'demo';
 }

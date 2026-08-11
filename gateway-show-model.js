@@ -123,24 +123,7 @@ export function getPersistedGatewayShowsLoadingViewModel() {
     isLoading: true,
     activeShowId: null,
     emptyMessage: 'Loading saved Shows...',
-    shows: Array.from({ length: 3 }, (_, index) => ({
-      id: `loading-saved-show-${index + 1}`,
-      name: 'Loading saved Shows...',
-      isActive: false,
-      isLoadingPlaceholder: true,
-      mode: 'persisted',
-      kickerLabel: 'Saved Show',
-      statusLabel: '',
-      sourceLabel: '',
-      storageLabel: 'Saved to account',
-      persistenceLabel: '',
-      savedGraphicCount: '...',
-      includedGraphicCount: null,
-      sequenceItemCount: '...',
-      assetCount: '...',
-      updatedAt: null,
-      links: {}
-    }))
+    shows: []
   };
 }
 
