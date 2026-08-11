@@ -16,26 +16,32 @@ The current direction is not a sports timer app. Sports timers, clocks, scores, 
 GFX Studio should preserve three permanent surfaces:
 
 - **Designer / Editor**: Canva-style graphic creation.
-- **Operator / Live Control**: Deko-inspired Preview/Program operation, graphic bins, Take / Clear, and fast live control.
+- **Operator / Live Control**: Deko-inspired Preview/Program operation, Sequence rows, Take / Clear, and fast live control.
 - **Clean Output / Renderer**: transparent encoder-facing browser output compatible with OBS, Wirecast, vMix, and similar tools.
 
 Designer and Operator are both now strong checkpoint surfaces. Output remains Program-only for MVP.
 
 Designer uses a bottom Graphics tray for saved project graphics and file-management actions, keeping the left rail focused on tools and properties.
 
-The next major milestone is a real end-to-end rehearsal:
+## Current Beta Status
 
-```txt
-Designer -> Operator -> Output
-```
+Pass 15 is closed at implementation checkpoint `2591d0b`, with 493/493 automated tests passing. The canonical private-beta application is [https://gfxstudio.mixup.live](https://gfxstudio.mixup.live), served by Render from `main`.
 
-After rehearsal findings are captured, project management and persistence information architecture should be planned deliberately. Persistence, backend, auth, and billing are not implemented yet.
+Invited users authenticate through Supabase magic links and open account-owned saved Shows from Home. `/api/projects` is the durable authoring source of truth; Preview, Program, Output, and transient UI state remain outside saved Projects. Save Show is explicit rather than automatic. Portable `.gfxproject.json` import/export remains available.
 
-Manual Show import/export exists as explicit file-based portability through `.gfxproject.json` files. The Show name can be edited in the Designer and Operator topbar, export filenames follow that Show name, and importing a Show restores the internal Project name while clearing Preview and Program runtime state. The file remains the GFX Studio Project format. This is not autosave, localStorage persistence, backend storage, authentication, billing, or a project management dashboard.
+Operator uses Sequence without the removed Add Graphic section. Send to Show remains deferred. Program Output remains unauthenticated, chromeless, and Program-only for browser sources.
+
+The next decision sequence is a deployed beta persistence rehearsal, an evidence-based beta-readiness audit, classification of findings, and selection of the next bounded pass. See `PASS_15_CANONICAL_DEPLOYMENT_CLOSEOUT.md`.
+
+## Historical Planning Record
+
+The pass documents referenced below preserve earlier planning and implementation checkpoints. Statements about what was not yet implemented describe those historical stages; use the Current Beta Status above, `DOCS_INDEX.md`, and the Pass 15 closeout for current behavior.
+
+Manual Show import/export exists as explicit file-based portability through `.gfxproject.json` files. The Show name can be edited in the Designer and Operator topbar, export filenames follow that Show name, and importing a Show restores the internal Project name while clearing Preview and Program runtime state. The file remains the GFX Studio Project format. At that checkpoint, this was not autosave, localStorage persistence, backend storage, authentication, billing, or a project management dashboard.
 
 The first local-only Home/Gateway plan is captured in `PASS_11A_LOCAL_PROJECT_SHOW_GATEWAY_PLAN.md`: user-facing Show language should wrap the existing internal Project schema before any backend/auth/dashboard implementation.
 
-A local Home prototype is available at `/?view=gateway&session=demo` and `/?view=home&session=demo`. It presents an in-memory multi-Show list for the current browser session, links each Show to Design / Operate / Output, and reuses the explicit `.gfxproject.json` import/export path. Create New Show, Duplicate, Rename, Delete, Import Show, Export Show, and per-card Export are local Home rehearsals only; the list is lost on refresh, and opening a Show replaces the current working session and clears Preview and Program runtime state. Template cards are visible as future direction, but only Blank Show is active; future templates are disabled placeholders. Designer and Operator currently share that active working Show; a future split between Active Design Show and Active Live Show may be needed before production live use. This is not autosave, durable persistence, localStorage persistence, backend storage, authentication, billing, workspaces, accounts, or a full project dashboard.
+A local Home prototype is available at `/?view=gateway&session=demo` and `/?view=home&session=demo`. It presents an in-memory multi-Show list for the current browser session, links each Show to Design / Operate / Output, and reuses the explicit `.gfxproject.json` import/export path. Create New Show, Duplicate, Rename, Delete, Import Show, Export Show, and per-card Export are local Home rehearsals only; the list is lost on refresh, and opening a Show replaces the current working session and clears Preview and Program runtime state. Template cards are visible as future direction, but only Blank Show is active; future templates are disabled placeholders. Designer and Operator currently share that active working Show; a future split between Active Design Show and Active Live Show may be needed. At that checkpoint, this was not autosave, durable persistence, localStorage persistence, backend storage, authentication, billing, workspaces, accounts, or a full project dashboard.
 
 Recent rehearsal UX notes are captured in `PASS_12A_DESIGNER_MULTI_SELECT_PLAN.md` and `PASS_12B_OPERATOR_FAST_ACCESS_KEYS_PLAN.md`. Multi-select and Deko-style Fast Access Keys are planned future passes, not current behavior.
 
@@ -83,6 +89,18 @@ Auth gate product framing polish is captured in `PASS_13D_AUTH_GATE_PRODUCT_FRAM
 
 Invite funnel admin visibility is captured in `PASS_13E_INVITE_FUNNEL_ADMIN_DASHBOARD.md`. The server exposes a token-protected, read-only `GET /api/admin/invite-funnel` endpoint for checking pending/invited private-preview requests. It requires a private `ADMIN_DASHBOARD_TOKEN`, returns only a minimized admin shape, and does not add approvals, telemetry, or Project persistence.
 
+Historical Pass 11 deployment wording is retained here for documentation-contract and timeline reference only; it is superseded by Current Beta Status and Deployment Status below.
+
+Online staging is live as a Render public-preview service. At that checkpoint, the app was treated as a Node-served preview shell: `npm start` served both the frontend and the shared session API/Server-Sent Events transport.
+
+There is no production persistence, backend storage, authentication, accounts, workspaces, or billing enabled on the public preview yet. Export a `.gfxproject.json` file to keep work. See `PASS_11I_DEPLOYMENT_READINESS_PLAN.md` for the historical deployment-readiness plan.
+
+Render's free instance may sleep after inactivity. The deployment was recorded in `PASS_11K_RENDER_STAGING_DEPLOYMENT.md`.
+
+The landing handoff used preview/staging CTA language, not login/signup language yet. Recommended CTA copy is `Open Studio Preview`. See `PASS_11L_MIXUP_LANDING_HANDOFF_PLAN.md`.
+
+The first target was a single Render Node Web Service. Use `npm start` as the start command and `/api/health` as the health check path. No required environment variables or secrets are needed for that historical public shell; Render supplies `PORT`. See `PASS_11J_RENDER_STAGING_PREP.md`.
+
 ## Local Run
 
 ```bash
@@ -93,25 +111,19 @@ The app and shared session transport run together on [http://localhost:8000](htt
 
 ## Deployment Status
 
-Online staging is live as a Render public-preview service. The current app should be treated as a Node-served preview shell: `npm start` serves both the frontend and the shared session API/Server-Sent Events transport.
+The canonical private beta is a Node-served Render application. `npm start` serves the frontend and shared server/API transport. Render deploys from `main`; `PUBLIC_APP_ENV=staging` remains intentional and Cloudflare remains DNS-only.
 
-Current Home/Show data is temporary and session-local unless the gated Supabase spike is explicitly configured for local testing. There is no production persistence, backend storage, authentication, accounts, workspaces, or billing enabled on the public preview yet. Export a `.gfxproject.json` file to keep work beyond the current preview session.
-
-See `PASS_11I_DEPLOYMENT_READINESS_PLAN.md` for the current deployment-readiness plan, safe exposure boundaries, and staging smoke checklist.
+Hosted authoring requires authentication and beta invite authorization. Account-owned Show persistence is enabled through Supabase Projects, while Program Output remains unauthenticated for browser-source use. There is no autosave, billing, team/workspace collaboration, or production-readiness claim.
 
 ### Current Staging URL
 
-Render staging is available at [https://gfx-studio.onrender.com](https://gfx-studio.onrender.com).
+Use [https://gfxstudio.mixup.live](https://gfxstudio.mixup.live) as the canonical beta URL. [https://gfx-studio.onrender.com](https://gfx-studio.onrender.com) remains available as the direct Render infrastructure/rollback origin.
 
-This is a staging/public-preview deployment, not production infrastructure. Render's free instance may sleep after inactivity, so first requests can cold-start slowly. Current data remains temporary/session-local on staging; export `.gfxproject.json` to keep work.
-
-See `PASS_11K_RENDER_STAGING_DEPLOYMENT.md` for the recorded deployment details and public smoke results.
+This remains a private staging beta, not production infrastructure. See `PASS_15_CANONICAL_DEPLOYMENT_CLOSEOUT.md` for the verified deployment boundary.
 
 ### Landing Page Handoff
 
-The intended marketing and entry page is [https://mixup.live/gfx-studio/](https://mixup.live/gfx-studio/). That landing page should hand trusted testers to the Render staging app with preview/staging CTA language, not login/signup language yet.
-
-Recommended CTA copy is `Open Studio Preview`. Keep the `.gfxproject.json` export note visible because persistence, auth, accounts, workspaces, billing, and production storage are not implemented. See `PASS_11L_MIXUP_LANDING_HANDOFF_PLAN.md`.
+The marketing and entry page is [https://mixup.live/gfx-studio/](https://mixup.live/gfx-studio/). It should send invited testers to the canonical beta app and direct non-invited users to Request Access, without implying general availability or production readiness.
 
 ### Release Notes
 
@@ -119,11 +131,7 @@ Public-preview release copy is maintained in [`docs/public/GFX_STUDIO_RELEASE_NO
 
 ### Render Staging Prep
 
-The first staging target is a single Render Node Web Service. Use `npm start` as the start command and `/api/health` as the health check path. No required environment variables or secrets are needed; Render supplies `PORT`.
-
-Current data remains temporary/session-local on staging. Export `.gfxproject.json` to keep work. See `PASS_11J_RENDER_STAGING_PREP.md`.
-
-When enabling invite-gated auth on Render, configure the required Supabase env vars through Render's private environment settings only. Do not commit or screenshot real values. See `PASS_12E_RENDER_INVITE_GATE_DEPLOYMENT_PREP.md`.
+The hosted beta remains a single Render Node Web Service using `npm start` and `/api/health`. Auth, invite gating, Project persistence, canonical origin, and Request Access notification configuration remain private Render environment settings. Do not commit or screenshot real values.
 
 ## Archive
 
