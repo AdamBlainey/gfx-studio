@@ -30,11 +30,7 @@ Operator is now a strong live-control checkpoint. It supports Preview / Program 
 
 Output remains Program-only for MVP. Designer edits and Operator Preview changes must not affect Output until Program changes through explicit Operator action.
 
-The next major milestone is a real end-to-end rehearsal:
-
-Designer -> Operator -> Output
-
-After rehearsal findings are captured, proceed toward project management / persistence information architecture. Do not bolt persistence onto the current session model without a plan.
+Pass 15 is closed at the canonical private-beta checkpoint. The next decision sequence is a deployed beta persistence rehearsal, an evidence-based beta-readiness audit, classification of findings, and only then selection of the next bounded implementation pass.
 
 ## Important Direction
 

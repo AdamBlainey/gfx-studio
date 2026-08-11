@@ -20,19 +20,19 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] `npm test` passes.
 - [ ] `git diff --check` passes.
 
-## Pass 15A Canonical Beta Domain Smoke
+## Pass 15 Canonical Beta Closeout Smoke
 
-- [ ] `/api/auth/config` returns `publicAppBaseUrl: "https://gfxstudio.mixup.live"` on hosted beta when Render env `APP_BASE_URL=https://gfxstudio.mixup.live` is configured.
-- [ ] `/api/auth/config` does not expose `SUPABASE_SECRET_KEY`, `RESEND_API_KEY`, notify recipient/from values, bearer tokens, cookies, or magic-link URLs.
-- [ ] Magic-link requests from the hosted beta use `https://gfxstudio.mixup.live` as the redirect origin while preserving the relative app route.
-- [ ] Magic-link callback lands on `https://gfxstudio.mixup.live` and the callback URL is cleaned after successful session handling.
-- [ ] Local development magic-link requests keep the active local origin, such as `http://localhost:<port>`.
-- [ ] Home, Designer, and Operator links presented to beta users use the canonical domain where hosted config permits.
-- [ ] Newly opened Output/browser-source links use the canonical domain where hosted config permits, preserve `view=output` and the existing `session` id, and do not create a new output identity.
-- [ ] Direct Render infrastructure URLs still load for deployment verification and rollback.
-- [ ] `?view=output&session=...` on the Render host still renders clean Output without an automatic redirect.
-- [ ] OBS Browser Source verifies the canonical Output URL before replacing any existing Render-host browser-source URL.
-- [ ] Wirecast browser/web source verifies the canonical Output URL before replacing any existing Render-host browser-source URL.
+- [x] `/api/auth/config` returns `publicAppBaseUrl: "https://gfxstudio.mixup.live"` on hosted beta with the configured canonical app base URL.
+- [x] `/api/auth/config` does not expose server-only keys, notification addresses, bearer tokens, cookies, or magic-link URLs.
+- [x] Magic-link requests and callbacks use `https://gfxstudio.mixup.live`, preserve the relative app route, and clean the callback URL after session handling.
+- [x] Local development keeps the active local origin.
+- [x] Home, Designer, Operator, and newly opened Output links use the canonical domain in hosted beta while preserving view/session identity.
+- [x] Direct Render infrastructure routes remain available for deployment verification and rollback, including clean Output without forced canonical redirect.
+- [x] Gateway persisted loading is account-neutral and renders no fake Project cards or authored content.
+- [x] Saved Shows open into complete Designer and Operator surfaces after hydration without fragmented intermediate paint.
+- [x] Operator Sequence is present and functional; Add Graphic is absent.
+- [x] Canonical Output remains chromeless and unauthenticated in browsers.
+- [x] OBS Browser Source and Wirecast browser/web source verification passed on canonical Output.
 
 ## Route / Session Smoke
 
@@ -123,14 +123,16 @@ Use these smoke tests to validate the current app before larger milestones. The 
 
 Run only after Render staging is intentionally configured with `PROJECT_PERSISTENCE_ENABLED=true`.
 
-- [x] Current staging URL is [https://gfx-studio.onrender.com](https://gfx-studio.onrender.com).
+- [x] Current canonical staging URL is [https://gfxstudio.mixup.live](https://gfxstudio.mixup.live); the Render hostname remains direct infrastructure/rollback access.
 - [x] Pass 14F unauthenticated hosted preflight was run.
 - [x] `/api/health` returns `{"ok":true}` after any Render cold start.
 - [x] `/api/projects` without bearer token returns `401 auth_required`.
 - [x] Home route renders the private-preview auth gate.
 - [x] Output route remains chrome-free and has no auth gate.
-- [ ] Hosted persistence is enabled and visible in the Render deployment. Pass 14F found this pending because hosted Home still showed Project saving is not enabled.
-- [ ] `PUBLIC_APP_ENV=staging` is reflected by `/api/auth/config`. Pass 14F found a non-staging public app environment.
+- [x] Hosted persistence is enabled and visible in the Render deployment.
+- [x] `PUBLIC_APP_ENV=staging` is reflected by `/api/auth/config` and remains intentional.
+- Historical finding: Pass 14F found this pending because hosted Home still showed Project saving is not enabled.
+- Historical finding: Pass 14F found a non-staging public app environment.
 - [ ] Required Render env vars are configured privately: `AUTH_REQUIRED=true`, `BETA_INVITE_REQUIRED=true`, `PROJECT_PERSISTENCE_ENABLED=true`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and `PUBLIC_APP_ENV=staging`.
 - [ ] `SUPABASE_SECRET_KEY` remains server-only and is not returned from `/api/auth/config`.
 - [ ] Supabase migration `0003_project_persistence_foundation.sql` is applied.
@@ -185,12 +187,12 @@ Run only after Render staging is intentionally configured with `PROJECT_PERSISTE
 
 ## Staging / Online Preview Smoke
 
-- [ ] Current staging URL is [https://gfx-studio.onrender.com](https://gfx-studio.onrender.com).
-- [ ] Health URL [https://gfx-studio.onrender.com/api/health](https://gfx-studio.onrender.com/api/health) returns `{"ok":true}`.
+- [ ] Direct Render infrastructure URL [https://gfx-studio.onrender.com](https://gfx-studio.onrender.com) remains available alongside the canonical beta URL.
+- [ ] Direct Render health URL [https://gfx-studio.onrender.com/api/health](https://gfx-studio.onrender.com/api/health) returns `{"ok":true}`.
 - [ ] Public/staging URL loads without local-only assumptions.
 - [ ] Render `/api/health` returns `{"ok":true}`.
 - [ ] Render free-tier cold start wakes successfully if the service slept.
-- [ ] `https://gfx-studio.onrender.com/?view=home&session=staging-smoke&reset=1` loads Home.
+- [ ] `https://gfx-studio.onrender.com/?view=home&session=staging-smoke&reset=1` loads Home for direct infrastructure verification.
 - [ ] `?view=home&session=staging-smoke&reset=1` loads Home.
 - [ ] `?view=gateway&session=staging-smoke` loads the same Home surface.
 - [ ] `?view=designer&session=staging-smoke` loads Designer.
@@ -769,5 +771,5 @@ Run the fuller script in `PASS_10K_REHEARSAL_CHECKLIST_AND_BETA_GAPS.md` before 
 
 - [ ] Exact Designer/Operator drag insertion-marker parity remains deferred unless a future pass proves it without breaking reorder.
 - [ ] Sports widgets/clocks/scores are future Elements/modules, not current MVP smoke.
-- [ ] Home/Designer/Operator UI wiring to persisted Projects is not implemented and should not be smoke-tested as if it exists.
+- [ ] Autosave, teams/workspaces, storage/CDN, and wider-beta production hardening remain deferred.
 - [ ] True rendered thumbnail/cache architecture is deferred until project model planning.

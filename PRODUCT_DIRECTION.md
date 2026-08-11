@@ -157,7 +157,7 @@ Current doctrine:
 - Take freezes Operator Preview into Program.
 - Output renders Program only.
 - Timers, clocks, scorebugs, and sports modules should return later as Elements/widgets, not as the MVP center.
-- Project management and persistence are upcoming planning work, not implemented architecture.
+- Account-owned Project persistence is implemented for invited beta authoring; autosave, teams/workspaces, storage/CDN, and production hardening remain deferred.
 
 The saved graphics and project/show planning bridge is captured in `PASS_5A_PROJECT_GRAPHICS_PLAN.md`.
 

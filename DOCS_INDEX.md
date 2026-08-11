@@ -12,19 +12,23 @@ Read these first when orienting in the repo:
 - `KNOWN_RISKS.md` - active risks and safety boundaries.
 - `WORKFLOW.md` - sprint and trusted-preview workflow.
 - `SMOKE_TESTS.md` - current smoke checklist.
-- `PASS_14_PROJECT_PERSISTENCE_CLOSEOUT.md` - current persistence and beta closeout.
+- `PASS_15_CANONICAL_DEPLOYMENT_CLOSEOUT.md` - current canonical beta deployment closeout.
+- `PASS_14_PROJECT_PERSISTENCE_CLOSEOUT.md` - persistence foundation closeout.
 - `DOC_CLEANUP_INVENTORY_AND_MOVE_PLAN.md` - cleanup inventory and future move plan.
 
 ## Current Beta / Persistence Context
 
-Pass 14 is the current beta persistence baseline as of:
+Pass 15 is the current canonical beta baseline as of:
 
-- `a1f3ed0` - Merge Pass 14 project persistence foundation.
-- `542d67d` - Add Pass 14 persistence closeout.
-- `827367b` - Add documentation cleanup inventory.
+- `e1681e6` - Merge Pass 15A canonical domain readiness.
+- `3b345f3` - Fix persisted surface initialization.
+- `2591d0b` - Merge Pass 15A.1 UI initialization hotfix.
+- Automated baseline: 493/493 tests passing at implementation close.
 
 Most important current docs:
 
+- `PASS_15_CANONICAL_DEPLOYMENT_CLOSEOUT.md`
+- `PASS_15A_CANONICAL_BETA_DOMAIN_READINESS.md`
 - `PASS_14_PROJECT_PERSISTENCE_CLOSEOUT.md`
 - `PASS_14A_PROJECT_PERSISTENCE_ARCHITECTURE_PLAN.md`
 - `PASS_14B_PROJECT_SCHEMA_API_RLS_FOUNDATION.md`
@@ -39,13 +43,15 @@ Current source-of-truth rules:
 - `/api/sessions` is runtime/live transport only.
 - Preview, Program, and Output state must not be saved in Projects.
 - Output remains Program-only and chrome-free.
+- The canonical private-beta app is `https://gfxstudio.mixup.live`.
+- Render deploys from `main`; `PUBLIC_APP_ENV=staging` and Cloudflare DNS-only are intentional.
 - Request Access notifies `beta@mixup.live` via Resend when configured.
 
 ## Historical Pass Docs
 
 Root `PASS_*.md` files are institutional memory. They explain why decisions were made and what was true at the time of each pass.
 
-Older pass docs may contain stale claims that were correct when written. Do not treat an old pass doc as current behavior unless it is confirmed by `README.md`, `SMOKE_TESTS.md`, or `PASS_14_PROJECT_PERSISTENCE_CLOSEOUT.md`.
+Older pass docs may contain stale claims that were correct when written. Do not treat an old pass doc as current behavior unless it is confirmed by `README.md`, `SMOKE_TESTS.md`, or `PASS_15_CANONICAL_DEPLOYMENT_CLOSEOUT.md`.
 
 Do not delete historical pass docs casually. Some are directly referenced by tests, root docs, or other pass docs.
 
@@ -62,7 +68,7 @@ These are planning references, not necessarily implemented behavior:
 - `PASS_11P_LIGHTWEIGHT_TELEMETRY_PLAN.md`
 - `PASS_11Q_H2R_FEEDBACK_AND_BETA_AUTH_ROADMAP.md`
 
-Use them for product direction and future scope, then verify current behavior in code, tests, `SMOKE_TESTS.md`, and current Pass 14 docs.
+Use them for product direction and future scope, then verify current behavior in code, tests, `SMOKE_TESTS.md`, and the current Pass 15 closeout.
 
 ## Public Docs
 
@@ -87,6 +93,6 @@ The goal is to improve discoverability before changing file paths.
 
 - Keep root operational docs stable unless they are deliberately re-scoped.
 - Do not move test-referenced docs without updating tests.
-- Do not move current Pass 14 beta docs until early beta feedback starts or the team deliberately re-scopes docs.
+- Do not move current Pass 14 persistence or Pass 15 beta docs until beta feedback starts or the team deliberately re-scopes docs.
 - Do not touch `archive/sports-timer-prototype`.
 - Run `npm test`, `git diff --check`, and `git status --short archive/sports-timer-prototype` after docs changes.
