@@ -21,7 +21,7 @@ GFX Studio should preserve three permanent surfaces:
 
 Designer and Operator are both now strong checkpoint surfaces. Output remains Program-only for MVP.
 
-Designer uses a bottom Graphics tray for saved project graphics and file-management actions, keeping the left rail focused on tools and properties.
+Designer uses a bottom Graphics tray for saved project graphics and file-management actions, keeping the left rail focused on tools and properties. **Add to Sequence** adds one reference to the active graphic without loading Preview, changing Program, or switching surfaces; each deliberate activation may add another occurrence.
 
 ## Current Beta Status
 
@@ -29,7 +29,7 @@ Pass 15 is closed at implementation checkpoint `2591d0b`, with 493/493 automated
 
 Invited users authenticate through Supabase magic links and open account-owned saved Shows from Home. `/api/projects` is the durable authoring source of truth; Preview, Program, Output, and transient UI state remain outside saved Projects. Save Show is explicit rather than automatic. Portable `.gfxproject.json` import/export remains available.
 
-Operator uses Sequence without the removed Add Graphic section. Send to Show remains deferred. Program Output remains unauthenticated, chromeless, and Program-only for browser sources.
+Operator uses Sequence without the removed Add Graphic section. Designer's Add to Sequence is the explicit population path, and Save Show is required to keep those Sequence changes durably. Send to Show remains deferred. Program Output remains unauthenticated, chromeless, and Program-only for browser sources.
 
 The next decision sequence is a deployed beta persistence rehearsal, an evidence-based beta-readiness audit, classification of findings, and selection of the next bounded pass. See `PASS_15_CANONICAL_DEPLOYMENT_CLOSEOUT.md`.
 

@@ -71,7 +71,7 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Topbar navigation remains readable and import/export controls remain usable at 1440, 1280, 1100, and 1024 desktop widths.
 - [ ] Active card name and saved-graphics count sync after Designer edits.
 - [ ] Active card Included count syncs after Include in Show toggles.
-- [ ] Active card Sequence count syncs after Operator adds/deletes/reorders Sequence rows.
+- [ ] Active card Sequence count syncs after Designer Add to Sequence and Operator delete/reorder actions.
 - [ ] Non-active Show cards do not mutate when the active Show is edited.
 - [ ] Export from a non-active Show exports that Show's Project data.
 - [ ] Output remains chrome-free and Program-only.
@@ -96,13 +96,15 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Designer/Operator topbar does not show a separate Rename button.
 - [ ] Saved Show status starts as `Saved`.
 - [ ] Edit a text layer; status changes to `Unsaved changes`.
+- [ ] Designer Add to Sequence adds one reference to the active graphic and changes status to `Unsaved changes` without changing Preview, Program, or Output.
+- [ ] A second deliberate Add to Sequence activation adds a second occurrence; one activation never adds multiple rows.
 - [ ] Rename the persisted Show in the Designer or Operator topbar; status changes to `Unsaved changes`.
 - [ ] Click `Save Show`; status changes to `Saving...` and then `Saved`.
 - [ ] Refresh, sign out, sign back in, and reopen the same Show; the saved text edit and renamed Show name persist.
 - [ ] Confirm the renamed Show name appears in the Home card, topbar, exported filename, and exported JSON.
 - [ ] Open Operator from a saved Show loads Sequence/source state with Preview/Program clear.
 - [ ] Operator topbar shows editable Show name, Save Show/status, cog Show menu icon, and user account icon.
-- [ ] Add or reorder Operator Sequence rows; status changes to `Unsaved changes`.
+- [ ] Add a row from Designer or reorder Operator Sequence rows; status changes to `Unsaved changes`.
 - [ ] Click `Save Show`; refresh and reopen the same Show; Sequence changes persist.
 - [ ] Load Preview, Take, Swap, Clear Preview, Clear Program, and Clear Both do not mark durable save state dirty by themselves.
 - [ ] Reopen the same saved Show and confirm Preview/Program are clear.
@@ -203,7 +205,7 @@ Run only after Render staging is intentionally configured with `PROJECT_PERSISTE
 - [ ] Import Show accepts a `.gfxproject.json` file.
 - [ ] Export Show downloads a `.gfxproject.json` file.
 - [ ] Designer can create Text, Rectangle, and Image layers.
-- [ ] Operator can add a graphic to Sequence, Load it to Preview, and Take it to Program.
+- [ ] Designer can add a graphic to Sequence; Operator can Load it to Preview and Take it to Program.
 - [ ] Output is chrome-free and Program-only.
 - [ ] Preview changes do not change Output.
 - [ ] Take changes Output because Program changes.
@@ -553,6 +555,11 @@ Graphics and Elements:
 - [ ] Graphics tray uses inner vertical scrolling only after many graphics exceed its larger max height.
 - [ ] Graphics cards can open/select saved graphics.
 - [ ] Graphics cards can rename, duplicate, and delete safely.
+- [ ] Add to Sequence is visible for the active graphic and supports mouse and keyboard activation.
+- [ ] Add to Sequence is disabled when no valid graphic is selected.
+- [ ] Each Add to Sequence activation adds exactly one reference and stays in Designer.
+- [ ] Add to Sequence feedback says the item was added and that Save Show is required to keep Sequence changes.
+- [ ] Include in Show is clearly labeled as metadata and does not populate Sequence.
 - [ ] New Graphic works.
 - [ ] Elements section renders starter graphics.
 - [ ] Starter Elements create normal editable graphics.
@@ -636,6 +643,7 @@ Output isolation:
 - [ ] Designer edits do not change Program.
 - [ ] Designer edits do not change Output.
 - [ ] Designer layer reorder does not mutate Preview, Program, or Output.
+- [ ] Designer Add to Sequence does not mutate the source graphic, Preview, Program, Output, runtime session identity, or persisted Project identity.
 
 ## Responsive Designer Smoke
 
@@ -670,7 +678,8 @@ Sequence workflow:
 - [ ] Sequence rows render.
 - [ ] Sequence row thumbnails render.
 - [ ] The removed Add Graphic section, plus control, and collapse control do not render.
-- [ ] Send to Show remains deferred; no replacement graphic-add workflow appears.
+- [ ] Empty Sequence guidance directs users to Designer Add to Sequence.
+- [ ] Send to Show remains deferred; no Send to Show control appears.
 - [ ] Row select selects the row without loading Preview.
 - [ ] Row Load loads Preview only.
 - [ ] Row delete removes only the Sequence row.
@@ -759,7 +768,7 @@ Run the fuller script in `PASS_10K_REHEARSAL_CHECKLIST_AND_BETA_GAPS.md` before 
 - [ ] Reuse an uploaded image from Image Bin after deleting its layer.
 - [ ] Copy/paste a layer and confirm the duplicate is offset.
 - [ ] Reorder Designer layers and confirm canvas order.
-- [ ] Build a Sequence in Operator from saved graphics.
+- [ ] Build a Sequence with Designer Add to Sequence, then open Operator.
 - [ ] Reorder Sequence rows and confirm top/bottom drops.
 - [ ] Load rows to Preview.
 - [ ] Use Next, Take, Swap, Clear Preview, Clear Program, and Clear Both.

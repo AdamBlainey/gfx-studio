@@ -41,8 +41,11 @@ import { isEmptyCanvasPointerTarget } from '../graphics-renderer.js';
 import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession as createDefaultSessionModel, createDefaultStarLayer, createDefaultTextLayer, getDefaultBrandSettings, getGraphicById, getRundownItemById, repairBrandSettings, repairSessionState } from '../session-model.js';
 import {
   createGraphicLibraryCreatePayload,
+  activateDesignerAddToSequence,
+  bindDesignerAddToSequenceControl,
   createImageLayerFromAsset,
   getDesignerBrandViewModel,
+  getDesignerAddToSequenceViewModel,
   getDefaultImageLayerBounds,
   getDesignerStarterPresetViewModel,
   getDesignerLayerStackLayers,
@@ -97,6 +100,7 @@ import {
   renderGraphicLibraryMarkup,
   renderDesignerElementsMarkup,
   renderDesignerBrandCardMarkup,
+  updateDesignerAddToSequenceControl,
   getDesignerImageBinViewModel,
   renderDesignerImageBinMarkup,
   renderDesignerContextToolbarMarkup,
@@ -744,6 +748,38 @@ function createMarkupRoot() {
   return {
     innerHTML: '',
     querySelector: () => null
+  };
+}
+
+function createInteractiveButton() {
+  const listeners = new Map();
+  const attributes = new Map();
+
+  return {
+    disabled: false,
+    title: '',
+    addEventListener(type, listener) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(listener);
+    },
+    removeEventListener(type, listener) {
+      listeners.get(type)?.delete(listener);
+    },
+    setAttribute(name, value) {
+      attributes.set(name, String(value));
+    },
+    getAttribute(name) {
+      return attributes.get(name) || null;
+    },
+    listenerCount(type) {
+      return listeners.get(type)?.size || 0;
+    },
+    async click() {
+      if (this.disabled) return;
+      for (const listener of listeners.get('click') || []) {
+        await listener({ type: 'click', currentTarget: this });
+      }
+    }
   };
 }
 
@@ -2551,6 +2587,155 @@ test('Project save dirty fingerprint detects Operator Sequence authoring edits',
   assert.notEqual(getProjectDirtyFingerprint(session), savedFingerprint);
 });
 
+test('Designer Add to Sequence control is accessible, bounded to the active graphic, and binds once', async () => {
+  const session = createDefaultSessionModel('designer-add-to-sequence');
+  session.meta.persistedProjectId = 'project-designer-sequence';
+  const button = createInteractiveButton();
+  const feedback = [];
+  let dispatchCount = 0;
+  const baselineFingerprint = getProjectDirtyFingerprint(session);
+  const activeBefore = session.activeDesignGraphicId;
+  const sessionIdBefore = session.id;
+  const projectIdBefore = session.meta.persistedProjectId;
+  const sourceGraphicBefore = structuredClone(getGraphicById(session, activeBefore));
+  const previewBefore = structuredClone(session.operatorPreviewGraphic);
+  const programBefore = structuredClone(session.programGraphic);
+  const outputBefore = structuredClone(getOutputRenderState(session));
+  const actions = {
+    addGraphicToRundown(graphicId) {
+      dispatchCount += 1;
+      return applyGraphicsAction(session, { type: 'addGraphicToRundown', graphicId });
+    }
+  };
+
+  const model = updateDesignerAddToSequenceControl(button, session);
+  assert.equal(model.graphicId, activeBefore);
+  assert.equal(model.disabled, false);
+  assert.equal(button.disabled, false);
+  assert.equal(button.getAttribute('aria-label'), 'Add Demo Lower Third to Sequence');
+  assert.equal(button.title, 'Add Demo Lower Third to the Operator Sequence');
+
+  const cleanup = bindDesignerAddToSequenceControl(button, {
+    getSession: () => session,
+    actions,
+    onAdded: () => feedback.push('Added to Sequence. Save Show to keep Sequence changes.')
+  });
+  updateDesignerAddToSequenceControl(button, session);
+  updateDesignerAddToSequenceControl(button, session);
+  assert.equal(button.listenerCount('click'), 1);
+
+  await button.click();
+  assert.equal(dispatchCount, 1);
+  assert.equal(session.operatorRundownItems.length, 1);
+  assert.equal(session.operatorRundownItems[0].sourceGraphicId, activeBefore);
+  assert.notEqual(getProjectDirtyFingerprint(session), baselineFingerprint);
+  assert.deepEqual(feedback, ['Added to Sequence. Save Show to keep Sequence changes.']);
+  assert.equal(session.activeDesignGraphicId, activeBefore);
+  assert.equal(session.id, sessionIdBefore);
+  assert.equal(session.meta.persistedProjectId, projectIdBefore);
+  assert.deepEqual(getGraphicById(session, activeBefore), sourceGraphicBefore);
+  assert.deepEqual(session.operatorPreviewGraphic, previewBefore);
+  assert.deepEqual(session.programGraphic, programBefore);
+  assert.deepEqual(getOutputRenderState(session), outputBefore);
+
+  await button.click();
+  assert.equal(dispatchCount, 2);
+  assert.equal(session.operatorRundownItems.length, 2);
+  assert.equal(session.operatorRundownItems[1].sourceGraphicId, activeBefore);
+  assert.notEqual(session.operatorRundownItems[0].id, session.operatorRundownItems[1].id);
+
+  cleanup();
+  assert.equal(button.listenerCount('click'), 0);
+  await button.click();
+  assert.equal(dispatchCount, 2);
+});
+
+test('Designer Add to Sequence is disabled and inert without a valid active graphic', async () => {
+  const session = createDefaultSessionModel('designer-add-invalid');
+  session.activeDesignGraphicId = 'missing-graphic';
+  const button = createInteractiveButton();
+  let dispatchCount = 0;
+  const actions = {
+    addGraphicToRundown() {
+      dispatchCount += 1;
+      return true;
+    }
+  };
+
+  assert.deepEqual(getDesignerAddToSequenceViewModel(session), {
+    graphic: null,
+    graphicId: '',
+    disabled: true,
+    accessibleName: 'Add selected graphic to Sequence',
+    title: 'Select a graphic to add it to Sequence'
+  });
+  updateDesignerAddToSequenceControl(button, session);
+  assert.equal(button.disabled, true);
+  assert.equal(await activateDesignerAddToSequence(session, actions), false);
+  assert.equal(dispatchCount, 0);
+});
+
+test('Designer create edit add save reopen Operator load Take journey reaches Program and Output', async () => {
+  const session = createDefaultSessionModel('designer-sequence-journey');
+  session.meta.persistedProjectId = 'project-designer-sequence-journey';
+  const libraryActions = createLibraryActions(session);
+
+  assert.equal(handleGraphicLibraryCommand({
+    type: 'create',
+    id: 'journey-graphic'
+  }, session, libraryActions), true);
+  assert.equal(session.activeDesignGraphicId, 'journey-graphic');
+  assert.equal(applyGraphicsAction(session, {
+    type: 'addTextLayer',
+    graphicId: 'journey-graphic',
+    layer: createDefaultTextLayer({ id: 'journey-text', text: 'Journey graphic' })
+  }), true);
+
+  const addButton = createInteractiveButton();
+  updateDesignerAddToSequenceControl(addButton, session);
+  const cleanup = bindDesignerAddToSequenceControl(addButton, {
+    getSession: () => session,
+    actions: createOperatorActions(session)
+  });
+  await addButton.click();
+  cleanup();
+  assert.equal(session.operatorRundownItems.length, 1);
+  assert.equal(session.operatorRundownItems[0].sourceGraphicId, 'journey-graphic');
+
+  const savePayload = createProjectSaveRequestPayload(session);
+  assert.equal(savePayload.project.savedGraphics.some((graphic) => graphic.id === 'journey-graphic'), true);
+  assert.equal(savePayload.project.operatorSequences[0].items[0].graphicId, 'journey-graphic');
+
+  const reopened = importProjectToSessionSeed(savePayload.project);
+  assert.equal(reopened.ok, true);
+  const reopenedSession = repairSessionState({
+    ...reopened.sessionSeed,
+    meta: {
+      ...reopened.sessionSeed.meta,
+      persistedProjectId: session.meta.persistedProjectId
+    }
+  }, session.id);
+  const [row] = reopenedSession.operatorRundownItems;
+  assert.equal(getGraphicById(reopenedSession, 'journey-graphic').layers[0].text, 'Journey graphic');
+  assert.equal(row.sourceGraphicId, 'journey-graphic');
+
+  const links = getViewLinks(reopenedSession.id, `http://localhost:8000/?view=designer&session=${reopenedSession.id}`);
+  assert.match(links.operator, new RegExp(`view=operator&session=${reopenedSession.id}`));
+  const designerRoot = createMarkupRoot();
+  mountDesignerView(designerRoot, { viewLinks: links });
+  assert.match(designerRoot.innerHTML, new RegExp(`href="${links.operator.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>Operate<`));
+  const operatorMarkup = renderOperatorGraphicBinMarkup(reopenedSession);
+  assert.match(operatorMarkup, new RegExp(`data-load-rundown-preview="${row.id}"`));
+  assert.doesNotMatch(operatorMarkup, /data-add-rundown-graphic=|Add Graphic|Send to Show/);
+
+  const operatorActions = createOperatorActions(reopenedSession);
+  assert.equal(handleOperatorRundownCommand({ type: 'load', rundownItemId: row.id }, reopenedSession, operatorActions), true);
+  assert.equal(reopenedSession.operatorPreviewGraphic.sourceGraphicId, 'journey-graphic');
+  assert.equal(operatorActions.takePreview(), true);
+  assert.equal(reopenedSession.programGraphic.sourceGraphicId, 'journey-graphic');
+  assert.equal(getOutputRenderState(reopenedSession).graphic.id, 'journey-graphic');
+});
+
 test('Project save status model distinguishes persisted and temporary Shows', () => {
   const localSession = createDefaultSession('local-save-status');
   const persistedSession = createDefaultSession('persisted-save-status');
@@ -3365,6 +3550,8 @@ test('Designer bottom Graphics tray contains the project graphic library target'
   assert.match(root.innerHTML, /class="designer-graphics-tray"/);
   assert.match(root.innerHTML, /class="designer-graphics-tray-body"/);
   assert.match(root.innerHTML, /<h2>Graphics<\/h2>/);
+  assert.match(root.innerHTML, /<button[\s\S]*type="button"[\s\S]*data-designer-add-to-sequence[\s\S]*aria-label="Add selected graphic to Sequence"[\s\S]*disabled[\s\S]*>Add to Sequence<\/button>/);
+  assert.doesNotMatch(root.innerHTML, /Send to Show/);
 });
 
 test('Designer Brand card markup renders typography and element defaults', () => {
@@ -4313,9 +4500,9 @@ test('graphic library view model and markup render saved graphics', () => {
   assert.match(markup, /data-graphic-card-action="delete"/);
   assert.match(markup, /data-graphic-card-include/);
   assert.match(markup, /data-graphic-card-include-in-show/);
-  assert.match(markup, /Include in Show/);
+  assert.match(markup, />Include in Show metadata<\/span>/);
   assert.match(markup, /aria-label="Include in Show metadata only: Demo Lower Third"/);
-  assert.match(markup, /title="Include in Show metadata only; Operator filtering is deferred"/);
+  assert.match(markup, /title="Metadata only; use Add to Sequence to make this graphic available to Operator"/);
   assert.match(markup, /data-graphic-id="second-graphic"/);
   assert.match(markup, /class="graphic-card is-active"/);
   assert.match(markup, /data-generic-graphic-thumbnail/);
@@ -4742,8 +4929,8 @@ test('default Operator keeps a visible blank Sequence without Add Graphic contro
 
   assert.match(markup, /data-toggle-operator-section="sequence"/);
   assert.match(markup, /Sequence[\s\S]*0 items/);
-  assert.match(markup, /operator-collapsible-section--sequence[\s\S]*data-toggle-operator-section="sequence"[\s\S]*No sequence items available\./);
-  assert.match(markup, /No sequence items available\./);
+  assert.match(markup, /operator-collapsible-section--sequence[\s\S]*data-toggle-operator-section="sequence"[\s\S]*No sequence items yet\. Add a graphic to the Sequence from Designer\./);
+  assert.match(markup, /No sequence items yet\. Add a graphic to the Sequence from Designer\./);
   assert.doesNotMatch(markup, /data-rundown-item-row=/);
   assert.doesNotMatch(markup, /data-toggle-operator-section="addGraphics"/);
   assert.doesNotMatch(markup, /data-add-rundown-graphic=/);
@@ -4758,7 +4945,7 @@ test('Operator keeps an empty Sequence visible when no saved graphics exist', ()
 
   assert.match(markup, /data-operator-collapsible-section="sequence"/);
   assert.match(markup, /Sequence[\s\S]*0 items/);
-  assert.match(markup, /No sequence items available\./);
+  assert.match(markup, /No sequence items yet\. Add a graphic to the Sequence from Designer\./);
   assert.doesNotMatch(markup, /No saved graphics available|Add Graphic|data-add-rundown-graphic=/);
 });
 
