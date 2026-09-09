@@ -42,6 +42,7 @@ Current Designer capabilities include:
 - 16:9 canvas
 - Brand typography and per-element defaults
 - Graphics card browser
+- Add the active graphic to Operator Sequence by reference
 - Elements section
 - Text layers
 - Image layers and Image Bin reuse
@@ -72,11 +73,12 @@ Current Operator capabilities include:
 - Sequence drag reorder
 - Accurate Preview / Program badges
 - Shortcuts card
+- Sequence-only graphic operation; the former Add Graphic panel remains absent
 
 Future Operator capabilities may include:
 
 - Guarded direct-to-Program / Read Program behavior
-- A deliberate Send to Show or other graphic-add workflow
+- A deliberate Send to Show workflow
 - Take
 - Clear
 - Sequences
@@ -153,9 +155,11 @@ The MVP should establish:
 Current doctrine:
 
 - Designer edits saved design graphics.
+- Designer Add to Sequence creates a Sequence reference to the active saved graphic. It does not load Preview, change Program, or save automatically.
 - Operator loads saved graphics into Preview as snapshots/instances.
 - Take freezes Operator Preview into Program.
 - Output renders Program only.
+- Save Show is the durable boundary for saved graphics and Sequence references; Send to Show remains deferred.
 - Timers, clocks, scorebugs, and sports modules should return later as Elements/widgets, not as the MVP center.
 - Account-owned Project persistence is implemented for invited beta authoring; autosave, teams/workspaces, storage/CDN, and production hardening remain deferred.
 

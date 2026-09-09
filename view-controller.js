@@ -1243,6 +1243,11 @@ function renderDesignerRestoreState(refs, message) {
   refs.addBadgeButton.disabled = true;
   refs.addStarButton.disabled = true;
   refs.uploadImageButton.disabled = true;
+  if (refs.addToSequenceButton) {
+    refs.addToSequenceButton.disabled = true;
+    refs.addToSequenceButton.setAttribute('aria-label', 'Add selected graphic to Sequence');
+    refs.addToSequenceButton.title = message;
+  }
   if (refs.brandCard) refs.brandCard.innerHTML = `<div class="empty-note">${escapeHtml(message)}</div>`;
   if (refs.imageBin) refs.imageBin.innerHTML = '';
   if (refs.graphicLibrary) refs.graphicLibrary.innerHTML = '';
@@ -1641,6 +1646,13 @@ function createDesignerController({ root, route, store, actions, appContext }) {
       }
     }
   });
+  const cleanupAddToSequenceControl = bindDesignerAddToSequenceControl(refs.addToSequenceButton, {
+    getSession: () => latestSession,
+    actions,
+    onAdded: () => {
+      setProjectFileStatus(refs.projectFileStatus, 'Added to Sequence. Save Show to keep Sequence changes.');
+    }
+  });
   refs.addTextButton.addEventListener('click', async () => {
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
     if (!graphic) return;
@@ -1826,6 +1838,7 @@ function createDesignerController({ root, route, store, actions, appContext }) {
       refs.addBadgeButton.disabled = !graphic;
       refs.addStarButton.disabled = !graphic;
       refs.uploadImageButton.disabled = !graphic;
+      updateDesignerAddToSequenceControl(refs.addToSequenceButton, session);
       renderDesignerImageBin(refs.imageBin, session, designerActions, {
         disabled: !graphic,
         onAddImageLayerFromAsset: addImageLayerFromBin
@@ -1877,6 +1890,7 @@ function createDesignerController({ root, route, store, actions, appContext }) {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', endLayerDrag);
       window.removeEventListener('keydown', handleDesignerWindowKeyDown, { capture: true });
+      cleanupAddToSequenceControl?.();
       cleanupProjectWorkflowControls?.();
     }
   };
@@ -2215,10 +2229,10 @@ export function renderGraphicLibraryMarkup(session) {
               data-graphic-card-include-in-show
               data-graphic-id="${escapeAttribute(graphic.id)}"
               aria-label="Include in Show metadata only: ${escapeAttribute(graphic.name)}"
-              title="Include in Show metadata only; Operator filtering is deferred"
+              title="Metadata only; use Add to Sequence to make this graphic available to Operator"
               ${graphic.includeInShow ? ' checked' : ''}
             />
-            <span>Include in Show</span>
+            <span>Include in Show metadata</span>
           </label>
           <div class="graphic-card-actions" aria-label="${escapeAttribute(graphic.name)} actions">
             <button class="graphic-card-action" type="button" data-graphic-card-action="rename" data-graphic-id="${escapeAttribute(graphic.id)}">Rename</button>
@@ -2259,6 +2273,53 @@ export function createGraphicLibraryCreatePayload(session, id = createTimestampI
     id,
     name: getNextGraphicName(session)
   };
+}
+
+export function getDesignerAddToSequenceViewModel(session) {
+  const graphic = getGraphicById(session, session?.activeDesignGraphicId);
+  const name = String(graphic?.name || '').trim() || 'selected graphic';
+
+  return {
+    graphic,
+    graphicId: graphic?.id || '',
+    disabled: !graphic,
+    accessibleName: graphic
+      ? `Add ${name} to Sequence`
+      : 'Add selected graphic to Sequence',
+    title: graphic
+      ? `Add ${name} to the Operator Sequence`
+      : 'Select a graphic to add it to Sequence'
+  };
+}
+
+export function updateDesignerAddToSequenceControl(button, session) {
+  if (!button) return null;
+  const model = getDesignerAddToSequenceViewModel(session);
+  button.disabled = model.disabled;
+  button.setAttribute('aria-label', model.accessibleName);
+  button.title = model.title;
+  return model;
+}
+
+export async function activateDesignerAddToSequence(session, actions) {
+  const model = getDesignerAddToSequenceViewModel(session);
+  if (model.disabled || typeof actions?.addGraphicToRundown !== 'function') return false;
+  return Boolean(await actions.addGraphicToRundown(model.graphicId));
+}
+
+export function bindDesignerAddToSequenceControl(button, options = {}) {
+  if (!button) return () => {};
+
+  const handleClick = async () => {
+    const session = options.getSession?.();
+    const model = getDesignerAddToSequenceViewModel(session);
+    if (model.disabled) return;
+    const added = await activateDesignerAddToSequence(session, options.actions);
+    if (added) options.onAdded?.(model.graphic);
+  };
+
+  button.addEventListener('click', handleClick);
+  return () => button.removeEventListener('click', handleClick);
 }
 
 export function handleGraphicLibraryCommand(command, session, actions, options = {}) {
@@ -2890,7 +2951,7 @@ export function renderOperatorRundownMarkup(session, options = {}) {
         ${header}
         ${collapsed ? '' : `
           <div class="operator-rundown operator-rundown-primary" id="operator-section-sequence" data-operator-rundown data-surface-section="operator-rundown">
-            <div class="empty-note">No sequence items available.</div>
+            <div class="empty-note">No sequence items yet. Add a graphic to the Sequence from Designer.</div>
           </div>
         `}
       </section>

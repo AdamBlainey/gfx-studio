@@ -193,6 +193,13 @@ export function mountDesignerView(root, options = {}) {
           <section class="designer-graphics-tray" data-designer-graphics-tray data-surface-section="designer-graphics-tray" aria-label="Project graphics">
             <div class="designer-graphics-tray-header">
               <h2>Graphics</h2>
+              <button
+                class="tool-btn primary"
+                type="button"
+                data-designer-add-to-sequence
+                aria-label="Add selected graphic to Sequence"
+                disabled
+              >Add to Sequence</button>
             </div>
             <div class="designer-graphics-tray-body">
               <div class="graphic-library" data-graphic-library></div>
@@ -206,6 +213,7 @@ export function mountDesignerView(root, options = {}) {
   return collectRefs(root, {
     brandCard: '[data-designer-brand-card]',
     graphicLibrary: '[data-graphic-library]',
+    addToSequenceButton: '[data-designer-add-to-sequence]',
     designerElements: '[data-designer-elements]',
     layerList: '[data-layer-list]',
     layerInspector: '[data-layer-inspector]',

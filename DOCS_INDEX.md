@@ -42,6 +42,8 @@ Current source-of-truth rules:
 - `/api/projects` is the account-owned authoring source of truth.
 - `/api/sessions` is runtime/live transport only.
 - Preview, Program, and Output state must not be saved in Projects.
+- Designer Add to Sequence creates a reference to the active saved graphic; Save Show is required to persist that reference.
+- Operator remains Sequence-only: its former Add Graphic panel is absent, and Send to Show remains deferred.
 - Output remains Program-only and chrome-free.
 - The canonical private-beta app is `https://gfxstudio.mixup.live`.
 - Render deploys from `main`; `PUBLIC_APP_ENV=staging` and Cloudflare DNS-only are intentional.
