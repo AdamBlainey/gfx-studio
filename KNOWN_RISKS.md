@@ -363,26 +363,28 @@ Mitigation:
 
 This facility was instrumental in proving the stale Project/session authority mismatch. It remains a maintenance tool rather than temporary incident instrumentation.
 
-### Risk: Authenticated Designer Deep Link Lacks Project Selection
+### Resolved at `ebca6ca`: Authenticated Designer Deep Link Lacked Project Selection
 
 After the successful stabilization smoke, an authenticated visit to `https://gfxstudio.mixup.live/?view=designer` without first opening an account-owned Show from Home skipped Project selection and displayed an empty, incomplete Designer in Temporary mode. The surface said **Temporary — export to keep**, had no selected saved graphic or canvas content, and offered no account Project **Save Show** action for the intended edit.
 
-This did not corrupt or lose the saved account Project. Opening the Show through Home produced the correct authenticated Project and durable Save behavior. The pre-Dekorum UI hygiene pass corrects the route/project-selection boundary locally; production confirmation remains pending.
+This did not corrupt or lose the saved account Project. Opening the Show through Home produced the correct authenticated Project and durable Save behavior.
 
-Mitigation:
-- Route authenticated Designer and Operator deep links to Home before authoring mounts unless an account-owned Project has been explicitly opened and hydrated in the current lifecycle.
-- Normalize the URL to Home, withhold temporary and account caches, and keep Project actions disabled when account Project hydration fails.
-- Preserve public temporary authoring only where authentication is not required. Production smoke is pending.
+Resolution:
+- The pre-Dekorum production UI hygiene merge `ebca6ca1bb6cfca3684db6a371c26400174b17b3` routes authenticated projectless Designer and Operator links to the canonical Gateway/Home route before authoring mounts.
+- Authenticated account authoring restores or seeds no temporary cache. Authentication, current private-preview entitlement, explicit Project opening, and authoritative Project API hydration are required before Designer or Operator becomes interactive.
+- Public Temporary mode remains supported when authentication is not required. It uses its own temporary cache namespace, relies on export for retention, and does not write an account Project.
+- Authenticated production smoke passed on September 11, 2026: both projectless deep links normalized to Home without Temporary, Designer, or Operator content; opening `Adam's Show` through Home then loaded Designer and Operator for the same saved Project.
 
 Production-smoke observation, not a confirmed defect: the first account-owned Show opening took approximately three seconds, as did one Home transition; a later Home transition was noticeably faster. Monitor before classifying this as a performance problem.
 
-### Risk: Development Debug Remains Visible In Production Designer
+### Resolved at `ebca6ca`: Development Debug Was Visible In Production Designer
 
-The production Designer showed a collapsed **Development Debug** control. Source review confirmed that Designer and Operator always emitted it and bound **Reset Session** to the normal server-backed session reset route. The pre-Dekorum UI hygiene pass now omits the entire control DOM outside loopback and rejects direct non-loopback reset requests. Production confirmation remains pending.
+The production Designer showed a collapsed **Development Debug** control. Source review confirmed that Designer and Operator always emitted it and bound **Reset Session** to the normal server-backed session reset route.
 
-Mitigation:
-- Keep Development Debug distinct from Local Authority Diagnostics: Debug is loopback-host gated, while Authority Diagnostics additionally requires `?diagnostics=authority` and its existing privacy bounds.
-- Bind no Debug reset handler when its DOM is omitted, and fail closed when the reset endpoint receives a non-loopback host or peer.
+Resolution:
+- The pre-Dekorum production UI hygiene merge omits Development Debug markup, empty wrappers, controls, focus targets, and handlers on non-loopback hosts. Its dedicated reset endpoint rejects non-loopback invocation while ordinary production authoring actions remain unchanged.
+- Loopback Development Debug remains available. The separate Local Authority Diagnostics facility remains bounded, sanitized, loopback-only, absent during normal localhost use, and enabled only by `?diagnostics=authority`.
+- Authenticated production smoke passed on September 11, 2026: Designer and Operator exposed no Development Debug or reset control, and Local Authority Diagnostics remained absent even with its explicit query. No browser warnings or errors appeared.
 
 ### Risk: RLS Mistake Exposes Private Projects
 
