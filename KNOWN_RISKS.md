@@ -334,7 +334,7 @@ Mitigation:
 - Require the row returned by Project storage to match the exact sanitized name and document accepted for the update. If it does not, return `project_write_unconfirmed`, keep the Show dirty, and never display a saved confirmation.
 - Preserve Preview, Program, and Output snapshot isolation while committing Designer source changes.
 
-The integrated action-to-reopen regression now sends one text action and one transform action through the real session HTTP server, session store, Project API client, persistence handler, and Project import path. It also models a storage boundary that acknowledges an update query but returns the previous row; before the write-confirmation repair that path returned success while reopen restored the old values. Production browser verification of focused edit, drag/reselect, Save, and reopen remains pending.
+The integrated action-to-reopen regression sends one text action and one transform action through the real session HTTP server, session store, Project API client, persistence handler, and Project import path. It also models a storage boundary that acknowledges an update query but returns the previous row; before the write-confirmation repair that path returned success while reopen restored the old values. Production browser verification passed on September 11, 2026: focused text and drag/reselect changes survived Save, Home navigation, and reopen, and the final status was **Saved**.
 
 ### Risk: Session Transport Rejects A Valid Persisted Project
 
@@ -345,7 +345,7 @@ Mitigation:
 - Keep unrelated action, auth, invite, and admin request limits unchanged.
 - Return safe `413` and malformed-request responses, catch asynchronous route failures, and verify `/api/health` still responds after rejection.
 - Treat transport completion as insufficient: session replacement and Designer actions succeed only after the response is adopted into the current authoritative Project state.
-- Keep the private-beta manual smoke pending until Adam verifies focused edit, transform, save/reopen, account menu, Sign out, and Output behavior.
+- Retain the September 11, 2026 production smoke as acceptance evidence for focused edit, transform, Save/reopen, Account, Sign out, and signed-out Output behavior.
 
 The proven oversized-request crash could plausibly explain the historical Render status-1 event, but that event cannot be attributed without the missing deployment logs.
 
@@ -358,7 +358,30 @@ Mitigation:
 - Keep the panel compact until explicitly expanded, cap retention at 200 events, and provide Copy and Clear controls.
 - Record structural booleans and enums, text lengths, numeric transforms, and sanitized error locations only. Never record identity, credentials, Project/session identifiers, creative content, environment values, or request/response bodies.
 - Keep diagnostics local and non-telemetric, without changing authority, state, timing, retries, adoption, or Save behavior.
-- Defer Operator transition tracing until a separate bounded pass covers Sequence selection, Preview, Take, Program, Output, and rejected or superseded transitions.
+- Keep the maintenance entry point explicit: `http://localhost:8000/?diagnostics=authority`. Diagnostics remain disabled during normal localhost use and absent in production.
+- When Operator is next changed for functional reasons, consider extending the same bounded localhost-only diagnostic approach to Operator session, Sequence, Preview, and Program authority boundaries.
+
+This facility was instrumental in proving the stale Project/session authority mismatch. It remains a maintenance tool rather than temporary incident instrumentation.
+
+### Risk: Authenticated Designer Deep Link Lacks Project Selection
+
+After the successful stabilization smoke, an authenticated visit to `https://gfxstudio.mixup.live/?view=designer` without first opening an account-owned Show from Home skipped Project selection and displayed an empty, incomplete Designer in Temporary mode. The surface said **Temporary — export to keep**, had no selected saved graphic or canvas content, and offered no account Project **Save Show** action for the intended edit.
+
+This did not corrupt or lose the saved account Project. Opening the Show through Home produced the correct authenticated Project and durable Save behavior. The unresolved problem is route/project-selection usability and authority presentation; the empty Temporary surface is not a substitute for an authenticated saved Show.
+
+Mitigation:
+- When separately authorized, route authenticated deep links that require an active Project to Home or an explicit Project-selection state when no account-owned Project is active.
+- Keep authenticated Project content withheld until selection and authority are established.
+
+Production-smoke observation, not a confirmed defect: the first account-owned Show opening took approximately three seconds, as did one Home transition; a later Home transition was noticeably faster. Monitor before classifying this as a performance problem.
+
+### Risk: Development Debug Remains Visible In Production Designer
+
+The production Designer still shows a collapsed **Development Debug** control. This older surface is distinct from the loopback-only **Local Authority Diagnostics** panel. Its intended environment boundary requires source verification and explicit production gating before broader external testing.
+
+Mitigation:
+- Do not confuse Development Debug with Local Authority Diagnostics or infer what it exposes without a separately scoped source review.
+- Development-only controls should not remain user-visible in production unless explicitly justified.
 
 ### Risk: RLS Mistake Exposes Private Projects
 

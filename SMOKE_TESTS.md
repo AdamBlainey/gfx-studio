@@ -45,17 +45,17 @@ Use these smoke tests to validate the current app before larger milestones. The 
 
 ## Pre-Beta Access-Control Stabilization Smoke
 
-- [ ] Gateway/Home, Designer, and Operator show an account-neutral checking state while `/api/auth/config` is unresolved.
-- [ ] Rejected, timed-out, non-2xx, malformed JSON, and incomplete auth-config responses show a safe unavailable state instead of authoring UI or cached Project content.
-- [ ] The unavailable state exposes one user-triggered retry control and does not start an automatic retry loop.
-- [ ] A successful valid config response with explicit `authRequired: false` permits intended local authoring.
-- [ ] A successful valid auth-required response preserves sign-in and private-preview invite gating.
-- [ ] Direct Output remains unauthenticated, chromeless, render-only, and Program-only even when auth configuration is unavailable.
-- [ ] Every Project list, create, import, open, save, rename/archive, and export request validates the bearer token and freshly rechecks current private-preview entitlement before Project access.
-- [ ] Project entitlement uses the normalized email from the authenticated Supabase user and ignores client-supplied email, owner id, invite id, and status.
-- [ ] Missing, pending, revoked, expired, malformed, and failed entitlement lookups return the same minimized denial without personal data or upstream details.
-- [ ] `invited` and `accepted` entitlement remain authorized, followed by existing owner scoping and safe cross-user `project_not_found` behavior.
-- [ ] Health, public auth configuration, Request Access, and the separately token-protected admin endpoint keep their existing authorization boundaries.
+- [x] Gateway/Home, Designer, and Operator show an account-neutral checking state while `/api/auth/config` is unresolved.
+- [x] Rejected, timed-out, non-2xx, malformed JSON, and incomplete auth-config responses show a safe unavailable state instead of authoring UI or cached Project content.
+- [x] The unavailable state exposes one user-triggered retry control and does not start an automatic retry loop.
+- [x] A successful valid config response with explicit `authRequired: false` permits intended local authoring.
+- [x] A successful valid auth-required response preserves sign-in and private-preview invite gating.
+- [x] Direct Output remains unauthenticated, chromeless, render-only, and Program-only even when auth configuration is unavailable.
+- [x] Every Project list, create, import, open, save, rename/archive, and export request validates the bearer token and freshly rechecks current private-preview entitlement before Project access.
+- [x] Project entitlement uses the normalized email from the authenticated Supabase user and ignores client-supplied email, owner id, invite id, and status.
+- [x] Missing, pending, revoked, expired, malformed, and failed entitlement lookups return the same minimized denial without personal data or upstream details.
+- [x] `invited` and `accepted` entitlement remain authorized, followed by existing owner scoping and safe cross-user `project_not_found` behavior.
+- [x] Health, public auth configuration, Request Access, and the separately token-protected admin endpoint keep their existing authorization boundaries.
 - [ ] Dashboard enhancements, activation tracking, telemetry, and the Dekorum rename remain deferred.
 
 ## Session Authority And Request Boundary Smoke
@@ -71,16 +71,28 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [x] The session action route retains its existing 1 MiB request limit.
 - [x] The integrated synthetic action-to-reopen test carries one text mutation and one transform mutation through the real session HTTP server, Project API contract, persistence handler, and reopen/import path without changing Preview, Program, or Output.
 - [x] A storage update that returns an unchanged or mismatched Project row fails with `project_write_unconfirmed` instead of reporting a durable save.
-- [ ] Production browser smoke remains pending for authoritative focused edits, transforms, Save/reopen, account menu, Sign out, and signed-out Output.
+- [x] Authenticated production browser smoke passed on September 11, 2026 for authoritative focused edits, transforms, Save/reopen, account menu, Sign out, signed-out Output, and Designer-to-Operator live flow.
 
 ## Permanent Local Authority Diagnostics Smoke
 
-- [ ] `?diagnostics=authority` enables the panel only on loopback `localhost` or `127.0.0.1`; ordinary use, production hosts, and non-loopback peers cannot enable it.
-- [ ] The panel starts compact so it does not cover Designer controls and exposes an accessible expand/collapse action plus **Copy diagnostics** and **Clear diagnostics**.
-- [ ] Retention remains bounded to 200 events and copied output contains no names, emails, tokens, authorization headers, cookies, Supabase/Project/session identifiers, Project documents, graphic text, environment values, or request/response bodies.
-- [ ] Text diagnostics contain lengths only; numeric transforms may be recorded; errors contain only sanitized category, code, filename, and line.
-- [ ] Diagnostics do not change request count, timing, retries, snapshot adoption, session state, or Save behavior and send nothing externally.
+- [x] `?diagnostics=authority` enables the panel only on loopback `localhost` or `127.0.0.1`; ordinary use, production hosts, and non-loopback peers cannot enable it.
+- [x] The panel starts compact so it does not cover Designer controls and exposes an accessible expand/collapse action plus **Copy diagnostics** and **Clear diagnostics**.
+- [x] Retention remains bounded to 200 events and copied output contains no names, emails, tokens, authorization headers, cookies, Supabase/Project/session identifiers, Project documents, graphic text, environment values, or request/response bodies.
+- [x] Text diagnostics contain lengths only; numeric transforms may be recorded; errors contain only sanitized category, code, filename, and line.
+- [x] Diagnostics do not change request count, timing, retries, snapshot adoption, session state, or Save behavior and send nothing externally.
 - [ ] A later Operator extension remains deferred for Sequence selection, Load to Preview, Preview snapshot, Take, Program adoption, Output receipt, revision/identity equality, and rejected or superseded transitions.
+
+### Authenticated Production Closeout — September 11, 2026
+
+- [x] Normal sign-in succeeded and an account-owned saved Show opened accurately.
+- [x] Inline text survived **Save Show**, Home navigation, and reopen; final save status was **Saved**.
+- [x] A dragged text layer retained position after click-away and reselection, then survived Save, Home, and reopen.
+- [x] Account displayed the signed-in identity and **Sign out**; sign-out completed.
+- [x] **Add to Sequence** added exactly one selected graphic, which appeared as one Operator Sequence row.
+- [x] The row loaded to Preview; Take moved Preview to Program; Output displayed Program and remained chromeless.
+- [x] Output remained available after sign-out and continued to render Program only.
+- [x] Production did not display **Local Authority Diagnostics**, including with `?diagnostics=authority`.
+- [x] Public reachability was healthy. The exact Render revision was not independently verified because the service exposes no trustworthy revision metadata.
 
 ## Home Smoke
 
