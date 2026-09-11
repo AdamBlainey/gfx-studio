@@ -13,6 +13,7 @@ Read these first when orienting in the repo:
 - `WORKFLOW.md` - sprint and trusted-preview workflow.
 - `SMOKE_TESTS.md` - current smoke checklist.
 - `DEKORUM_HOSTNAME_CUTOVER.md` - active Phase 3 dual-host readiness, ordered cutover, and rollback runbook.
+- `DEKORUM_PHASE_3_HOSTNAME_READINESS_CLOSEOUT.md` - Phase 3 implementation, deployment, and existing-host smoke closeout.
 - `PASS_15_CANONICAL_DEPLOYMENT_CLOSEOUT.md` - current canonical beta deployment closeout.
 - `PASS_14_PROJECT_PERSISTENCE_CLOSEOUT.md` - persistence foundation closeout.
 - `DOC_CLEANUP_INVENTORY_AND_MOVE_PLAN.md` - cleanup inventory and future move plan.
@@ -44,7 +45,11 @@ The subsequent pre-beta access-control and session-authority stabilization is cl
 - Served HTML and application assets demonstrated that the intended identity implementation was live, but no trustworthy revision endpoint independently reported the exact deployed commit.
 - Existing technical identifiers, hostnames, Project/portable formats, storage namespaces, API paths, legacy user content, and historical records remain unchanged for compatibility. Hostname and redirect work, infrastructure configuration, dashboard and marketing identity, telemetry, activation tracking, invite-lifecycle expansion, Operator diagnostics, and dedicated visual assets remain deferred.
 - Dekorum Phase 3 prepares exact application support for the planned `https://dekorum.mixup.live` origin while keeping `https://gfxstudio.mixup.live` active, authoritative, and the hosted default. No hostname, DNS, certificate, Supabase redirect, email, production environment, or dashboard setting has changed, and no redirect is active.
-- Authentication and browser storage are origin-scoped. A future new-host visit may require a fresh sign-in; account Projects remain server-owned, Temporary caches do not transfer, and current-host Output URLs must remain operational. Old-host production smoke for the readiness code remains pending; new-host smoke is impossible until a later authorized external cutover.
+- Authentication and browser storage are origin-scoped. A future new-host visit may require a fresh sign-in; account Projects remain server-owned, Temporary caches do not transfer, and current-host Output URLs must remain operational. Existing-host production smoke is recorded below; new-host smoke is impossible until a later authorized external cutover.
+- `74de09e3100ed8abf9c668230cf60d23f1d9d967` — Prepare Dekorum hostname readiness.
+- `1b13b11d2719be3a1b8323ad689ca8ce1c369529` — Merge Dekorum hostname readiness; Phase 3 application readiness is closed.
+- Final Phase 3 verification passed 574/574 tests. Existing-host production smoke passed on September 11, 2026 after automatic deployment: health and auth config were correct, the current canonical base remained unchanged, served assets contained the strict dual-host and exact CORS policy, saved account authoring opened read-only, Output remained chromeless, no redirects appeared, production diagnostics remained unavailable, and the console was clear. No production write or external cutover action occurred.
+- New-host smoke remains impossible until the separately authorized Render, DNS, certificate, Supabase, email-link, and environment prerequisites are completed through `DEKORUM_HOSTNAME_CUTOVER.md`.
 
 Most important current docs:
 

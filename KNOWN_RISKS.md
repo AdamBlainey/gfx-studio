@@ -39,7 +39,8 @@ Mitigation:
 - Expect a fresh Supabase browser sign-in on the new origin. Never bridge tokens or copy origin-scoped browser storage.
 - Warn Temporary users to export required Shows before changing origins; retain the `gfxStudio:` keys without migration.
 - Keep existing `gfxstudio.mixup.live` Output URLs working and defer all hostname redirects, especially Output redirects.
-- Record external provider values only from live dashboards during an authorized cutover. Old-host production smoke for the readiness code remains pending, and new-host smoke is impossible before external activation.
+- Record external provider values only from live dashboards during an authorized cutover. Existing-host production smoke is recorded below, and new-host smoke is impossible before external activation.
+- Phase 3 application readiness was merged at `1b13b11d2719be3a1b8323ad689ca8ce1c369529` after 574/574 tests. Existing-host production smoke passed on September 11, 2026 without a write: the current canonical configuration, signed-in account Project opening, diagnostics restrictions, current-host navigation, no-redirect behavior, and chromeless Output remained intact. This evidence does not verify the unconfigured planned hostname.
 
 ### Risk: Confusing Surface Names With Broadcast State
 
