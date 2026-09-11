@@ -50,20 +50,35 @@ export function isAuthorityDiagnosticsEnabled(locationLike = globalThis.location
       return false;
     }
   }
-  if (hostname !== 'localhost' && hostname !== '127.0.0.1') return false;
+  if (!isLoopbackHostname({ hostname })) return false;
   return new URLSearchParams(search).get('diagnostics') === 'authority';
 }
 
-export function isLoopbackAuthorityDiagnosticsRequest(request, url) {
-  const hostname = String(url?.hostname || '').toLowerCase();
+export function isLoopbackHostname(locationLike = globalThis.location) {
+  if (!locationLike) return false;
+  let hostname = String(locationLike.hostname || '').toLowerCase();
+  if (!hostname && locationLike.href) {
+    try {
+      hostname = new URL(locationLike.href).hostname.toLowerCase();
+    } catch {
+      return false;
+    }
+  }
+  return hostname === 'localhost' || hostname === '127.0.0.1';
+}
+
+export function isLoopbackRequest(request, url) {
   const remoteAddress = String(request?.socket?.remoteAddress || '');
-  const isLoopbackHost = hostname === 'localhost' || hostname === '127.0.0.1';
   const isLoopbackPeer = remoteAddress === '127.0.0.1'
     || remoteAddress === '::1'
     || remoteAddress === '::ffff:127.0.0.1';
+  return isLoopbackHostname(url) && isLoopbackPeer;
+}
+
+export function isLoopbackAuthorityDiagnosticsRequest(request, url) {
   const requested = url?.searchParams?.get('diagnostics') === 'authority'
     || request?.headers?.['x-gfx-authority-diagnostics'] === 'authority-v1';
-  return isLoopbackHost && isLoopbackPeer && requested;
+  return isLoopbackRequest(request, url) && requested;
 }
 
 export function createAuthorityDiagnostics(options = {}) {

@@ -158,6 +158,7 @@ Current doctrine:
 - Designer Add to Sequence creates a Sequence reference to the active saved graphic. It does not load Preview, change Program, or save automatically.
 - Protected authoring fails closed until public auth configuration is valid; Project access requires both validated Supabase identity and a fresh server-side private-preview entitlement check.
 - Session startup selects authenticated Project, public temporary, or Output authority explicitly; only compatible temporary state may seed a fresh public runtime, while Output remains remote-runtime driven.
+- Authenticated Designer and Operator require an explicitly opened, hydrated account Project. Projectless direct entry normalizes to Home before authoring mounts; public temporary authoring remains available where authentication is not required.
 - Operator loads saved graphics into Preview as snapshots/instances.
 - Take freezes Operator Preview into Program.
 - Output renders Program only.
@@ -165,13 +166,13 @@ Current doctrine:
 - Save Show is the durable boundary for saved graphics and Sequence references; Send to Show remains deferred.
 - Save Show serializes confirmed authoritative Designer state. Focused text/property and completed transform drafts remain recoverable until the session response is adopted, and a rejected mutation blocks durable save.
 - Save Show remains dirty and reports failure when the storage response does not confirm the exact sanitized Project document accepted for the update.
-- Loopback-only `?diagnostics=authority` is a permanent, privacy-bounded developer tool rather than telemetry. Operator transition tracing remains a deferred extension.
+- Development Debug and its reset entry point are loopback-only. Separately, loopback-only `?diagnostics=authority` is a permanent, privacy-bounded developer tool rather than telemetry. Operator transition tracing remains a deferred extension.
 - Timers, clocks, scorebugs, and sports modules should return later as Elements/widgets, not as the MVP center.
 - Account-owned Project persistence is implemented for invited beta authoring; autosave, teams/workspaces, storage/CDN, and production hardening remain deferred.
 
 The pre-beta access-control and session-authority stabilization pass is closed at `e1d839d8869a65a5625c5a6701a8d5a8c4ca357a`. Authenticated production smoke passed on September 11, 2026 across sign-in, account-owned Show open, authoritative text and transform Save/reopen, Account and Sign out, Designer Add to Sequence, Operator Preview/Program, chromeless Output, and signed-out Output availability. The public service does not expose trustworthy revision metadata, so the exact Render deployment revision was not independently verified.
 
-The repository is ready to begin a separately scoped Dekorum rename phase when explicitly authorized. Branding and hostname migration remain separate from private-preview dashboard enhancement, activation tracking, anonymous reopen telemetry, invite-lifecycle expansion, authenticated Designer deep-link repair, Production Development Debug gating, and a future Operator diagnostics extension.
+The bounded pre-Dekorum production UI hygiene implementation is uncommitted and awaits production smoke. The Dekorum rename has not started and remains separate from private-preview dashboard enhancement, activation tracking, anonymous reopen telemetry, invite-lifecycle expansion, and a future Operator diagnostics extension.
 
 The saved graphics and project/show planning bridge is captured in `PASS_5A_PROJECT_GRAPHICS_PLAN.md`.
 

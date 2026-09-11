@@ -2689,7 +2689,9 @@ test('Persisted surface loading and switch cleanup are wired before Project repl
 
   assert.match(source, /gatewayMode = 'persisted-loading';[\s\S]*renderPersistedGatewayLoading\(\);/);
   assert.match(source, /function renderPersistedGatewayLoading\(\)[\s\S]*getPersistedGatewayShowsLoadingViewModel\(\)/);
-  assert.match(source, /if \(gatewayMode === 'persisted-loading'\)[\s\S]*Saved Shows are still loading\./);
+  assert.match(source, /gatewayMode === 'persisted-loading'[\s\S]*Saved Shows are still loading\./);
+  assert.match(source, /gatewayMode = 'persisted-error';[\s\S]*renderPersistedGatewayUnavailable\(\);/);
+  assert.match(source, /function setGatewayProjectActionsDisabled\(disabled\)/);
   assert.match(source, /function beginPersistedProjectSwitch\(projectId = null, message = 'Loading saved Show\.\.\.'\)/);
   assert.match(source, /beginPersistedProjectSwitch\(projectId, 'Opening saved Show\.\.\.'\);[\s\S]*await projectApi\.openProject\(projectId\)/);
   assert.match(source, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*navigate\?\.\(view\);/);
@@ -3266,10 +3268,10 @@ test('Home renders local Show entry point without Designer Operator or Output ch
   assert.doesNotMatch(root.innerHTML, /data-output-root/);
 });
 
-test('Designer diagnostics and reset render in a demoted debug section', () => {
+test('Designer diagnostics and reset render in a demoted loopback debug section', () => {
   const root = createMarkupRoot();
 
-  mountDesignerView(root);
+  mountDesignerView(root, { showDevelopmentDebug: true });
 
   assert.match(root.innerHTML, /<details class="panel diagnostics-panel debug-panel" data-surface-section="session-diagnostics">/);
   assert.match(root.innerHTML, /<summary>Development Debug<\/summary>/);
@@ -4609,10 +4611,10 @@ test('Designer toolbar color swatches update text and shape colors without mutat
   assert.deepEqual(getOutputRenderState(session), outputBefore);
 });
 
-test('Operator diagnostics and reset render outside core live controls', () => {
+test('Operator diagnostics and reset render outside core live controls on loopback', () => {
   const root = createMarkupRoot();
 
-  mountOperatorView(root);
+  mountOperatorView(root, { showDevelopmentDebug: true });
 
   assert.match(root.innerHTML, /<section class="panel operator-primary-panel" data-surface-section="operator-live-controls">/);
   assert.match(root.innerHTML, /data-read-next-preview>Next<\/button>[\s\S]*data-take/);

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { request as httpRequest } from 'node:http';
 
 import {
   AUTHORITY_DIAGNOSTICS_SCHEMA_VERSION,
@@ -348,6 +349,16 @@ test('fresh server exposes identity only through the marked loopback endpoint', 
   const ordinaryPayload = await actionResponse.json();
   assert.equal(actionResponse.status, 200);
   assert.equal(Object.hasOwn(ordinaryPayload, 'authorityDiagnostics'), false);
+
+  const rejectedReset = await requestJson({
+    port: server.port,
+    hostHeader: 'studio.example.test',
+    path: '/api/sessions/non-loopback-reset/reset',
+    method: 'POST',
+    body: { clientId: 'direct-invocation' }
+  });
+  assert.equal(rejectedReset.status, 404);
+  assert.deepEqual(rejectedReset.body, { error: 'Not found' });
 });
 
 function createDiagnosticWindow() {
@@ -417,5 +428,36 @@ async function startTestServer(t) {
     child.once('exit', (code) => reject(new Error(`Test server exited with ${code}: ${stderr}`)));
     child.once('error', reject);
   });
-  return { origin: `http://127.0.0.1:${port}` };
+  return { origin: `http://127.0.0.1:${port}`, port };
+}
+
+function requestJson({ port, hostHeader, path, method = 'GET', body = null }) {
+  return new Promise((resolve, reject) => {
+    const payload = body === null ? '' : JSON.stringify(body);
+    const request = httpRequest({
+      hostname: '127.0.0.1',
+      port,
+      path,
+      method,
+      headers: {
+        Host: hostHeader,
+        Accept: 'application/json',
+        ...(payload ? {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload)
+        } : {})
+      }
+    }, (response) => {
+      let text = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk) => { text += chunk; });
+      response.on('end', () => resolve({
+        status: response.statusCode,
+        body: JSON.parse(text)
+      }));
+    });
+    request.once('error', reject);
+    if (payload) request.write(payload);
+    request.end();
+  });
 }

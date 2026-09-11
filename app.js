@@ -1,7 +1,8 @@
 import { createGraphicsActions } from './graphics-actions.js';
 import {
   getAuthorityDiagnostics,
-  initializeAuthorityDiagnostics
+  initializeAuthorityDiagnostics,
+  isLoopbackHostname
 } from './authority-diagnostics.js';
 import {
   renderAuthConfigurationStateMarkup,
@@ -13,6 +14,7 @@ import {
   buildViewUrl,
   getRoute,
   getRouteFromUrl,
+  normalizeAuthenticatedAuthoringRoute,
   removeResetParam,
   shouldHandleInternalNavigationEvent
 } from './router.js';
@@ -69,6 +71,7 @@ async function startPublicPreviewApp(options = {}) {
     onSignOutExists: typeof authenticatedAppContext?.onSignOut === 'function'
   });
   route = getRoute();
+  route = enforceAuthenticatedAuthoringRoute(route, { startup: true });
   const authorityMode = getSessionAuthorityMode(
     route.view,
     Boolean(authenticatedAppContext?.projectApi && isPersistedAuthoringRoute(route))
@@ -90,7 +93,7 @@ async function startPublicPreviewApp(options = {}) {
     };
   }
   if (route.reset) {
-    await store.resetSession();
+    if (isLoopbackHostname(window.location)) await store.resetSession();
     window.history.replaceState({}, '', removeResetParam());
   }
 
@@ -600,6 +603,7 @@ function createRouteController(nextRoute) {
 }
 
 async function renderRoute(nextRoute) {
+  nextRoute = enforceAuthenticatedAuthoringRoute(nextRoute);
   if (!await preparePersistedAuthoringNavigation(nextRoute)) return false;
   viewController.destroy?.();
   route = nextRoute;
@@ -608,6 +612,24 @@ async function renderRoute(nextRoute) {
   viewController.render(store.getState());
   renderAuthenticatedAppControls();
   return true;
+}
+
+function enforceAuthenticatedAuthoringRoute(nextRoute, options = {}) {
+  if (!authenticatedAppContext?.projectApi) return nextRoute;
+  const session = options.startup === true ? null : store?.getState?.();
+  const projectAuthorityState = options.startup === true
+    ? 'unresolved'
+    : authenticatedAppContext.isPersistedAuthoringReady?.() === true
+      ? 'ready'
+      : 'projectless';
+  const decision = normalizeAuthenticatedAuthoringRoute(nextRoute, {
+    projectAuthorityState,
+    persistedProjectId: session?.meta?.persistedProjectId,
+    baseHref: window.location.href,
+    publicAppBaseUrl: authenticatedAppContext.publicAppBaseUrl,
+    historyLike: window.history
+  });
+  return decision.route;
 }
 
 async function preparePersistedAuthoringNavigation(nextRoute) {

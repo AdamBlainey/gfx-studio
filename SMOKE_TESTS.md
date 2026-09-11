@@ -36,8 +36,8 @@ Use these smoke tests to validate the current app before larger milestones. The 
 
 ## Route / Session Smoke
 
-- [ ] `/?view=designer&session=smoke001&reset=1` loads Designer.
-- [ ] `/?view=operator&session=smoke001` loads Operator.
+- [ ] In public local mode, `/?view=designer&session=smoke001&reset=1` loads temporary Designer.
+- [ ] In public local mode, `/?view=operator&session=smoke001` loads temporary Operator.
 - [ ] `/?view=output&session=smoke001` loads Output.
 - [ ] Resetting a session restores default saved graphics and clears Program.
 - [ ] Designer, Operator, and Output remain visually distinct surfaces.
@@ -81,6 +81,23 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [x] Text diagnostics contain lengths only; numeric transforms may be recorded; errors contain only sanitized category, code, filename, and line.
 - [x] Diagnostics do not change request count, timing, retries, snapshot adoption, session state, or Save behavior and send nothing externally.
 - [ ] A later Operator extension remains deferred for Sequence selection, Load to Preview, Preview snapshot, Take, Program adoption, Output receipt, revision/identity equality, and rejected or superseded transitions.
+
+## Pre-Dekorum Production UI Hygiene Smoke
+
+- [x] Authenticated direct Designer and Operator route decisions without an opened Project resolve to Home before either authoring surface mounts.
+- [x] The normalized Home URL preserves session identity and removes a stale reset request.
+- [x] Project readiness without a persisted Project identity remains insufficient to enter Designer or Operator.
+- [x] Project-list hydration pending or failed remains on the account Home boundary without a public temporary fallback.
+- [x] Public local temporary Designer and Operator retain **Temporary — export to keep** and separate temporary-cache authority.
+- [x] Designer and Operator omit the complete **Development Debug** DOM outside `localhost` and `127.0.0.1` and bind no reset control there.
+- [x] Direct non-loopback session-reset invocation returns a safe not-found response; the shared production session actions used by normal authoring remain unchanged.
+- [x] Local Authority Diagnostics remains separately loopback-only, explicit-query gated, bounded, and sanitized.
+- [ ] Production: signed-in direct `?view=designer` with no opened Show normalizes to Home without rendering Designer or temporary content.
+- [ ] Production: signed-in direct `?view=operator` with no opened Show normalizes to Home without rendering Operator or temporary content.
+- [ ] Production: opening a saved Show through Home enables Designer and Operator for that same Project, then Save/reopen succeeds.
+- [ ] Production: **Development Debug** and **Local Authority Diagnostics** are absent, including with `?diagnostics=authority`.
+- [ ] Production: Sequence → Preview → Program → Output, Sign out, and signed-out Output remain correct.
+- [ ] Keep this pass open until the production checklist passes; the Dekorum rename remains separate and unstarted.
 
 ### Authenticated Production Closeout — September 11, 2026
 
@@ -230,7 +247,7 @@ Run only after Render staging is intentionally configured with `PROJECT_PERSISTE
 - [ ] Designer does not show default/stale text before saved persisted edits appear.
 - [ ] Home to Operator persisted open does not flash a previous Program graphic before the selected Project opens with Preview/Program clear.
 - [ ] Generic Home/Gateway to Operator navigation in persisted mode clears runtime Preview/Program before Operator first render.
-- [ ] Direct signed-in Designer/Operator route with no persisted Show open asks the user to open a saved Show from Home instead of showing the demo/default session.
+- [ ] Direct signed-in Designer/Operator route with no persisted Show open normalizes to Home before authoring mounts and asks the user to open or create a saved Show.
 - [ ] Export remains authority-free and runtime-free.
 - [ ] Archive removes the Show from the active Home list.
 - [ ] Render sleep, restart, or deploy does not lose saved Shows.
@@ -253,8 +270,8 @@ Run only after Render staging is intentionally configured with `PROJECT_PERSISTE
 - [ ] `https://gfx-studio.onrender.com/?view=home&session=staging-smoke&reset=1` loads Home for direct infrastructure verification.
 - [ ] `?view=home&session=staging-smoke&reset=1` loads Home.
 - [ ] `?view=gateway&session=staging-smoke` loads the same Home surface.
-- [ ] `?view=designer&session=staging-smoke` loads Designer.
-- [ ] `?view=operator&session=staging-smoke` loads Operator.
+- [ ] In public-authoring staging only, `?view=designer&session=staging-smoke` loads temporary Designer; in auth-required staging it normalizes to Home until a saved Show is opened.
+- [ ] In public-authoring staging only, `?view=operator&session=staging-smoke` loads temporary Operator; in auth-required staging it normalizes to Home until a saved Show is opened.
 - [ ] `?view=output&session=staging-smoke` loads Output.
 - [ ] Create New Show works.
 - [ ] Blank Show template creates a local Show.

@@ -367,21 +367,22 @@ This facility was instrumental in proving the stale Project/session authority mi
 
 After the successful stabilization smoke, an authenticated visit to `https://gfxstudio.mixup.live/?view=designer` without first opening an account-owned Show from Home skipped Project selection and displayed an empty, incomplete Designer in Temporary mode. The surface said **Temporary — export to keep**, had no selected saved graphic or canvas content, and offered no account Project **Save Show** action for the intended edit.
 
-This did not corrupt or lose the saved account Project. Opening the Show through Home produced the correct authenticated Project and durable Save behavior. The unresolved problem is route/project-selection usability and authority presentation; the empty Temporary surface is not a substitute for an authenticated saved Show.
+This did not corrupt or lose the saved account Project. Opening the Show through Home produced the correct authenticated Project and durable Save behavior. The pre-Dekorum UI hygiene pass corrects the route/project-selection boundary locally; production confirmation remains pending.
 
 Mitigation:
-- When separately authorized, route authenticated deep links that require an active Project to Home or an explicit Project-selection state when no account-owned Project is active.
-- Keep authenticated Project content withheld until selection and authority are established.
+- Route authenticated Designer and Operator deep links to Home before authoring mounts unless an account-owned Project has been explicitly opened and hydrated in the current lifecycle.
+- Normalize the URL to Home, withhold temporary and account caches, and keep Project actions disabled when account Project hydration fails.
+- Preserve public temporary authoring only where authentication is not required. Production smoke is pending.
 
 Production-smoke observation, not a confirmed defect: the first account-owned Show opening took approximately three seconds, as did one Home transition; a later Home transition was noticeably faster. Monitor before classifying this as a performance problem.
 
 ### Risk: Development Debug Remains Visible In Production Designer
 
-The production Designer still shows a collapsed **Development Debug** control. This older surface is distinct from the loopback-only **Local Authority Diagnostics** panel. Its intended environment boundary requires source verification and explicit production gating before broader external testing.
+The production Designer showed a collapsed **Development Debug** control. Source review confirmed that Designer and Operator always emitted it and bound **Reset Session** to the normal server-backed session reset route. The pre-Dekorum UI hygiene pass now omits the entire control DOM outside loopback and rejects direct non-loopback reset requests. Production confirmation remains pending.
 
 Mitigation:
-- Do not confuse Development Debug with Local Authority Diagnostics or infer what it exposes without a separately scoped source review.
-- Development-only controls should not remain user-visible in production unless explicitly justified.
+- Keep Development Debug distinct from Local Authority Diagnostics: Debug is loopback-host gated, while Authority Diagnostics additionally requires `?diagnostics=authority` and its existing privacy bounds.
+- Bind no Debug reset handler when its DOM is omitted, and fail closed when the reset endpoint receives a non-loopback host or peer.
 
 ### Risk: RLS Mistake Exposes Private Projects
 
