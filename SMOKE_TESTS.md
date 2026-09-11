@@ -25,8 +25,20 @@ Phase 3 does not activate the planned hostname. The current canonical origin rem
 - [x] Static application and Output routes structurally serve for the planned Host without an automatic redirect.
 - [x] Surface URL generation preserves view, session identity, Project identity, storage keys, schema version, and `.gfxproject.json` format under either approved configured base.
 - [x] Existing automated boundaries still cover authenticated projectless routes resolving Home, public Temporary mode, loopback-only Development Debug, query-gated loopback Authority Diagnostics, legacy Project compatibility, Add to Sequence → Preview → Program, and unauthenticated chromeless Program-only Output.
-- [ ] After later deployment of Phase 3, smoke the old production hostname and verify auth config, sign-in, Request Access, account Project open/Save/reopen, Designer → Sequence → Operator → Preview → Program, Output, and absence of redirects.
+- [x] After automatic deployment, the old production hostname retained correct health and auth config, current-host navigation, signed-in account Project opening, chromeless Output, unavailable production diagnostics, and absence of redirects. The read-only smoke did not submit Request Access, save, or change live state; those mutation boundaries remain covered by the automated and earlier production suites.
 - [ ] New-host health, authentication, Request Access, Projects, and Output smoke are blocked until the later authorized external cutover. Follow `DEKORUM_HOSTNAME_CUTOVER.md`.
+
+### Phase 3 Existing-Host Production Closeout — September 11, 2026
+
+- [x] Implementation commit `74de09e3100ed8abf9c668230cf60d23f1d9d967` was merged as `1b13b11d2719be3a1b8323ad689ca8ce1c369529`.
+- [x] Final implementation and merged-tree verification passed 574/574 tests and clean diff checks.
+- [x] Automatic deployment served the planned-origin policy and exact non-wildcard SSE CORS implementation.
+- [x] `/api/health` returned 200 with `ok: true`; `/api/auth/config` continued to report `https://gfxstudio.mixup.live` with auth and invite enforcement enabled.
+- [x] Gateway and Output returned 200 without redirects; `dekorum.mixup.live` was not browsed.
+- [x] An existing account-owned Show opened read-only in Designer and Operator without Temporary mode.
+- [x] Development Debug and Local Authority Diagnostics were absent; the production diagnostic endpoint returned 404.
+- [x] Direct Output remained chromeless, and the browser console remained clear.
+- [x] No Designer edit, Save, Sequence mutation, Request Access submission, sign-out, email send, Project write, manual deployment, or external configuration change occurred.
 
 Browser transition checks for the later cutover:
 

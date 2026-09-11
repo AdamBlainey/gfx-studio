@@ -14,7 +14,7 @@ to the planned origin:
 https://dekorum.mixup.live
 ```
 
-Dekorum Phase 3 prepares application compatibility and verification coverage only. It does not configure, activate, certify, smoke-test, or cut over the planned hostname. `https://gfxstudio.mixup.live` remains active and authoritative. Dual-host compatibility does not mean the cutover is complete.
+Dekorum Phase 3 is closed as an application-readiness pass at merge commit `1b13b11d2719be3a1b8323ad689ca8ce1c369529`. Focused smoke passed on the existing production hostname after automatic deployment, while no external cutover step was performed. This runbook does not configure, activate, certify, smoke-test, or cut over the planned hostname. `https://gfxstudio.mixup.live` remains active and authoritative. Dual-host compatibility does not mean the cutover is complete. See `DEKORUM_PHASE_3_HOSTNAME_READINESS_CLOSEOUT.md` for the verified implementation and old-host smoke record.
 
 ## Already implemented in Phase 3
 
