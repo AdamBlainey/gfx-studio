@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { applyGraphicsAction } from './graphics-actions.js';
 import {
   AUTHORITY_DIAGNOSTICS_SCHEMA_VERSION,
-  isLoopbackAuthorityDiagnosticsRequest
+  isLoopbackAuthorityDiagnosticsRequest,
+  isLoopbackRequest
 } from './authority-diagnostics.js';
 import { handleProjectPersistenceRequest } from './project-persistence.js';
 import {
@@ -271,6 +272,9 @@ async function handleSessionRequest(request, response, url) {
   }
 
   if (request.method === 'POST' && segments.length === 4 && segments[3] === 'reset') {
+    if (!isLoopbackRequest(request, url)) {
+      return sendJson(response, 404, { error: 'Not found' });
+    }
     const body = await readJsonBody(request);
     const entry = getOrCreateSession(sessionId);
     entry.revision += 1;

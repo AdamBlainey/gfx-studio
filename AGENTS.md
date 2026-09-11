@@ -38,7 +38,7 @@ A successful Project save response must be backed by the storage row returned fr
 
 The pre-beta access-control and session-authority stabilization pass is closed at `e1d839d8869a65a5625c5a6701a8d5a8c4ca357a`. Authenticated production smoke passed on September 11, 2026 for durable Designer text and transform Save/reopen, Account and exact-once Sign out, Add to Sequence, Operator Preview/Program, chromeless Output, and signed-out Output availability. The exact Render deployment revision was not independently verifiable from the public service.
 
-Known post-smoke UI gaps remain separately scoped: an authenticated Designer deep link without an active account Project presents an incomplete Temporary surface instead of Project selection, and the older collapsed Development Debug control remains visible in production Designer. The repository is ready for a separately authorized Dekorum rename phase; the rename, both UI gaps, dashboard work, telemetry, invite-lifecycle expansion, and Operator diagnostic extension have not started.
+The uncommitted pre-Dekorum production UI hygiene pass routes authenticated Designer and Operator entry without an explicitly opened, hydrated account Project to Home before authoring mounts. Public temporary authoring remains available only where authentication is not required. The older Development Debug DOM and reset entry point are loopback-only; Local Authority Diagnostics remains separately loopback- and query-gated. Production smoke for this pass is pending. The Dekorum rename, dashboard work, telemetry, invite-lifecycle expansion, and Operator diagnostic extension have not started.
 
 ## Important Direction
 

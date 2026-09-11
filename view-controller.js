@@ -2,6 +2,7 @@ import { renderGraphic, renderGraphicById } from './graphics-renderer.js';
 import {
   describeAuthorityProperties,
   getAuthorityDiagnostics,
+  isLoopbackHostname,
   reportAccountMenuStructure
 } from './authority-diagnostics.js';
 import { createDesignerStarterGraphic, getDesignerStarterPresets } from './designer-starter-presets.js';
@@ -27,10 +28,7 @@ import {
   renameGatewayShow,
   syncGatewayActiveShowFromSession
 } from './gateway-show-model.js';
-import {
-  getProjectApiStatusMessage,
-  isProjectPersistenceFallback
-} from './project-api-client.js';
+import { getProjectApiStatusMessage } from './project-api-client.js';
 import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession, createDefaultStarLayer, createDefaultTextLayer, getBrandElementDefaults, getBrandTextDefaults, getGraphicById, normalizeProjectName } from './session-model.js';
 import { getViewLinks } from './router.js';
 import { mountDesignerView, mountGatewayView, mountOperatorView, mountOutputView } from './views.js';
@@ -878,6 +876,7 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
   renderGatewayAccountControls(refs, appContext);
   if (projectApi?.listProjects) {
     gatewayMode = 'persisted-loading';
+    setGatewayProjectActionsDisabled(true);
     renderPersistedGatewayLoading();
     setProjectFileStatus(refs.projectFileStatus, 'Loading saved Shows...');
   }
@@ -895,6 +894,7 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
       isPersistedProjectSwitchPending = false;
       persistedProjects = Array.isArray(result.projects) ? result.projects : [];
       configureGatewayCopy(refs, 'persisted');
+      setGatewayProjectActionsDisabled(false);
       renderPersistedGateway();
       setProjectFileStatus(refs.projectFileStatus, persistedProjects.length
         ? 'Saved Shows loaded.'
@@ -902,15 +902,12 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
       return;
     }
 
-    gatewayMode = 'local';
+    gatewayMode = 'persisted-error';
     isPersistedProjectSwitchPending = false;
-    configureGatewayCopy(refs, 'local');
-    renderLocalGateway();
-    if (isProjectPersistenceFallback(result)) {
-      setProjectFileStatus(refs.projectFileStatus, 'Saved Shows are not enabled here. Temporary local mode is active.');
-    } else {
-      setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
-    }
+    configureGatewayCopy(refs, 'persisted');
+    setGatewayProjectActionsDisabled(true);
+    renderPersistedGatewayUnavailable();
+    setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
   }
 
   async function activateShow(showId, view = null) {
@@ -1051,8 +1048,10 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
   }
 
   async function createLocalShowFromHome() {
-    if (gatewayMode === 'persisted-loading') {
-      setProjectFileStatus(refs.projectFileStatus, 'Saved Shows are still loading.');
+    if (gatewayMode === 'persisted-loading' || gatewayMode === 'persisted-error') {
+      setProjectFileStatus(refs.projectFileStatus, gatewayMode === 'persisted-loading'
+        ? 'Saved Shows are still loading.'
+        : 'Saved Shows are unavailable. Reload Home to try again.');
       return;
     }
     if (gatewayMode === 'persisted') {
@@ -1099,8 +1098,10 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
     refs.importProjectInput.value = '';
     if (!file) return;
     try {
-      if (gatewayMode === 'persisted-loading') {
-        setProjectFileStatus(refs.projectFileStatus, 'Saved Shows are still loading.');
+      if (gatewayMode === 'persisted-loading' || gatewayMode === 'persisted-error') {
+        setProjectFileStatus(refs.projectFileStatus, gatewayMode === 'persisted-loading'
+          ? 'Saved Shows are still loading.'
+          : 'Saved Shows are unavailable. Reload Home to try again.');
         return;
       }
       if (gatewayMode === 'persisted') {
@@ -1274,6 +1275,8 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
         renderPersistedGateway();
       } else if (gatewayMode === 'persisted-loading') {
         renderPersistedGatewayLoading();
+      } else if (gatewayMode === 'persisted-error') {
+        renderPersistedGatewayUnavailable();
       } else {
         gatewayShowListState = syncGatewayActiveShowFromSession(gatewayShowListState, session);
         renderLocalGateway();
@@ -1302,6 +1305,18 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
 
   function renderPersistedGatewayLoading() {
     renderGatewayShows(refs, getPersistedGatewayShowsLoadingViewModel());
+  }
+
+  function renderPersistedGatewayUnavailable() {
+    if (!refs?.showList) return;
+    refs.showList.innerHTML = '<div class="empty-note">Saved Shows could not be loaded. Reload Home to try again.</div>';
+  }
+
+  function setGatewayProjectActionsDisabled(disabled) {
+    if (refs.createNewShowButton) refs.createNewShowButton.disabled = disabled;
+    if (refs.templateCreateShowButton) refs.templateCreateShowButton.disabled = disabled;
+    if (refs.importProjectButton) refs.importProjectButton.disabled = disabled;
+    if (refs.importProjectInput) refs.importProjectInput.disabled = disabled;
   }
 
   function beginPersistedProjectSwitch(projectId = null, message = 'Loading saved Show...') {
@@ -1504,7 +1519,8 @@ function getAppViewLinks(sessionId, appContext = {}) {
 function createDesignerController({ root, route, store, actions, appContext }) {
   const refs = mountDesignerView(root, {
     viewLinks: getAppViewLinks(route.sessionId, appContext),
-    showAccountControl: typeof appContext?.onSignOut === 'function'
+    showAccountControl: typeof appContext?.onSignOut === 'function',
+    showDevelopmentDebug: isLoopbackHostname(window.location)
   });
   let selectedLayerId = null;
   let latestSession = store.getState();
@@ -1900,7 +1916,7 @@ function createDesignerController({ root, route, store, actions, appContext }) {
   refs.contextToolbar.addEventListener('focusin', exitTextEditingForDesignerControl);
   refs.layerInspector.addEventListener('pointerdown', exitTextEditingForDesignerControl, { capture: true });
   refs.layerInspector.addEventListener('focusin', exitTextEditingForDesignerControl);
-  refs.resetButton.addEventListener('click', () => store.resetSession());
+  refs.resetButton?.addEventListener('click', () => store.resetSession());
   bindProjectNameControls(refs, actions);
   const cleanupProjectWorkflowControls = bindProjectWorkflowControls(refs, store, {
     getSession: () => latestSession,
@@ -2892,7 +2908,8 @@ function getResizeDraft(state, dx, dy) {
 function createOperatorController({ root, route, store, actions, appContext }) {
   const refs = mountOperatorView(root, {
     viewLinks: getAppViewLinks(route.sessionId, appContext),
-    showAccountControl: typeof appContext?.onSignOut === 'function'
+    showAccountControl: typeof appContext?.onSignOut === 'function',
+    showDevelopmentDebug: isLoopbackHostname(window.location)
   });
   const sectionCollapseState = {
     sequence: false
@@ -2905,7 +2922,7 @@ function createOperatorController({ root, route, store, actions, appContext }) {
   refs.clearPreviewButton.addEventListener('click', () => actions.clearPreviewGraphic());
   refs.clearProgramButton.addEventListener('click', () => actions.clearProgramGraphic());
   refs.clearBothButton.addEventListener('click', () => actions.clearBoth());
-  refs.resetButton.addEventListener('click', () => store.resetSession());
+  refs.resetButton?.addEventListener('click', () => store.resetSession());
   bindProjectNameControls(refs, actions);
   const cleanupProjectWorkflowControls = bindProjectWorkflowControls(refs, store, {
     getSession: () => latestSession,

@@ -107,6 +107,9 @@ export function mountGatewayView(root, options = {}) {
 
 export function mountDesignerView(root, options = {}) {
   const viewLinks = options.viewLinks || {};
+  const developmentDebug = options.showDevelopmentDebug === true
+    ? renderDevelopmentDebugMarkup()
+    : '';
 
   root.innerHTML = `
     <div class="app-shell designer-shell">
@@ -170,16 +173,7 @@ export function mountDesignerView(root, options = {}) {
             <h2>Inspector</h2>
             <div class="layer-inspector" data-layer-inspector></div>
           </section>
-          <details class="panel diagnostics-panel debug-panel" data-surface-section="session-diagnostics">
-            <summary>Development Debug</summary>
-            <div class="debug-panel-body">
-              <div class="panel-heading-row">
-                <h2>Session Diagnostics</h2>
-                <button class="tool-btn secondary" type="button" data-reset-session>Reset Session</button>
-              </div>
-              <div class="session-diagnostics" data-session-diagnostics></div>
-            </div>
-          </details>
+          ${developmentDebug}
         </aside>
         <section class="canvas-workspace" data-surface-section="designer-canvas">
           <div class="designer-context-toolbar" data-surface-section="designer-context-toolbar" data-designer-context-toolbar></div>
@@ -250,6 +244,9 @@ export function mountDesignerView(root, options = {}) {
 
 export function mountOperatorView(root, options = {}) {
   const viewLinks = options.viewLinks || {};
+  const developmentDebug = options.showDevelopmentDebug === true
+    ? renderDevelopmentDebugMarkup('operator-debug-panel')
+    : '';
 
   root.innerHTML = `
     <div class="app-shell operator-shell">
@@ -297,16 +294,7 @@ export function mountOperatorView(root, options = {}) {
         <section class="panel operator-shortcuts-panel" data-surface-section="operator-shortcuts-card">
           <div data-operator-shortcuts-host></div>
         </section>
-        <details class="panel diagnostics-panel debug-panel operator-debug-panel" data-surface-section="session-diagnostics">
-          <summary>Development Debug</summary>
-          <div class="debug-panel-body">
-            <div class="panel-heading-row">
-              <h2>Session Diagnostics</h2>
-              <button class="tool-btn secondary" type="button" data-reset-session>Reset Session</button>
-            </div>
-            <div class="session-diagnostics" data-session-diagnostics></div>
-          </div>
-        </details>
+        ${developmentDebug}
       </main>
     </div>
   `;
@@ -351,6 +339,21 @@ export function mountOutputView(root) {
   return collectRefs(root, {
     outputRoot: '[data-output-root]'
   });
+}
+
+function renderDevelopmentDebugMarkup(modifier = '') {
+  return `
+    <details class="panel diagnostics-panel debug-panel${modifier ? ` ${modifier}` : ''}" data-surface-section="session-diagnostics">
+      <summary>Development Debug</summary>
+      <div class="debug-panel-body">
+        <div class="panel-heading-row">
+          <h2>Session Diagnostics</h2>
+          <button class="tool-btn secondary" type="button" data-reset-session>Reset Session</button>
+        </div>
+        <div class="session-diagnostics" data-session-diagnostics></div>
+      </div>
+    </details>
+  `;
 }
 
 function renderTopbar(surfaceLabel, viewLinks, options = {}) {

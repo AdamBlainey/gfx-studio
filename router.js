@@ -1,6 +1,7 @@
 import { createTrustedAppUrl } from './origin-policy.js';
 
 const VALID_VIEWS = new Set(['gateway', 'designer', 'operator', 'output']);
+const ACCOUNT_PROJECT_VIEWS = new Set(['designer', 'operator']);
 const LEGACY_VIEW_MAP = {
   home: 'gateway',
   editor: 'designer',
@@ -48,6 +49,46 @@ export function normalizeView(view) {
 
 export function getValidViews() {
   return [...VALID_VIEWS];
+}
+
+export function getAuthenticatedAuthoringRouteDecision(route, options = {}) {
+  const projectAuthorityState = options.projectAuthorityState || 'unresolved';
+  const persistedProjectId = String(options.persistedProjectId || '');
+  const requiresOpenedProject = ACCOUNT_PROJECT_VIEWS.has(route?.view);
+  const hasOpenedProject = projectAuthorityState === 'ready' && Boolean(persistedProjectId);
+
+  if (!requiresOpenedProject || hasOpenedProject) {
+    return {
+      route,
+      normalizeUrl: false,
+      persistedProjectId
+    };
+  }
+
+  return {
+    route: {
+      ...route,
+      view: 'gateway',
+      reset: false
+    },
+    normalizeUrl: true,
+    persistedProjectId: ''
+  };
+}
+
+export function normalizeAuthenticatedAuthoringRoute(route, options = {}) {
+  const decision = getAuthenticatedAuthoringRouteDecision(route, options);
+  if (!decision.normalizeUrl) return { ...decision, normalizedUrl: '' };
+
+  const normalizedUrl = buildViewUrl('gateway', route.sessionId, options.baseHref, {
+    publicAppBaseUrl: options.publicAppBaseUrl
+  });
+  options.historyLike?.replaceState?.({}, '', normalizedUrl);
+  return {
+    ...decision,
+    route: getRouteFromUrl(normalizedUrl),
+    normalizedUrl
+  };
 }
 
 export function removeResetParam(baseHref = window.location.href) {

@@ -31,7 +31,7 @@ The subsequent pre-beta access-control and session-authority stabilization is cl
 - `e1d839d8869a65a5625c5a6701a8d5a8c4ca357a` - Merge pre-beta access-control stabilization.
 - Last pre-merge verification: 546/546 tests, clean diff check, and syntax checks for all 21 changed JavaScript files.
 - Authenticated production smoke passed on September 11, 2026. The exact Render revision was not independently verifiable from public metadata.
-- Current deferred UI findings are the authenticated Designer deep-link/project-selection gap and production visibility of the older Development Debug control; see `KNOWN_RISKS.md`.
+- The uncommitted pre-Dekorum UI hygiene pass now routes authenticated projectless Designer/Operator entry to Home and gates the older Development Debug DOM and reset path to loopback. Production smoke remains pending; see `KNOWN_RISKS.md`.
 
 Most important current docs:
 
@@ -55,7 +55,9 @@ Current source-of-truth rules:
 - Gateway, Designer, and Operator fail closed until `/api/auth/config` returns a valid explicit access posture.
 - Project APIs require validated Supabase identity, a current server-side private-preview entitlement check, and owner scoping on every request.
 - Session startup explicitly separates authenticated Project authority, public temporary cache authority, and remote-runtime Output authority.
+- Authenticated Designer and Operator mount only after Home explicitly opens and hydrates an account Project; projectless entry normalizes to Home without temporary-cache fallback.
 - Permanent localhost authority diagnostics require the exact `?diagnostics=authority` query, remain loopback-only and privacy-bounded, and defer Operator transition tracing.
+- The separate older Development Debug surface and reset path are loopback-only and absent from non-loopback DOM.
 - Production smoke confirmed Local Authority Diagnostics remain absent on the production hostname, including with `?diagnostics=authority`.
 - Preview, Program, and Output state must not be saved in Projects.
 - Designer Add to Sequence creates a reference to the active saved graphic; Save Show is required to persist that reference.
