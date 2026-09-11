@@ -41,10 +41,17 @@ Current source-of-truth rules:
 
 - `/api/projects` is the account-owned authoring source of truth.
 - `/api/sessions` is runtime/live transport only.
+- Persisted Project documents are limited to 5 MiB. Session seed writes use a separate 5 MiB plus 256 KiB bounded request allowance so a valid Project and its session envelope fit; other JSON routes keep their narrower limits.
+- Session writes and Designer actions count as successful only when their response is adopted into the current authoritative Project state.
+- Project saves count as successful only when the storage row returned by the update confirms the exact sanitized name and document accepted by the server.
+- Gateway, Designer, and Operator fail closed until `/api/auth/config` returns a valid explicit access posture.
+- Project APIs require validated Supabase identity, a current server-side private-preview entitlement check, and owner scoping on every request.
+- Session startup explicitly separates authenticated Project authority, public temporary cache authority, and remote-runtime Output authority.
+- Permanent localhost authority diagnostics require the exact `?diagnostics=authority` query, remain loopback-only and privacy-bounded, and defer Operator transition tracing.
 - Preview, Program, and Output state must not be saved in Projects.
 - Designer Add to Sequence creates a reference to the active saved graphic; Save Show is required to persist that reference.
 - Operator remains Sequence-only: its former Add Graphic panel is absent, and Send to Show remains deferred.
-- Output remains Program-only and chrome-free.
+- Output remains the intentional unauthenticated, Program-only, chrome-free render exception.
 - The canonical private-beta app is `https://gfxstudio.mixup.live`.
 - Render deploys from `main`; `PUBLIC_APP_ENV=staging` and Cloudflare DNS-only are intentional.
 - Request Access notifies `beta@mixup.live` via Resend when configured.

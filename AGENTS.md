@@ -30,6 +30,12 @@ Operator is now a strong live-control checkpoint. It supports Preview / Program 
 
 Output remains Program-only for MVP. Designer edits and Operator Preview changes must not affect Output until Program changes through explicit Operator action.
 
+Protected authoring must fail closed while auth configuration is unresolved or unavailable. Supabase authentication and current private-preview entitlement are separate Project API requirements; entitlement must be checked from trusted server-side identity on every request before owner-scoped Project access.
+
+Persisted authoring is authoritative only after the session transport adopts the server response. A completed request is not a completed Designer mutation when the response is stale, belongs to another Project, conflicts with pending local state, is invalid, or omits the intended result. Keep recoverable Designer drafts visible and block Save Show until the authoritative session contains them.
+
+A successful Project save response must be backed by the storage row returned from the update and must confirm the exact sanitized Project accepted by the server. Treat an unchanged or mismatched returned row as an unconfirmed write and keep the Show dirty.
+
 Pass 15 is closed at the canonical private-beta checkpoint. The next decision sequence is a deployed beta persistence rehearsal, an evidence-based beta-readiness audit, classification of findings, and only then selection of the next bounded implementation pass.
 
 ## Important Direction
@@ -63,6 +69,10 @@ Do not add direct-to-Program / Read Program behavior unless explicitly scoped.
 Preserve Designer-to-Operator snapshot isolation. Operator Preview and Program must be isolated snapshots, not live references to Designer state.
 
 Preserve Program-only Output. Output must stay clean and UI-free.
+
+Preserve Output as the deliberate unauthenticated render-only exception. Auth configuration failures must not block or add chrome to Output.
+
+Preserve the permanent localhost authority diagnostics behind the exact `?diagnostics=authority` query and loopback host/peer checks. Keep the trace bounded and free of identity, content, credentials, identifiers, environment values, and request/response bodies. It is not telemetry. Operator transition tracing remains deferred.
 
 ## Definition of Done
 

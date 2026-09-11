@@ -1,14 +1,22 @@
 import { repairProject } from './project-schema.js';
 import { repairSessionProjectBoundary } from './project-session-adapter.js';
 import {
+  checkInviteForAuthenticatedUser,
   createSupabaseServerClient,
   getAuthContext,
   getSupabaseServerConfig
 } from './supabase-config.js';
+import {
+  PROJECT_ASSET_MAX_BYTES,
+  PROJECT_DOCUMENT_MAX_BYTES,
+  PROJECT_REQUEST_MAX_BYTES
+} from './request-limits.js';
 
-export const PROJECT_DOCUMENT_MAX_BYTES = 5 * 1024 * 1024;
-export const PROJECT_ASSET_MAX_BYTES = 2 * 1024 * 1024;
-export const PROJECT_REQUEST_MAX_BYTES = PROJECT_DOCUMENT_MAX_BYTES + 64 * 1024;
+export {
+  PROJECT_ASSET_MAX_BYTES,
+  PROJECT_DOCUMENT_MAX_BYTES,
+  PROJECT_REQUEST_MAX_BYTES
+} from './request-limits.js';
 
 const ALLOWED_PROJECT_SOURCES = new Set(['created', 'imported', 'duplicated', 'unknown']);
 const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
@@ -204,7 +212,8 @@ export async function handleProjectPersistenceRequest(request, response, url, op
 
   if (!isProjectPersistenceEnabled(env)) {
     if (config.authRequired) {
-      const disabledAuthContext = await (options.getAuthContext || getAuthContext)(request, {
+      const disabledAuthContext = await getProjectRequestAccessContext(request, {
+        ...options,
         env,
         supabaseClient: options.supabaseClient || createSupabaseServerClient(env)
       });
@@ -221,7 +230,8 @@ export async function handleProjectPersistenceRequest(request, response, url, op
   }
 
   const supabaseClient = options.supabaseClient || createSupabaseServerClient(env);
-  const authContext = await (options.getAuthContext || getAuthContext)(request, {
+  const authContext = await getProjectRequestAccessContext(request, {
+    ...options,
     env,
     supabaseClient
   });
@@ -281,6 +291,34 @@ export async function handleProjectPersistenceRequest(request, response, url, op
     }
     return sendProjectError(sendJson, response, 500, 'project_query_failed', 'Project request failed.');
   }
+}
+
+export async function getProjectRequestAccessContext(request, options = {}) {
+  const env = options.env || process.env;
+  const supabaseClient = options.supabaseClient || createSupabaseServerClient(env);
+  const authContext = await (options.getAuthContext || getAuthContext)(request, {
+    env,
+    supabaseClient
+  });
+  if (!authContext.ok) return authContext;
+
+  try {
+    const entitlement = await (options.checkInviteForAuthenticatedUser || checkInviteForAuthenticatedUser)(
+      authContext.user,
+      supabaseClient,
+      options.now
+    );
+    if (entitlement?.allowed === true) return authContext;
+  } catch {
+    // Project access remains closed when entitlement cannot be confirmed.
+  }
+
+  return {
+    ok: false,
+    status: 403,
+    code: 'project_access_denied',
+    message: 'Project access denied.'
+  };
 }
 
 async function listProjects({ response, sendJson, supabaseClient, userId }) {
@@ -377,11 +415,43 @@ async function saveProject({ response, sendJson, supabaseClient, userId, project
 
   if (error) return sendProjectError(sendJson, response, 500, 'project_query_failed', 'Project save failed.');
   if (!data) return sendProjectError(sendJson, response, 404, 'project_not_found', 'Project not found.');
+  if (!doesProjectRowConfirmAcceptedDocument(data, sanitized)) {
+    return sendProjectError(sendJson, response, 500, 'project_write_unconfirmed', 'Project save could not be confirmed.');
+  }
 
   return sendJson(response, 200, {
     ok: true,
     project: createProjectPayload(data)
   });
+}
+
+export function doesProjectRowConfirmAcceptedDocument(row, acceptedDocument) {
+  if (!row || !acceptedDocument?.ok || !isObject(row.project_json)) return false;
+  const stored = sanitizeProjectDocument(row.project_json, {
+    name: row.name,
+    fallbackName: acceptedDocument.name
+  });
+  if (!stored.ok) return false;
+  return stored.name === acceptedDocument.name
+    && areJsonValuesEqual(stored.project, acceptedDocument.project);
+}
+
+function areJsonValuesEqual(left, right) {
+  if (Object.is(left, right)) return true;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left)
+      && Array.isArray(right)
+      && left.length === right.length
+      && left.every((value, index) => areJsonValuesEqual(value, right[index]));
+  }
+  if (!isObject(left) || !isObject(right)) return false;
+  const leftKeys = Object.keys(left).sort();
+  const rightKeys = Object.keys(right).sort();
+  return leftKeys.length === rightKeys.length
+    && leftKeys.every((key, index) => (
+      key === rightKeys[index]
+      && areJsonValuesEqual(left[key], right[key])
+    ));
 }
 
 async function patchProject({ response, sendJson, supabaseClient, userId, projectId, body }) {

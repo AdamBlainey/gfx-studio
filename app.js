@@ -1,4 +1,12 @@
 import { createGraphicsActions } from './graphics-actions.js';
+import {
+  getAuthorityDiagnostics,
+  initializeAuthorityDiagnostics
+} from './authority-diagnostics.js';
+import {
+  renderAuthConfigurationStateMarkup,
+  runAuthBootstrap
+} from './auth-bootstrap.js';
 import { createAuthRedirectUrl } from './origin-policy.js';
 import { createProjectApiClient } from './project-api-client.js';
 import {
@@ -8,7 +16,11 @@ import {
   removeResetParam,
   shouldHandleInternalNavigationEvent
 } from './router.js';
-import { createSessionStore } from './session-store.js';
+import {
+  SESSION_AUTHORITY_MODES,
+  createSessionStore,
+  getSessionAuthorityMode
+} from './session-store.js';
 import {
   checkBetaInviteStatus,
   checkDisabledProjectPersistence,
@@ -20,9 +32,10 @@ import {
   requestMagicLink,
   signOut
 } from './supabase-client.js';
-import { createViewController } from './view-controller.js';
+import { createViewController, renderAuthenticatedAccountMenu } from './view-controller.js';
 
 const root = document.getElementById('appRoot');
+const authorityDiagnostics = initializeAuthorityDiagnostics();
 let route = null;
 let store = null;
 let actions = null;
@@ -32,29 +45,39 @@ let appSurfaceStarted = false;
 
 bootApp();
 
-async function bootApp() {
-  const authConfig = await fetchAuthConfig();
-
-  if (authConfig.authRequired && isCurrentRoutePublicOutput()) {
-    startPublicPreviewApp();
-    return;
-  }
-
-  if (authConfig.authRequired) {
-    await renderAuthGate(authConfig);
-    return;
-  }
-
-  startPublicPreviewApp();
+async function bootApp(options = {}) {
+  return runAuthBootstrap({
+    isPublicOutput: isCurrentRoutePublicOutput(),
+    loadConfig: ({ signal }) => getAuthConfig(globalThis.fetch, {
+      signal,
+      force: options.forceAuthConfig === true
+    }),
+    onPending: renderAuthConfigurationPending,
+    onUnavailable: renderAuthConfigurationUnavailable,
+    onPublicOutput: () => startPublicPreviewApp(),
+    onAuthRequired: (authConfig) => renderAuthGate(authConfig),
+    onPublicAuthoring: () => startPublicPreviewApp()
+  });
 }
 
-function startPublicPreviewApp(options = {}) {
+async function startPublicPreviewApp(options = {}) {
   stopPublicPreviewApp();
   authenticatedAppContext = options.authenticatedAppContext || null;
+  authorityDiagnostics.record('application_surface_start', {
+    authenticated: Boolean(authenticatedAppContext?.user),
+    appContextExists: Boolean(authenticatedAppContext),
+    onSignOutExists: typeof authenticatedAppContext?.onSignOut === 'function'
+  });
   route = getRoute();
-  const deferRemoteHydration = Boolean(authenticatedAppContext?.projectApi && isPersistedAuthoringRoute(route));
-  store = createSessionStore(route.sessionId, { deferRemoteHydration });
-  let sessionRestoreComplete = !authenticatedAppContext?.projectApi || deferRemoteHydration;
+  const authorityMode = getSessionAuthorityMode(
+    route.view,
+    Boolean(authenticatedAppContext?.projectApi && isPersistedAuthoringRoute(route))
+  );
+  store = createSessionStore(route.sessionId, {
+    authorityMode,
+    deferRemoteHydration: true
+  });
+  let sessionRestoreComplete = true;
   let persistedAuthoringReady = false;
   if (authenticatedAppContext?.projectApi) {
     authenticatedAppContext.isSessionRestorePending = () => !sessionRestoreComplete;
@@ -66,17 +89,24 @@ function startPublicPreviewApp(options = {}) {
       persistedAuthoringReady = false;
     };
   }
+  if (route.reset) {
+    await store.resetSession();
+    window.history.replaceState({}, '', removeResetParam());
+  }
+
+  if (authorityMode !== SESSION_AUTHORITY_MODES.authenticatedProject) {
+    const reconciled = await store.startRemoteSync();
+    if (!reconciled) {
+      renderSessionStartupUnavailable();
+      return false;
+    }
+  }
+
   actions = createGraphicsActions(store);
   viewController = createRouteController(route);
   appSurfaceStarted = true;
 
   document.body.className = `view-${route.view}`;
-
-  if (route.reset) {
-    store.resetSession().finally(() => {
-      window.history.replaceState({}, '', removeResetParam());
-    });
-  }
 
   store.subscribe((session) => {
     viewController.render(session);
@@ -85,6 +115,14 @@ function startPublicPreviewApp(options = {}) {
 
   viewController.render(store.getState());
   renderAuthenticatedAppControls();
+  authorityDiagnostics.record('authoring_interactive', {
+    authorityMode,
+    authenticated: Boolean(authenticatedAppContext?.user),
+    authoringInteractive: route.view !== 'output'
+      && (authorityMode === SESSION_AUTHORITY_MODES.publicTemporary
+        || route.view === 'gateway'
+        || authenticatedAppContext?.isPersistedAuthoringReady?.() === true)
+  });
 
   if (authenticatedAppContext?.projectApi && typeof store.whenHydrated === 'function') {
     store.whenHydrated().finally(() => {
@@ -96,13 +134,30 @@ function startPublicPreviewApp(options = {}) {
 
   root.addEventListener('click', handleInternalNavigation);
   window.addEventListener('popstate', handlePopState);
+  return true;
+}
+
+function renderSessionStartupUnavailable() {
+  document.body.className = 'view-auth';
+  root.innerHTML = `
+    <main class="auth-shell" data-session-startup-unavailable>
+      <section class="auth-card">
+        <div class="brand">GFX Studio</div>
+        <div class="surface-label">Session unavailable</div>
+        <h1>Studio could not start</h1>
+        <p class="auth-note">The local session authority could not be reconciled. Reload to try again.</p>
+      </section>
+    </main>
+  `;
 }
 
 function stopPublicPreviewApp() {
-  if (!appSurfaceStarted) return;
-  viewController?.destroy?.();
-  root.removeEventListener('click', handleInternalNavigation);
-  window.removeEventListener('popstate', handlePopState);
+  if (appSurfaceStarted) {
+    viewController?.destroy?.();
+    root.removeEventListener('click', handleInternalNavigation);
+    window.removeEventListener('popstate', handlePopState);
+  }
+  store?.destroy?.();
   route = null;
   store = null;
   actions = null;
@@ -110,19 +165,20 @@ function stopPublicPreviewApp() {
   appSurfaceStarted = false;
 }
 
-async function fetchAuthConfig() {
-  try {
-    return await getAuthConfig();
-  } catch (error) {
-    console.error(error);
-    return {
-      authConfigured: false,
-      authRequired: false,
-      betaInviteRequired: false,
-      publicAppEnv: 'local',
-      status: 'public-preview'
-    };
-  }
+function renderAuthConfigurationPending() {
+  stopPublicPreviewApp();
+  document.body.className = 'view-auth';
+  root.innerHTML = renderAuthConfigurationStateMarkup('pending');
+}
+
+function renderAuthConfigurationUnavailable() {
+  stopPublicPreviewApp();
+  document.body.className = 'view-auth';
+  root.innerHTML = renderAuthConfigurationStateMarkup('unavailable');
+  root.querySelector('[data-auth-config-retry]')?.addEventListener('click', async (event) => {
+    event.currentTarget.disabled = true;
+    await bootApp({ forceAuthConfig: true });
+  }, { once: true });
 }
 
 async function renderAuthGate(authConfig) {
@@ -342,7 +398,7 @@ async function renderAuthenticatedGate(authClient, sessionState, authConfig = {}
 
   root.querySelector('[data-auth-sign-out]')?.addEventListener('click', async () => {
     await signOut(authClient);
-    await renderAuthGate(await fetchAuthConfig());
+    await bootApp({ forceAuthConfig: true });
   });
 }
 
@@ -369,7 +425,7 @@ function renderInviteCheckingGate(authClient, email, nextRoute = getRoute()) {
   `;
   root.querySelector('[data-auth-sign-out]')?.addEventListener('click', async () => {
     await signOut(authClient);
-    await renderAuthGate(await fetchAuthConfig());
+    await bootApp({ forceAuthConfig: true });
   });
 }
 
@@ -391,7 +447,7 @@ function renderInviteBlockedGate(authClient, email) {
   `;
   root.querySelector('[data-auth-sign-out]')?.addEventListener('click', async () => {
     await signOut(authClient);
-    await renderAuthGate(await fetchAuthConfig());
+    await bootApp({ forceAuthConfig: true });
   });
 }
 
@@ -449,8 +505,21 @@ async function smokeAuthenticatedProjectRoute(session, status) {
 }
 
 function renderAuthenticatedAppControls() {
+  authorityDiagnostics.record('authenticated_application_render', {
+    authenticated: Boolean(authenticatedAppContext?.user),
+    appContextExists: Boolean(authenticatedAppContext),
+    onSignOutExists: typeof authenticatedAppContext?.onSignOut === 'function'
+  });
   if (!authenticatedAppContext || !['designer', 'operator'].includes(route?.view)) return;
-  if (root.querySelector('[data-project-account-menu]')) return;
+  const projectAccountMenu = root.querySelector('[data-project-account-menu]');
+  if (projectAccountMenu) {
+    renderAuthenticatedAccountMenu({
+      projectAccountMenu,
+      projectAccountMenuButton: root.querySelector('[data-project-account-menu-trigger]'),
+      projectAccountMenuPanel: root.querySelector('[data-project-account-menu-panel]')
+    }, authenticatedAppContext);
+    return;
+  }
 
   const topbarActions = root.querySelector('.topbar-actions');
   if (!topbarActions || topbarActions.querySelector('[data-auth-app-controls]')) return;
@@ -477,7 +546,7 @@ async function signOutAuthenticatedApp() {
   }
   authenticatedAppContext = null;
   stopPublicPreviewApp();
-  await renderAuthGate(await fetchAuthConfig());
+  await bootApp({ forceAuthConfig: true });
 }
 
 function buildAuthenticatedGatewayUrl() {
@@ -498,7 +567,10 @@ async function handleInternalNavigation(event) {
 
   event.preventDefault();
   const nextRoute = getRouteFromUrl(url.toString());
-  await preparePersistedAuthoringNavigation(nextRoute);
+  if (nextRoute.view === 'gateway') {
+    getAuthorityDiagnostics().record('home_navigation', { source: 'internal_navigation' });
+  }
+  if (!await preparePersistedAuthoringNavigation(nextRoute)) return;
   window.history.pushState({}, '', url.toString());
   await renderRoute(nextRoute);
 }
@@ -528,29 +600,31 @@ function createRouteController(nextRoute) {
 }
 
 async function renderRoute(nextRoute) {
-  await preparePersistedAuthoringNavigation(nextRoute);
+  if (!await preparePersistedAuthoringNavigation(nextRoute)) return false;
   viewController.destroy?.();
   route = nextRoute;
   document.body.className = `view-${route.view}`;
   viewController = createRouteController(route);
   viewController.render(store.getState());
   renderAuthenticatedAppControls();
+  return true;
 }
 
 async function preparePersistedAuthoringNavigation(nextRoute) {
   if (!authenticatedAppContext?.projectApi || !store?.replaceSessionSeed || route?.view !== 'gateway' || nextRoute?.view !== 'operator') {
-    return false;
+    return true;
   }
   if (!authenticatedAppContext.isPersistedAuthoringReady?.()) {
-    return false;
+    return true;
   }
 
   const session = store.getState();
   if (!session?.meta?.persistedProjectId || (!session.operatorPreviewGraphic && !session.programGraphic && !session.selectedOperatorRundownItemId && !session.lastLoadedPreviewRundownItemId && !session.lastTakenProgramRundownItemId)) {
-    return false;
+    return true;
   }
 
-  await store.replaceSessionSeed(session);
+  const replaced = await store.replaceSessionSeed(session);
+  if (!replaced) return false;
   await store.startRemoteSync?.();
   return true;
 }

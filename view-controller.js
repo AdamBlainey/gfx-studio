@@ -1,4 +1,9 @@
 import { renderGraphic, renderGraphicById } from './graphics-renderer.js';
+import {
+  describeAuthorityProperties,
+  getAuthorityDiagnostics,
+  reportAccountMenuStructure
+} from './authority-diagnostics.js';
 import { createDesignerStarterGraphic, getDesignerStarterPresets } from './designer-starter-presets.js';
 import {
   PROJECT_EXPORT_FILE_EXTENSION,
@@ -168,12 +173,20 @@ function createDesignerUndoActions(actions, options = {}) {
   const capture = () => options.capture?.();
   const wrap = (methodName) => (...args) => {
     capture();
-    return actions?.[methodName]?.(...args);
+    const result = actions?.[methodName]?.(...args);
+    options.track?.(result);
+    return result;
   };
 
   return {
     ...actions,
-    updateLayerProperties: wrap('updateLayerProperties'),
+    updateLayerProperties(...args) {
+      capture();
+      const result = actions?.updateLayerProperties?.(...args);
+      options.track?.(result);
+      options.onLayerMutation?.(args[0], args[1], args[2], result);
+      return result;
+    },
     addTextLayer: wrap('addTextLayer'),
     addRectangleLayer: wrap('addRectangleLayer'),
     addStarLayer: wrap('addStarLayer'),
@@ -184,6 +197,48 @@ function createDesignerUndoActions(actions, options = {}) {
     reorderLayerRelative: wrap('reorderLayerRelative'),
     deleteLayer: wrap('deleteLayer'),
     applyBrandColorToSelectedLayer: wrap('applyBrandColorToSelectedLayer')
+  };
+}
+
+export function createPendingDesignerMutationBoundary() {
+  const pending = new Set();
+  let failedSinceFlush = false;
+
+  return {
+    track(result) {
+      if (!isPromiseLike(result)) {
+        if (result === false) failedSinceFlush = true;
+        return result;
+      }
+
+      const pendingMutation = Promise.resolve(result);
+      pending.add(pendingMutation);
+      pendingMutation.then(
+        (value) => {
+          if (value === false) failedSinceFlush = true;
+          pending.delete(pendingMutation);
+        },
+        () => {
+          failedSinceFlush = true;
+          pending.delete(pendingMutation);
+        }
+      );
+      return result;
+    },
+    async flush() {
+      while (pending.size) {
+        await Promise.allSettled([...pending]);
+      }
+      const committed = !failedSinceFlush;
+      failedSinceFlush = false;
+      return committed;
+    },
+    getPendingCount() {
+      return pending.size;
+    },
+    markFailed() {
+      failedSinceFlush = true;
+    }
   };
 }
 
@@ -355,8 +410,16 @@ export async function applyPersistedProjectImportText(fileText, store, projectAp
       projectRow: null
     };
   }
+  const synchronized = await store.startRemoteSync?.();
+  if (synchronized === false) {
+    return {
+      ok: false,
+      message: 'Import failed: Session synchronization was rejected.',
+      project: null,
+      projectRow: null
+    };
+  }
   options.onPersistedProjectReady?.();
-  await store.startRemoteSync?.();
 
   resetProjectSaveBaseline(store.getState?.() || sessionSeed);
 
@@ -589,44 +652,116 @@ function bindProjectWorkflowControls(refs, store, options = {}) {
   bindProjectFileControls(refs, store, options);
   const cleanupMenus = bindTopbarMenus(refs, options.appContext);
 
-  refs.projectSaveButton?.addEventListener('click', async () => {
-    let session = options.getSession?.() || store.getState();
-    session = await commitProjectNameInputBeforeSave(refs, options.actions, session, options.getSession || (() => store.getState()));
-    const projectId = getPersistedProjectId(session);
-    if (!projectId || !options.projectApi?.saveProject) {
-      projectSaveState.status = PROJECT_SAVE_STATUS.temporary;
-      projectSaveState.message = '';
-      renderProjectSaveControls(refs, session);
-      return;
-    }
-
-    projectSaveState.projectId = projectId;
-    projectSaveState.status = PROJECT_SAVE_STATUS.saving;
-    projectSaveState.message = '';
-    renderProjectSaveControls(refs, session);
-
-    const result = await options.projectApi.saveProject(projectId, createProjectSaveRequestPayload(session));
-
-    if (!result.ok) {
-      projectSaveState.status = PROJECT_SAVE_STATUS.failed;
-      projectSaveState.message = 'Save failed';
-      setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
-      renderProjectSaveControls(refs, options.getSession?.() || store.getState());
-      return;
-    }
-
-    const normalizedName = result.project?.name;
-    if (normalizedName && normalizedName !== getProjectNameViewModel(store.getState()).name) {
-      await options.actions?.setProjectName?.(normalizedName);
-      session = options.getSession?.() || store.getState();
-    }
-
-    resetProjectSaveBaseline(session);
-    renderProjectSaveControls(refs, session);
-    setProjectFileStatus(refs.projectFileStatus, 'Show saved.');
-  });
+  refs.projectSaveButton?.addEventListener('click', () => savePersistedProjectFromControls(refs, store, options));
 
   return () => cleanupMenus?.();
+}
+
+export async function savePersistedProjectFromControls(refs, store, options = {}) {
+  let session = options.getSession?.() || store.getState();
+  const diagnostics = getAuthorityDiagnostics();
+  diagnostics.record('save_activation', {
+    inlineEditActive: Boolean(options.hasActiveInlineEdit?.()),
+    pendingMutation: Number(options.getPendingMutationCount?.() || 0) > 0
+  });
+  const pendingEdit = await commitPendingDesignerEditBeforeSave(
+    options.commitPendingEdit,
+    options.getSession || (() => store.getState()),
+    session
+  );
+  if (!pendingEdit.ok) {
+    diagnostics.record('save_boundary', {
+      mutationFlushResult: false,
+      authoritativeConfirmation: false,
+      serializationBegan: false,
+      projectPutSent: false,
+      savedBaselineUpdated: false,
+      finalSaveState: 'pending_designer_edit_failed'
+    });
+    projectSaveState.status = PROJECT_SAVE_STATUS.failed;
+    projectSaveState.message = 'Save failed';
+    setProjectFileStatus(refs.projectFileStatus, 'The current Designer edit could not be committed. Show was not saved.');
+    renderProjectSaveControls(refs, pendingEdit.session);
+    return { ok: false, code: 'pending_designer_edit_failed' };
+  }
+  session = pendingEdit.session;
+  session = await commitProjectNameInputBeforeSave(refs, options.actions, session, options.getSession || (() => store.getState()));
+  const projectId = getPersistedProjectId(session);
+  if (!projectId || !options.projectApi?.saveProject) {
+    projectSaveState.status = PROJECT_SAVE_STATUS.temporary;
+    projectSaveState.message = '';
+    renderProjectSaveControls(refs, session);
+    return { ok: false, code: 'project_save_unavailable' };
+  }
+
+  projectSaveState.projectId = projectId;
+  projectSaveState.status = PROJECT_SAVE_STATUS.saving;
+  projectSaveState.message = '';
+  renderProjectSaveControls(refs, session);
+
+  const savePayload = createProjectSaveRequestPayload(session);
+  const lastMutation = options.getLastDesignerMutation?.() || null;
+  const serializedContainsIntended = lastMutation
+    ? doesProjectContainDesignerMutation(savePayload.project, lastMutation)
+    : true;
+  diagnostics.record('save_serialization', {
+    mutationFlushResult: true,
+    authoritativeConfirmation: true,
+    serializationBegan: true,
+    serializedContainsIntended,
+    projectPutSent: true
+  });
+  const result = await options.projectApi.saveProject(projectId, savePayload);
+
+  if (!result.ok) {
+    diagnostics.record('save_boundary', {
+      mutationFlushResult: true,
+      authoritativeConfirmation: true,
+      serializationBegan: true,
+      serializedContainsIntended,
+      projectPutSent: true,
+      putHttpStatus: result.httpStatus,
+      safeCode: result.code || 'project_save_failed',
+      savedBaselineUpdated: false,
+      finalSaveState: 'failed'
+    });
+    projectSaveState.status = PROJECT_SAVE_STATUS.failed;
+    projectSaveState.message = 'Save failed';
+    setProjectFileStatus(refs.projectFileStatus, getProjectApiStatusMessage(result));
+    renderProjectSaveControls(refs, options.getSession?.() || store.getState());
+    return result;
+  }
+
+  const normalizedName = result.project?.name;
+  if (normalizedName && normalizedName !== getProjectNameViewModel(store.getState()).name) {
+    await options.actions?.setProjectName?.(normalizedName);
+    session = options.getSession?.() || store.getState();
+  }
+
+  resetProjectSaveBaseline(session);
+  diagnostics.record('save_boundary', {
+    mutationFlushResult: true,
+    authoritativeConfirmation: true,
+    serializationBegan: true,
+    serializedContainsIntended,
+    projectPutSent: true,
+    putHttpStatus: result.httpStatus,
+    safeCode: result.code || 'ok',
+    savedBaselineUpdated: true,
+    finalSaveState: 'saved'
+  });
+  renderProjectSaveControls(refs, session);
+  setProjectFileStatus(refs.projectFileStatus, 'Show saved.');
+  return result;
+}
+
+export async function commitPendingDesignerEditBeforeSave(commitPendingEdit, getSession, session) {
+  if (typeof commitPendingEdit !== 'function') return { ok: true, session };
+  const committed = await commitPendingEdit();
+  return {
+    ok: committed !== false,
+    session: getSession?.() || session
+  };
 }
 
 export async function commitProjectNameInputBeforeSave(refs, actions, session, getSession) {
@@ -646,17 +781,7 @@ function bindTopbarMenus(refs, appContext) {
     [refs.projectAccountMenuButton, refs.projectAccountMenuPanel]
   ].filter(([button, panel]) => button && panel);
 
-  if (appContext?.client && refs.projectAccountMenu && refs.projectAccountMenuPanel) {
-    const email = appContext.user?.email || 'Signed in';
-    refs.projectAccountMenu.hidden = false;
-    refs.projectAccountMenuPanel.innerHTML = `
-      <div class="topbar-menu-user" title="${escapeAttribute(email)}">${escapeHtml(email)}</div>
-      <button class="topbar-menu-item" type="button" data-project-account-sign-out>Sign out</button>
-    `;
-    refs.projectAccountMenuPanel.querySelector('[data-project-account-sign-out]')?.addEventListener('click', async () => {
-      await appContext.onSignOut?.();
-    });
-  }
+  renderAuthenticatedAccountMenu(refs, appContext);
 
   const closeMenus = () => {
     menuPairs.forEach(([button, panel]) => {
@@ -672,6 +797,10 @@ function bindTopbarMenus(refs, appContext) {
       closeMenus();
       panel.hidden = nextHidden;
       button.setAttribute('aria-expanded', String(!nextHidden));
+      if (!nextHidden) panel.querySelector('[role="menuitem"]')?.focus?.();
+      if (button === refs.projectAccountMenuButton) {
+        reportAccountMenuStructure(refs, appContext, 'trigger_activation');
+      }
     });
     panel.addEventListener('click', (event) => event.stopPropagation());
   });
@@ -686,6 +815,43 @@ function bindTopbarMenus(refs, appContext) {
     document.removeEventListener('click', closeMenus);
     document.removeEventListener('keydown', handleDocumentKeyDown);
   };
+}
+
+export function renderAuthenticatedAccountMenu(refs, appContext) {
+  const menu = refs?.projectAccountMenu;
+  const panel = refs?.projectAccountMenuPanel;
+  reportAccountMenuStructure(refs, appContext, 'before_hydration');
+  if (!menu || !panel || typeof appContext?.onSignOut !== 'function') return false;
+
+  menu.hidden = false;
+  let signOutButton = panel.querySelector?.('[data-project-account-sign-out]');
+  if (!signOutButton) {
+    const email = appContext.user?.email || 'Signed in';
+    panel.innerHTML = `
+      <div class="topbar-menu-user" title="${escapeAttribute(email)}">${escapeHtml(email)}</div>
+      <button class="topbar-menu-item" type="button" role="menuitem" data-project-account-sign-out>Sign out</button>
+    `;
+    signOutButton = panel.querySelector?.('[data-project-account-sign-out]');
+  }
+
+  if (signOutButton && signOutButton.dataset?.accountSignOutBound !== 'true') {
+    signOutButton.dataset.accountSignOutBound = 'true';
+    let signingOut = false;
+    signOutButton.addEventListener('click', async () => {
+      if (signingOut) return;
+      signingOut = true;
+      signOutButton.disabled = true;
+      try {
+        await appContext.onSignOut();
+      } finally {
+        signingOut = false;
+        signOutButton.disabled = false;
+      }
+    });
+  }
+
+  reportAccountMenuStructure(refs, appContext, 'after_hydration');
+  return Boolean(signOutButton);
 }
 
 function createGatewayController({ root, route, store, actions, navigate, appContext }) {
@@ -799,8 +965,15 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
   }
 
   async function openPersistedProject(projectId, view = null, projectEnvelope = null) {
+    const diagnostics = getAuthorityDiagnostics();
     beginPersistedProjectSwitch(projectId, 'Opening saved Show...');
     const result = projectEnvelope || await projectApi.openProject(projectId);
+    diagnostics.record('project_open_result', {
+      requestStatus: result?.ok ? 'accepted' : 'rejected',
+      httpStatus: result?.httpStatus,
+      safeCode: result?.code || (result?.ok ? 'ok' : 'project_open_failed'),
+      currentProjectMatchesResponse: Boolean(projectEnvelope || result?.project?.id === projectId)
+    });
     if (!result?.ok && !projectEnvelope) {
       isPersistedProjectSwitchPending = false;
       renderPersistedGateway();
@@ -811,6 +984,9 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
     const projectRow = projectEnvelope?.project || result.project;
     const project = projectRow?.project;
     const imported = importProjectToSessionSeed(project);
+    diagnostics.record('project_open_sanitization', {
+      sanitizationSucceeded: imported.ok === true
+    });
     if (!imported.ok || typeof store.replaceSessionSeed !== 'function') {
       isPersistedProjectSwitchPending = false;
       renderPersistedGateway();
@@ -829,14 +1005,37 @@ function createGatewayController({ root, route, store, actions, navigate, appCon
       }
     };
     const replaced = await store.replaceSessionSeed(sessionSeed);
+    diagnostics.record('project_open_seed', {
+      requestStatus: replaced ? 'accepted' : 'rejected',
+      seedRevision: store.getRevision?.(),
+      seedAdopted: replaced,
+      reason: replaced ? 'accepted' : 'session_seed_failed',
+      currentProjectMatchesResponse: store.getState?.()?.meta?.persistedProjectId === (projectRow.id || projectId),
+      currentSessionMatchesResponse: store.getState?.()?.id === route.sessionId
+    });
+    const reopenedMutation = store.getLastMutationAuthorityMetadata?.();
+    if (reopenedMutation) {
+      diagnostics.record('reopened_authority', reopenedMutation);
+    }
     if (!replaced) {
       isPersistedProjectSwitchPending = false;
       renderPersistedGateway();
       setProjectFileStatus(refs.projectFileStatus, 'Open Show failed.');
       return false;
     }
+    const synchronized = await store.startRemoteSync?.();
+    if (synchronized === false) {
+      isPersistedProjectSwitchPending = false;
+      renderPersistedGateway();
+      setProjectFileStatus(refs.projectFileStatus, 'Open Show failed: Session synchronization was rejected.');
+      return false;
+    }
     appContext?.markPersistedAuthoringReady?.();
-    await store.startRemoteSync?.();
+    diagnostics.record('authoring_interactive', {
+      authorityMode: store.getAuthorityMode?.(),
+      authenticated: true,
+      authoringInteractive: true
+    });
 
     resetProjectSaveBaseline(sessionSeed);
     activePersistedProjectId = projectRow.id || projectId;
@@ -1304,7 +1503,8 @@ function getAppViewLinks(sessionId, appContext = {}) {
 
 function createDesignerController({ root, route, store, actions, appContext }) {
   const refs = mountDesignerView(root, {
-    viewLinks: getAppViewLinks(route.sessionId, appContext)
+    viewLinks: getAppViewLinks(route.sessionId, appContext),
+    showAccountControl: typeof appContext?.onSignOut === 'function'
   });
   let selectedLayerId = null;
   let latestSession = store.getState();
@@ -1317,9 +1517,20 @@ function createDesignerController({ root, route, store, actions, appContext }) {
   let lastTextLayerPointerDown = null;
   let isRenderingDesignerCanvas = false;
   let designerUndoSnapshot = null;
+  const pendingLayerDrafts = new Map();
+  const authorityDiagnostics = getAuthorityDiagnostics();
+  let lastDesignerMutation = null;
+  const designerMutationBoundary = createPendingDesignerMutationBoundary();
 
   const designerActions = createDesignerUndoActions(actions, {
-    capture: captureDesignerUndoSnapshot
+    capture: captureDesignerUndoSnapshot,
+    track: (result) => designerMutationBoundary.track(result),
+    onLayerMutation: (graphicId, layerId, properties, result) => {
+      if (authorityDiagnostics.enabled) {
+        lastDesignerMutation = { graphicId, layerId, properties: structuredClone(properties || {}) };
+      }
+      holdLayerDraftUntilMutationSettles(graphicId, layerId, properties, result);
+    }
   });
 
   function captureDesignerUndoSnapshot() {
@@ -1342,6 +1553,7 @@ function createDesignerController({ root, route, store, actions, appContext }) {
     dragState = null;
     resizeState = null;
     rotationState = null;
+    pendingLayerDrafts.clear();
     clearDesignerUndoSnapshot();
     root.classList.remove('is-dragging-layer', 'is-resizing-layer', 'is-rotating-layer');
     document.body?.classList.remove('is-dragging-layer', 'is-resizing-layer', 'is-rotating-layer');
@@ -1405,7 +1617,7 @@ function createDesignerController({ root, route, store, actions, appContext }) {
     if (resizeState || rotationState) return;
     if (editingTextLayerId === layerId) return;
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
-    const layer = graphic?.layers.find((item) => item.id === layerId);
+    const layer = getDesignerInteractionLayer(latestSession, graphic?.id, layerId, pendingLayerDrafts);
     const stage = refs.previewRoot.querySelector('.graphic-stage');
     if (!graphic || !layer || !stage) return;
 
@@ -1438,7 +1650,8 @@ function createDesignerController({ root, route, store, actions, appContext }) {
       scaleX: graphic.width / stageRect.width,
       scaleY: graphic.height / stageRect.height,
       x: layer.x,
-      y: layer.y
+      y: layer.y,
+      changed: false
     };
     root.classList.add('is-dragging-layer');
     controller.render(latestSession);
@@ -1447,7 +1660,7 @@ function createDesignerController({ root, route, store, actions, appContext }) {
   function beginLayerResize(event, layerId, handle) {
     if (editingTextLayerId || rotationState) return;
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
-    const layer = graphic?.layers.find((item) => item.id === layerId);
+    const layer = getDesignerInteractionLayer(latestSession, graphic?.id, layerId, pendingLayerDrafts);
     const stage = refs.previewRoot.querySelector('.graphic-stage');
     if (!graphic || !layer || !stage || !canResizeLayer(layer)) return;
 
@@ -1471,7 +1684,8 @@ function createDesignerController({ root, route, store, actions, appContext }) {
       x: layer.x,
       y: layer.y,
       width: layer.width,
-      height: layer.height
+      height: layer.height,
+      changed: false
     };
     root.classList.add('is-resizing-layer');
     controller.render(latestSession);
@@ -1480,7 +1694,7 @@ function createDesignerController({ root, route, store, actions, appContext }) {
   function beginLayerRotation(event, layerId) {
     if (editingTextLayerId || dragState || resizeState) return;
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
-    const layer = graphic?.layers.find((item) => item.id === layerId);
+    const layer = getDesignerInteractionLayer(latestSession, graphic?.id, layerId, pendingLayerDrafts);
     const stage = refs.previewRoot.querySelector('.graphic-stage');
     if (!graphic || !layer || !stage || !canRotateLayer(layer)) return;
 
@@ -1500,7 +1714,8 @@ function createDesignerController({ root, route, store, actions, appContext }) {
       centerY,
       startAngle,
       startRotation: Number(layer.rotation) || 0,
-      rotation: Number(layer.rotation) || 0
+      rotation: Number(layer.rotation) || 0,
+      changed: false
     };
     root.classList.add('is-rotating-layer');
     controller.render(latestSession);
@@ -1519,6 +1734,7 @@ function createDesignerController({ root, route, store, actions, appContext }) {
 
     dragState.x = Math.round(dragState.startX + ((event.clientX - dragState.startClientX) * dragState.scaleX));
     dragState.y = Math.round(dragState.startY + ((event.clientY - dragState.startClientY) * dragState.scaleY));
+    dragState.changed = dragState.x !== dragState.startX || dragState.y !== dragState.startY;
 
     const node = refs.previewRoot.querySelector(`[data-layer-id="${dragState.layerId}"]`);
     if (!node) return;
@@ -1533,6 +1749,10 @@ function createDesignerController({ root, route, store, actions, appContext }) {
     const dy = (event.clientY - resizeState.startClientY) * resizeState.scaleY;
     const draft = getResizeDraft(resizeState, dx, dy);
     Object.assign(resizeState, draft);
+    resizeState.changed = resizeState.x !== resizeState.startX
+      || resizeState.y !== resizeState.startY
+      || resizeState.width !== resizeState.startWidth
+      || resizeState.height !== resizeState.startHeight;
 
     const node = refs.previewRoot.querySelector(`[data-layer-id="${resizeState.layerId}"]`);
     if (!node) return;
@@ -1559,6 +1779,7 @@ function createDesignerController({ root, route, store, actions, appContext }) {
       rotationState.centerY
     );
     rotationState.rotation = Math.round(rotationState.startRotation + angle - rotationState.startAngle);
+    rotationState.changed = rotationState.rotation !== rotationState.startRotation;
 
     const node = refs.previewRoot.querySelector(`[data-layer-id="${rotationState.layerId}"]`);
     if (!node) return;
@@ -1584,10 +1805,14 @@ function createDesignerController({ root, route, store, actions, appContext }) {
       x: dragState.x,
       y: dragState.y
     };
-    const { graphicId, layerId } = dragState;
+    const { graphicId, layerId, changed } = dragState;
     dragState = null;
     root.classList.remove('is-dragging-layer');
-    designerActions.updateLayerProperties(graphicId, layerId, finalPosition);
+    if (!changed) {
+      controller.render(latestSession);
+      return;
+    }
+    commitLayerTransformDraft(graphicId, layerId, finalPosition, 'drag');
   }
 
   function endLayerResize() {
@@ -1599,10 +1824,14 @@ function createDesignerController({ root, route, store, actions, appContext }) {
       width: resizeState.width,
       height: resizeState.height
     };
-    const { graphicId, layerId } = resizeState;
+    const { graphicId, layerId, changed } = resizeState;
     resizeState = null;
     root.classList.remove('is-resizing-layer');
-    designerActions.updateLayerProperties(graphicId, layerId, finalBounds);
+    if (!changed) {
+      controller.render(latestSession);
+      return;
+    }
+    commitLayerTransformDraft(graphicId, layerId, finalBounds, 'resize');
   }
 
   function endLayerRotation() {
@@ -1611,14 +1840,62 @@ function createDesignerController({ root, route, store, actions, appContext }) {
     const finalRotation = {
       rotation: rotationState.rotation
     };
-    const { graphicId, layerId } = rotationState;
+    const { graphicId, layerId, changed } = rotationState;
     rotationState = null;
     root.classList.remove('is-rotating-layer');
-    designerActions.updateLayerProperties(graphicId, layerId, finalRotation);
+    if (!changed) {
+      controller.render(latestSession);
+      return;
+    }
+    commitLayerTransformDraft(graphicId, layerId, finalRotation, 'rotation');
+  }
+
+  function commitLayerTransformDraft(graphicId, layerId, properties, source) {
+    recordDesignerMutationSource(source, latestSession, graphicId, layerId, properties, store);
+    return designerActions.updateLayerProperties(graphicId, layerId, properties);
+  }
+
+  function holdLayerDraftUntilMutationSettles(graphicId, layerId, properties, result) {
+    const visibleDraft = { ...(pendingLayerDrafts.get(layerId) || {}), ...properties };
+    pendingLayerDrafts.set(layerId, visibleDraft);
+    if (!isPromiseLike(result)) {
+      if (result === true && doesLayerContainProperties(latestSession, graphicId, layerId, visibleDraft)) {
+        pendingLayerDrafts.delete(layerId);
+      } else {
+        designerMutationBoundary.markFailed();
+        setProjectFileStatus(refs.projectFileStatus, 'Designer edit could not be committed. Save Show is blocked.');
+      }
+      controller.render(latestSession);
+      return;
+    }
+
+    Promise.resolve(result).then(
+      (committed) => {
+        if (
+          committed === true
+          && pendingLayerDrafts.get(layerId) === visibleDraft
+          && doesLayerContainProperties(latestSession, graphicId, layerId, visibleDraft)
+        ) {
+          pendingLayerDrafts.delete(layerId);
+        } else if (pendingLayerDrafts.get(layerId) === visibleDraft) {
+          designerMutationBoundary.markFailed();
+          setProjectFileStatus(refs.projectFileStatus, 'Designer edit could not be committed. Save Show is blocked.');
+        }
+        controller.render(latestSession);
+      },
+      () => {
+        if (pendingLayerDrafts.get(layerId) === visibleDraft) {
+          designerMutationBoundary.markFailed();
+          setProjectFileStatus(refs.projectFileStatus, 'Designer edit could not be committed. Save Show is blocked.');
+        }
+        controller.render(latestSession);
+      }
+    );
   }
 
   window.addEventListener('pointermove', handlePointerMove);
   window.addEventListener('pointerup', endLayerDrag);
+  window.addEventListener('pointercancel', endLayerDrag);
   refs.contextToolbar.addEventListener('pointerdown', exitTextEditingForDesignerControl, { capture: true });
   refs.contextToolbar.addEventListener('focusin', exitTextEditingForDesignerControl);
   refs.layerInspector.addEventListener('pointerdown', exitTextEditingForDesignerControl, { capture: true });
@@ -1630,6 +1907,10 @@ function createDesignerController({ root, route, store, actions, appContext }) {
     actions,
     appContext,
     projectApi: appContext?.projectApi,
+    commitPendingEdit: commitPendingDesignerEdit,
+    hasActiveInlineEdit: () => Boolean(editingTextLayerId),
+    getPendingMutationCount: () => designerMutationBoundary.getPendingCount(),
+    getLastDesignerMutation: () => lastDesignerMutation,
     onBeforeProjectSwitch: clearDesignerTransientState,
     onImported: (project, context = {}) => {
       clearDesignerTransientState();
@@ -1815,6 +2096,17 @@ function createDesignerController({ root, route, store, actions, appContext }) {
   const controller = {
     render(session) {
       latestSession = session;
+      if (lastDesignerMutation) {
+        const activeLayer = getGraphicById(session, lastDesignerMutation.graphicId)?.layers
+          ?.find((item) => item.id === lastDesignerMutation.layerId);
+        getAuthorityDiagnostics().record('designer_rerender_authority', {
+          source: 'rerender',
+          propertyNames: Object.keys(lastDesignerMutation.properties || {}),
+          properties: describeAuthorityProperties(null, lastDesignerMutation.properties, activeLayer),
+          authoritativeContainsIntended: Boolean(activeLayer) && Object.entries(lastDesignerMutation.properties || {})
+            .every(([property, value]) => Object.is(activeLayer[property], value))
+        });
+      }
       const restoreMessage = getPersistedAuthoringRestoreMessage(session, appContext);
       if (restoreMessage) {
         clearDesignerTransientState();
@@ -1825,7 +2117,11 @@ function createDesignerController({ root, route, store, actions, appContext }) {
       renderProjectNameControls(refs, session);
       renderProjectSaveControls(refs, session);
       const graphic = getGraphicById(session, session.activeDesignGraphicId);
-      const selectedLayer = graphic?.layers.find((layer) => layer.id === selectedLayerId) || null;
+      const committedSelectedLayer = graphic?.layers.find((layer) => layer.id === selectedLayerId) || null;
+      const selectedLayerDraft = committedSelectedLayer ? pendingLayerDrafts.get(committedSelectedLayer.id) : null;
+      const selectedLayer = committedSelectedLayer && selectedLayerDraft
+        ? { ...committedSelectedLayer, ...selectedLayerDraft }
+        : committedSelectedLayer;
       if (selectedLayerId && !selectedLayer) selectedLayerId = null;
       const editingLayer = graphic?.layers.find((layer) => layer.id === editingTextLayerId && layer.type === 'text') || null;
       if (editingTextLayerId && !editingLayer) {
@@ -1869,6 +2165,8 @@ function createDesignerController({ root, route, store, actions, appContext }) {
             showSafeMargins: true,
             selectedLayerId,
             editingTextLayerId,
+            editingTextDraft,
+            layerDrafts: pendingLayerDrafts,
             onLayerPointerDown: beginLayerDrag,
             onResizeHandlePointerDown: beginLayerResize,
             onRotationHandlePointerDown: beginLayerRotation,
@@ -1889,6 +2187,7 @@ function createDesignerController({ root, route, store, actions, appContext }) {
       clearDesignerTransientState();
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', endLayerDrag);
+      window.removeEventListener('pointercancel', endLayerDrag);
       window.removeEventListener('keydown', handleDesignerWindowKeyDown, { capture: true });
       cleanupAddToSequenceControl?.();
       cleanupProjectWorkflowControls?.();
@@ -1926,12 +2225,9 @@ function createDesignerController({ root, route, store, actions, appContext }) {
     const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
     if (!graphic || layerId !== editingTextLayerId) return false;
     editingTextDraft = { graphicId: graphic.id, layerId, text };
-    applyTextDraftToSession(editingTextDraft);
-
-    const updated = actions.updateLayerProperties(graphic.id, layerId, { text });
     const inspectorInput = refs.layerInspector.querySelector('[data-layer-field="text"]');
     if (inspectorInput) inspectorInput.value = text;
-    return updated;
+    return true;
   }
 
   function endTextEditing(layerId, text) {
@@ -1945,14 +2241,8 @@ function createDesignerController({ root, route, store, actions, appContext }) {
     const activeEditingLayerId = editingTextLayerId;
     if (typeof text === 'string') {
       updateEditingText(activeEditingLayerId, text);
-    } else {
-      const editor = refs.previewRoot.querySelector(`[data-text-edit-layer="${activeEditingLayerId}"]`);
-      if (editor) {
-        updateEditingText(activeEditingLayerId, editor.value);
-      } else {
-        commitEditingTextDraft();
-      }
     }
+    commitEditingTextDraft();
     editingTextLayerId = null;
     editingTextDraft = null;
     lastTextLayerPointerDown = null;
@@ -1962,19 +2252,19 @@ function createDesignerController({ root, route, store, actions, appContext }) {
 
   function commitEditingTextDraft() {
     if (!editingTextDraft) return false;
-    applyTextDraftToSession(editingTextDraft);
-    actions.updateLayerProperties(editingTextDraft.graphicId, editingTextDraft.layerId, {
-      text: editingTextDraft.text
-    });
-    return true;
-  }
-
-  function applyTextDraftToSession(draft) {
-    const graphic = getGraphicById(latestSession, draft?.graphicId);
-    const layer = graphic?.layers.find((item) => item.id === draft?.layerId && item.type === 'text');
-    if (!layer) return false;
-    layer.text = draft.text;
-    return true;
+    const draft = editingTextDraft;
+    const graphic = getGraphicById(latestSession, draft.graphicId);
+    const layer = graphic?.layers.find((item) => item.id === draft.layerId && item.type === 'text');
+    if (!layer || layer.text === draft.text) return true;
+    const properties = { text: draft.text };
+    if (authorityDiagnostics.enabled) {
+      lastDesignerMutation = { graphicId: draft.graphicId, layerId: draft.layerId, properties };
+    }
+    recordDesignerMutationSource('inline_text', latestSession, draft.graphicId, draft.layerId, properties, store);
+    const result = actions.updateLayerProperties(draft.graphicId, draft.layerId, properties);
+    designerMutationBoundary.track(result);
+    holdLayerDraftUntilMutationSettles(draft.graphicId, draft.layerId, { text: draft.text }, result);
+    return result;
   }
 
   function focusTextEditingOverlay() {
@@ -1990,14 +2280,7 @@ function createDesignerController({ root, route, store, actions, appContext }) {
   function exitTextEditingForDesignerControl() {
     if (!editingTextLayerId) return false;
     const activeEditingLayerId = editingTextLayerId;
-    const editor = refs.previewRoot.querySelector(`[data-text-edit-layer="${activeEditingLayerId}"]`);
-    if (editor) {
-      const graphic = getGraphicById(latestSession, latestSession.activeDesignGraphicId);
-      editingTextDraft = { graphicId: graphic?.id, layerId: activeEditingLayerId, text: editor.value };
-      applyTextDraftToSession(editingTextDraft);
-    } else {
-      applyTextDraftToSession(editingTextDraft);
-    }
+    commitEditingTextDraft();
 
     selectedLayerId = activeEditingLayerId;
     editingTextLayerId = null;
@@ -2008,7 +2291,48 @@ function createDesignerController({ root, route, store, actions, appContext }) {
     return true;
   }
 
+  async function commitPendingDesignerEdit() {
+    const diagnostics = getAuthorityDiagnostics();
+    const hadInlineEdit = Boolean(editingTextLayerId);
+    const pendingBefore = designerMutationBoundary.getPendingCount();
+    if (editingTextLayerId) {
+      commitEditingTextDraft();
+      editingTextLayerId = null;
+      editingTextDraft = null;
+      lastTextLayerPointerDown = null;
+      refs.previewRoot.querySelectorAll('[data-text-edit-layer]').forEach((editor) => editor.remove());
+      refs.previewRoot.querySelectorAll('.is-editing-text').forEach((node) => node.classList.remove('is-editing-text'));
+    }
+    const committed = await designerMutationBoundary.flush();
+    const draftsConfirmed = [...pendingLayerDrafts.entries()].every(([layerId, properties]) => (
+      doesLayerContainProperties(latestSession, latestSession?.activeDesignGraphicId, layerId, properties)
+    ));
+    if (draftsConfirmed) pendingLayerDrafts.clear();
+    diagnostics.record('designer_mutation_flush', {
+      inlineEditActive: hadInlineEdit,
+      pendingMutation: pendingBefore > 0,
+      mutationFlushResult: committed,
+      authoritativeConfirmation: draftsConfirmed
+    });
+    return committed && draftsConfirmed;
+  }
+
   return controller;
+}
+
+export function doesLayerContainProperties(session, graphicId, layerId, properties) {
+  const layer = getGraphicById(session, graphicId)?.layers
+    ?.find((item) => item.id === layerId);
+  if (!layer || !properties || typeof properties !== 'object') return false;
+  return Object.entries(properties).every(([property, value]) => Object.is(layer[property], value));
+}
+
+export function getDesignerInteractionLayer(session, graphicId, layerId, pendingLayerDrafts) {
+  const committedLayer = getGraphicById(session, graphicId)?.layers
+    ?.find((item) => item.id === layerId);
+  if (!committedLayer) return null;
+  const draft = pendingLayerDrafts?.get?.(layerId);
+  return draft ? { ...committedLayer, ...draft } : committedLayer;
 }
 
 export function getGraphicLibraryViewModel(session) {
@@ -2567,7 +2891,8 @@ function getResizeDraft(state, dx, dy) {
 
 function createOperatorController({ root, route, store, actions, appContext }) {
   const refs = mountOperatorView(root, {
-    viewLinks: getAppViewLinks(route.sessionId, appContext)
+    viewLinks: getAppViewLinks(route.sessionId, appContext),
+    showAccountControl: typeof appContext?.onSignOut === 'function'
   });
   const sectionCollapseState = {
     sequence: false
@@ -4177,21 +4502,22 @@ function bindDesignerContextToolbar(root, graphic, layer, actions) {
   if (!graphic || !layer || typeof root.querySelectorAll !== 'function') return;
 
   root.querySelectorAll('[data-toolbar-field]').forEach((input) => {
+    const commit = createDeduplicatedInputCommit(input, () => commitToolbarInput(input, graphic, layer, actions));
     if (
       input.tagName === 'SELECT'
       || input.dataset.toolbarField === 'color'
       || input.dataset.toolbarField === 'fill'
       || input.dataset.toolbarField === 'strokeColor'
     ) {
-      input.addEventListener('change', () => commitToolbarInput(input, graphic, layer, actions));
+      input.addEventListener('change', commit);
       return;
     }
 
-    input.addEventListener('blur', () => commitToolbarInput(input, graphic, layer, actions));
+    input.addEventListener('blur', commit);
     input.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter') return;
       event.preventDefault();
-      commitToolbarInput(input, graphic, layer, actions);
+      commit();
       input.blur();
     });
   });
@@ -4221,6 +4547,7 @@ export function handleDesignerToolbarFieldChange(graphic, layer, field, rawValue
   if (value === null) return false;
   if (String(value) === String(layer[field] ?? '')) return false;
 
+  recordDesignerMutationSource('toolbar', { graphics: [graphic] }, graphic.id, layer.id, { [field]: value });
   return actions.updateLayerProperties(graphic.id, layer.id, {
     [field]: value
   });
@@ -4347,20 +4674,21 @@ function renderImageInspector(root, graphic, layer, assets, actions) {
 
 function bindInspectorInputs(root, graphic, layer, actions) {
   root.querySelectorAll('[data-layer-field]').forEach((input) => {
+    const commit = createDeduplicatedInputCommit(input, () => commitLayerInput(input, graphic, layer, actions));
     if (
       input.tagName === 'SELECT'
       || input.dataset.layerField === 'color'
       || input.dataset.layerField === 'fill'
     ) {
-      input.addEventListener('change', () => commitLayerInput(input, graphic, layer, actions));
+      input.addEventListener('change', commit);
       return;
     }
 
-    input.addEventListener('blur', () => commitLayerInput(input, graphic, layer, actions));
+    input.addEventListener('blur', commit);
     input.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter') return;
       event.preventDefault();
-      commitLayerInput(input, graphic, layer, actions);
+      commit();
       input.blur();
     });
   });
@@ -4368,12 +4696,57 @@ function bindInspectorInputs(root, graphic, layer, actions) {
 
 function commitLayerInput(input, graphic, layer, actions) {
   const value = normalizeLayerFieldValue(input.dataset.layerField, input.value);
-  if (value === null) return;
-  if (String(value) === String(layer[input.dataset.layerField] ?? '')) return;
+  if (value === null) return false;
+  if (String(value) === String(layer[input.dataset.layerField] ?? '')) return false;
 
-  actions.updateLayerProperties(graphic.id, layer.id, {
+  const properties = {
     [input.dataset.layerField]: value
+  };
+  recordDesignerMutationSource('inspector', { graphics: [graphic] }, graphic.id, layer.id, properties);
+  return actions.updateLayerProperties(graphic.id, layer.id, properties);
+}
+
+function recordDesignerMutationSource(source, session, graphicId, layerId, properties, store = null) {
+  const graphic = getGraphicById(session, graphicId);
+  const layer = graphic?.layers?.find((item) => item.id === layerId);
+  getAuthorityDiagnostics().record('designer_mutation_source', {
+    source,
+    graphicExists: Boolean(graphic),
+    layerExists: Boolean(layer),
+    propertyNames: Object.keys(properties || {}),
+    properties: describeAuthorityProperties(layer, properties),
+    clientRevisionBefore: store?.getRevision?.(),
+    hasPendingLocalState: Boolean(store?.getAuthorityDiagnostics?.().hasPendingLocalState)
   });
+}
+
+function doesProjectContainDesignerMutation(project, mutation) {
+  const graphic = project?.savedGraphics?.find((item) => item.id === mutation?.graphicId);
+  const layer = graphic?.layers?.find((item) => item.id === mutation?.layerId);
+  if (!layer) return false;
+  return Object.entries(mutation?.properties || {}).every(([property, value]) => Object.is(layer[property], value));
+}
+
+export function createDeduplicatedInputCommit(input, commit) {
+  let submittedValue = null;
+  return () => {
+    const value = String(input?.value ?? '');
+    if (submittedValue === value) return false;
+    const result = commit?.();
+    if (result === false) return false;
+    submittedValue = value;
+    if (isPromiseLike(result)) {
+      Promise.resolve(result).then(
+        (committed) => {
+          if (committed === false && submittedValue === value) submittedValue = null;
+        },
+        () => {
+          if (submittedValue === value) submittedValue = null;
+        }
+      );
+    }
+    return result;
+  };
 }
 
 function normalizeLayerFieldValue(field, rawValue) {

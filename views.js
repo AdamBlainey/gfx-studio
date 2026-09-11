@@ -110,7 +110,7 @@ export function mountDesignerView(root, options = {}) {
 
   root.innerHTML = `
     <div class="app-shell designer-shell">
-      ${renderTopbar('Designer', viewLinks)}
+      ${renderTopbar('Designer', viewLinks, { showAccountControl: options.showAccountControl === true })}
       <main class="designer-workspace">
         <aside class="surface-sidebar">
           <section class="panel brand-panel" data-surface-section="designer-brand">
@@ -253,7 +253,7 @@ export function mountOperatorView(root, options = {}) {
 
   root.innerHTML = `
     <div class="app-shell operator-shell">
-      ${renderTopbar('Operator', viewLinks)}
+      ${renderTopbar('Operator', viewLinks, { showAccountControl: options.showAccountControl === true })}
       <main class="operator-workspace">
         <section class="operator-live-core" data-surface-section="operator-live-core">
           <section class="operator-monitors" data-surface-section="operator-monitor-deck">
@@ -353,7 +353,15 @@ export function mountOutputView(root) {
   });
 }
 
-function renderTopbar(surfaceLabel, viewLinks) {
+function renderTopbar(surfaceLabel, viewLinks, options = {}) {
+  const accountControl = options.showAccountControl ? `
+    <div class="project-account-menu" data-project-account-menu hidden>
+      <button class="tool-btn secondary icon-tool-btn" type="button" aria-label="Account" title="Account" aria-haspopup="menu" aria-expanded="false" data-project-account-menu-trigger>
+        ${renderUserIcon()}
+      </button>
+      <div class="topbar-menu-panel project-account-menu-panel" role="menu" aria-label="Account menu" data-project-account-menu-panel hidden></div>
+    </div>
+  ` : '';
   return `
     <header class="app-topbar">
       <div class="top-cluster topbar-identity">
@@ -400,12 +408,7 @@ function renderTopbar(surfaceLabel, viewLinks) {
                 data-import-project-file
               />
             </div>
-            <div class="project-account-menu" data-project-account-menu hidden>
-              <button class="tool-btn secondary icon-tool-btn" type="button" aria-label="Account" title="Account" aria-haspopup="menu" aria-expanded="false" data-project-account-menu-trigger>
-                ${renderUserIcon()}
-              </button>
-              <div class="topbar-menu-panel project-account-menu-panel" data-project-account-menu-panel hidden></div>
-            </div>
+            ${accountControl}
           </div>
           <span class="project-file-status" data-project-file-status role="status" aria-live="polite"></span>
         </div>

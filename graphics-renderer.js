@@ -15,6 +15,8 @@ export function renderGraphic(root, graphic, options = {}) {
     onTextLayerDoubleClick: null,
     onTextEditInput: null,
     onTextEditExit: null,
+    editingTextDraft: null,
+    layerDrafts: null,
     showSafeMargins: false,
     ...options
   };
@@ -34,20 +36,22 @@ export function renderGraphic(root, graphic, options = {}) {
   stage.style.background = graphic.background === 'transparent' ? 'transparent' : graphic.background;
 
   graphic.layers.forEach((layer) => {
+    const layerDraft = settings.layerDrafts?.get?.(layer.id);
+    const renderedLayer = layerDraft ? { ...layer, ...layerDraft } : layer;
     if (layer.type === 'text') {
-      stage.appendChild(renderTextLayer(layer, settings));
+      stage.appendChild(renderTextLayer(renderedLayer, settings));
       return;
     }
     if (layer.type === 'rectangle') {
-      stage.appendChild(renderRectangleLayer(layer, settings));
+      stage.appendChild(renderRectangleLayer(renderedLayer, settings));
       return;
     }
     if (layer.type === 'star') {
-      stage.appendChild(renderStarLayer(layer, settings));
+      stage.appendChild(renderStarLayer(renderedLayer, settings));
       return;
     }
     if (layer.type === 'image') {
-      stage.appendChild(renderImageLayer(layer, settings));
+      stage.appendChild(renderImageLayer(renderedLayer, settings));
     }
   });
 
@@ -135,7 +139,10 @@ function renderTextLayer(layer, settings) {
   }
 
   if (layer.id === settings.editingTextLayerId) {
-    node.appendChild(renderTextEditingOverlay(layer, settings));
+    const editingLayer = settings.editingTextDraft?.layerId === layer.id
+      ? { ...layer, text: settings.editingTextDraft.text }
+      : layer;
+    node.appendChild(renderTextEditingOverlay(editingLayer, settings));
   } else {
     appendResizeHandles(node, layer, settings);
   }

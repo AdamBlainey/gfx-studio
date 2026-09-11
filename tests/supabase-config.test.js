@@ -172,7 +172,9 @@ test('Server and client auth spike stay gated and do not expose secrets', () => 
   assert.match(serverSource, /\/api\/projects/);
   assert.match(serverSource, /handleProjectPersistenceRequest/);
   assert.match(appSource, /getAuthConfig/);
-  assert.match(appSource, /if \(authConfig\.authRequired\)/);
+  assert.match(appSource, /runAuthBootstrap/);
+  assert.match(appSource, /onAuthRequired: \(authConfig\) => renderAuthGate\(authConfig\)/);
+  assert.match(appSource, /onUnavailable: renderAuthConfigurationUnavailable/);
   assert.match(appSource, /view-auth/);
   assert.match(readme, /auth and Project persistence spike is intentionally feature-gated/);
   assert.match(readme, /No real secrets are committed/);
@@ -322,6 +324,11 @@ test('Invite gate normalizes email and allows only active matching invite rows',
     status: 'invited',
     expires_at: '2026-06-17T12:00:00Z'
   }, now).code, 'invite_expired');
+  assert.equal(evaluateInviteForUser(user, {
+    email: 'oscar@example.com',
+    status: 'invited',
+    expires_at: 'not-a-date'
+  }, now).allowed, false);
 });
 
 test('Invite DB helper checks only authenticated email and returns safe allow block status', async () => {
@@ -378,6 +385,15 @@ test('Invite DB helper checks only authenticated email and returns safe allow bl
     }),
     now
   );
+  const malformedExpiry = await checkInviteForAuthenticatedUser(
+    { email: 'tester@example.com' },
+    createMockInviteClient({
+      email: 'tester@example.com',
+      status: 'invited',
+      expires_at: 'not-a-date'
+    }),
+    now
+  );
   const missing = await checkInviteForAuthenticatedUser(
     { email: 'tester@example.com' },
     createMockInviteClient(null),
@@ -394,9 +410,11 @@ test('Invite DB helper checks only authenticated email and returns safe allow bl
   assert.equal(revoked.allowed, false);
   assert.equal(expiredStatus.allowed, false);
   assert.equal(expiredTimestamp.code, 'invite_expired');
+  assert.equal(malformedExpiry.allowed, false);
   assert.equal(missing.allowed, false);
   assert.equal(mismatched.allowed, false);
   assert.deepEqual(requestedEmails, [
+    'tester@example.com',
     'tester@example.com',
     'tester@example.com',
     'tester@example.com',
@@ -1387,8 +1405,9 @@ test('Pass 13B OBS-safe output bypasses auth gate without weakening app or API r
   const risks = readFileSync(new URL('../KNOWN_RISKS.md', import.meta.url), 'utf8');
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
-  assert.match(appSource, /if \(authConfig\.authRequired && isCurrentRoutePublicOutput\(\)\) \{\s*startPublicPreviewApp\(\);/s);
-  assert.match(appSource, /if \(authConfig\.authRequired\) \{\s*await renderAuthGate\(authConfig\);/s);
+  assert.match(appSource, /isPublicOutput: isCurrentRoutePublicOutput\(\)/);
+  assert.match(appSource, /onPublicOutput: \(\) => startPublicPreviewApp\(\)/);
+  assert.match(appSource, /onAuthRequired: \(authConfig\) => renderAuthGate\(authConfig\)/);
   assert.match(appSource, /return getRoute\(\)\.view === 'output'/);
   assert.match(appSource, /data-auth-request-form/);
   assert.match(appSource, /GFX Studio Private Preview/);
