@@ -13,15 +13,19 @@ Mitigation:
 - Treat timers/widgets as later modules.
 - Keep NewBlue Titler / Deko / Canva as stronger reference points than KeepTheScore.
 
-### Risk: User-Facing Identity Rename Breaks Compatibility Boundaries
+### Resolved at `73e5c8c`: User-Facing Identity Rename Preserves Compatibility Boundaries
 
-Dekorum Phase 2 changes the current product name users see from GFX Studio to Dekorum. A broad mechanical rename could break hosted links, authentication redirects, stored browser state, portable Project imports, existing Shows, or operational tooling.
+Dekorum Phase 2 changed the current product name users see from GFX Studio to Dekorum. The bounded implementation avoided the broad mechanical rename that could have broken hosted links, authentication redirects, stored browser state, portable Project imports, existing Shows, or operational tooling.
 
 Mitigation:
-- Limit Phase 2 to visible application identity, app-owned human-readable email copy, default demo display content, and active documentation.
+- Phase 2 remained limited to visible application identity, app-owned human-readable email copy, default demo display content, and active documentation.
 - Preserve `https://gfxstudio.mixup.live`, the Render origin, API routes, environment-variable names, database identifiers, diagnostic headers, package/repository names, `gfxStudio:` cache namespaces, Project schemas, `.gfxproject.json`, and stored Project content.
 - Keep Output free of visible branding or chrome even though the browser title may identify Dekorum.
-- Preserve historical GFX Studio records and quoted former UI copy. Production smoke for Phase 2 remains pending; hostname and dashboard renames have not started.
+- Preserve historical GFX Studio records, quoted former UI copy, and legacy user-authored Show names and graphic text without silent rewriting.
+- The implementation commit `bb0016c7f244ba2b2ca9bc892ba4b794f23eab1` was merged as `73e5c8c1c95cbfe72ef3d7e5e2a4aec565ded9a2`. Final verification passed 562/562 tests, syntax checks for every changed JavaScript file, and `git diff --check`; dependencies and lockfiles were unchanged, and the protected archive remained clean and untouched.
+- Read-only authenticated production identity smoke passed on September 11, 2026 at `https://gfxstudio.mixup.live`. Existing Shows opened in Designer and Operator without Temporary mode; Account retained **Sign out**; production diagnostics remained absent; Output retained a chromeless, unauthenticated, render-only, Program-only surface under the Dekorum document title; and no write journey was repeated. Editable Program content may contain Dekorum or legacy GFX Studio text without becoming Output product chrome.
+- Served assets demonstrated that the intended Dekorum identity was live, but the service exposed no trustworthy revision endpoint to report the exact deployed commit independently.
+- Hostname and redirect work, infrastructure configuration, dashboard and marketing identity, telemetry, activation tracking, invite-lifecycle expansion, Operator diagnostics, and any dedicated visual-asset pass remain separate and deferred.
 
 ### Risk: Confusing Surface Names With Broadcast State
 
