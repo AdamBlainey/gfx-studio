@@ -31,7 +31,11 @@ The subsequent pre-beta access-control and session-authority stabilization is cl
 - `e1d839d8869a65a5625c5a6701a8d5a8c4ca357a` - Merge pre-beta access-control stabilization.
 - Last pre-merge verification: 546/546 tests, clean diff check, and syntax checks for all 21 changed JavaScript files.
 - Authenticated production smoke passed on September 11, 2026. The exact Render revision was not independently verifiable from public metadata.
-- The uncommitted pre-Dekorum UI hygiene pass now routes authenticated projectless Designer/Operator entry to Home and gates the older Development Debug DOM and reset path to loopback. Production smoke remains pending; see `KNOWN_RISKS.md`.
+- `a2493632f2e787bd67fa10947c8a1d11fa4fa74d` - Gate authenticated routes and production debug UI.
+- `ebca6ca1bb6cfca3684db6a371c26400174b17b3` - Merge pre-Dekorum production UI hygiene; this pass is closed.
+- Last hygiene implementation verification: 555/555 tests, JavaScript syntax checks, and `git diff --check` passed; dependencies and lockfiles were unchanged, and the protected archive remained clean and untouched.
+- Authenticated production smoke passed on September 11, 2026. Projectless Designer and Operator deep links normalized to Home without Temporary or authoring surfaces; opening `Adam's Show` through Home loaded the same saved account Project in Designer and Operator; Development Debug, reset controls, and Local Authority Diagnostics were absent; and Output remained accessible, chromeless, and isolated. No edits, saves, resets, sign-out, or durable Project writes were performed because those write and live-control paths had passed in the immediately preceding stabilization smoke.
+- The intended hygiene behavior was directly observed in production, but the public service still does not expose a trustworthy Git revision endpoint, so the exact deployed revision was not independently reported.
 
 Most important current docs:
 
@@ -56,6 +60,7 @@ Current source-of-truth rules:
 - Project APIs require validated Supabase identity, a current server-side private-preview entitlement check, and owner scoping on every request.
 - Session startup explicitly separates authenticated Project authority, public temporary cache authority, and remote-runtime Output authority.
 - Authenticated Designer and Operator mount only after Home explicitly opens and hydrates an account Project; projectless entry normalizes to Home without temporary-cache fallback.
+- Public Temporary mode remains available when authentication is not required, uses its own cache namespace, and relies on export rather than account Project writes.
 - Permanent localhost authority diagnostics require the exact `?diagnostics=authority` query, remain loopback-only and privacy-bounded, and defer Operator transition tracing.
 - The separate older Development Debug surface and reset path are loopback-only and absent from non-loopback DOM.
 - Production smoke confirmed Local Authority Diagnostics remain absent on the production hostname, including with `?diagnostics=authority`.

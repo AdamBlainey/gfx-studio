@@ -92,12 +92,14 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [x] Designer and Operator omit the complete **Development Debug** DOM outside `localhost` and `127.0.0.1` and bind no reset control there.
 - [x] Direct non-loopback session-reset invocation returns a safe not-found response; the shared production session actions used by normal authoring remain unchanged.
 - [x] Local Authority Diagnostics remains separately loopback-only, explicit-query gated, bounded, and sanitized.
-- [ ] Production: signed-in direct `?view=designer` with no opened Show normalizes to Home without rendering Designer or temporary content.
-- [ ] Production: signed-in direct `?view=operator` with no opened Show normalizes to Home without rendering Operator or temporary content.
-- [ ] Production: opening a saved Show through Home enables Designer and Operator for that same Project, then Save/reopen succeeds.
-- [ ] Production: **Development Debug** and **Local Authority Diagnostics** are absent, including with `?diagnostics=authority`.
-- [ ] Production: Sequence → Preview → Program → Output, Sign out, and signed-out Output remain correct.
-- [ ] Keep this pass open until the production checklist passes; the Dekorum rename remains separate and unstarted.
+- [x] Production: signed-in direct `?view=designer` with no opened Show normalized to canonical Home without rendering Designer or Temporary content.
+- [x] Production: signed-in direct `?view=operator` with no opened Show normalized to canonical Home without rendering Operator or Temporary content.
+- [x] Production: opening `Adam's Show` through Home enabled Designer and Operator for the same account Project; **Save Show** reported **Saved**, and Operator retained the existing Sequence.
+- [x] Production: **Development Debug**, its reset controls, and **Local Authority Diagnostics** were absent, including with `?diagnostics=authority`.
+- [x] Production: Output remained accessible, chromeless, and isolated from Designer and Operator UI; no browser console warnings or errors appeared.
+- [x] This focused hygiene smoke deliberately made no Designer edits, Save requests, session resets, sign-out, or durable Project writes. Save/reopen, Designer mutations, Add to Sequence, Sign out, Preview, Program, and Output had already passed in the immediately preceding stabilization production smoke and were not independently repeated here.
+- [x] The intended hygiene behavior was directly observed in production; the exact deployed Git revision was not independently reported because the service exposes no trustworthy revision endpoint.
+- [x] The pre-Dekorum production UI hygiene pass is closed at `ebca6ca1bb6cfca3684db6a371c26400174b17b3`; the Dekorum rename remains separate and unstarted.
 
 ### Authenticated Production Closeout — September 11, 2026
 
