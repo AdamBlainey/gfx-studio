@@ -3,13 +3,18 @@ const SUPABASE_BROWSER_SRC = '/node_modules/@supabase/supabase-js/dist/umd/supab
 let authConfigPromise = null;
 let supabaseScriptPromise = null;
 
-export async function getAuthConfig(fetchImpl = globalThis.fetch) {
-  if (!authConfigPromise) {
-    authConfigPromise = fetchImpl('/api/auth/config', {
-      headers: { Accept: 'application/json' }
+export async function getAuthConfig(fetchImpl = globalThis.fetch, options = {}) {
+  if (!authConfigPromise || options.force === true) {
+    const request = fetchImpl('/api/auth/config', {
+      headers: { Accept: 'application/json' },
+      signal: options.signal
     }).then(async (response) => {
       if (!response.ok) throw new Error(`Auth config failed with ${response.status}`);
       return response.json();
+    });
+    authConfigPromise = request;
+    request.catch(() => {
+      if (authConfigPromise === request) authConfigPromise = null;
     });
   }
 

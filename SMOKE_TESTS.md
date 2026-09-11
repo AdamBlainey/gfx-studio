@@ -43,6 +43,45 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Designer, Operator, and Output remain visually distinct surfaces.
 - [ ] Output has no UI chrome.
 
+## Pre-Beta Access-Control Stabilization Smoke
+
+- [ ] Gateway/Home, Designer, and Operator show an account-neutral checking state while `/api/auth/config` is unresolved.
+- [ ] Rejected, timed-out, non-2xx, malformed JSON, and incomplete auth-config responses show a safe unavailable state instead of authoring UI or cached Project content.
+- [ ] The unavailable state exposes one user-triggered retry control and does not start an automatic retry loop.
+- [ ] A successful valid config response with explicit `authRequired: false` permits intended local authoring.
+- [ ] A successful valid auth-required response preserves sign-in and private-preview invite gating.
+- [ ] Direct Output remains unauthenticated, chromeless, render-only, and Program-only even when auth configuration is unavailable.
+- [ ] Every Project list, create, import, open, save, rename/archive, and export request validates the bearer token and freshly rechecks current private-preview entitlement before Project access.
+- [ ] Project entitlement uses the normalized email from the authenticated Supabase user and ignores client-supplied email, owner id, invite id, and status.
+- [ ] Missing, pending, revoked, expired, malformed, and failed entitlement lookups return the same minimized denial without personal data or upstream details.
+- [ ] `invited` and `accepted` entitlement remain authorized, followed by existing owner scoping and safe cross-user `project_not_found` behavior.
+- [ ] Health, public auth configuration, Request Access, and the separately token-protected admin endpoint keep their existing authorization boundaries.
+- [ ] Dashboard enhancements, activation tracking, telemetry, and the Dekorum rename remain deferred.
+
+## Session Authority And Request Boundary Smoke
+
+- [x] Authenticated Project, public temporary, and Output startup select distinct authority modes.
+- [x] Account-owned browser cache content is withheld from public temporary authoring; compatible temporary cache can seed a fresh revision-zero server once before authoring becomes interactive.
+- [x] Output ignores browser authoring caches and remains remote-runtime driven.
+- [x] Invalid, wrong-session, wrong-Project, stale, and pending-local snapshots remain rejected.
+- [x] A real session state request above the former 1 MiB limit succeeds within the bounded persisted-Project allowance.
+- [x] A session seed request at the 5 MiB Project maximum plus the permitted 256 KiB envelope succeeds.
+- [x] A request one byte beyond the session limit returns a safe `413`, and `/api/health` still succeeds afterward.
+- [x] Malformed session JSON returns a safe `400`, and `/api/health` still succeeds afterward.
+- [x] The session action route retains its existing 1 MiB request limit.
+- [x] The integrated synthetic action-to-reopen test carries one text mutation and one transform mutation through the real session HTTP server, Project API contract, persistence handler, and reopen/import path without changing Preview, Program, or Output.
+- [x] A storage update that returns an unchanged or mismatched Project row fails with `project_write_unconfirmed` instead of reporting a durable save.
+- [ ] Production browser smoke remains pending for authoritative focused edits, transforms, Save/reopen, account menu, Sign out, and signed-out Output.
+
+## Permanent Local Authority Diagnostics Smoke
+
+- [ ] `?diagnostics=authority` enables the panel only on loopback `localhost` or `127.0.0.1`; ordinary use, production hosts, and non-loopback peers cannot enable it.
+- [ ] The panel starts compact so it does not cover Designer controls and exposes an accessible expand/collapse action plus **Copy diagnostics** and **Clear diagnostics**.
+- [ ] Retention remains bounded to 200 events and copied output contains no names, emails, tokens, authorization headers, cookies, Supabase/Project/session identifiers, Project documents, graphic text, environment values, or request/response bodies.
+- [ ] Text diagnostics contain lengths only; numeric transforms may be recorded; errors contain only sanitized category, code, filename, and line.
+- [ ] Diagnostics do not change request count, timing, retries, snapshot adoption, session state, or Save behavior and send nothing externally.
+- [ ] A later Operator extension remains deferred for Sequence selection, Load to Preview, Preview snapshot, Take, Program adoption, Output receipt, revision/identity equality, and rejected or superseded transitions.
+
 ## Home Smoke
 
 - [ ] `/?view=gateway&session=shows002&reset=1` loads the local Home surface.
@@ -96,6 +135,10 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Designer/Operator topbar does not show a separate Rename button.
 - [ ] Saved Show status starts as `Saved`.
 - [ ] Edit a text layer; status changes to `Unsaved changes`.
+- [ ] If a session mutation is rejected or its response cannot be adopted into the current Project, its visible Designer draft remains recoverable, Save Show is blocked, and no automatic action replay occurs.
+- [ ] While a Designer text or property field still has focus, change its value and click `Save Show`; the visible value is committed before `Saving...`, survives reopen, and creates one edit/undo step.
+- [ ] Drag a Designer text block, release, and click empty canvas; the final position remains visible, becomes dirty, and persists after `Save Show` and reopen.
+- [ ] Double-click a Designer text block and type replacement text; only the active editor is visible, and blur commits the final text once.
 - [ ] Designer Add to Sequence adds one reference to the active graphic and changes status to `Unsaved changes` without changing Preview, Program, or Output.
 - [ ] A second deliberate Add to Sequence activation adds a second occurrence; one activation never adds multiple rows.
 - [ ] Rename the persisted Show in the Designer or Operator topbar; status changes to `Unsaved changes`.
@@ -109,7 +152,8 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [ ] Load Preview, Take, Swap, Clear Preview, Clear Program, and Clear Both do not mark durable save state dirty by themselves.
 - [ ] Reopen the same saved Show and confirm Preview/Program are clear.
 - [ ] Open Output from a saved Show keeps Output chrome-free and blank until Take.
-- [ ] Account menu shows signed-in email and Sign out; Sign out returns to the auth gate.
+- [ ] Account menu shows signed-in email and a keyboard-accessible Sign out action after initial render and subsequent session rerenders.
+- [ ] Activate Sign out once; protected content disappears and the fail-closed signed-out bootstrap runs once while Output remains independently available.
 - [ ] Show menu contains Export Show and Import Show.
 - [ ] Import from the Show menu replaces the working session locally and shows `Imported. Save Show to update account copy.` for persisted Shows.
 - [ ] Rename calls `PATCH /api/projects/:id` with a name and updates the card.
@@ -405,7 +449,7 @@ Run only after account-owned Project persistence is explicitly implemented.
 - [ ] Public preview still loads without auth when `AUTH_REQUIRED=false`.
 - [ ] Missing Supabase env vars do not break public preview when auth is disabled.
 - [ ] `AUTH_REQUIRED=true` with missing config shows a safe auth-not-configured state.
-- [ ] Auth-required mode blocks unauthenticated users before Designer / Operator / Output are shown.
+- [ ] Auth-required mode blocks unauthenticated users before Gateway/Home, Designer, or Operator are shown; Output remains the render-only exception.
 - [ ] Auth-required Project routes reject missing or malformed bearer tokens.
 - [ ] Server-side auth validation uses Supabase user id/email and does not trust client `owner_user_id`.
 - [ ] Invite allowlist checks use the authenticated email and do not expose the invite list.
@@ -741,12 +785,16 @@ Badges and shortcuts:
 ## Project Persistence API Smoke
 
 - [ ] With auth required, `/api/projects` without a bearer token returns `401 auth_required`.
+- [ ] A valid Supabase session without current private-preview entitlement returns minimized `403 project_access_denied`.
+- [ ] Pending, revoked, expired, missing, malformed, or failed entitlement checks deny all Project operations before body processing or Project queries.
+- [ ] Invited and accepted users pass entitlement checking, then remain restricted to owner-scoped Projects.
 - [ ] With `PROJECT_PERSISTENCE_ENABLED=false`, authenticated `/api/projects` fails closed with `503 persistence_disabled`.
 - [ ] With `PROJECT_PERSISTENCE_ENABLED=true` and Supabase server config present, authenticated `GET /api/projects` returns Project summaries only.
 - [ ] `GET /api/projects` does not include full `project_json`.
 - [ ] Authenticated `POST /api/projects` creates a Project owned by the authenticated user, not any client-supplied owner field.
 - [ ] Authenticated `GET /api/projects/:id` opens only an owned Project and updates `last_opened_at`.
 - [ ] Authenticated `PUT /api/projects/:id` saves a sanitized whole Project document.
+- [ ] A successful `PUT /api/projects/:id` response contains the same sanitized name and Project document accepted for storage; an unchanged or mismatched returned row reports `project_write_unconfirmed` and leaves the Show dirty.
 - [ ] Authenticated `PATCH /api/projects/:id` renames a Project.
 - [ ] Authenticated `PATCH /api/projects/:id` archives a Project.
 - [ ] Authenticated `POST /api/projects/import` creates a new owned imported copy.

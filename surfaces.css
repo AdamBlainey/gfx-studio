@@ -1584,6 +1584,10 @@ body.view-auth {
   contain: paint;
 }
 
+.graphic-layer--text.is-editing-text .graphic-text-content {
+  visibility: hidden;
+}
+
 .graphic-text-edit-overlay {
   position: absolute;
   inset: 0;
@@ -3452,4 +3456,64 @@ body.view-auth {
   .inspector-grid {
     grid-template-columns: 1fr;
   }
+}
+/* Local-only runtime authority trace, mounted only by ?diagnostics=authority. */
+.authority-diagnostics-panel {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 10000;
+  width: auto;
+  max-width: calc(100vw - 24px);
+  max-height: 48vh;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid #38bdf8;
+  border-radius: 10px;
+  background: rgba(8, 15, 28, 0.97);
+  color: #e2e8f0;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.authority-diagnostics-panel[data-expanded] {
+  width: min(520px, calc(100vw - 24px));
+}
+
+.authority-diagnostics-panel:not([data-expanded]) [data-authority-server-marker] {
+  display: none;
+}
+
+.authority-diagnostics-heading,
+.authority-diagnostics-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.authority-diagnostics-heading span {
+  color: #7dd3fc;
+  font-size: 10px;
+}
+
+.authority-diagnostics-actions {
+  justify-content: flex-start;
+  margin: 8px 0;
+}
+
+.authority-diagnostics-actions button,
+.authority-diagnostics-heading button {
+  border: 1px solid #475569;
+  border-radius: 6px;
+  padding: 5px 8px;
+  background: #172033;
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+.authority-diagnostics-panel pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

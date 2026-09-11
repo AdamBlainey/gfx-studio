@@ -36,7 +36,12 @@ import {
   normalizeView,
   shouldHandleInternalNavigationEvent
 } from '../router.js';
-import { createSessionStore, shouldApplyRemoteSnapshot } from '../session-store.js';
+import {
+  createSessionStore,
+  doesAuthoritativeStateContainActionResult,
+  getRemoteSnapshotAdoptionResult,
+  shouldApplyRemoteSnapshot
+} from '../session-store.js';
 import { isEmptyCanvasPointerTarget } from '../graphics-renderer.js';
 import { createDefaultAccentStripLayer, createDefaultBadgeLayer, createDefaultImageLayer, createDefaultPillLayer, createDefaultRectangleLayer, createDefaultSession as createDefaultSessionModel, createDefaultStarLayer, createDefaultTextLayer, getDefaultBrandSettings, getGraphicById, getRundownItemById, repairBrandSettings, repairSessionState } from '../session-model.js';
 import {
@@ -155,6 +160,7 @@ function installBrowserSessionStoreMocks(t, options = {}) {
   const calls = {
     fetch: [],
     eventSource: [],
+    eventSourceClosed: 0,
     intervals: 0
   };
   const storage = createMemoryLocalStorage();
@@ -173,6 +179,9 @@ function installBrowserSessionStoreMocks(t, options = {}) {
       calls.eventSource.push(String(url));
     }
     addEventListener() {}
+    close() {
+      calls.eventSourceClosed += 1;
+    }
   }
 
   globalThis.localStorage = storage;
@@ -340,9 +349,12 @@ function createProjectApiRequest(method = 'GET') {
   };
 }
 
-function createMockProjectSupabase(rows = []) {
+function createMockProjectSupabase(rows = [], options = {}) {
   const calls = [];
   const tableRows = [...rows];
+  const inviteRow = Object.hasOwn(options, 'inviteRow')
+    ? options.inviteRow
+    : { email: 'tester@example.com', status: 'invited', expires_at: null, accepted_at: null };
 
   function createBuilder(table) {
     const builder = {
@@ -393,6 +405,12 @@ function createMockProjectSupabase(rows = []) {
       },
       maybeSingle() {
         this.maybeSingleRequested = true;
+        if (table === 'beta_invites') {
+          return Promise.resolve({
+            data: inviteRow,
+            error: options.inviteError || null
+          });
+        }
         const idFilter = this.filters.find((filter) => filter.column === 'id')?.value;
         const ownerFilter = this.filters.find((filter) => filter.column === 'owner_user_id')?.value;
         const row = tableRows.find((candidate) => (
@@ -420,9 +438,12 @@ function createMockProjectSupabase(rows = []) {
     calls,
     auth: {
       async getUser() {
+        if (options.authError) {
+          return { data: { user: null }, error: options.authError };
+        }
         return {
           data: {
-            user: {
+            user: options.authUser || {
               id: 'auth-user-1',
               email: 'tester@example.com'
             }
@@ -2382,6 +2403,31 @@ test('Deferred persisted session store starts remote sync once on demand', async
   assert.match(calls.eventSource[0], /\/api\/sessions\/deferred-start\/events/);
 });
 
+test('Destroying a session store closes transport and cancels pending writes', async (t) => {
+  const { calls } = installBrowserSessionStoreMocks(t, { sessionId: 'destroyed-session' });
+  const store = createSessionStore('destroyed-session', {
+    authorityMode: 'authenticated-project',
+    deferRemoteHydration: true
+  });
+
+  assert.equal(await store.startRemoteSync(), true);
+  assert.equal(calls.eventSource.length, 1);
+  store.update((session) => {
+    session.meta.projectName = 'Must not flush after destroy';
+  });
+  store.destroy();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  assert.equal(calls.eventSourceClosed, 1);
+  assert.equal(calls.fetch.length, 1);
+  assert.equal(await store.startRemoteSync(), false);
+  assert.equal(store.update(() => {}), false);
+  assert.equal(await store.replaceSessionSeed(createDefaultSessionModel('destroyed-session')), false);
+  assert.equal(await store.dispatchAction({ type: 'clearBoth' }), false);
+  assert.equal(await store.resetSession(), false);
+  assert.equal(calls.fetch.length, 1);
+});
+
 test('Persisted session remote snapshots cannot replace the current Project with default or different Project state', () => {
   const current = createDefaultSessionModel('persisted-current');
   current.meta.persistedProjectId = 'project-current';
@@ -2398,12 +2444,183 @@ test('Persisted session remote snapshots cannot replace the current Project with
   assert.equal(shouldApplyRemoteSnapshot(defaultRemote, otherRemote), true);
 });
 
+test('Remote snapshot adoption distinguishes invalid, pending, stale, mismatched, and accepted state', () => {
+  const current = createDefaultSessionModel('adoption-result');
+  current.meta.persistedProjectId = 'project-current';
+  const matching = structuredClone(current);
+  const other = structuredClone(current);
+  other.meta.persistedProjectId = 'project-other';
+  const otherSession = structuredClone(matching);
+  otherSession.id = 'other-session';
+
+  assert.deepEqual(
+    getRemoteSnapshotAdoptionResult(current, null, 4, 5),
+    { adopted: false, reason: 'invalid_snapshot' }
+  );
+  assert.deepEqual(
+    getRemoteSnapshotAdoptionResult(current, matching, 4, 5, { hasPendingLocalState: true }),
+    { adopted: false, reason: 'pending_local_state' }
+  );
+  assert.deepEqual(
+    getRemoteSnapshotAdoptionResult(current, matching, 4, 3),
+    { adopted: false, reason: 'stale_revision' }
+  );
+  assert.deepEqual(
+    getRemoteSnapshotAdoptionResult(current, otherSession, 4, 5),
+    { adopted: false, reason: 'session_mismatch' }
+  );
+  assert.deepEqual(
+    getRemoteSnapshotAdoptionResult(current, other, 4, 5),
+    { adopted: false, reason: 'project_mismatch' }
+  );
+  assert.deepEqual(
+    getRemoteSnapshotAdoptionResult(current, matching, 4, 5),
+    { adopted: true, reason: 'accepted' }
+  );
+});
+
+test('Session replacement reports rejection and restores the prior authoritative state', async (t) => {
+  const sessionId = 'replace-rejected';
+  const originalConsoleError = console.error;
+  console.error = () => {};
+  t.after(() => { console.error = originalConsoleError; });
+  let requestCount = 0;
+  installBrowserSessionStoreMocks(t, {
+    sessionId,
+    fetchImpl: async () => {
+      requestCount += 1;
+      return { ok: false, status: 413 };
+    }
+  });
+  const store = createSessionStore(sessionId, {
+    authorityMode: 'authenticated-project',
+    deferRemoteHydration: true
+  });
+  const before = structuredClone(store.getState());
+  const seed = structuredClone(before);
+  seed.meta.projectName = 'Rejected replacement';
+  seed.meta.persistedProjectId = 'project-rejected';
+
+  assert.equal(await store.replaceSessionSeed(seed), false);
+  assert.deepEqual(store.getState(), before);
+  assert.equal(store.getRevision(), 0);
+  assert.equal(requestCount, 1);
+});
+
+test('Session action succeeds only after its authoritative result is adopted, without replay', async (t) => {
+  const sessionId = 'action-authority';
+  const authoritative = createDefaultSessionModel(sessionId);
+  const layer = authoritative.graphics[0].layers[0];
+  const action = {
+    type: 'updateLayerProperties',
+    graphicId: authoritative.graphics[0].id,
+    layerId: layer.id,
+    properties: { x: layer.x + 45 }
+  };
+  assert.equal(applyGraphicsAction(authoritative, action), true);
+  let requestCount = 0;
+  installBrowserSessionStoreMocks(t, {
+    sessionId,
+    fetchImpl: async () => {
+      requestCount += 1;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ revision: 1, state: authoritative })
+      };
+    }
+  });
+  const store = createSessionStore(sessionId, {
+    authorityMode: 'authenticated-project',
+    deferRemoteHydration: true
+  });
+
+  assert.equal(await store.dispatchAction(action), true);
+  assert.equal(requestCount, 1);
+  assert.equal(store.getState().graphics[0].layers[0].x, layer.x);
+});
+
+test('Session action reports false when an accepted response omits the intended layer result', async (t) => {
+  const sessionId = 'action-result-missing';
+  const unchanged = createDefaultSessionModel(sessionId);
+  const layer = unchanged.graphics[0].layers[0];
+  const action = {
+    type: 'updateLayerProperties',
+    graphicId: unchanged.graphics[0].id,
+    layerId: layer.id,
+    properties: { x: layer.x + 45 }
+  };
+  let requestCount = 0;
+  installBrowserSessionStoreMocks(t, {
+    sessionId,
+    fetchImpl: async () => {
+      requestCount += 1;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ revision: 1, state: unchanged })
+      };
+    }
+  });
+  const store = createSessionStore(sessionId, { deferRemoteHydration: true });
+
+  assert.equal(await store.dispatchAction(action), false);
+  assert.equal(requestCount, 1);
+  assert.equal(store.getState().graphics[0].layers[0].x, layer.x);
+  assert.equal(doesAuthoritativeStateContainActionResult(unchanged, unchanged, action), false);
+});
+
+test('Session action reports false without replay when its response belongs to another Project', async (t) => {
+  const sessionId = 'action-project-mismatch';
+  const current = createDefaultSessionModel(sessionId);
+  current.meta.persistedProjectId = 'project-current';
+  const other = structuredClone(current);
+  other.meta.persistedProjectId = 'project-other';
+  const layer = current.graphics[0].layers[0];
+  const action = {
+    type: 'updateLayerProperties',
+    graphicId: current.graphics[0].id,
+    layerId: layer.id,
+    properties: { x: layer.x + 20 }
+  };
+  let requestCount = 0;
+  installBrowserSessionStoreMocks(t, {
+    sessionId,
+    fetchImpl: async (_url, options = {}) => {
+      requestCount += 1;
+      if (options.method === 'PATCH') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ revision: 1, state: current })
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ revision: 2, state: other })
+      };
+    }
+  });
+  const store = createSessionStore(sessionId, {
+    authorityMode: 'authenticated-project',
+    deferRemoteHydration: true
+  });
+
+  assert.equal(await store.replaceSessionSeed(current), true);
+  assert.equal(await store.dispatchAction(action), false);
+  assert.equal(requestCount, 2);
+  assert.equal(store.getState().meta.persistedProjectId, 'project-current');
+  assert.equal(store.getState().graphics[0].layers[0].x, layer.x);
+});
+
 test('Signed-in persisted authoring routes defer remote session hydration while Output keeps runtime transport', () => {
   const source = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   const authoringRouteBody = source.match(/function isPersistedAuthoringRoute\(nextRoute\) \{([\s\S]*?)\n\}/)?.[1] || '';
 
-  assert.match(source, /const deferRemoteHydration = Boolean\(authenticatedAppContext\?\.projectApi && isPersistedAuthoringRoute\(route\)\);/);
-  assert.match(source, /store = createSessionStore\(route\.sessionId, \{ deferRemoteHydration \}\);/);
+  assert.match(source, /const authorityMode = getSessionAuthorityMode\(/);
+  assert.match(source, /store = createSessionStore\(route\.sessionId, \{[\s\S]*authorityMode,[\s\S]*deferRemoteHydration: true/);
+  assert.match(source, /if \(authorityMode !== SESSION_AUTHORITY_MODES\.authenticatedProject\) \{[\s\S]*await store\.startRemoteSync\(\)/);
   assert.match(source, /function isPersistedAuthoringRoute\(nextRoute\) \{[\s\S]*\['gateway', 'designer', 'operator'\]\.includes\(nextRoute\?\.view\)/);
   assert.doesNotMatch(authoringRouteBody, /output/);
 });
@@ -2412,9 +2629,9 @@ test('Persisted Project replacement starts session remote sync only after the Pr
   const viewSource = readFileSync(new URL('../view-controller.js', import.meta.url), 'utf8');
   const appSource = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 
-  assert.match(viewSource, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*if \(!replaced\)[\s\S]*appContext\?\.markPersistedAuthoringReady\?\.\(\);[\s\S]*await store\.startRemoteSync\?\.\(\);[\s\S]*resetProjectSaveBaseline\(sessionSeed\);/);
-  assert.match(viewSource, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*if \(!replaced\)[\s\S]*options\.onPersistedProjectReady\?\.\(\);[\s\S]*await store\.startRemoteSync\?\.\(\);[\s\S]*resetProjectSaveBaseline\(store\.getState\?\.\(\) \|\| sessionSeed\);/);
-  assert.match(appSource, /await store\.replaceSessionSeed\(session\);[\s\S]*await store\.startRemoteSync\?\.\(\);/);
+  assert.match(viewSource, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*if \(!replaced\)[\s\S]*const synchronized = await store\.startRemoteSync\?\.\(\);[\s\S]*if \(synchronized === false\)[\s\S]*appContext\?\.markPersistedAuthoringReady\?\.\(\);[\s\S]*resetProjectSaveBaseline\(sessionSeed\);/);
+  assert.match(viewSource, /const replaced = await store\.replaceSessionSeed\(sessionSeed\);[\s\S]*if \(!replaced\)[\s\S]*const synchronized = await store\.startRemoteSync\?\.\(\);[\s\S]*if \(synchronized === false\)[\s\S]*options\.onPersistedProjectReady\?\.\(\);[\s\S]*resetProjectSaveBaseline\(store\.getState\?\.\(\) \|\| sessionSeed\);/);
+  assert.match(appSource, /const replaced = await store\.replaceSessionSeed\(session\);[\s\S]*if \(!replaced\) return false;[\s\S]*await store\.startRemoteSync\?\.\(\);/);
 });
 
 test('Persisted authoring direct routes ignore cached Project ids until lifecycle restore marks ready', () => {
@@ -2495,9 +2712,12 @@ test('Generic persisted Home to Operator navigation clears runtime before Operat
   assert.match(source, /route\?\.view !== 'gateway' \|\| nextRoute\?\.view !== 'operator'/);
   assert.match(source, /!session\?\.meta\?\.persistedProjectId/);
   assert.match(source, /session\.operatorPreviewGraphic && !session\.programGraphic/);
-  assert.match(source, /await store\.replaceSessionSeed\(session\);/);
-  assert.match(source, /await preparePersistedAuthoringNavigation\(nextRoute\);[\s\S]*window\.history\.pushState/);
-  assert.match(source, /async function renderRoute\(nextRoute\) \{[\s\S]*await preparePersistedAuthoringNavigation\(nextRoute\);[\s\S]*viewController = createRouteController\(route\);/);
+  assert.match(source, /const replaced = await store\.replaceSessionSeed\(session\);/);
+  assert.match(source, /if \(!replaced\) return false;/);
+  assert.match(source, /if \(!await preparePersistedAuthoringNavigation\(nextRoute\)\) return;/);
+  assert.match(source, /async function renderRoute\(nextRoute\) \{[\s\S]*if \(!await preparePersistedAuthoringNavigation\(nextRoute\)\) return false;/);
+  assert.match(source, /if \(!await preparePersistedAuthoringNavigation\(nextRoute\)\) return;[\s\S]*window\.history\.pushState/);
+  assert.match(source, /async function renderRoute\(nextRoute\) \{[\s\S]*if \(!await preparePersistedAuthoringNavigation\(nextRoute\)\) return false;[\s\S]*viewController = createRouteController\(route\);/);
 });
 
 test('Designer Project switch cleanup remains while Operator has no obsolete graphic-bin selection state', () => {
@@ -2525,8 +2745,10 @@ test('Signed-in persisted authoring surfaces gate first render until session res
   assert.match(storeSource, /isHydrated: \(\) => initialHydrationComplete/);
   assert.match(storeSource, /whenHydrated: \(\) => initialHydrationPromise/);
   assert.match(storeSource, /startRemoteSync,/);
-  assert.match(appSource, /let sessionRestoreComplete = !authenticatedAppContext\?\.projectApi \|\| deferRemoteHydration;/);
+  assert.match(appSource, /let sessionRestoreComplete = true;/);
   assert.match(appSource, /authenticatedAppContext\.isSessionRestorePending = \(\) => !sessionRestoreComplete;/);
+  assert.match(appSource, /const reconciled = await store\.startRemoteSync\(\);[\s\S]*if \(!reconciled\) \{[\s\S]*renderSessionStartupUnavailable\(\);[\s\S]*return false;/);
+  assert.ok(appSource.indexOf('const reconciled = await store.startRemoteSync();') < appSource.indexOf('viewController = createRouteController(route);'));
   assert.match(appSource, /store\.whenHydrated\(\)\.finally\(\(\) => \{[\s\S]*sessionRestoreComplete = true;[\s\S]*viewController\?\.render\(store\.getState\(\)\);/);
   assert.match(controllerSource, /const restoreMessage = getPersistedAuthoringRestoreMessage\(session, appContext\);[\s\S]*renderDesignerRestoreState\(refs, restoreMessage\);[\s\S]*return;/);
   assert.match(controllerSource, /const restoreMessage = getPersistedAuthoringRestoreMessage\(session, appContext\);[\s\S]*renderOperatorRestoreState\(refs, restoreMessage\);[\s\S]*return;/);
@@ -2926,8 +3148,8 @@ test('Designer and Operator topbars expose Save plus account and Show menus with
   const operatorRoot = createMarkupRoot();
   const outputRoot = createMarkupRoot();
 
-  mountDesignerView(designerRoot, { viewLinks: {} });
-  mountOperatorView(operatorRoot, { viewLinks: {} });
+  mountDesignerView(designerRoot, { viewLinks: {}, showAccountControl: true });
+  mountOperatorView(operatorRoot, { viewLinks: {}, showAccountControl: true });
   mountOutputView(outputRoot);
 
   for (const markup of [designerRoot.innerHTML, operatorRoot.innerHTML]) {
@@ -3069,8 +3291,8 @@ test('manual Show import export controls render on Designer and Operator only', 
   const operatorRoot = createMarkupRoot();
   const outputRoot = createMarkupRoot();
 
-  mountDesignerView(designerRoot);
-  mountOperatorView(operatorRoot);
+  mountDesignerView(designerRoot, { showAccountControl: true });
+  mountOperatorView(operatorRoot, { showAccountControl: true });
   mountOutputView(outputRoot);
 
   for (const markup of [designerRoot.innerHTML, operatorRoot.innerHTML]) {
@@ -3367,7 +3589,7 @@ test('persisted Show-menu import creates a new owned Project context without ove
   assert.equal(result.ok, true);
   assert.equal(result.projectRow.id, 'project-new');
   assert.equal(calls.length, 1);
-  assert.deepEqual(events, ['import-api', 'replace', 'ready', 'sync']);
+  assert.deepEqual(events, ['import-api', 'replace', 'sync', 'ready']);
   assert.equal(state.meta.projectName, 'Imported Hosted Copy');
   assert.equal(state.meta.persistedProjectId, 'project-new');
   assert.equal(state.meta.persistedProjectName, 'Imported Hosted Copy');
@@ -3377,6 +3599,44 @@ test('persisted Show-menu import creates a new owned Project context without ove
   assert.deepEqual(getOutputRenderState(state), { graphic: null, assets: null });
   assert.equal(getProjectSaveStatusViewModel(state).status, 'saved');
   assert.equal(createProjectSaveRequestPayload(state).name, 'Imported Hosted Copy');
+});
+
+test('persisted Show import does not mark authoring ready or start sync when session replacement is rejected', async () => {
+  const importedSource = createDefaultSession('rejected-import-source');
+  importedSource.meta.projectName = 'Rejected Import';
+  const fileText = serializeProject(createProjectExportPayload(importedSource).project);
+  const events = [];
+  const store = {
+    getState: () => createDefaultSession('rejected-import-target'),
+    async replaceSessionSeed() {
+      events.push('replace');
+      return false;
+    },
+    async startRemoteSync() {
+      events.push('sync');
+    }
+  };
+  const projectApi = {
+    async importProject(payload) {
+      events.push('import-api');
+      return {
+        ok: true,
+        project: {
+          id: 'project-rejected-import',
+          name: payload.name,
+          project: payload.project
+        }
+      };
+    }
+  };
+
+  const result = await applyPersistedProjectImportText(fileText, store, projectApi, {
+    onPersistedProjectReady: () => events.push('ready')
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.message, 'Import failed: Session replacement was rejected.');
+  assert.deepEqual(events, ['import-api', 'replace']);
 });
 
 test('imported Project restores an immediately operable Operator Sequence', async () => {
@@ -4120,7 +4380,9 @@ test('Designer text edit mode keeps typography toolbar changes reliable', () => 
   assert.match(controllerSource, /refs\.contextToolbar\.addEventListener\('pointerdown', exitTextEditingForDesignerControl/);
   assert.match(controllerSource, /refs\.layerInspector\.addEventListener\('pointerdown', exitTextEditingForDesignerControl/);
   assert.match(controllerSource, /function exitTextEditingForDesignerControl\(\)/);
-  assert.match(controllerSource, /applyTextDraftToSession\(editingTextDraft\)/);
+  assert.match(controllerSource, /editingTextDraft = \{ graphicId: graphic\.id, layerId, text \};/);
+  assert.match(controllerSource, /commitEditingTextDraft\(\);/);
+  assert.match(rendererSource, /settings\.editingTextDraft\?\.layerId === layer\.id/);
   assert.match(controllerSource, /refs\.previewRoot\.querySelectorAll\('\[data-text-edit-layer\]'\)\.forEach\(\(textEditor\) => textEditor\.remove\(\)\)/);
   assert.match(controllerSource, /selectedLayerId = activeEditingLayerId;/);
   assert.match(controllerSource, /editingTextLayerId = null;/);

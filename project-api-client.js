@@ -1,11 +1,23 @@
 import { getAccessToken, getCurrentSession } from './supabase-client.js';
+import {
+  getAuthorityDiagnosticHeaders,
+  getAuthorityDiagnostics
+} from './authority-diagnostics.js';
 
 export function createProjectApiClient(authClient, options = {}) {
   const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const diagnostics = options.diagnostics || getAuthorityDiagnostics();
 
   async function requestProjectApi(path, options = {}) {
     const sessionState = await getCurrentSession(authClient);
     const accessToken = getAccessToken(sessionState.session);
+    const method = options.method || 'GET';
+    const source = getProjectRequestSource(path, method);
+    diagnostics.record('project_request_started', {
+      source,
+      authenticated: Boolean(accessToken),
+      projectPutSent: method === 'PUT'
+    });
     if (!accessToken) {
       return {
         ok: false,
@@ -21,17 +33,32 @@ export function createProjectApiClient(authClient, options = {}) {
         headers: {
           Accept: 'application/json',
           Authorization: `Bearer ${accessToken}`,
+          ...getAuthorityDiagnosticHeaders(diagnostics),
           ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' })
         },
         body: options.body === undefined ? undefined : JSON.stringify(options.body)
       });
       const payload = await response.json();
+      diagnostics.record('project_request_response', {
+        source,
+        requestStatus: response.ok ? 'accepted' : 'rejected',
+        httpStatus: response.status,
+        putHttpStatus: method === 'PUT' ? response.status : undefined,
+        safeCode: payload?.code || (response.ok ? 'ok' : 'request_failed')
+      });
       return {
         ok: response.ok && payload?.ok !== false,
         httpStatus: response.status,
         ...payload
       };
     } catch {
+      diagnostics.record('project_request_response', {
+        source,
+        requestStatus: 'network_error',
+        httpStatus: 0,
+        putHttpStatus: method === 'PUT' ? 0 : undefined,
+        safeCode: 'project_api_unavailable'
+      });
       return {
         ok: false,
         httpStatus: 0,
@@ -76,6 +103,16 @@ export function createProjectApiClient(authClient, options = {}) {
       return requestProjectApi(`/api/projects/${encodeURIComponent(projectId)}/export`);
     }
   };
+}
+
+function getProjectRequestSource(path, method) {
+  if (method === 'PUT') return 'project_save';
+  if (method === 'POST' && path.endsWith('/import')) return 'project_import';
+  if (method === 'POST') return 'project_create';
+  if (method === 'PATCH') return 'project_patch';
+  if (path === '/api/projects') return 'project_list';
+  if (path.endsWith('/export')) return 'project_export';
+  return 'project_open';
 }
 
 export function isProjectPersistenceFallback(result) {

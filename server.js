@@ -4,7 +4,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { applyGraphicsAction } from './graphics-actions.js';
+import {
+  AUTHORITY_DIAGNOSTICS_SCHEMA_VERSION,
+  isLoopbackAuthorityDiagnosticsRequest
+} from './authority-diagnostics.js';
 import { handleProjectPersistenceRequest } from './project-persistence.js';
+import {
+  DEFAULT_JSON_REQUEST_MAX_BYTES,
+  SESSION_SEED_REQUEST_MAX_BYTES
+} from './request-limits.js';
 import { createDefaultSession, repairSessionState } from './session-model.js';
 import {
   checkInviteForAuthenticatedUser,
@@ -22,6 +30,7 @@ import {
 const HOST = '0.0.0.0';
 const PORT = Number(process.env.PORT || 8000);
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const SERVER_STARTED_AT = new Date().toISOString();
 
 const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
@@ -42,42 +51,61 @@ const server = http.createServer(async (request, response) => {
       return sendJson(response, 200, { ok: true });
     }
 
+    if (url.pathname === '/api/local-authority-diagnostics' && request.method === 'GET') {
+      if (!isLoopbackAuthorityDiagnosticsRequest(request, url)) {
+        return sendJson(response, 404, { error: 'Not found' });
+      }
+      return sendJson(response, 200, {
+        enabled: true,
+        schemaVersion: AUTHORITY_DIAGNOSTICS_SCHEMA_VERSION,
+        pid: process.pid,
+        startedAt: SERVER_STARTED_AT,
+        uptimeSeconds: Math.floor(process.uptime())
+      });
+    }
+
     if (url.pathname === '/api/auth/config' && request.method === 'GET') {
       return sendJson(response, 200, getPublicSupabaseConfig());
     }
 
     if (url.pathname === '/api/beta-invites/check') {
-      return sendBetaInviteCheckResponse(request, response);
+      return await sendBetaInviteCheckResponse(request, response);
     }
 
     if (url.pathname === '/api/beta-invites/request') {
-      return sendBetaInviteRequestResponse(request, response);
+      return await sendBetaInviteRequestResponse(request, response);
     }
 
     if (url.pathname === '/api/admin/invite-funnel') {
-      return sendAdminInviteFunnelResponse(request, response);
+      return await sendAdminInviteFunnelResponse(request, response);
     }
 
     if (url.pathname === '/api/projects' || url.pathname.startsWith('/api/projects/')) {
-      return handleProjectPersistenceRequest(request, response, url, {
+      return await handleProjectPersistenceRequest(request, response, url, {
         sendJson,
         readJsonBody
       });
     }
 
     if (url.pathname.startsWith('/api/sessions/')) {
-      return handleSessionRequest(request, response, url);
+      return await handleSessionRequest(request, response, url);
     }
 
-    return serveStatic(request, response, url);
+    return await serveStatic(request, response, url);
   } catch (error) {
     console.error(error);
+    if (response.headersSent) {
+      response.end();
+      return;
+    }
     return sendJson(response, 500, { error: 'Internal server error' });
   }
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`GFX Studio server listening on http://localhost:${PORT}`);
+  const address = server.address();
+  const activePort = typeof address === 'object' && address ? address.port : PORT;
+  console.log(`GFX Studio server listening on http://localhost:${activePort}`);
 });
 
 async function sendBetaInviteCheckResponse(request, response) {
@@ -186,7 +214,9 @@ async function handleSessionRequest(request, response, url) {
   }
 
   if (request.method === 'PATCH' && segments.length === 4 && segments[3] === 'state') {
-    const body = await readJsonBody(request);
+    const bodyResult = await readSessionRequestBody(request, SESSION_SEED_REQUEST_MAX_BYTES);
+    if (!bodyResult.ok) return sendJson(response, bodyResult.status, bodyResult.payload);
+    const body = bodyResult.body;
     const entry = getOrCreateSession(sessionId);
     const clientRevision = Number(body?.revision);
 
@@ -206,19 +236,38 @@ async function handleSessionRequest(request, response, url) {
   }
 
   if (request.method === 'POST' && segments.length === 4 && segments[3] === 'actions') {
-    const body = await readJsonBody(request);
+    const bodyResult = await readSessionRequestBody(request, DEFAULT_JSON_REQUEST_MAX_BYTES);
+    if (!bodyResult.ok) return sendJson(response, bodyResult.status, bodyResult.payload);
+    const body = bodyResult.body;
     const entry = getOrCreateSession(sessionId);
+    const serverRevisionBefore = entry.revision;
     const applied = applyGraphicsAction(entry.state, body?.action);
 
     if (!applied) {
-      return sendJson(response, 400, { error: 'Action rejected' });
+      return sendJson(response, 400, {
+        error: 'Action rejected',
+        ...(isLoopbackAuthorityDiagnosticsRequest(request, url) ? {
+          code: 'action_rejected',
+          authorityDiagnostics: {
+            serverRevisionBefore,
+            serverRevisionAfter: entry.revision,
+            reducerContainsIntended: false,
+            currentSessionMatchesResponse: entry.state?.id === sessionId
+          }
+        } : {})
+      });
     }
 
     entry.revision += 1;
     entry.state = repairSessionState(entry.state, sessionId);
     entry.state.meta.updatedAt = Date.now();
     broadcastSession(sessionId, body?.clientId, entry);
-    return sendSession(response, entry);
+    return sendSession(response, entry, isLoopbackAuthorityDiagnosticsRequest(request, url) ? {
+      serverRevisionBefore,
+      serverRevisionAfter: entry.revision,
+      reducerContainsIntended: doesSessionContainActionProperties(entry.state, body?.action),
+      currentSessionMatchesResponse: entry.state?.id === sessionId
+    } : null);
   }
 
   if (request.method === 'POST' && segments.length === 4 && segments[3] === 'reset') {
@@ -286,11 +335,20 @@ function writeSessionEvent(response, clientId, entry) {
   response.write(`data: ${JSON.stringify({ clientId: String(clientId || ''), revision: entry.revision, state: entry.state })}\n\n`);
 }
 
-function sendSession(response, entry) {
+function sendSession(response, entry, authorityDiagnostics = null) {
   return sendJson(response, 200, {
     revision: entry.revision,
-    state: entry.state
+    state: entry.state,
+    ...(authorityDiagnostics ? { authorityDiagnostics } : {})
   });
+}
+
+function doesSessionContainActionProperties(state, action) {
+  if (action?.type !== 'updateLayerProperties') return true;
+  const graphic = state?.graphics?.find((item) => item.id === action.graphicId);
+  const layer = graphic?.layers?.find((item) => item.id === action.layerId);
+  if (!layer) return false;
+  return Object.entries(action.properties || {}).every(([property, value]) => Object.is(layer[property], value));
 }
 
 async function serveStatic(request, response, url) {
@@ -325,16 +383,53 @@ function sendJson(response, status, payload) {
   response.end(JSON.stringify(payload));
 }
 
-async function readJsonBody(request, maxBytes = 1024 * 1024) {
+async function readSessionRequestBody(request, maxBytes) {
+  try {
+    return {
+      ok: true,
+      body: await readJsonBody(request, maxBytes)
+    };
+  } catch (error) {
+    if (error?.code === 'request_too_large') {
+      return {
+        ok: false,
+        status: 413,
+        payload: { ok: false, code: 'request_too_large', message: 'Session request is too large.' }
+      };
+    }
+    return {
+      ok: false,
+      status: 400,
+      payload: { ok: false, code: 'invalid_request', message: 'Session request is invalid.' }
+    };
+  }
+}
+
+async function readJsonBody(request, maxBytes = DEFAULT_JSON_REQUEST_MAX_BYTES) {
   const chunks = [];
   let totalBytes = 0;
+  let tooLarge = false;
   for await (const chunk of request) {
     totalBytes += chunk.length;
-    if (totalBytes > maxBytes) throw new Error('Request body too large');
+    if (totalBytes > maxBytes) {
+      tooLarge = true;
+      continue;
+    }
     chunks.push(chunk);
   }
+  if (tooLarge) {
+    const error = new Error('Request body too large');
+    error.code = 'request_too_large';
+    throw error;
+  }
   const raw = Buffer.concat(chunks).toString('utf8');
-  return raw ? JSON.parse(raw) : {};
+  try {
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    const error = new Error('Invalid JSON request body');
+    error.code = 'invalid_json';
+    throw error;
+  }
 }
 
 function sanitizeSessionId(raw) {

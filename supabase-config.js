@@ -380,8 +380,10 @@ export function evaluateInviteForUser(user, invite, now = Date.now()) {
     return createInviteFailure('invite_required');
   }
 
-  if (expiresAt && Date.parse(expiresAt) <= now) {
-    return createInviteFailure('invite_expired');
+  if (expiresAt) {
+    const expiresAtTime = Date.parse(expiresAt);
+    if (!Number.isFinite(expiresAtTime)) return createInviteFailure('invite_required');
+    if (expiresAtTime <= now) return createInviteFailure('invite_expired');
   }
 
   return { ok: true, allowed: true };

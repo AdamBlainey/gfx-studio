@@ -52,6 +52,7 @@ Mitigation:
 - Treat Chrome and Safari as primary MVP test browsers for now.
 - Re-test pointer events in Comet later if it becomes an important target.
 - Keep Designer drag behavior based on standard pointer events and avoid browser-specific APIs where possible.
+- Keep the completed transform as a local render draft until the authoritative session contains its final coordinates, so click-away rerenders cannot snap it back to stale coordinates.
 
 ### Risk: Program Snapshot Follow-Up Work
 
@@ -321,6 +322,44 @@ Mitigation:
 - Test Output isolation after persistence.
 - Do not auto-restore Program without an explicit future live-state design.
 
+### Risk: Durable Save Races An Active Designer Edit
+
+Designer field blur, inline-text exit, and pointer completion can start asynchronous session mutations immediately before `Save Show`. Serializing the older session can confirm a save while restoring the previous value.
+
+Mitigation:
+- Track pending Designer mutations at the controller boundary and flush them before building the Project save payload.
+- Keep inline text as a controlled draft and commit it once on exit or durable save.
+- Do not send the Project save when the pending Designer mutation fails.
+- Start a new transform interaction from any still-pending authoritative candidate, and do not emit a second transform when reselecting without movement.
+- Require the row returned by Project storage to match the exact sanitized name and document accepted for the update. If it does not, return `project_write_unconfirmed`, keep the Show dirty, and never display a saved confirmation.
+- Preserve Preview, Program, and Output snapshot isolation while committing Designer source changes.
+
+The integrated action-to-reopen regression now sends one text action and one transform action through the real session HTTP server, session store, Project API client, persistence handler, and Project import path. It also models a storage boundary that acknowledges an update query but returns the previous row; before the write-confirmation repair that path returned success while reopen restored the old values. Production browser verification of focused edit, drag/reselect, Save, and reopen remains pending.
+
+### Risk: Session Transport Rejects A Valid Persisted Project
+
+Project persistence accepts documents up to 5 MiB. The session state route previously inherited the generic 1 MiB JSON limit, so opening or saving a valid larger Project could fail during session seeding. The oversized request also escaped the asynchronous session handler and was a proven Node process crash path.
+
+Mitigation:
+- Keep the 5 MiB Project-document limit centralized with a finite 256 KiB session-envelope allowance for session seed writes.
+- Keep unrelated action, auth, invite, and admin request limits unchanged.
+- Return safe `413` and malformed-request responses, catch asynchronous route failures, and verify `/api/health` still responds after rejection.
+- Treat transport completion as insufficient: session replacement and Designer actions succeed only after the response is adopted into the current authoritative Project state.
+- Keep the private-beta manual smoke pending until Adam verifies focused edit, transform, save/reopen, account menu, Sign out, and Output behavior.
+
+The proven oversized-request crash could plausibly explain the historical Render status-1 event, but that event cannot be attributed without the missing deployment logs.
+
+### Risk: Authority Diagnostics Capture Or Obstruct Authoring
+
+Runtime authority traces are useful when a transport succeeds but the browser rejects the returned state. An unbounded or remotely enabled trace could expose account or creative data, and a permanently expanded overlay could cover Designer controls.
+
+Mitigation:
+- Enable the developer panel only with the exact `?diagnostics=authority` query on a loopback host and peer.
+- Keep the panel compact until explicitly expanded, cap retention at 200 events, and provide Copy and Clear controls.
+- Record structural booleans and enums, text lengths, numeric transforms, and sanitized error locations only. Never record identity, credentials, Project/session identifiers, creative content, environment values, or request/response bodies.
+- Keep diagnostics local and non-telemetric, without changing authority, state, timing, retries, adoption, or Save behavior.
+- Defer Operator transition tracing until a separate bounded pass covers Sequence selection, Preview, Take, Program, Output, and rejected or superseded transitions.
+
 ### Risk: RLS Mistake Exposes Private Projects
 
 Supabase Project persistence will store creative Project JSON as user data. A mistaken Row Level Security policy or leaked server key could expose private Projects across testers.
@@ -351,9 +390,12 @@ Auth-required routes must not become a cosmetic gate that lets client-provided o
 Mitigation:
 - Validate Supabase access tokens server-side before any account-owned Project route is enabled.
 - Resolve user id and email from the validated Supabase user, not from client payloads.
+- Recheck current private-preview entitlement for every Project request; authentication alone is insufficient and revocation must take effect without an entitlement cache.
+- Fail protected authoring closed when public auth configuration is unresolved, invalid, unavailable, or timed out.
 - Keep Project persistence disabled until missing, malformed, and invalid bearer tokens fail safely in tests and live smoke.
 - Use Supabase RLS as a second guard after server validation.
 - Keep invite checks non-enumerating and based on authenticated identity.
+- Preserve unauthenticated Output as a separate render-only route that never exposes authoring or account content.
 
 ### Risk: Magic-Link UX Implies Durable Saved Projects Too Early
 
