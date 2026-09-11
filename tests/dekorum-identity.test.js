@@ -13,6 +13,10 @@ import {
   serializeProject
 } from '../project-io.js';
 import { getViewLinks } from '../router.js';
+import {
+  CANONICAL_BETA_ORIGIN,
+  PLANNED_DEKORUM_ORIGIN
+} from '../origin-policy.js';
 import { createDefaultSession, DEFAULT_PROJECT_NAME } from '../session-model.js';
 import { getSessionStorageKey, getTemporarySessionStorageKey } from '../session-store.js';
 import { createAccessRequestNotificationPayload } from '../supabase-config.js';
@@ -141,6 +145,38 @@ test('legacy Project content imports unchanged while stable compatibility identi
   assert.match(configSource, /beta_invites/);
   assert.match(configSource, /SUPABASE_URL/);
   assert.match(configSource, /ACCESS_REQUEST_NOTIFY_FROM/);
+});
+
+test('current and planned hosts generate stable surface URLs without rewriting session or Project identity', () => {
+  const sessionId = 'existing-source-01';
+  const projectId = 'account-project-01';
+
+  for (const publicAppBaseUrl of [CANONICAL_BETA_ORIGIN, PLANNED_DEKORUM_ORIGIN]) {
+    const links = getViewLinks(
+      sessionId,
+      `${CANONICAL_BETA_ORIGIN}/?view=gateway&session=${sessionId}&reset=1`,
+      { publicAppBaseUrl }
+    );
+
+    for (const [view, href] of Object.entries(links)) {
+      const url = new URL(href);
+      assert.equal(url.origin, publicAppBaseUrl, `${publicAppBaseUrl} ${view}`);
+      assert.equal(url.searchParams.get('view'), view);
+      assert.equal(url.searchParams.get('session'), sessionId);
+      assert.equal(url.searchParams.has('reset'), false);
+    }
+  }
+
+  const session = createDefaultSession(sessionId);
+  session.meta.persistedProjectId = projectId;
+  const exported = exportProjectFromSession(session);
+  assert.equal(session.id, sessionId);
+  assert.equal(session.meta.persistedProjectId, projectId);
+  assert.equal(exported.schemaVersion, PROJECT_EXPORT_FORMAT_VERSION);
+  assert.equal(PROJECT_EXPORT_FORMAT_VERSION, 1);
+  assert.equal(PROJECT_EXPORT_FILE_EXTENSION, '.gfxproject.json');
+  assert.equal(getSessionStorageKey(sessionId), `gfxStudio:graphics-session:${sessionId}`);
+  assert.equal(getTemporarySessionStorageKey(sessionId), `gfxStudio:temporary-session:${sessionId}`);
 });
 
 function createMarkupRoot() {

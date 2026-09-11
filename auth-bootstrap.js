@@ -1,3 +1,5 @@
+import { isSupportedApplicationOrigin } from './origin-policy.js';
+
 export const AUTH_CONFIG_TIMEOUT_MS = 8000;
 
 const AUTH_CONFIG_STATUSES = new Set([
@@ -13,7 +15,7 @@ export function validatePublicAuthConfig(payload) {
   if (typeof payload.betaInviteRequired !== 'boolean') return null;
   if (!AUTH_CONFIG_STATUSES.has(payload.status)) return null;
   if (typeof payload.publicAppEnv !== 'string' || !payload.publicAppEnv.trim()) return null;
-  if (typeof payload.publicAppBaseUrl !== 'string' || !payload.publicAppBaseUrl.trim()) return null;
+  if (typeof payload.publicAppBaseUrl !== 'string' || !isSupportedApplicationOrigin(payload.publicAppBaseUrl)) return null;
   if (payload.betaInviteRequired && !payload.authRequired) return null;
 
   const expectedStatus = payload.authRequired

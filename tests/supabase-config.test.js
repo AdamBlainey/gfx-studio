@@ -3,6 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
+  CANONICAL_BETA_ORIGIN,
+  LOCAL_DEVELOPMENT_ORIGIN,
+  PLANNED_DEKORUM_ORIGIN
+} from '../origin-policy.js';
+
+import {
   checkInviteForAuthenticatedUser,
   createAccessRequestNotificationPayload,
   evaluateInviteForUser,
@@ -74,6 +80,53 @@ test('Supabase public config never exposes server-only secret key', () => {
   assert.equal('ACCESS_REQUEST_NOTIFY_FROM' in publicConfig, false);
   assert.equal(JSON.stringify(publicConfig).includes('notify@example.com'), false);
   assert.equal(JSON.stringify(publicConfig).includes('notifications@mixup.live'), false);
+});
+
+test('hosted public base defaults to the current canonical origin and accepts planned Dekorum configuration', () => {
+  const current = getSupabaseServerConfig({ PUBLIC_APP_ENV: 'staging' });
+  const planned = getSupabaseServerConfig({
+    PUBLIC_APP_ENV: 'staging',
+    APP_BASE_URL: PLANNED_DEKORUM_ORIGIN
+  });
+  const local = getSupabaseServerConfig({ PUBLIC_APP_ENV: 'local' });
+
+  assert.equal(current.appBaseUrl, CANONICAL_BETA_ORIGIN);
+  assert.equal(current.appBaseUrlConfigured, false);
+  assert.equal(current.appBaseUrlValid, true);
+  assert.equal(planned.appBaseUrl, PLANNED_DEKORUM_ORIGIN);
+  assert.equal(planned.appBaseUrlConfigured, true);
+  assert.equal(planned.appBaseUrlValid, true);
+  assert.equal(getPublicSupabaseConfig({
+    PUBLIC_APP_ENV: 'staging',
+    APP_BASE_URL: PLANNED_DEKORUM_ORIGIN
+  }).publicAppBaseUrl, PLANNED_DEKORUM_ORIGIN);
+  assert.equal(local.appBaseUrl, LOCAL_DEVELOPMENT_ORIGIN);
+});
+
+test('explicit invalid application base configuration fails closed without fallback', () => {
+  for (const value of [
+    'https://evil.example',
+    'http://gfxstudio.mixup.live',
+    'http://dekorum.mixup.live',
+    'https://dekorum.mixup.live/path',
+    'https://dekorum.mixup.live/?query=1',
+    'https://dekorum.mixup.live/#fragment',
+    'https://user:password@dekorum.mixup.live',
+    'not a url',
+    ''
+  ]) {
+    const config = getSupabaseServerConfig({
+      PUBLIC_APP_ENV: 'staging',
+      APP_BASE_URL: value
+    });
+    assert.equal(config.appBaseUrlConfigured, true, value);
+    assert.equal(config.appBaseUrlValid, false, value);
+    assert.equal(config.appBaseUrl, '', value);
+    assert.equal(getPublicSupabaseConfig({
+      PUBLIC_APP_ENV: 'staging',
+      APP_BASE_URL: value
+    }).publicAppBaseUrl, '', value);
+  }
 });
 
 test('Missing Supabase env keeps public preview safe when auth is disabled', () => {
