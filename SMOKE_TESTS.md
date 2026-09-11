@@ -21,7 +21,21 @@ Use these smoke tests to validate the current app before larger milestones. The 
 - [x] Public Temporary mode, authenticated Project opening, Add to Sequence, Preview, Program, Save/reopen, and authority boundaries remain unchanged.
 - [x] `https://gfxstudio.mixup.live`, `gfx-studio.onrender.com`, API routes, environment variables, database identifiers, `gfxStudio:` cache keys, Project schemas, and `.gfxproject.json` remain unchanged.
 - [x] Local Authority Diagnostics still requires loopback plus `?diagnostics=authority`; Development Debug remains loopback-only.
-- [ ] Production smoke is pending. Phase 2 is user-facing identity only; hostname and dashboard rename have not started.
+- [x] Read-only authenticated production identity smoke passed on September 11, 2026 at `https://gfxstudio.mixup.live`; Phase 2 is closed at merge commit `73e5c8c1c95cbfe72ef3d7e5e2a4aec565ded9a2` (`bb0016c7f244ba2b2ca9bc892ba4b794f23eab1` on the retained implementation branch).
+
+### Authenticated Production Identity Closeout — September 11, 2026
+
+- [x] Final implementation verification passed 562/562 tests, `node --check` for every changed JavaScript file, and `git diff --check`; dependencies and lockfiles were unchanged, and the protected archive remained clean and untouched.
+- [x] Home browser title and wordmark identified Dekorum; existing saved Shows remained available under the authenticated account.
+- [x] The same existing saved Show opened accurately in Designer and Operator; both identified Dekorum and neither entered Temporary mode.
+- [x] Account remained populated with **Sign out**; Development Debug and Local Authority Diagnostics were absent.
+- [x] Output used the Dekorum document title while remaining unauthenticated, render-only, Program-only, chromeless, and free of navigation, account controls, diagnostics, product branding overlays, watermarks, and buttons. Editable Program content may contain Dekorum without becoming Output application chrome.
+- [x] Deployed authentication and Request Access assets identified Dekorum, and no current exact `GFX Studio` product name remained in those application-generated assets.
+- [x] The browser console contained no warnings or errors, and the production browser returned to authenticated Home.
+- [x] The smoke was read-only: it made no Show edit, Save request, Sequence change, sign-out, access-request submission, email send, or durable Project write. Functional write journeys remained accepted from the preceding stabilization and UI-hygiene production passes and were not independently repeated.
+- [x] Served HTML and application assets demonstrated that the intended identity implementation was live. The service exposes no trustworthy revision endpoint, so the exact deployed Git commit was not independently reported.
+- [x] Legacy Projects containing `GFX Studio` in user-authored Show names or graphic text still import and round-trip without rewriting; schemas, format markers, `.gfxproject.json`, hostnames, API paths, storage/cache namespaces, and other technical identifiers remain unchanged.
+- [x] The broader Dekorum transition remains incomplete. Hostname and redirect work, infrastructure configuration, dashboard and marketing identity, activation tracking, anonymous telemetry, invite-lifecycle expansion, Operator diagnostics, and dedicated visual assets remain deferred.
 
 ## Repo / Archive Smoke
 
