@@ -169,6 +169,10 @@ Current doctrine:
 - Timers, clocks, scorebugs, and sports modules should return later as Elements/widgets, not as the MVP center.
 - Account-owned Project persistence is implemented for invited beta authoring; autosave, teams/workspaces, storage/CDN, and production hardening remain deferred.
 
+The pre-beta access-control and session-authority stabilization pass is closed at `e1d839d8869a65a5625c5a6701a8d5a8c4ca357a`. Authenticated production smoke passed on September 11, 2026 across sign-in, account-owned Show open, authoritative text and transform Save/reopen, Account and Sign out, Designer Add to Sequence, Operator Preview/Program, chromeless Output, and signed-out Output availability. The public service does not expose trustworthy revision metadata, so the exact Render deployment revision was not independently verified.
+
+The repository is ready to begin a separately scoped Dekorum rename phase when explicitly authorized. Branding and hostname migration remain separate from private-preview dashboard enhancement, activation tracking, anonymous reopen telemetry, invite-lifecycle expansion, authenticated Designer deep-link repair, Production Development Debug gating, and a future Operator diagnostics extension.
+
 The saved graphics and project/show planning bridge is captured in `PASS_5A_PROJECT_GRAPHICS_PLAN.md`.
 
 Future architecture should allow Designer, Operator, and Output to become separate clients coordinated by server-owned project/show state.

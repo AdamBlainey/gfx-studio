@@ -25,6 +25,14 @@ Pass 15 is the current canonical beta baseline as of:
 - `2591d0b` - Merge Pass 15A.1 UI initialization hotfix.
 - Automated baseline: 493/493 tests passing at implementation close.
 
+The subsequent pre-beta access-control and session-authority stabilization is closed at:
+
+- `ce24e7d49027aca8ba49805d184398ddaed6aada` - Stabilize pre-beta access and session authority.
+- `e1d839d8869a65a5625c5a6701a8d5a8c4ca357a` - Merge pre-beta access-control stabilization.
+- Last pre-merge verification: 546/546 tests, clean diff check, and syntax checks for all 21 changed JavaScript files.
+- Authenticated production smoke passed on September 11, 2026. The exact Render revision was not independently verifiable from public metadata.
+- Current deferred UI findings are the authenticated Designer deep-link/project-selection gap and production visibility of the older Development Debug control; see `KNOWN_RISKS.md`.
+
 Most important current docs:
 
 - `PASS_15_CANONICAL_DEPLOYMENT_CLOSEOUT.md`
@@ -48,6 +56,7 @@ Current source-of-truth rules:
 - Project APIs require validated Supabase identity, a current server-side private-preview entitlement check, and owner scoping on every request.
 - Session startup explicitly separates authenticated Project authority, public temporary cache authority, and remote-runtime Output authority.
 - Permanent localhost authority diagnostics require the exact `?diagnostics=authority` query, remain loopback-only and privacy-bounded, and defer Operator transition tracing.
+- Production smoke confirmed Local Authority Diagnostics remain absent on the production hostname, including with `?diagnostics=authority`.
 - Preview, Program, and Output state must not be saved in Projects.
 - Designer Add to Sequence creates a reference to the active saved graphic; Save Show is required to persist that reference.
 - Operator remains Sequence-only: its former Add Graphic panel is absent, and Send to Show remains deferred.

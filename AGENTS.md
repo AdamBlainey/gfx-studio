@@ -36,7 +36,9 @@ Persisted authoring is authoritative only after the session transport adopts the
 
 A successful Project save response must be backed by the storage row returned from the update and must confirm the exact sanitized Project accepted by the server. Treat an unchanged or mismatched returned row as an unconfirmed write and keep the Show dirty.
 
-Pass 15 is closed at the canonical private-beta checkpoint. The next decision sequence is a deployed beta persistence rehearsal, an evidence-based beta-readiness audit, classification of findings, and only then selection of the next bounded implementation pass.
+The pre-beta access-control and session-authority stabilization pass is closed at `e1d839d8869a65a5625c5a6701a8d5a8c4ca357a`. Authenticated production smoke passed on September 11, 2026 for durable Designer text and transform Save/reopen, Account and exact-once Sign out, Add to Sequence, Operator Preview/Program, chromeless Output, and signed-out Output availability. The exact Render deployment revision was not independently verifiable from the public service.
+
+Known post-smoke UI gaps remain separately scoped: an authenticated Designer deep link without an active account Project presents an incomplete Temporary surface instead of Project selection, and the older collapsed Development Debug control remains visible in production Designer. The repository is ready for a separately authorized Dekorum rename phase; the rename, both UI gaps, dashboard work, telemetry, invite-lifecycle expansion, and Operator diagnostic extension have not started.
 
 ## Important Direction
 
