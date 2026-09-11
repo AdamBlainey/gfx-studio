@@ -947,7 +947,7 @@ test('default Operator Preview snapshot is isolated from saved graphic', () => {
 
   session.graphics[0].layers[0].text = 'Changed Design';
 
-  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'GFX Studio');
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'Dekorum');
 });
 
 test('take action creates a Program snapshot from Preview', () => {
@@ -1790,9 +1790,9 @@ test('Pass 14H auth copy separates invited sign-in from Request Access', () => {
   assert.match(smoke, /Magic-link success state says `Magic link sent\. If this email is invited/);
   assert.match(smoke, /Invite-required blocked state does not mention Project persistence/);
   assert.match(appSource, /Already invited\? Enter your invited email to receive a magic link\./);
-  assert.match(appSource, /Magic link sent\. If this email is invited, the link will open GFX Studio\. If not, request access below\./);
+  assert.match(appSource, /Magic link sent\. If this email is invited, the link will open Dekorum\. If not, request access below\./);
   assert.match(appSource, /Not invited yet\? Request access and Adam will review it manually\./);
-  assert.match(appSource, /This email is signed in but is not on the GFX Studio private-preview invite list\. Sign out and request access, or use an invited email\./);
+  assert.match(appSource, /This email is signed in but is not on the Dekorum private-preview invite list\. Sign out and request access, or use an invited email\./);
   assert.doesNotMatch(appSource, /Use your invited email to receive a magic link\./);
   assert.doesNotMatch(appSource, /Magic link sent\. Check your email\./);
   assert.doesNotMatch(appSource, /This private preview is invite-only\. Project persistence is still disabled\./);
@@ -3233,7 +3233,7 @@ test('Home renders local Show entry point without Designer Operator or Output ch
   });
 
   assert.match(root.innerHTML, /data-gateway-root/);
-  assert.match(root.innerHTML, /GFX Studio/);
+  assert.match(root.innerHTML, /Dekorum/);
   assert.match(root.innerHTML, />Home<\/div>/);
   assert.doesNotMatch(root.innerHTML, /Gateway \/ Shows/);
   assert.doesNotMatch(root.innerHTML, /Local show gateway prototype/);
@@ -3304,7 +3304,7 @@ test('manual Show import export controls render on Designer and Operator only', 
     assert.match(markup, /data-project-name-input/);
     assert.match(markup, />Show<\/label>/);
     assert.match(markup, /aria-label="Show name"/);
-    assert.match(markup, /value="GFX Studio Demo"/);
+    assert.match(markup, /value="Dekorum Demo"/);
     assert.doesNotMatch(markup, /data-project-name-save/);
     assert.doesNotMatch(markup, />Rename<\/button>/);
     assert.match(markup, /data-project-file-controls/);
@@ -3365,7 +3365,7 @@ test('project name view model and action update session metadata only', () => {
   const beforePreview = structuredClone(session.operatorPreviewGraphic);
   const beforeProgram = structuredClone(session.programGraphic);
 
-  assert.equal(getProjectNameViewModel(session).name, 'GFX Studio Demo');
+  assert.equal(getProjectNameViewModel(session).name, 'Dekorum Demo');
   assert.equal(applyGraphicsAction(session, {
     type: 'setProjectName',
     name: '  Friday Night Show  '
@@ -4267,7 +4267,7 @@ test('Designer contextual toolbar renders layer-specific controls', () => {
   const textMarkup = renderDesignerContextToolbarMarkup(graphic, graphic.layers[0], session.assets);
   assert.match(textMarkup, /data-context-toolbar-layer-type="text"/);
   assert.doesNotMatch(textMarkup, /Text Layer/);
-  assert.doesNotMatch(textMarkup, /GFX Studio/);
+  assert.doesNotMatch(textMarkup, /Dekorum/);
   assert.match(textMarkup, /context-toolbar-state-icon--text/);
   assert.match(textMarkup, /data-toolbar-control-group="text-type"/);
   assert.match(textMarkup, /data-toolbar-control-group="text-color"/);
@@ -4972,7 +4972,7 @@ test('graphic library select updates Designer editing target', () => {
   }, session, createLibraryActions(session)), true);
 
   assert.equal(getGraphicById(session, session.activeDesignGraphicId).id, 'lower-third-demo');
-  assert.equal(getGraphicById(session, session.activeDesignGraphicId).layers[0].text, 'GFX Studio');
+  assert.equal(getGraphicById(session, session.activeDesignGraphicId).layers[0].text, 'Dekorum');
 });
 
 test('graphic card selection opens a Designer graphic only', () => {
@@ -6477,7 +6477,7 @@ test('Read Next and keyboard selection still follow reordered rundown order', ()
   assert.equal(handleOperatorRundownCommand({ type: 'readNext' }, session, createOperatorActions(session)), true);
   assert.equal(session.selectedOperatorRundownItemId, 'rundown-item-lower-third-demo');
   assert.equal(session.operatorPreviewGraphic.sourceRundownItemId, 'rundown-item-lower-third-demo');
-  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'GFX Studio');
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'Dekorum');
 });
 
 test('operator Read Next button performs the model action safely', () => {
@@ -6916,7 +6916,7 @@ test('operator load command deep-copies layers into Preview', () => {
   assert.notEqual(previewLayer, savedLayer);
 
   savedLayer.text = 'Saved Later';
-  assert.equal(previewLayer.text, 'GFX Studio');
+  assert.equal(previewLayer.text, 'Dekorum');
 });
 
 test('operator Load to Preview does not mutate Program or Output source state', () => {
@@ -7418,7 +7418,7 @@ test('Operator Enter shortcut takes Preview to Program and preserves Program sna
     layerId: 'text-1',
     properties: { text: 'Edited After Keyboard Take' }
   });
-  assert.equal(session.programGraphic.graphic.layers[0].text, 'GFX Studio');
+  assert.equal(session.programGraphic.graphic.layers[0].text, 'Dekorum');
 });
 
 test('Operator S shortcut swaps Preview and Program', () => {
@@ -8045,7 +8045,7 @@ test('duplicateGraphic deep-copies layers and does not mutate source graphic', (
 
   assert.notEqual(duplicate.layers, source.layers);
   assert.notEqual(duplicate.layers[0], source.layers[0]);
-  assert.equal(source.layers[0].text, 'GFX Studio');
+  assert.equal(source.layers[0].text, 'Dekorum');
   assert.equal(source.layers.length, 2);
 });
 
@@ -11275,7 +11275,7 @@ test('Designer edits do not mutate existing Operator Preview snapshot', () => {
   }), true);
 
   assert.equal(getGraphicById(session, 'lower-third-demo').layers[0].text, 'GFX Studio LIVE');
-  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'GFX Studio');
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'Dekorum');
 });
 
 test('addTextLayer does not mutate existing Operator Preview snapshot', () => {
@@ -11313,7 +11313,7 @@ test('loadGraphicToPreview refreshes Operator Preview from saved graphic', () =>
     layerId: 'text-1',
     properties: { text: 'Loaded Edit' }
   }), true);
-  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'GFX Studio');
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'Dekorum');
 
   assert.equal(applyGraphicsAction(session, {
     type: 'loadGraphicToPreview',
@@ -11406,8 +11406,8 @@ test('Designer edits after Take do not mutate Operator Preview or Program', () =
   }), true);
 
   assert.equal(getGraphicById(session, 'lower-third-demo').layers[0].text, 'Edited After Take');
-  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'GFX Studio');
-  assert.equal(session.programGraphic.graphic.layers[0].text, 'GFX Studio');
+  assert.equal(session.operatorPreviewGraphic.graphic.layers[0].text, 'Dekorum');
+  assert.equal(session.programGraphic.graphic.layers[0].text, 'Dekorum');
 });
 
 test('Operator Preview and Program are isolated from text layers added after Take', () => {
@@ -11601,7 +11601,7 @@ test('default session recreation clears Program and restores default graphics', 
   assert.equal(resetSession.programGraphic, null);
   assert.deepEqual(getOutputRenderState(resetSession), { graphic: null, assets: null });
   assert.equal(resetSession.graphics.length, 1);
-  assert.equal(resetSession.graphics[0].layers[0].text, 'GFX Studio');
+  assert.equal(resetSession.graphics[0].layers[0].text, 'Dekorum');
   assert.equal(resetSession.graphics[0].layers[0].x, 120);
   assert.equal(resetSession.graphics[0].layers[0].y, 820);
 });
@@ -11783,7 +11783,7 @@ test('legacy previewGraphicId migrates to Design and Operator Preview', () => {
 
   assert.equal(repaired.activeDesignGraphicId, 'lower-third-demo');
   assert.equal(repaired.operatorPreviewGraphic.sourceGraphicId, 'lower-third-demo');
-  assert.equal(repaired.operatorPreviewGraphic.graphic.layers[0].text, 'GFX Studio');
+  assert.equal(repaired.operatorPreviewGraphic.graphic.layers[0].text, 'Dekorum');
   assert.equal('previewGraphicId' in repaired, false);
 });
 
@@ -11796,7 +11796,7 @@ test('legacy operatorPreviewGraphicId migrates to Operator Preview snapshot', ()
 
   assert.equal(repaired.activeDesignGraphicId, 'lower-third-demo');
   assert.equal(repaired.operatorPreviewGraphic.sourceGraphicId, 'lower-third-demo');
-  assert.equal(repaired.operatorPreviewGraphic.graphic.layers[0].text, 'GFX Studio');
+  assert.equal(repaired.operatorPreviewGraphic.graphic.layers[0].text, 'Dekorum');
   assert.equal('operatorPreviewGraphicId' in repaired, false);
 });
 
@@ -11808,7 +11808,7 @@ test('legacy programGraphicId migrates to a Program snapshot', () => {
   const repaired = repairSessionState(legacy, 'legacy');
 
   assert.equal(repaired.programGraphic.sourceGraphicId, 'lower-third-demo');
-  assert.equal(repaired.programGraphic.graphic.layers[0].text, 'GFX Studio');
+  assert.equal(repaired.programGraphic.graphic.layers[0].text, 'Dekorum');
   assert.equal('programGraphicId' in repaired, false);
 });
 

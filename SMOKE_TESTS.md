@@ -2,13 +2,26 @@
 
 ## Current Smoke Tests
 
-GFX Studio is now a three-surface broadcast graphics studio:
+Dekorum (formerly GFX Studio) is now a three-surface broadcast graphics studio:
 
 1. Designer / Editor
 2. Operator / Live Control
 3. Clean Output / Renderer
 
 Use these smoke tests to validate the current app before larger milestones. The repeatable pre-gateway rehearsal script now lives in `PASS_10K_REHEARSAL_CHECKLIST_AND_BETA_GAPS.md`.
+
+## Dekorum Phase 2 User-Facing Identity Smoke
+
+- [x] Browser title identifies Dekorum.
+- [x] Home, Designer, and Operator wordmarks identify Dekorum while surface navigation remains Home / Design / Operate / Output.
+- [x] Authentication, Request Access, invite checking, invite denial, loading, and unavailable states use Dekorum for current product identity.
+- [x] App-owned access-request email subject and body identify Dekorum without changing sender, recipient, transport, or request-origin metadata.
+- [x] Default local Show and starter content use Dekorum; existing saved or portable GFX Studio content opens unchanged.
+- [x] Output has no visible product branding, navigation, account UI, or diagnostics and remains Program-only; rendered Show content is unaffected.
+- [x] Public Temporary mode, authenticated Project opening, Add to Sequence, Preview, Program, Save/reopen, and authority boundaries remain unchanged.
+- [x] `https://gfxstudio.mixup.live`, `gfx-studio.onrender.com`, API routes, environment variables, database identifiers, `gfxStudio:` cache keys, Project schemas, and `.gfxproject.json` remain unchanged.
+- [x] Local Authority Diagnostics still requires loopback plus `?diagnostics=authority`; Development Debug remains loopback-only.
+- [ ] Production smoke is pending. Phase 2 is user-facing identity only; hostname and dashboard rename have not started.
 
 ## Repo / Archive Smoke
 
@@ -346,13 +359,13 @@ Run only after a first-party Request Access flow is explicitly implemented.
 ## Auth Gate Request Access Smoke
 
 - [ ] Auth gate renders black/private-preview branded UI.
-- [ ] Auth gate title says `GFX Studio Private Preview`.
+- [ ] Auth gate title says `Dekorum Private Preview`.
 - [ ] Auth gate hero says `Live graphics for modern streams.`
 - [ ] Auth gate describes Designer, Operator, and Output workflow points.
-- [ ] Auth card title says `Enter GFX Studio`.
+- [ ] Auth card title says `Enter Dekorum`.
 - [ ] Sign-in helper says `Already invited? Enter your invited email to receive a magic link.`
 - [ ] Existing magic-link sign-in flow still works for invited users.
-- [ ] Magic-link success state says `Magic link sent. If this email is invited, the link will open GFX Studio. If not, request access below.`
+- [ ] Magic-link success state says `Magic link sent. If this email is invited, the link will open Dekorum. If not, request access below.`
 - [ ] Request Access form renders below sign-in form.
 - [ ] Request Access helper says uninvited users can request access for manual review.
 - [ ] Request Access requires email.
@@ -377,7 +390,7 @@ Run only after a first-party Request Access flow is explicitly implemented.
 - [ ] Client-supplied status is ignored and cannot approve access.
 - [ ] Pending status does not pass invite gate.
 - [ ] Revoked status does not pass invite gate.
-- [ ] Signed-in but non-invited user sees `This email is signed in but is not on the GFX Studio private-preview invite list. Sign out and request access, or use an invited email.`
+- [ ] Signed-in but non-invited user sees `This email is signed in but is not on the Dekorum private-preview invite list. Sign out and request access, or use an invited email.`
 - [ ] Invite-required blocked state does not mention Project persistence.
 - [ ] Invited and accepted still pass invite gate.
 - [ ] `/api/beta-invites/check` without bearer token remains `401`.
@@ -449,7 +462,7 @@ Run only after account-owned Project persistence is explicitly implemented.
 - [ ] With `AUTH_REQUIRED=true`, normal unauthenticated app route shows the private-preview auth gate.
 - [ ] `/?view=output&session=preview` renders the clean Output surface without requiring interactive auth.
 - [ ] Output route shows no auth gate.
-- [ ] Output route shows no `GFX Studio Private Preview` copy.
+- [ ] Output route shows no `Dekorum Private Preview` copy.
 - [ ] Output route shows no `Send magic link` form.
 - [ ] Output route shows no `Request access` form.
 - [ ] Output route shows no sign-out/auth controls.

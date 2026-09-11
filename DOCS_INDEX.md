@@ -1,6 +1,6 @@
 # Documentation Index
 
-This index is the starting map for GFX Studio documentation. It does not move, rename, or replace any existing document paths.
+This index is the starting map for Dekorum (formerly GFX Studio) documentation. It does not move, rename, or replace any existing document paths.
 
 ## Start Here
 
@@ -36,6 +36,7 @@ The subsequent pre-beta access-control and session-authority stabilization is cl
 - Last hygiene implementation verification: 555/555 tests, JavaScript syntax checks, and `git diff --check` passed; dependencies and lockfiles were unchanged, and the protected archive remained clean and untouched.
 - Authenticated production smoke passed on September 11, 2026. Projectless Designer and Operator deep links normalized to Home without Temporary or authoring surfaces; opening `Adam's Show` through Home loaded the same saved account Project in Designer and Operator; Development Debug, reset controls, and Local Authority Diagnostics were absent; and Output remained accessible, chromeless, and isolated. No edits, saves, resets, sign-out, or durable Project writes were performed because those write and live-control paths had passed in the immediately preceding stabilization smoke.
 - The intended hygiene behavior was directly observed in production, but the public service still does not expose a trustworthy Git revision endpoint, so the exact deployed revision was not independently reported.
+- Dekorum Phase 2 is an uncommitted user-facing identity pass. Current visible copy is changing to Dekorum while the existing hostname, stable technical identifiers, Project/portable formats, stored content, and historical records remain unchanged. Production smoke is pending; hostname and dashboard migration have not started.
 
 Most important current docs:
 

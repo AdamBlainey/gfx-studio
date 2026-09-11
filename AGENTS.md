@@ -2,7 +2,7 @@
 
 ## Product Overview
 
-GFX Studio is a browser-based broadcast graphics studio.
+Dekorum (formerly GFX Studio) is a browser-based broadcast graphics studio.
 
 It is inspired by:
 
@@ -10,7 +10,7 @@ It is inspired by:
 - NewBlue Titler-style live graphics
 - Pinnacle/Avid Deko-style live operation
 
-GFX Studio is not primarily a sports timer app.
+Dekorum is not primarily a sports timer app.
 
 Sports timers, clocks, scorebugs, and widgets may return later as modules inside the larger graphics system. They should return as Designer Elements/modules and Operator-controlled widgets, not as the app's primary MVP center.
 
@@ -38,7 +38,9 @@ A successful Project save response must be backed by the storage row returned fr
 
 The pre-beta access-control and session-authority stabilization pass is closed at `e1d839d8869a65a5625c5a6701a8d5a8c4ca357a`. Authenticated production smoke passed on September 11, 2026 for durable Designer text and transform Save/reopen, Account and exact-once Sign out, Add to Sequence, Operator Preview/Program, chromeless Output, and signed-out Output availability. The exact Render deployment revision was not independently verifiable from the public service.
 
-The pre-Dekorum production UI hygiene pass is closed at merge commit `ebca6ca1bb6cfca3684db6a371c26400174b17b3` (`a2493632f2e787bd67fa10947c8a1d11fa4fa74d` on the retained implementation branch). Its final automated verification passed 555/555 tests, JavaScript syntax checks, and `git diff --check`; dependencies and lockfiles were unchanged, and the protected archive remained clean and untouched. Authenticated production smoke passed on September 11, 2026: projectless Designer and Operator links normalized to Home without mounting Temporary or authoring surfaces, opening an account Show through Home enabled the same Project in Designer and Operator, production exposed neither Development Debug nor Local Authority Diagnostics, and Output remained chromeless and isolated. The intended rule is that Designer and Operator in an auth-required application require an explicitly opened and successfully hydrated account-owned Project; authenticated projectless deep links resolve to Home rather than Temporary authoring. Public temporary authoring remains available when authentication is not required. Development Debug and its dedicated reset entry points are loopback-only; the separate Local Authority Diagnostics facility remains loopback-only and requires `?diagnostics=authority`. The intended behavior was directly observed in production, but the exact deployed Git revision was not independently reported by a revision endpoint. The repository is ready for a separately scoped Dekorum rename; the rename, dashboard work, telemetry, invite-lifecycle expansion, and Operator diagnostic extension have not started.
+The pre-Dekorum production UI hygiene pass is closed at merge commit `ebca6ca1bb6cfca3684db6a371c26400174b17b3` (`a2493632f2e787bd67fa10947c8a1d11fa4fa74d` on the retained implementation branch). Its final automated verification passed 555/555 tests, JavaScript syntax checks, and `git diff --check`; dependencies and lockfiles were unchanged, and the protected archive remained clean and untouched. Authenticated production smoke passed on September 11, 2026: projectless Designer and Operator links normalized to Home without mounting Temporary or authoring surfaces, opening an account Show through Home enabled the same Project in Designer and Operator, production exposed neither Development Debug nor Local Authority Diagnostics, and Output remained chromeless and isolated. The intended rule is that Designer and Operator in an auth-required application require an explicitly opened and successfully hydrated account-owned Project; authenticated projectless deep links resolve to Home rather than Temporary authoring. Public temporary authoring remains available when authentication is not required. Development Debug and its dedicated reset entry points are loopback-only; the separate Local Authority Diagnostics facility remains loopback-only and requires `?diagnostics=authority`. The intended behavior was directly observed in production, but the exact deployed Git revision was not independently reported by a revision endpoint.
+
+Dekorum Phase 2 is an uncommitted user-facing identity pass. Current visible application and authentication copy may use Dekorum, while `gfxstudio.mixup.live`, Render and repository identifiers, API and database names, environment variables, storage/cache namespaces, Project schemas, `.gfxproject.json`, stored content, and historical records remain unchanged. Production smoke is pending. Hostname migration, dashboard work, telemetry, invite-lifecycle expansion, and Operator diagnostic extension have not started.
 
 ## Important Direction
 

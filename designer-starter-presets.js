@@ -136,7 +136,7 @@ function createTitleCardPresetGraphic({ instanceId, name }) {
       }),
       createDefaultTextLayer({
         id: `${instanceId}-subtitle`,
-        text: 'Tonight on GFX Studio',
+        text: 'Tonight on Dekorum',
         x: 520,
         y: 548,
         width: 880,

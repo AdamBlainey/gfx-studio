@@ -145,7 +145,7 @@ function renderSessionStartupUnavailable() {
   root.innerHTML = `
     <main class="auth-shell" data-session-startup-unavailable>
       <section class="auth-card">
-        <div class="brand">GFX Studio</div>
+        <div class="brand">Dekorum</div>
         <div class="surface-label">Session unavailable</div>
         <h1>Studio could not start</h1>
         <p class="auth-note">The local session authority could not be reconciled. Reload to try again.</p>
@@ -220,11 +220,11 @@ function renderSignInGate(authConfig, authClient) {
     <main class="auth-shell" data-auth-shell>
       <div class="auth-layout">
         <section class="auth-hero" aria-labelledby="authHeroTitle">
-          <div class="brand">GFX Studio</div>
+          <div class="brand">Dekorum</div>
           <div class="surface-label">Private Preview</div>
           <h1 id="authHeroTitle">Live graphics for modern streams.</h1>
           <p>Design broadcast graphics, operate them live, and send a clean browser-source output to OBS, Wirecast, vMix, or your encoder.</p>
-          <div class="auth-workflow" aria-label="GFX Studio workflow">
+          <div class="auth-workflow" aria-label="Dekorum workflow">
             <div>
               <strong>Designer</strong>
               <span>create graphics and layouts.</span>
@@ -241,8 +241,8 @@ function renderSignInGate(authConfig, authClient) {
           <p class="auth-preview-note">This preview is invite-only while the workflow is being tested.</p>
         </section>
         <section class="auth-card">
-          <div class="surface-label">GFX Studio Private Preview</div>
-          <h2>Enter GFX Studio</h2>
+          <div class="surface-label">Dekorum Private Preview</div>
+          <h2>Enter Dekorum</h2>
           <p>${escapeHtml(statusText)}</p>
           <form class="auth-form" data-auth-form>
             <label>
@@ -304,7 +304,7 @@ function renderSignInGate(authConfig, authClient) {
       createAuthRedirectUrl(window.location.href, authConfig)
     );
     if (result.ok) {
-      status.textContent = 'Magic link sent. If this email is invited, the link will open GFX Studio. If not, request access below.';
+      status.textContent = 'Magic link sent. If this email is invited, the link will open Dekorum. If not, request access below.';
     } else {
       status.textContent = result.message || 'Could not send magic link.';
     }
@@ -368,7 +368,7 @@ async function renderAuthenticatedGate(authClient, sessionState, authConfig = {}
   root.innerHTML = `
     <main class="auth-shell" data-auth-shell data-authenticated-shell>
       <section class="auth-card">
-        <div class="brand">GFX Studio</div>
+        <div class="brand">Dekorum</div>
         <div class="surface-label">Private Preview</div>
         <h1>Signed in</h1>
         <p data-auth-user>Signed in as ${escapeHtml(email)}.</p>
@@ -415,7 +415,7 @@ function renderInviteCheckingGate(authClient, email, nextRoute = getRoute()) {
   root.innerHTML = `
     <main class="auth-shell" data-auth-shell data-auth-invite-checking>
       <section class="auth-card">
-        <div class="brand">GFX Studio</div>
+        <div class="brand">Dekorum</div>
         <div class="surface-label">Private Preview</div>
         <h1>Checking access</h1>
         <p data-auth-user>Signed in as ${escapeHtml(email)}.</p>
@@ -436,11 +436,11 @@ function renderInviteBlockedGate(authClient, email) {
   root.innerHTML = `
     <main class="auth-shell" data-auth-shell data-auth-invite-blocked>
       <section class="auth-card">
-        <div class="brand">GFX Studio</div>
+        <div class="brand">Dekorum</div>
         <div class="surface-label">Private Preview</div>
         <h1>Invite required</h1>
         <p data-auth-user>Signed in as ${escapeHtml(email)}.</p>
-        <p class="auth-note">This email is signed in but is not on the GFX Studio private-preview invite list. Sign out and request access, or use an invited email.</p>
+        <p class="auth-note">This email is signed in but is not on the Dekorum private-preview invite list. Sign out and request access, or use an invited email.</p>
         <div class="auth-actions">
           <button class="tool-btn secondary" type="button" data-auth-sign-out>Sign out</button>
         </div>

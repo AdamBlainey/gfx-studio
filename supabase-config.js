@@ -200,7 +200,7 @@ export function createAccessRequestNotificationPayload(requestData = {}, context
   const environment = normalizeRequestText(context.environment || context.envLabel || env.PUBLIC_APP_ENV || 'unknown', 80);
   const origin = normalizeRequestText(context.origin || context.requestOrigin || '', 240);
   const lines = [
-    'New GFX Studio access request',
+    'New Dekorum access request',
     '',
     `Email: ${request.email}`,
     name ? `Name: ${name}` : 'Name: (not provided)',
@@ -215,7 +215,7 @@ export function createAccessRequestNotificationPayload(requestData = {}, context
   return {
     from: normalizeEnvValue(env.ACCESS_REQUEST_NOTIFY_FROM),
     to: [normalizeEnvValue(env.ACCESS_REQUEST_NOTIFY_TO)],
-    subject: 'New GFX Studio access request',
+    subject: 'New Dekorum access request',
     text: lines.join('\n')
   };
 }

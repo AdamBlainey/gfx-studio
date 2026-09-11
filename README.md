@@ -1,6 +1,6 @@
-# GFX Studio
+# Dekorum
 
-GFX Studio is a browser-based broadcast graphics studio for broadcasters and streamers.
+Dekorum (formerly GFX Studio) is a browser-based broadcast graphics studio for broadcasters and streamers.
 
 See `DOCS_INDEX.md` for the current documentation map and historical pass-doc cleanup plan.
 
@@ -13,7 +13,7 @@ The current direction is not a sports timer app. Sports timers, clocks, scores, 
 
 ## Product Surfaces
 
-GFX Studio should preserve three permanent surfaces:
+Dekorum should preserve three permanent surfaces:
 
 - **Designer / Editor**: Canva-style graphic creation.
 - **Operator / Live Control**: Deko-inspired Preview/Program operation, Sequence rows, Take / Clear, and fast live control.
@@ -45,7 +45,7 @@ Authenticated production smoke for the hygiene pass passed on September 11, 2026
 
 Operator uses Sequence without the removed Add Graphic section. Designer's Add to Sequence is the explicit population path, and Save Show is required to keep those Sequence changes durably. Send to Show remains deferred. Program Output remains unauthenticated, chromeless, and Program-only for browser sources.
 
-The repository is ready to begin the separately scoped Dekorum rename. The rename has not started. User-facing Dekorum branding, the new canonical hostname, dashboard branding and enhancement, activation tracking, anonymous telemetry, invite-lifecycle expansion, and Operator diagnostics remain separate and deferred.
+Dekorum Phase 2 is an uncommitted user-facing identity pass. It updates application wordmarks, browser title, current authentication and access copy, default demo content, app-owned access-request email copy, and active documentation from GFX Studio to Dekorum. It does not change `https://gfxstudio.mixup.live`, the Render service origin, repository/package names, API routes, environment variables, database identifiers, storage/cache keys, Project schemas, `.gfxproject.json`, or stored Show content. Production smoke is pending, so the broader rename is not complete. A new canonical hostname, dashboard branding and enhancement, activation tracking, anonymous telemetry, invite-lifecycle expansion, and Operator diagnostics remain separate and deferred.
 
 The pre-beta stabilization and pre-Dekorum production UI hygiene passes are closed. See `PASS_15_CANONICAL_DEPLOYMENT_CLOSEOUT.md` for the earlier canonical deployment foundation and `KNOWN_RISKS.md` for current boundaries.
 
@@ -97,7 +97,7 @@ Hosted Render invite-gate smoke is recorded in `PASS_12F_RENDER_INVITE_GATE_LIVE
 
 The invite request flow is planned in `PASS_12G_INVITE_REQUEST_FLOW_PLAN.md`. The recommended funnel is to send landing CTA traffic to the hosted auth gate, let invited users sign in, and let unapproved visitors submit a non-enumerating `Request access` form that creates a pending request for manual approval. Project persistence remains disabled.
 
-Auth gate branding and Request Access implementation are captured in `PASS_12H_AUTH_GATE_REQUEST_ACCESS.md`. The gate now uses GFX Studio private-preview styling, preserves invited-user magic-link sign-in, and adds a narrow non-enumerating access-request endpoint that can create pending requests only. The request path needs service-role insert access on `beta_invites`; Project persistence remains disabled.
+Auth gate branding and Request Access implementation are captured in `PASS_12H_AUTH_GATE_REQUEST_ACCESS.md`. The gate now uses Dekorum private-preview styling, preserves invited-user magic-link sign-in, and adds a narrow non-enumerating access-request endpoint that can create pending requests only. The request path needs service-role insert access on `beta_invites`; Project persistence remains disabled.
 
 Private-preview tester feedback showed that OBS Browser Source cannot share the authenticated app session. `PASS_13B_OBS_SAFE_OUTPUT_ACCESS.md` documents the render-only Output exception: Home, Designer, and Operator remain invite-gated, while `?view=output` can render clean Output without auth chrome so OBS can use the browser-source URL. Project persistence remains disabled.
 

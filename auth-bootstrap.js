@@ -97,11 +97,11 @@ export function renderAuthConfigurationStateMarkup(state = 'pending') {
   return `
     <main class="auth-shell" ${unavailable ? 'data-auth-config-unavailable' : 'data-auth-config-pending'}>
       <section class="auth-card">
-        <div class="brand">GFX Studio</div>
+        <div class="brand">Dekorum</div>
         <div class="surface-label">Private Preview</div>
         <h1>${unavailable ? 'Studio unavailable' : 'Checking studio access'}</h1>
         <p class="auth-note">${unavailable
-          ? 'GFX Studio could not confirm its access configuration. Try again shortly.'
+          ? 'Dekorum could not confirm its access configuration. Try again shortly.'
           : 'Confirming access before loading the Studio.'}</p>
         ${unavailable ? '<button class="tool-btn primary" type="button" data-auth-config-retry>Try again</button>' : ''}
         <p class="auth-status" role="status" aria-live="polite">${unavailable
