@@ -22,7 +22,7 @@ import { mountDesignerView, mountGatewayView, mountOperatorView, mountOutputView
 
 test('authenticated projectless Designer and Operator routes resolve to canonical Home', () => {
   for (const view of ['designer', 'operator']) {
-    const route = getRouteFromUrl(`https://studio.example.test/?view=${view}&session=deep-link`);
+    const route = getRouteFromUrl(`https://gfxstudio.mixup.live/?view=${view}&session=deep-link`);
     const unresolved = getAuthenticatedAuthoringRouteDecision(route, {
       projectAuthorityState: 'unresolved'
     });
@@ -39,7 +39,7 @@ test('authenticated projectless Designer and Operator routes resolve to canonica
     const historyCalls = [];
     const normalized = normalizeAuthenticatedAuthoringRoute(route, {
       projectAuthorityState: 'projectless',
-      baseHref: `https://studio.example.test/?view=${view}&session=deep-link&reset=1`,
+      baseHref: `https://gfxstudio.mixup.live/?view=${view}&session=deep-link&reset=1`,
       historyLike: {
         replaceState(...args) { historyCalls.push(args); }
       }
@@ -148,6 +148,7 @@ test('authenticated projectless startup withholds account and temporary browser 
 test('Development Debug is omitted outside loopback and mounted only on supported loopback hosts', () => {
   const hosts = [
     ['https://gfxstudio.mixup.live/', false],
+    ['https://dekorum.mixup.live/', false],
     ['https://studio.example.test/', false],
     ['https://future-product.example/', false],
     ['http://localhost:8000/', true],

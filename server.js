@@ -10,6 +10,7 @@ import {
   isLoopbackRequest
 } from './authority-diagnostics.js';
 import { handleProjectPersistenceRequest } from './project-persistence.js';
+import { getSupportedApplicationOrigin } from './origin-policy.js';
 import {
   DEFAULT_JSON_REQUEST_MAX_BYTES,
   SESSION_SEED_REQUEST_MAX_BYTES
@@ -161,6 +162,15 @@ async function sendBetaInviteRequestResponse(request, response) {
     return sendJson(response, 405, { error: 'Method not allowed' });
   }
 
+  const requestOrigin = getRequestOrigin(request);
+  if (!requestOrigin) {
+    return sendJson(response, 403, {
+      ok: false,
+      code: 'origin_not_allowed',
+      message: 'Could not send request.'
+    });
+  }
+
   let body = {};
   try {
     body = await readJsonBody(request, 4096);
@@ -176,7 +186,7 @@ async function sendBetaInviteRequestResponse(request, response) {
   if (result.ok && shouldNotifyForInviteRequestResult(result)) {
     await sendAccessRequestNotification(body, {
       environment: getSupabaseServerConfig().publicAppEnv,
-      origin: getRequestOrigin(request)
+      origin: requestOrigin
     });
   }
 
@@ -206,7 +216,11 @@ async function handleSessionRequest(request, response, url) {
   const sessionId = sanitizeSessionId(segments[2] || 'demo');
 
   if (segments[3] === 'events' && request.method === 'GET') {
-    return openEventStream(response, sessionId, url.searchParams.get('clientId') || '');
+    const corsHeaders = getEventStreamCorsHeaders(request);
+    if (corsHeaders === null) {
+      return sendJson(response, 403, { error: 'Origin not allowed' });
+    }
+    return openEventStream(response, sessionId, url.searchParams.get('clientId') || '', corsHeaders);
   }
 
   if (request.method === 'GET' && segments.length === 3) {
@@ -298,12 +312,12 @@ function getOrCreateSession(sessionId) {
   return sessions.get(sessionId);
 }
 
-function openEventStream(response, sessionId, clientId) {
+function openEventStream(response, sessionId, clientId, corsHeaders = {}) {
   response.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache, no-transform',
     Connection: 'keep-alive',
-    'Access-Control-Allow-Origin': '*'
+    ...corsHeaders
   });
 
   response.write(': connected\n\n');
@@ -441,8 +455,27 @@ function sanitizeSessionId(raw) {
 }
 
 function getRequestOrigin(request) {
-  const origin = request?.headers?.origin || request?.headers?.Origin || '';
-  if (origin) return origin;
-  const host = request?.headers?.host || request?.headers?.Host || '';
-  return host ? `https://${host}` : '';
+  const explicitOrigin = getRequestHeader(request, 'origin');
+  if (explicitOrigin) return getSupportedApplicationOrigin(explicitOrigin);
+
+  const host = getRequestHeader(request, 'host');
+  if (!host) return '';
+  return getSupportedApplicationOrigin(`http://${host}`)
+    || getSupportedApplicationOrigin(`https://${host}`);
+}
+
+function getEventStreamCorsHeaders(request) {
+  const explicitOrigin = getRequestHeader(request, 'origin');
+  if (!explicitOrigin) return {};
+  const origin = getSupportedApplicationOrigin(explicitOrigin);
+  if (!origin) return null;
+  return {
+    'Access-Control-Allow-Origin': origin,
+    Vary: 'Origin'
+  };
+}
+
+function getRequestHeader(request, name) {
+  const value = request?.headers?.[name] ?? request?.headers?.[name.toLowerCase()] ?? '';
+  return Array.isArray(value) ? String(value[0] || '') : String(value || '');
 }

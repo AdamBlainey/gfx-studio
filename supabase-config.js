@@ -1,7 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
-import { LOCAL_DEVELOPMENT_ORIGIN, normalizeOrigin } from './origin-policy.js';
+import {
+  CANONICAL_BETA_ORIGIN,
+  LOCAL_DEVELOPMENT_ORIGIN,
+  getSupportedApplicationOrigin
+} from './origin-policy.js';
 
 const TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
+const HOSTED_APP_ENVIRONMENTS = new Set(['production', 'staging']);
 
 export function getSupabaseServerConfig(env = process.env) {
   const supabaseUrl = normalizeEnvValue(env.SUPABASE_URL);
@@ -11,7 +16,16 @@ export function getSupabaseServerConfig(env = process.env) {
   const betaInviteRequired = normalizeBoolean(env.BETA_INVITE_REQUIRED, false);
   const projectPersistenceEnabled = normalizeBoolean(env.PROJECT_PERSISTENCE_ENABLED, false);
   const publicAppEnv = normalizeEnvValue(env.PUBLIC_APP_ENV) || 'local';
-  const appBaseUrl = normalizeOrigin(env.APP_BASE_URL) || LOCAL_DEVELOPMENT_ORIGIN;
+  const appBaseUrlConfigured = Object.hasOwn(env, 'APP_BASE_URL');
+  const configuredAppBaseUrl = appBaseUrlConfigured
+    ? getSupportedApplicationOrigin(normalizeEnvValue(env.APP_BASE_URL))
+    : '';
+  const appBaseUrl = appBaseUrlConfigured
+    ? configuredAppBaseUrl
+    : HOSTED_APP_ENVIRONMENTS.has(publicAppEnv.toLowerCase())
+      ? CANONICAL_BETA_ORIGIN
+      : LOCAL_DEVELOPMENT_ORIGIN;
+  const appBaseUrlValid = Boolean(appBaseUrl);
   const configured = Boolean(supabaseUrl && publishableKey && secretKey);
   const publicConfigured = Boolean(supabaseUrl && publishableKey);
 
@@ -23,6 +37,8 @@ export function getSupabaseServerConfig(env = process.env) {
     projectPersistenceEnabled,
     publicAppEnv,
     appBaseUrl,
+    appBaseUrlConfigured,
+    appBaseUrlValid,
     supabaseUrl,
     publishableKey,
     secretKey

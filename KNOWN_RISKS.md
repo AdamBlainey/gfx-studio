@@ -27,6 +27,20 @@ Mitigation:
 - Served assets demonstrated that the intended Dekorum identity was live, but the service exposed no trustworthy revision endpoint to report the exact deployed commit independently.
 - Hostname and redirect work, infrastructure configuration, dashboard and marketing identity, telemetry, activation tracking, invite-lifecycle expansion, Operator diagnostics, and any dedicated visual-asset pass remain separate and deferred.
 
+### Risk: Canonical Hostname Readiness Is Mistaken For Cutover
+
+Dekorum Phase 3 makes the planned `https://dekorum.mixup.live` origin valid in application policy, but the current canonical application remains `https://gfxstudio.mixup.live`. Dual-host code compatibility does not prove that Render, Cloudflare, certificates, Supabase redirects, email links, or production environment configuration are ready.
+
+Mitigation:
+- Keep the hosted default and authoritative `APP_BASE_URL` on `https://gfxstudio.mixup.live` until the new host passes the separately authorized cutover sequence in `DEKORUM_HOSTNAME_CUTOVER.md`.
+- Require exact HTTPS production origins. Reject deceptive, malformed, credential-bearing, path-bearing, query-bearing, fragment-bearing, or unsupported configured values without falling back to another production origin.
+- Keep arbitrary origins out of CORS responses and ignore untrusted forwarded host/protocol headers for approved-origin selection.
+- Treat origin as request metadata only; bearer identity, current entitlement, owner scope, and admin authorization remain separate checks.
+- Expect a fresh Supabase browser sign-in on the new origin. Never bridge tokens or copy origin-scoped browser storage.
+- Warn Temporary users to export required Shows before changing origins; retain the `gfxStudio:` keys without migration.
+- Keep existing `gfxstudio.mixup.live` Output URLs working and defer all hostname redirects, especially Output redirects.
+- Record external provider values only from live dashboards during an authorized cutover. Old-host production smoke for the readiness code remains pending, and new-host smoke is impossible before external activation.
+
 ### Risk: Confusing Surface Names With Broadcast State
 
 Designer may have an editing preview, but Deko-style Preview/Program belongs mainly to the Operator surface.

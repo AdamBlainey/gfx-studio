@@ -39,7 +39,7 @@ const REQUIRED_CONFIG = {
   authRequired: true,
   betaInviteRequired: true,
   publicAppEnv: 'test',
-  publicAppBaseUrl: 'https://studio.example.test',
+  publicAppBaseUrl: 'https://gfxstudio.mixup.live',
   publicSupabaseUrl: 'https://example.supabase.co',
   publicSupabaseKey: 'public-key',
   status: 'auth-required'
@@ -150,6 +150,28 @@ test('valid explicit public and auth-required config preserve intended bootstrap
   assert.deepEqual(publicEvents, ['pending', 'authoring']);
   assert.equal(requiredResult.state, 'auth-required');
   assert.deepEqual(requiredEvents, ['pending', 'auth-required']);
+});
+
+test('auth bootstrap rejects unsupported and malformed public application bases', () => {
+  for (const publicAppBaseUrl of [
+    'https://evil.example',
+    'https://dekorum.mixup.live.example.com',
+    'http://dekorum.mixup.live',
+    'https://dekorum.mixup.live/path',
+    'https://dekorum.mixup.live/?query=1',
+    'https://user:password@dekorum.mixup.live',
+    ''
+  ]) {
+    assert.equal(validatePublicAuthConfig({
+      ...REQUIRED_CONFIG,
+      publicAppBaseUrl
+    }), null, publicAppBaseUrl);
+  }
+
+  assert.equal(validatePublicAuthConfig({
+    ...REQUIRED_CONFIG,
+    publicAppBaseUrl: 'https://dekorum.mixup.live'
+  })?.publicAppBaseUrl, 'https://dekorum.mixup.live');
 });
 
 test('failed auth-config requests are not cached and retry only when requested again', async () => {

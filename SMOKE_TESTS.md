@@ -10,6 +10,32 @@ Dekorum (formerly GFX Studio) is now a three-surface broadcast graphics studio:
 
 Use these smoke tests to validate the current app before larger milestones. The repeatable pre-gateway rehearsal script now lives in `PASS_10K_REHEARSAL_CHECKLIST_AND_BETA_GAPS.md`.
 
+## Dekorum Phase 3 Canonical Hostname Readiness Smoke
+
+Phase 3 does not activate the planned hostname. The current canonical origin remains `https://gfxstudio.mixup.live`; do not browse `https://dekorum.mixup.live` until a separately authorized cutover has configured it.
+
+- [x] Hosted configuration with no explicit `APP_BASE_URL` keeps `https://gfxstudio.mixup.live` as the default.
+- [x] An explicit valid `APP_BASE_URL=https://dekorum.mixup.live` is accepted by synthetic local tests and appears in `/api/auth/config` without secrets.
+- [x] Current, planned, direct Render, and existing loopback origins pass exact policy checks; unsupported, deceptive, and HTTP production origins fail.
+- [x] Configured paths, queries, fragments, credentials, malformed values, and unsupported hosts fail closed without a production fallback.
+- [x] Current-host and configured planned-host magic-link targets preserve the safe relative route and omit sensitive fragments and redirect parameters.
+- [x] Real HTTP Request Access tests accept the two exact production origins, reject deceptive origins, preserve generic responses, and confirm origin alone does not grant Project access.
+- [x] Real session-event CORS tests echo only exact approved origins, omit CORS for requests without Origin, reject unsupported origins, and never return `Access-Control-Allow-Origin: *`.
+- [x] Arbitrary `X-Forwarded-Host` and `X-Forwarded-Proto` values do not override approved Host/Origin selection.
+- [x] Static application and Output routes structurally serve for the planned Host without an automatic redirect.
+- [x] Surface URL generation preserves view, session identity, Project identity, storage keys, schema version, and `.gfxproject.json` format under either approved configured base.
+- [x] Existing automated boundaries still cover authenticated projectless routes resolving Home, public Temporary mode, loopback-only Development Debug, query-gated loopback Authority Diagnostics, legacy Project compatibility, Add to Sequence → Preview → Program, and unauthenticated chromeless Program-only Output.
+- [ ] After later deployment of Phase 3, smoke the old production hostname and verify auth config, sign-in, Request Access, account Project open/Save/reopen, Designer → Sequence → Operator → Preview → Program, Output, and absence of redirects.
+- [ ] New-host health, authentication, Request Access, Projects, and Output smoke are blocked until the later authorized external cutover. Follow `DEKORUM_HOSTNAME_CUTOVER.md`.
+
+Browser transition checks for the later cutover:
+
+- [ ] Expect a fresh sign-in at the new origin; do not transfer a browser token or session.
+- [ ] Confirm account-owned Projects reappear from the server after authentication.
+- [ ] Export every Temporary Show that must be retained before changing origins; `gfxStudio:` caches are origin-scoped and are not copied.
+- [ ] Keep existing `gfxstudio.mixup.live` Output browser sources in service while directly testing the new hostname in a separate safe source.
+- [ ] Do not enable authoring redirects, Output redirects, or old-host retirement during initial smoke.
+
 ## Dekorum Phase 2 User-Facing Identity Smoke
 
 - [x] Browser title identifies Dekorum.
