@@ -1,5 +1,5 @@
 export const SESSION_VERSION = 2;
-export const DEFAULT_PROJECT_NAME = 'GFX Studio Demo';
+export const DEFAULT_PROJECT_NAME = 'Dekorum Demo';
 
 export function createDefaultSession(sessionId = 'demo') {
   const demoGraphic = createDemoGraphic();
@@ -489,7 +489,7 @@ function createDemoGraphic() {
       {
         id: 'text-1',
         type: 'text',
-        text: 'GFX Studio',
+        text: 'Dekorum',
         x: 120,
         y: 820,
         width: 700,

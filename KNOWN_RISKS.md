@@ -6,12 +6,22 @@
 
 The earlier timer prototype was useful, but the product direction has changed.
 
-GFX Studio should not become merely a sports timer app.
+Dekorum should not become merely a sports timer app.
 
 Mitigation:
 - Build Designer first.
 - Treat timers/widgets as later modules.
 - Keep NewBlue Titler / Deko / Canva as stronger reference points than KeepTheScore.
+
+### Risk: User-Facing Identity Rename Breaks Compatibility Boundaries
+
+Dekorum Phase 2 changes the current product name users see from GFX Studio to Dekorum. A broad mechanical rename could break hosted links, authentication redirects, stored browser state, portable Project imports, existing Shows, or operational tooling.
+
+Mitigation:
+- Limit Phase 2 to visible application identity, app-owned human-readable email copy, default demo display content, and active documentation.
+- Preserve `https://gfxstudio.mixup.live`, the Render origin, API routes, environment-variable names, database identifiers, diagnostic headers, package/repository names, `gfxStudio:` cache namespaces, Project schemas, `.gfxproject.json`, and stored Project content.
+- Keep Output free of visible branding or chrome even though the browser title may identify Dekorum.
+- Preserve historical GFX Studio records and quoted former UI copy. Production smoke for Phase 2 remains pending; hostname and dashboard renames have not started.
 
 ### Risk: Confusing Surface Names With Broadcast State
 
@@ -188,7 +198,7 @@ Mitigation:
 
 ### Risk: Staging Looks Like A Real Hosted Product Before Persistence/Auth Exists
 
-An online staging or public-preview URL can make GFX Studio feel more durable than it is. The current app has no production persistence, auth, accounts, workspaces, billing, or production asset storage. Server session state can disappear, browser cache can be cleared, and `.gfxproject.json` export remains the only explicit keep-your-work path.
+An online staging or public-preview URL can make Dekorum feel more durable than it is. The current app has no production persistence, auth, accounts, workspaces, billing, or production asset storage. Server session state can disappear, browser cache can be cleared, and `.gfxproject.json` export remains the only explicit keep-your-work path.
 
 Mitigation:
 - Keep staging copy honest about temporary/session-local work.
@@ -213,7 +223,7 @@ Mitigation:
 
 ### Risk: Landing Page Overpromises Before Beta Infrastructure Exists
 
-The MixUp landing page can make the Render staging app feel like a finished hosted product. GFX Studio does not yet have auth, accounts, workspaces, billing, durable persistence, production storage, or production asset guarantees.
+The MixUp landing page can make the Render staging app feel like a finished hosted product. Dekorum does not yet have auth, accounts, workspaces, billing, durable persistence, production storage, or production asset guarantees.
 
 Mitigation:
 - Use preview/staging CTA language such as `Open Studio Preview`.

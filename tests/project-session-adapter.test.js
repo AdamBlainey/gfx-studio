@@ -91,7 +91,7 @@ test('sessionToProject returns Project schema version and durable saved graphics
 
   assert.equal(project.schemaVersion, PROJECT_SCHEMA_VERSION);
   assert.equal(project.id, 'adapter-session');
-  assert.equal(project.name, 'GFX Studio Demo');
+  assert.equal(project.name, 'Dekorum Demo');
   assert.deepEqual(project.savedGraphics.map((graphic) => graphic.id), ['lower-third-demo', 'second-graphic']);
   assert.deepEqual(project.savedGraphics.map((graphic) => graphic.includeInShow), [false, true]);
   assert.equal(project.savedGraphics[1].layers.some((layer) => layer.type === 'image'), true);

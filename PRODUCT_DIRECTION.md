@@ -1,8 +1,8 @@
 # PRODUCT_DIRECTION.md
 
-## GFX Studio Product Direction
+## Dekorum Product Direction
 
-GFX Studio is a modern browser-based broadcast graphics studio.
+Dekorum (formerly GFX Studio) is a modern browser-based broadcast graphics studio.
 
 It combines ideas from:
 
@@ -10,9 +10,9 @@ It combines ideas from:
 - NewBlue Titler-style live graphics
 - Pinnacle/Avid Deko-style live operation
 
-## What GFX Studio Is Not
+## What Dekorum Is Not
 
-GFX Studio is not primarily a sports timer app.
+Dekorum is not primarily a sports timer app.
 
 The earlier sports timer work remains valuable, but it is not the current MVP direction.
 
@@ -114,7 +114,7 @@ Useful reference for live graphics creation and operation.
 
 Recent H2R user feedback validates live operator needs, multi-output interest, comment workflows, hardware control, imported WebM motion graphics, and instant lower-third text corrections.
 
-This feedback should shape the roadmap, but GFX Studio should not become an H2R clone. The near-term path remains trusted preview stabilization and auth/access posture before a wider beta cohort.
+This feedback should shape the roadmap, but Dekorum should not become an H2R clone. The near-term path remains trusted preview stabilization and auth/access posture before a wider beta cohort.
 
 The wider beta path should use controlled access before broad signup. Invite/referral loops may become useful growth mechanics later, but they belong after basic auth, billing/entitlements, and abuse-prevention planning.
 
@@ -174,7 +174,7 @@ The pre-beta access-control and session-authority stabilization pass is closed a
 
 The bounded pre-Dekorum production UI hygiene pass is closed at `ebca6ca1bb6cfca3684db6a371c26400174b17b3`. Its implementation verification passed 555/555 tests, JavaScript syntax checks, and `git diff --check`; dependencies and lockfiles were unchanged, and the protected archive remained clean and untouched. Authenticated production smoke passed on September 11, 2026: projectless Designer and Operator deep links normalized to Home without Temporary or authoring surfaces, opening an account Show through Home loaded the same Project in Designer and Operator, production exposed neither Development Debug nor Local Authority Diagnostics, and Output remained accessible, chromeless, and isolated. The smoke deliberately avoided edits, Save requests, resets, sign-out, and durable Project writes because those write and live-control paths had passed in the immediately preceding stabilization production smoke. The intended behavior was directly observed in production, but the exact deployed Git revision was not independently reported by a revision endpoint.
 
-The repository is ready to begin a separately scoped Dekorum rename. The rename has not started and remains separate from the new canonical hostname, dashboard branding and enhancement, activation tracking, anonymous telemetry, invite-lifecycle expansion, and a future Operator diagnostics extension.
+Dekorum Phase 2 is in progress as an uncommitted user-facing identity pass. It changes current display copy and browser-visible identity only. The existing hostname, origins, technical identifiers, Project and portable formats, persistence authority, and surface behavior remain unchanged; production smoke is pending, and the full rename is not complete. The new canonical hostname, dashboard branding and enhancement, activation tracking, anonymous telemetry, invite-lifecycle expansion, and a future Operator diagnostics extension remain separate.
 
 The saved graphics and project/show planning bridge is captured in `PASS_5A_PROJECT_GRAPHICS_PLAN.md`.
 

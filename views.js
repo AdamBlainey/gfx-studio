@@ -14,7 +14,7 @@ export function mountGatewayView(root, options = {}) {
       <main class="gateway-main">
         <section class="gateway-hero">
           <div>
-            <div class="brand">GFX Studio</div>
+            <div class="brand">Dekorum</div>
             <div class="surface-label">Home</div>
           </div>
           <div class="gateway-hero-side">
@@ -368,7 +368,7 @@ function renderTopbar(surfaceLabel, viewLinks, options = {}) {
   return `
     <header class="app-topbar">
       <div class="top-cluster topbar-identity">
-        <div class="brand">GFX Studio</div>
+        <div class="brand">Dekorum</div>
         <div class="surface-label">${surfaceLabel}</div>
       </div>
       <nav class="surface-nav" aria-label="Surfaces">
@@ -386,7 +386,7 @@ function renderTopbar(surfaceLabel, viewLinks, options = {}) {
                 id="project-name-input-${surfaceLabel.toLowerCase()}"
                 class="project-name-input"
                 type="text"
-                value="GFX Studio Demo"
+                value="Dekorum Demo"
                 data-project-name-input
                 aria-label="Show name"
               />

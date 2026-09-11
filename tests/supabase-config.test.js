@@ -599,8 +599,8 @@ test('Access request Resend notification sends safe payload when configured', as
   const payload = JSON.parse(calls[0].init.body);
   assert.equal(payload.from, 'GFX Studio <notifications@mixup.live>');
   assert.deepEqual(payload.to, ['beta@mixup.live']);
-  assert.equal(payload.subject, 'New GFX Studio access request');
-  assert.match(payload.text, /New GFX Studio access request/);
+  assert.equal(payload.subject, 'New Dekorum access request');
+  assert.match(payload.text, /New Dekorum access request/);
   assert.match(payload.text, /Email: requester@example\.com/);
   assert.match(payload.text, /Name: Ada Producer/);
   assert.match(payload.text, /Context: Friday show needs live lower thirds/);
@@ -1410,7 +1410,7 @@ test('Pass 13B OBS-safe output bypasses auth gate without weakening app or API r
   assert.match(appSource, /onAuthRequired: \(authConfig\) => renderAuthGate\(authConfig\)/);
   assert.match(appSource, /return getRoute\(\)\.view === 'output'/);
   assert.match(appSource, /data-auth-request-form/);
-  assert.match(appSource, /GFX Studio Private Preview/);
+  assert.match(appSource, /Dekorum Private Preview/);
   assert.match(serverSource, /\/api\/beta-invites\/check/);
   assert.match(serverSource, /\/api\/projects/);
   assert.match(serverSource, /handleProjectPersistenceRequest/);
@@ -1447,7 +1447,7 @@ test('Pass 13D auth gate product framing keeps login request access and output b
   assert.match(appSource, /Designer/);
   assert.match(appSource, /Operator/);
   assert.match(appSource, /Output/);
-  assert.match(appSource, /Enter GFX Studio/);
+  assert.match(appSource, /Enter Dekorum/);
   assert.match(appSource, /Already invited\? Enter your invited email to receive a magic link/);
   assert.match(appSource, /Not invited yet\? Request access and Adam will review it manually/);
   assert.match(appSource, /Project saving is not enabled yet/);
@@ -1459,7 +1459,7 @@ test('Pass 13D auth gate product framing keeps login request access and output b
   assert.match(cssSource, /\.auth-workflow/);
   assert.match(smoke, /Auth Gate Product Framing Smoke/);
   assert.match(smoke, /Live graphics for modern streams/);
-  assert.match(smoke, /Enter GFX Studio/);
+  assert.match(smoke, /Enter Dekorum/);
   assert.match(readme, /PASS_13D_AUTH_GATE_PRODUCT_FRAMING_POLISH\.md/);
   assert.match(serverSource, /\/api\/beta-invites\/check/);
   assert.match(serverSource, /\/api\/projects/);
@@ -1536,7 +1536,7 @@ test('Pass 12H auth gate request access stays branded scoped and non-enumerating
   assert.match(helperSource, /isDuplicateInviteRequestError/);
   assert.match(clientSource, /requestBetaInviteAccess/);
   assert.match(clientSource, /\/api\/beta-invites\/request/);
-  assert.match(appSource, /GFX Studio Private Preview/);
+  assert.match(appSource, /Dekorum Private Preview/);
   assert.match(appSource, /data-auth-request-form/);
   assert.match(appSource, /Request access/);
   assert.match(cssSource, /body\.view-auth[\s\S]*background: #030407/);

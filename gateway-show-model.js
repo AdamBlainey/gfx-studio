@@ -315,14 +315,14 @@ export function createGatewayShowExportPayload(show) {
 }
 
 export function getShowExportFileName(name) {
-  const safeName = String(normalizeProjectName(name) || 'GFX Studio Project')
+  const safeName = String(normalizeProjectName(name) || 'Dekorum Project')
     .trim()
     .toLowerCase()
     .replace(/&/g, ' and ')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 80)
-    || 'gfx-studio-project';
+    || 'dekorum-project';
   return `${safeName}.gfxproject.json`;
 }
 

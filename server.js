@@ -106,7 +106,7 @@ const server = http.createServer(async (request, response) => {
 server.listen(PORT, HOST, () => {
   const address = server.address();
   const activePort = typeof address === 'object' && address ? address.port : PORT;
-  console.log(`GFX Studio server listening on http://localhost:${activePort}`);
+  console.log(`Dekorum server listening on http://localhost:${activePort}`);
 });
 
 async function sendBetaInviteCheckResponse(request, response) {

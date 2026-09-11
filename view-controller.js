@@ -137,7 +137,7 @@ export function createViewController({ root, route, store, actions, navigate, ap
 }
 
 export function getProjectExportFileName(session) {
-  const rawName = getProjectNameViewModel(session).name || 'GFX Studio Project';
+  const rawName = getProjectNameViewModel(session).name || 'Dekorum Project';
   const safeName = String(rawName)
     .trim()
     .toLowerCase()
@@ -145,7 +145,7 @@ export function getProjectExportFileName(session) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 80)
-    || 'gfx-studio-project';
+    || 'dekorum-project';
 
   return `${safeName}${PROJECT_EXPORT_FILE_EXTENSION}`;
 }
