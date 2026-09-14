@@ -10,43 +10,44 @@ Dekorum (formerly GFX Studio) is now a three-surface broadcast graphics studio:
 
 Use these smoke tests to validate the current app before larger milestones. The repeatable pre-gateway rehearsal script now lives in `PASS_10K_REHEARSAL_CHECKLIST_AND_BETA_GAPS.md`.
 
-## Dekorum Phase 3 Canonical Hostname Readiness Smoke
+## Dekorum Phase 4 Production Hostname Cutover Smoke — September 12, 2026
 
-Phase 3 does not activate the planned hostname. The current canonical origin remains `https://gfxstudio.mixup.live`; do not browse `https://dekorum.mixup.live` until a separately authorized cutover has configured it.
+Phase 4 is complete. `https://dekorum.mixup.live` is canonical, `https://gfxstudio.mixup.live` remains a supported compatibility hostname, and `https://gfx-studio.onrender.com` remains the direct Render hostname. No redirect or retirement date exists.
 
-- [x] Hosted configuration with no explicit `APP_BASE_URL` keeps `https://gfxstudio.mixup.live` as the default.
-- [x] An explicit valid `APP_BASE_URL=https://dekorum.mixup.live` is accepted by synthetic local tests and appears in `/api/auth/config` without secrets.
-- [x] Current, planned, direct Render, and existing loopback origins pass exact policy checks; unsupported, deceptive, and HTTP production origins fail.
-- [x] Configured paths, queries, fragments, credentials, malformed values, and unsupported hosts fail closed without a production fallback.
-- [x] Current-host and configured planned-host magic-link targets preserve the safe relative route and omit sensitive fragments and redirect parameters.
-- [x] Real HTTP Request Access tests accept the two exact production origins, reject deceptive origins, preserve generic responses, and confirm origin alone does not grant Project access.
-- [x] Real session-event CORS tests echo only exact approved origins, omit CORS for requests without Origin, reject unsupported origins, and never return `Access-Control-Allow-Origin: *`.
-- [x] Arbitrary `X-Forwarded-Host` and `X-Forwarded-Proto` values do not override approved Host/Origin selection.
-- [x] Static application and Output routes structurally serve for the planned Host without an automatic redirect.
-- [x] Surface URL generation preserves view, session identity, Project identity, storage keys, schema version, and `.gfxproject.json` format under either approved configured base.
-- [x] Existing automated boundaries still cover authenticated projectless routes resolving Home, public Temporary mode, loopback-only Development Debug, query-gated loopback Authority Diagnostics, legacy Project compatibility, Add to Sequence → Preview → Program, and unauthenticated chromeless Program-only Output.
-- [x] After automatic deployment, the old production hostname retained correct health and auth config, current-host navigation, signed-in account Project opening, chromeless Output, unavailable production diagnostics, and absence of redirects. The read-only smoke did not submit Request Access, save, or change live state; those mutation boundaries remain covered by the automated and earlier production suites.
-- [ ] New-host health, authentication, Request Access, Projects, and Output smoke are blocked until the later authorized external cutover. Follow `DEKORUM_HOSTNAME_CUTOVER.md`.
+- [x] Cloudflare added a DNS-only `dekorum` CNAME targeting the direct Render hostname, with Auto TTL, no `dekorum` AAAA record, Full zone encryption, and no broader change.
+- [x] Render verified the canonical custom domain, issued an active certificate, changed only `APP_BASE_URL` to `https://dekorum.mixup.live`, and reported the manually deployed service live with retained domains.
+- [x] Supabase Site URL and the exact canonical redirect entry use `dekorum.mixup.live`; compatibility, loopback, and direct Render entries remain, and no wildcard `*.mixup.live` redirect exists.
+- [x] The Magic Link template remains host-independent through `{{ .ConfirmationURL }}`; the SMTP sender display name is Dekorum, with sender address, credentials, authentication mechanics, invite rules, and template structure unchanged.
+- [x] Both application hostnames returned `{"ok":true}` from `/api/health`; `/api/auth/config` on both reported `publicAppBaseUrl: https://dekorum.mixup.live`.
+- [x] The canonical hostname did not redirect to the compatibility hostname, and the compatibility hostname remained independently reachable.
+- [x] Fresh canonical-host Magic Link authentication succeeded, **Continue to Studio** opened Home, existing saved Shows appeared, account controls remained available, and the tested flow contained no stale GFX Studio application identity.
+- [x] A saved account Show opened outside Temporary mode, persisted a bounded inline-text edit through Home/reopen, and then persisted restoration of the original text. All temporary production Project writes were restored to the intended state.
+- [x] Designer positioning and persistence checks passed without errors or unexpected redirects.
+- [x] The Show began with one Sequence row; Add to Sequence created exactly one second row, which loaded to Preview, moved to Program through Take, and appeared in Output with Designer/Preview/Program/Output isolation intact.
+- [x] Reopening without saving the temporary Sequence addition restored the original single row, leaving no durable Sequence pollution.
+- [x] Canonical and compatibility Output URLs rendered directly, refreshed successfully, did not redirect, and remained chromeless and Program-only with no navigation, account controls, diagnostics, or authoring UI.
+- [x] OBS loaded canonical Output, rendered Program updates, passed refresh and host switching, and composited transparently over a webcam by default.
+- [x] Wirecast loaded canonical and compatibility Output, rendered Program updates, and passed refresh and host switching with identical application behavior.
+- [x] Wirecast setup note: a new Web Page shot required **Transparent Background** to be enabled before compositing over the webcam. This is not classified as an application defect.
+- [x] Sign out completed once; protected authoring returned to the private-preview boundary with no account-owned content exposed, while Output remained available, chromeless, and Program-only.
+- [x] The signed-out Request Access flow rendered correct product identity, hostname, and required fields without visible errors. It was intentionally not submitted; no live Request Access POST, invite update, or administrative notification occurred.
+- [x] Development Debug and Local Authority Diagnostics remained unavailable in production.
+- [x] No application source change was required during Phase 4. Production exposes no trustworthy revision identifier, so the exact deployed Git revision was not independently verified.
 
-### Phase 3 Existing-Host Production Closeout — September 11, 2026
+Compatibility after cutover:
+
+- [x] New integrations use `dekorum.mixup.live`.
+- [x] Existing OBS, Wirecast, browser-source, and bookmark URLs may remain on `gfxstudio.mixup.live`; immediate migration is unnecessary.
+- [x] Supabase sessions and browser storage remain origin-scoped. No cookie, token, or browser cache transfer between hosts is claimed.
+- [x] The `gfxStudio:` cache namespace and internal Render, Supabase, repository, route, environment, database, schema, and portable-format identifiers remain stable where unchanged.
+- [x] No authoring redirect, Output redirect, hostname retirement, or compatibility deadline was established.
+
+### Historical Phase 3 readiness closeout — September 11, 2026
 
 - [x] Implementation commit `74de09e3100ed8abf9c668230cf60d23f1d9d967` was merged as `1b13b11d2719be3a1b8323ad689ca8ce1c369529`.
-- [x] Final implementation and merged-tree verification passed 574/574 tests and clean diff checks.
-- [x] Automatic deployment served the planned-origin policy and exact non-wildcard SSE CORS implementation.
-- [x] `/api/health` returned 200 with `ok: true`; `/api/auth/config` continued to report `https://gfxstudio.mixup.live` with auth and invite enforcement enabled.
-- [x] Gateway and Output returned 200 without redirects; `dekorum.mixup.live` was not browsed.
-- [x] An existing account-owned Show opened read-only in Designer and Operator without Temporary mode.
-- [x] Development Debug and Local Authority Diagnostics were absent; the production diagnostic endpoint returned 404.
-- [x] Direct Output remained chromeless, and the browser console remained clear.
-- [x] No Designer edit, Save, Sequence mutation, Request Access submission, sign-out, email send, Project write, manual deployment, or external configuration change occurred.
-
-Browser transition checks for the later cutover:
-
-- [ ] Expect a fresh sign-in at the new origin; do not transfer a browser token or session.
-- [ ] Confirm account-owned Projects reappear from the server after authentication.
-- [ ] Export every Temporary Show that must be retained before changing origins; `gfxStudio:` caches are origin-scoped and are not copied.
-- [ ] Keep existing `gfxstudio.mixup.live` Output browser sources in service while directly testing the new hostname in a separate safe source.
-- [ ] Do not enable authoring redirects, Output redirects, or old-host retirement during initial smoke.
+- [x] Final Phase 3 verification passed 574/574 tests and clean diff checks.
+- [x] The readiness deployment preserved then-canonical `gfxstudio.mixup.live`, strict dual-host origin policy, exact non-wildcard SSE CORS, production diagnostics exclusion, and chromeless Output without external cutover changes.
+- [x] Phase 4 superseded the pending-cutover status while preserving Phase 3's security and compatibility boundaries.
 
 ## Dekorum Phase 2 User-Facing Identity Smoke
 
@@ -73,7 +74,7 @@ Browser transition checks for the later cutover:
 - [x] The smoke was read-only: it made no Show edit, Save request, Sequence change, sign-out, access-request submission, email send, or durable Project write. Functional write journeys remained accepted from the preceding stabilization and UI-hygiene production passes and were not independently repeated.
 - [x] Served HTML and application assets demonstrated that the intended identity implementation was live. The service exposes no trustworthy revision endpoint, so the exact deployed Git commit was not independently reported.
 - [x] Legacy Projects containing `GFX Studio` in user-authored Show names or graphic text still import and round-trip without rewriting; schemas, format markers, `.gfxproject.json`, hostnames, API paths, storage/cache namespaces, and other technical identifiers remain unchanged.
-- [x] The broader Dekorum transition remains incomplete. Hostname and redirect work, infrastructure configuration, dashboard and marketing identity, activation tracking, anonymous telemetry, invite-lifecycle expansion, Operator diagnostics, and dedicated visual assets remain deferred.
+- [x] At Phase 2 close, hostname cutover was still pending. Phase 4 has since completed it; dashboard and marketing-link work, activation tracking, telemetry, invite-lifecycle expansion, Operator diagnostics, dedicated visual assets, and broader infrastructure cleanup remain deferred.
 
 ## Repo / Archive Smoke
 
@@ -86,6 +87,8 @@ Browser transition checks for the later cutover:
 - [ ] `git diff --check` passes.
 
 ## Pass 15 Canonical Beta Closeout Smoke
+
+Historical checkpoint: `gfxstudio.mixup.live` was canonical during Pass 15. Phase 4 later made `dekorum.mixup.live` canonical while retaining the old hostname for compatibility.
 
 - [x] `/api/auth/config` returns `publicAppBaseUrl: "https://gfxstudio.mixup.live"` on hosted beta with the configured canonical app base URL.
 - [x] `/api/auth/config` does not expose server-only keys, notification addresses, bearer tokens, cookies, or magic-link URLs.
@@ -265,7 +268,7 @@ Browser transition checks for the later cutover:
 
 Run only after Render staging is intentionally configured with `PROJECT_PERSISTENCE_ENABLED=true`.
 
-- [x] Current canonical staging URL is [https://gfxstudio.mixup.live](https://gfxstudio.mixup.live); the Render hostname remains direct infrastructure/rollback access.
+- [x] Historical Pass 14/15 canonical staging URL was [https://gfxstudio.mixup.live](https://gfxstudio.mixup.live); Phase 4 later retained it as a compatibility hostname, and the Render hostname remains direct infrastructure/rollback access.
 - [x] Pass 14F unauthenticated hosted preflight was run.
 - [x] `/api/health` returns `{"ok":true}` after any Render cold start.
 - [x] `/api/projects` without bearer token returns `401 auth_required`.
