@@ -74,7 +74,7 @@ Compatibility after cutover:
 - [x] The smoke was read-only: it made no Show edit, Save request, Sequence change, sign-out, access-request submission, email send, or durable Project write. Functional write journeys remained accepted from the preceding stabilization and UI-hygiene production passes and were not independently repeated.
 - [x] Served HTML and application assets demonstrated that the intended identity implementation was live. The service exposes no trustworthy revision endpoint, so the exact deployed Git commit was not independently reported.
 - [x] Legacy Projects containing `GFX Studio` in user-authored Show names or graphic text still import and round-trip without rewriting; schemas, format markers, `.gfxproject.json`, hostnames, API paths, storage/cache namespaces, and other technical identifiers remain unchanged.
-- [x] At Phase 2 close, hostname cutover and dashboard work were still pending. Phase 4 completed the cutover; the bounded private-preview dashboard stabilization is now implemented locally. Main marketing-link work, activation/sign-in tracking, telemetry, invite-lifecycle expansion, Operator diagnostics, dedicated visual assets, and broader infrastructure cleanup remain deferred.
+- [x] At Phase 2 close, hostname cutover and dashboard work were still pending. Phase 4 completed the cutover; the bounded private-preview dashboard stabilization is now complete in production. Main marketing-link work, activation/sign-in tracking, telemetry, invite-lifecycle expansion, Operator diagnostics, dedicated visual assets, and broader infrastructure cleanup remain deferred.
 
 ## Repo / Archive Smoke
 
@@ -494,29 +494,32 @@ Run only after account-owned Project persistence is explicitly implemented.
 
 ## Invite Funnel Admin Endpoint Smoke
 
-- [ ] `ADMIN_DASHBOARD_TOKEN` is set only in private local `.env` or Render env settings.
-- [ ] `GET /api/admin/invite-funnel` without bearer token returns `401`.
-- [ ] `GET /api/admin/invite-funnel` with wrong bearer token returns `403`.
-- [ ] `GET /api/admin/invite-funnel` with valid bearer token returns `200`, `schema_version: 2`, `complete: true`, and `Cache-Control: no-store`.
-- [ ] The complete response is based on every deterministic page, not the newest 50 rows; any required-page, count-consistency, or defensive-limit failure returns a generic unavailable response without partial totals or rows.
-- [ ] **Pending Requests** counts only structurally valid stored `pending` rows with no elapsed or malformed expiry.
-- [ ] **Current Access** counts only stored `invited` or legacy `accepted` rows with no elapsed or malformed expiry.
-- [ ] **Revoked** counts structurally valid stored `revoked` rows even when their expiry is elapsed or malformed.
-- [ ] **Expired / Needs Review** counts other expired or malformed expiry, stored `expired`, unknown status, and structurally invalid rows.
-- [ ] Legacy `accepted` is labelled as stored entitlement state, never Activated or Signed in.
-- [ ] Records are ordered pending, current access, needs review, then revoked; within each group they are deterministic, recent-first, then email.
-- [ ] Records expose only email, name, context, requested timestamp, computed access state/reason, stored status, expiry, and Accepted status set.
-- [ ] The dashboard filter is keyboard operable and filters all four computed states locally.
-- [ ] Initial failure retains em dashes, later failure preserves the last complete successful display and timestamp, and only one refresh is active.
-- [ ] Endpoint does not return `SUPABASE_SECRET_KEY`.
-- [ ] Endpoint does not return `ADMIN_DASHBOARD_TOKEN`.
-- [ ] Endpoint does not return cookies, magic-link URLs, Supabase env values, Project/session data, telemetry identifiers, request bodies, or unrelated invite fields.
-- [ ] Endpoint is read-only: no approve, delete, status mutation, invite email, or Supabase Auth user mutation.
-- [ ] The protected dashboard page and `/api/gfx-invite-funnel` require the same effective Basic Auth boundary and return `Cache-Control: no-store` for API data.
-- [ ] Dashboard identity reads **Dekorum Private Preview** and its active link is `https://dekorum.mixup.live`; the internal GFX route names remain unchanged.
-- [ ] With GFX v2 deployed first, the legacy dashboard still receives `counts` and capped `recent` fields; with the dashboard deployed first, legacy partial GFX data stays unavailable until a later complete v2 refresh succeeds.
-- [ ] Authentication accounts, successful sign-ins, and activation are explicitly described as untracked.
-- [ ] Private-preview access administration and anonymous product telemetry remain separate and are not joined through a common identifier.
+This bounded stabilization completed its staged production smoke. Gate A deployed GFX v2 first and proved the legacy dashboard remained compatible; Gate B deployed the dashboard second and proved the complete protected experience. The checks below are the retained regression contract. See `DEKORUM_PRIVATE_PREVIEW_DASHBOARD_STABILIZATION_CLOSEOUT.md`.
+
+- [x] `ADMIN_DASHBOARD_TOKEN` remains server-side and is never sent to the dashboard browser.
+- [x] Missing or wrong bearer credentials fail closed; the valid server-to-server request returns `schema_version: 2`, `complete: true`, and `Cache-Control: no-store`.
+- [x] The complete response is based on every deterministic page, not the newest 50 rows; any required-page, count-consistency, or defensive-limit failure returns a generic unavailable response without partial totals or rows.
+- [x] **Pending Requests** counts only structurally valid stored `pending` rows with valid unelapsed or absent expiry.
+- [x] **Current Access** counts only structurally valid stored `invited` or legacy `accepted` rows with valid unelapsed or absent expiry.
+- [x] **Revoked** counts structurally valid stored `revoked` rows even when their expiry is elapsed or malformed.
+- [x] **Expired / Needs Review** counts other expired or malformed expiry, stored `expired`, unknown status, and structurally invalid rows.
+- [x] Legacy `accepted` is labelled as stored entitlement state, never Activated or Signed in.
+- [x] Records are ordered pending, current access, needs review, then revoked; within each group they are deterministic, recent-first, then email.
+- [x] The allowlisted response fields are `name`, `email`, `context`, `requested_at`, `access_state`, `access_reason`, `stored_status`, `expires_at`, and `accepted_status_at`; the table renders eight corresponding administrative columns.
+- [x] Request origin/environment, revocation time, approval time, first/last sign-in, and Project, session, content, installation, and telemetry identifiers are not invented or exposed.
+- [x] **All records** is the default view, every accessible status filter works, and returning to **All records** restores the complete list.
+- [x] Initial failure retains em dashes, later failure preserves the last complete successful display and timestamp, stale responses cannot overwrite newer data, and only one refresh is active.
+- [x] Neither administrative API returns secrets, credentials, cookies, magic-link URLs, environment values, upstream bodies, SQL details, or unrelated invite fields.
+- [x] The endpoint and dashboard are read-only: no approve, decline, revoke, restore, resend, delete, status mutation, invite email, or Supabase Auth user mutation is available.
+- [x] The protected dashboard page and `/api/gfx-invite-funnel` retain the Basic Auth middleware; the GFX admin endpoint retains bearer-token protection; both API layers return `Cache-Control: no-store`.
+- [x] Dashboard identity reads **Dekorum Private Preview** and its active link is `https://dekorum.mixup.live`; the internal GFX route names remain unchanged.
+- [x] The dashboard visibly explains its predicates and has no Activated or Signed in card.
+- [x] Gate A proved GFX v2 could deploy first while legacy `counts` and capped `recent` kept the old dashboard working; A-B Roll remained functional.
+- [x] Gate B deployed dashboard revision `0e7bb1c`, loaded all four cards and the protected list, reported a current complete-refresh timestamp, passed every filter, and kept A-B Roll connected.
+- [x] Dashboard-first deployment or temporary rollback rejects legacy partial GFX data without partial totals or invented zeros, preserves unrelated widgets, and recovers after a complete v2 refresh.
+- [x] Authentication accounts, successful sign-ins, and activation are explicitly described as untracked; no `auth.users` correlation occurs.
+- [x] No access record was modified and no tester identity was copied into the production-smoke record.
+- [x] Private-preview access administration and anonymous product telemetry remain separate and are not joined through a common identifier.
 - [ ] `/api/beta-invites/check` without bearer token remains `401`.
 - [ ] `/api/projects` remains disabled/protected.
 - [ ] User-facing Request Access behavior remains non-enumerating.

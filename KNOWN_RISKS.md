@@ -25,7 +25,7 @@ Mitigation:
 - The implementation commit `bb0016c7f244ba2b2ca9bc892ba4b794f23eab1` was merged as `73e5c8c1c95cbfe72ef3d7e5e2a4aec565ded9a2`. Final verification passed 562/562 tests, syntax checks for every changed JavaScript file, and `git diff --check`; dependencies and lockfiles were unchanged, and the protected archive remained clean and untouched.
 - Read-only authenticated production identity smoke passed on September 11, 2026 at `https://gfxstudio.mixup.live`. Existing Shows opened in Designer and Operator without Temporary mode; Account retained **Sign out**; production diagnostics remained absent; Output retained a chromeless, unauthenticated, render-only, Program-only surface under the Dekorum document title; and no write journey was repeated. Editable Program content may contain Dekorum or legacy GFX Studio text without becoming Output product chrome.
 - Served assets demonstrated that the intended Dekorum identity was live, but the service exposed no trustworthy revision endpoint to report the exact deployed commit independently.
-- Phase 2 deferred hostname, provider, and dashboard work; Phase 4 later completed the cutover without a redirect, and the bounded private-preview dashboard identity/access-list update is now implemented locally. Main marketing identity, telemetry, activation/sign-in tracking, invite-lifecycle expansion, Operator diagnostics, dedicated visual assets, and broader infrastructure cleanup remain deferred.
+- Phase 2 deferred hostname, provider, and dashboard work; Phase 4 later completed the cutover without a redirect, and the bounded private-preview dashboard identity/access-list stabilization is now complete in production. Main marketing identity, telemetry, activation/sign-in tracking, invite-lifecycle expansion, Operator diagnostics, dedicated visual assets, and broader infrastructure cleanup remain deferred.
 
 ### Resolved in Phase 4: Canonical Hostname Cutover Preserves Compatibility
 
@@ -41,7 +41,7 @@ Mitigation:
 - Phase 4 production smoke passed fresh canonical-host authentication, restored Project Save/reopen, Designer-to-Operator-to-Output, dual-host Output, OBS, Wirecast, exact-once sign out, diagnostics exclusion, and the unsubmitted Request Access rendering boundary. Temporary Project writes were restored and the temporary Sequence addition was not durably saved.
 - Treat Wirecast's **Transparent Background** option as a browser-shot setup requirement. OBS transparency worked by default, and both hostnames produced identical application Output.
 - The service exposes no trustworthy revision identifier, so the exact deployed Git revision was not independently verified. Provider configuration and served behavior establish the successful cutover within that limit.
-- At Phase 4 close, dashboard and marketing-link updates were deferred. The bounded private-preview dashboard stabilization is now implemented locally; main marketing links, telemetry, invite-lifecycle expansion, and broader infrastructure cleanup remain deferred.
+- At Phase 4 close, dashboard and marketing-link updates were deferred. The bounded private-preview dashboard stabilization has since completed its two-gate production rollout; main marketing links, telemetry, invite-lifecycle expansion, and broader infrastructure cleanup remain deferred.
 
 ### Risk: Confusing Surface Names With Broadcast State
 
@@ -513,9 +513,11 @@ Mitigation:
 - Page deterministically across the complete dataset with exact-count consistency checks. Fail the complete refresh generically on any page, schema, timeout, or defensive-limit failure; never publish partial results as current.
 - Treat only valid unexpired `invited` and legacy `accepted` as Current Access. Keep structurally valid stored `revoked` rows in Revoked even when expiry is elapsed or malformed; treat other expired/malformed expiry, stored expired, unknown status, and malformed records as denied needs-review data.
 - Preserve legacy `counts` and capped `recent` fields in GFX v2 so the old dashboard survives a GFX-first rollout. If the dashboard deploys first, reject legacy partial data without resetting to zero and recover on the next complete v2 refresh.
+- The completed staged rollout proved both paths: Gate A kept the old dashboard and A-B Roll working after GFX v2 deployed; Gate B then passed all four cards, the protected list, filters, restored **All records**, complete-refresh status, the canonical link, and A-B Roll continuity. Keep the legacy fields until a separate compatibility decision authorizes retirement.
 - Preserve the last complete successful display on refresh failure and never invent zero counts on initial failure.
 - Keep the dashboard read-only: no approve, decline, revoke, restore, resend, delete, status mutation, invite email, or Supabase Auth mutation.
 - Do not claim that legacy `accepted` proves activation or sign-in; this path does not query `auth.users`.
+- Do not invent request origin/environment or revocation time; the committed invite schema does not store them. Do not add approval, first-sign-in, last-sign-in, Project, session, content, installation, or telemetry identifiers to the contract.
 - Private-preview access administration and anonymous product telemetry are separate systems and must never be joined through a common identifier.
 - Keep `/api/beta-invites/check`, `/api/projects`, auth, Project ownership, session, Output, and Request Access boundaries unchanged.
 
