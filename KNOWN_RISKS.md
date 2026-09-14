@@ -25,22 +25,23 @@ Mitigation:
 - The implementation commit `bb0016c7f244ba2b2ca9bc892ba4b794f23eab1` was merged as `73e5c8c1c95cbfe72ef3d7e5e2a4aec565ded9a2`. Final verification passed 562/562 tests, syntax checks for every changed JavaScript file, and `git diff --check`; dependencies and lockfiles were unchanged, and the protected archive remained clean and untouched.
 - Read-only authenticated production identity smoke passed on September 11, 2026 at `https://gfxstudio.mixup.live`. Existing Shows opened in Designer and Operator without Temporary mode; Account retained **Sign out**; production diagnostics remained absent; Output retained a chromeless, unauthenticated, render-only, Program-only surface under the Dekorum document title; and no write journey was repeated. Editable Program content may contain Dekorum or legacy GFX Studio text without becoming Output product chrome.
 - Served assets demonstrated that the intended Dekorum identity was live, but the service exposed no trustworthy revision endpoint to report the exact deployed commit independently.
-- Hostname and redirect work, infrastructure configuration, dashboard and marketing identity, telemetry, activation tracking, invite-lifecycle expansion, Operator diagnostics, and any dedicated visual-asset pass remain separate and deferred.
+- Phase 2 deferred hostname and provider work; Phase 4 has since completed the cutover without a redirect. Dashboard and marketing identity, telemetry, activation tracking, invite-lifecycle expansion, Operator diagnostics, dedicated visual assets, and broader infrastructure cleanup remain deferred.
 
-### Risk: Canonical Hostname Readiness Is Mistaken For Cutover
+### Resolved in Phase 4: Canonical Hostname Cutover Preserves Compatibility
 
-Dekorum Phase 3 makes the planned `https://dekorum.mixup.live` origin valid in application policy, but the current canonical application remains `https://gfxstudio.mixup.live`. Dual-host code compatibility does not prove that Render, Cloudflare, certificates, Supabase redirects, email links, or production environment configuration are ready.
+Dekorum Phase 3 made both application origins valid in code. Phase 4 completed the provider configuration and production verification on September 12, 2026 without changing application source. `https://dekorum.mixup.live` is canonical, while `https://gfxstudio.mixup.live` remains a supported compatibility hostname and `https://gfx-studio.onrender.com` remains the direct Render hostname.
 
 Mitigation:
-- Keep the hosted default and authoritative `APP_BASE_URL` on `https://gfxstudio.mixup.live` until the new host passes the separately authorized cutover sequence in `DEKORUM_HOSTNAME_CUTOVER.md`.
-- Require exact HTTPS production origins. Reject deceptive, malformed, credential-bearing, path-bearing, query-bearing, fragment-bearing, or unsupported configured values without falling back to another production origin.
-- Keep arbitrary origins out of CORS responses and ignore untrusted forwarded host/protocol headers for approved-origin selection.
-- Treat origin as request metadata only; bearer identity, current entitlement, owner scope, and admin authorization remain separate checks.
-- Expect a fresh Supabase browser sign-in on the new origin. Never bridge tokens or copy origin-scoped browser storage.
-- Warn Temporary users to export required Shows before changing origins; retain the `gfxStudio:` keys without migration.
-- Keep existing `gfxstudio.mixup.live` Output URLs working and defer all hostname redirects, especially Output redirects.
-- Record external provider values only from live dashboards during an authorized cutover. Existing-host production smoke is recorded below, and new-host smoke is impossible before external activation.
-- Phase 3 application readiness was merged at `1b13b11d2719be3a1b8323ad689ca8ce1c369529` after 574/574 tests. Existing-host production smoke passed on September 11, 2026 without a write: the current canonical configuration, signed-in account Project opening, diagnostics restrictions, current-host navigation, no-redirect behavior, and chromeless Output remained intact. This evidence does not verify the unconfigured planned hostname.
+- Keep `APP_BASE_URL` on `https://dekorum.mixup.live` unless a separately authorized rollback is required.
+- Preserve exact HTTPS production-origin checks, exact non-wildcard CORS, and the rule that request origin never grants identity, entitlement, ownership, or admin access.
+- Keep the compatibility hostname and its exact Supabase redirect entry active. No redirect or retirement date exists.
+- Direct new integrations to `dekorum.mixup.live`; existing OBS, Wirecast, vMix, bookmarks, and browser sources do not require immediate migration.
+- Preserve origin-scoped Supabase sessions and browser storage. Never bridge tokens or copy `gfxStudio:` caches between origins; Temporary work remains export-to-keep.
+- Preserve the internal `gfx-studio-staging` Supabase name, direct Render hostname, repository/package names, routes, environment-variable names, database identifiers, Project schemas, and portable formats where unchanged.
+- Phase 4 production smoke passed fresh canonical-host authentication, restored Project Save/reopen, Designer-to-Operator-to-Output, dual-host Output, OBS, Wirecast, exact-once sign out, diagnostics exclusion, and the unsubmitted Request Access rendering boundary. Temporary Project writes were restored and the temporary Sequence addition was not durably saved.
+- Treat Wirecast's **Transparent Background** option as a browser-shot setup requirement. OBS transparency worked by default, and both hostnames produced identical application Output.
+- The service exposes no trustworthy revision identifier, so the exact deployed Git revision was not independently verified. Provider configuration and served behavior establish the successful cutover within that limit.
+- Dashboard and marketing-link updates, telemetry, invite-lifecycle expansion, and broader infrastructure cleanup remain deferred.
 
 ### Risk: Confusing Surface Names With Broadcast State
 

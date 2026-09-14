@@ -1,142 +1,101 @@
-# Dekorum Canonical Hostname Cutover Runbook
+# Dekorum Canonical Hostname Cutover Record
 
 ## Status and scope
 
-This is the active runbook for a later, explicitly authorized transition from the current canonical application origin:
+Dekorum Phase 4 completed the production hostname cutover on September 12, 2026. The hostname roles are now:
 
 ```text
-https://gfxstudio.mixup.live
+Canonical application:    https://dekorum.mixup.live
+Compatibility hostname:   https://gfxstudio.mixup.live
+Direct Render hostname:   https://gfx-studio.onrender.com
 ```
 
-to the planned origin:
+Phase 3 supplied the dual-host application readiness at merge commit `1b13b11d2719be3a1b8323ad689ca8ce1c369529`. Phase 4 used application baseline `5e15f462f73ad2814570628ea2c3bde06c3f10fb` and required no source change. User-performed provider configuration and production smoke established the cutover. Production exposes no trustworthy Git revision identifier, so the exact deployed commit was not independently verified.
 
-```text
-https://dekorum.mixup.live
-```
+This document now records the completed cutover and retains compatibility and rollback guidance. `DEKORUM_PHASE_4_HOSTNAME_CUTOVER_CLOSEOUT.md` is the definitive evidence record.
 
-Dekorum Phase 3 is closed as an application-readiness pass at merge commit `1b13b11d2719be3a1b8323ad689ca8ce1c369529`. Focused smoke passed on the existing production hostname after automatic deployment, while no external cutover step was performed. This runbook does not configure, activate, certify, smoke-test, or cut over the planned hostname. `https://gfxstudio.mixup.live` remains active and authoritative. Dual-host compatibility does not mean the cutover is complete. See `DEKORUM_PHASE_3_HOSTNAME_READINESS_CLOSEOUT.md` for the verified implementation and old-host smoke record.
+## Completed provider configuration
 
-## Already implemented in Phase 3
+### Cloudflare
 
-- The application recognizes the current production origin, the planned production origin, the existing direct Render origin, and existing loopback origins through one origin policy.
-- Production origins require exact HTTPS origin matching. Unsupported, malformed, deceptive, credential-bearing, path-bearing, query-bearing, and fragment-bearing configured values fail validation.
-- `APP_BASE_URL` remains the single authoritative public-base configuration. Its hosted default remains `https://gfxstudio.mixup.live`; a later authorized configuration may select `https://dekorum.mixup.live`.
-- `/api/auth/config`, generated application links, Output links, and application-generated authentication redirects use the validated public base according to the existing contract.
-- Request Access accepts only an exact approved incoming origin and keeps `request_origin` as metadata. Origin never grants identity, entitlement, or Project access.
-- Session-event CORS allows an exact approved Origin, omits CORS for same-origin requests without an Origin header, rejects unsupported origins, and never uses a wildcard.
-- Existing current-host Output URLs remain valid. The planned host can serve the same routes after external activation, without an automatic redirect or an identifier rewrite.
-- Host derivation ignores arbitrary `X-Forwarded-Host` and `X-Forwarded-Proto` values. Existing loopback host-and-peer checks remain the authority for local-only capabilities.
-- Automated policy, configuration, redirect, Request Access, CORS, static-route, Output, format, storage-key, and compatibility tests cover both approved production origins.
-- The application can roll back by restoring the former canonical-base value; no Project document, browser cache, or identifier migration is coupled to that setting.
+- Added the `dekorum` CNAME pointing to `gfx-studio.onrender.com`.
+- Kept the record DNS-only with Auto TTL.
+- No `dekorum` AAAA record exists.
+- The zone encryption mode was Full.
+- No broader Cloudflare configuration was changed.
 
-## External steps not yet performed
+### Render
 
-Each item in this section is outside Phase 3 and needs separate authorization.
+- Added and verified `dekorum.mixup.live` as a custom domain and issued an active certificate.
+- Changed only `APP_BASE_URL`, from `https://gfxstudio.mixup.live` to `https://dekorum.mixup.live`, then saved and manually deployed.
+- Render reported the service live with the canonical hostname as its primary URL and the retained hostnames still available.
+- No source change or other intentional Render configuration change occurred.
 
-| External action | Current fact |
-| --- | --- |
-| Add or verify the new Render custom domain | Requires live dashboard verification during the authorized cutover phase. |
-| Add or verify Cloudflare DNS | Requires live dashboard verification during the authorized cutover phase. |
-| Wait for and verify certificate issuance | Requires live dashboard verification during the authorized cutover phase. |
-| Add the new Supabase authentication redirect URL | Requires live dashboard verification during the authorized cutover phase. |
-| Verify Resend or other email-link implications | Requires live dashboard verification during the authorized cutover phase. |
-| Change the authoritative `APP_BASE_URL` value | Requires live dashboard verification during the authorized cutover phase. |
-| Verify browser authentication on the new origin | Requires live dashboard verification during the authorized cutover phase. |
-| Verify Request Access on the new origin | Requires live dashboard verification during the authorized cutover phase. |
-| Verify account-owned Projects on the new origin | Requires live dashboard verification during the authorized cutover phase. |
-| Verify Output in OBS and Wirecast | Requires live dashboard verification during the authorized cutover phase. |
-| Decide a future old-host redirect policy | Requires live dashboard verification during the authorized cutover phase. |
-| Update dashboard and marketing links | Requires live dashboard verification during the authorized cutover phase. |
+### Supabase and email identity
 
-Do not infer DNS targets, proxy settings, certificate state, or provider dashboard values from this repository. Record the provider-verified values during the authorized cutover.
+- Changed the Site URL to `https://dekorum.mixup.live`.
+- Added `https://dekorum.mixup.live/**` to Redirect URLs.
+- Retained these exact Redirect URLs:
+
+  ```text
+  https://gfxstudio.mixup.live/**
+  http://localhost:8000
+  http://localhost:8000/**
+  https://gfx-studio.onrender.com
+  https://gfx-studio.onrender.com/**
+  ```
+- Added no wildcard `*.mixup.live` redirect.
+- Kept the Magic Link template on `{{ .ConfirmationURL }}` without a hard-coded application hostname.
+- Changed the SMTP sender display name from GFX Studio to Dekorum. The sender address, credentials, authentication mechanics, invite rules, and template structure were unchanged.
+- Preserved `gfx-studio-staging` as the internal Supabase project name.
+
+## Completed production verification
+
+- Both canonical and compatibility `/api/health` endpoints returned `{"ok":true}`.
+- `/api/auth/config` on both hosts reported `publicAppBaseUrl: https://dekorum.mixup.live`.
+- The canonical host did not redirect to the compatibility host, and the compatibility host remained reachable.
+- Fresh Magic Link authentication completed on the canonical origin and opened the existing account-owned Shows through Home.
+- A saved Show opened outside Temporary mode, preserved its content, saved and reopened a bounded inline-text edit, and then saved and reopened the restored original text. The temporary Project writes were restored to the intended original state.
+- Designer Add to Sequence created exactly one second row; Operator Preview, Program, and Output passed while preserving surface isolation. Reopening without saving the temporary Sequence addition restored the original single row, leaving no durable Sequence pollution.
+- Direct Output passed on both hosts with the same session/query structure, no redirects, chromeless Program-only rendering, and successful refresh.
+- The canonical Output URL passed in OBS, including Program updates, refresh, host switching, and default transparent compositing over a webcam source.
+- Canonical and compatibility Output URLs passed in Wirecast with identical application behavior. A newly created Wirecast Web Page shot required Wirecast's **Transparent Background** option before compositing over the webcam; this was a Wirecast setup requirement, not an application defect.
+- Sign out completed once. Home, Designer, and Operator returned to the private-preview boundary with no account-owned authoring exposed, while Output remained available and chromeless.
+- The signed-out Request Access flow rendered correctly on the canonical host but was intentionally not submitted, avoiding any production invite update or administrative notification.
+- Development Debug and Local Authority Diagnostics remained unavailable in production.
 
 ## Authentication and browser-storage boundary
 
-> Supabase browser authentication and browser storage are origin-scoped. Moving from `gfxstudio.mixup.live` to `dekorum.mixup.live` may require a fresh sign-in. Server-owned account Projects remain available after authentication.
+Supabase sessions and browser storage are origin-scoped. A session on one hostname is not evidence of session transfer to another, and no token bridge or cross-origin storage migration exists. Account-owned Projects remain server-owned and become available after authentication.
 
-Old magic links and bookmarks are not assumed to migrate automatically. Phase 3 does not transfer authentication tokens, create a cross-origin session bridge, copy browser storage, or add a hidden migration page.
+The `gfxStudio:` browser-storage prefixes remain stable compatibility identifiers. Temporary work does not automatically transfer between origins and remains export-to-keep. Project schemas, `.gfxproject.json`, routes, API names, database identifiers, repository/package names, and other unchanged internal identifiers are not renamed by the hostname cutover.
 
-The `gfxStudio:` browser-storage prefixes are compatibility identifiers and remain unchanged. Because the browser separates storage by origin, Temporary work saved under `gfxstudio.mixup.live` will not automatically appear under `dekorum.mixup.live`. Before changing origins, export every Temporary Show that must be retained as a `.gfxproject.json` file. Account-owned Projects remain on the server and become available after a successful sign-in and entitlement check on the new origin.
+## Output and compatibility policy
 
-## Output and browser-source continuity
+There is no redirect and no hostname-retirement date. Keep `gfxstudio.mixup.live` available for existing bookmarks and OBS, Wirecast, vMix, or other browser sources. Existing sources do not require immediate migration. New integrations should use `dekorum.mixup.live`.
 
-Output remains unauthenticated, chromeless, render-only, and Program-only. It does not depend on Supabase browser authentication storage. Existing session and Project identifiers are not rewritten when a URL is generated for either approved host.
+Both supported Output forms remain direct, unauthenticated, chromeless, and Program-only:
 
-Keep `gfxstudio.mixup.live` available throughout the transition. Existing OBS, Wirecast, vMix, bookmarks, and production documentation may contain current-host Output URLs. Phase 3 adds no hostname redirect, and Output browser sources must not be redirected during the initial cutover. Verify the new host directly before considering any later redirect policy.
+```text
+https://dekorum.mixup.live/?view=output&session=demo
+https://gfxstudio.mixup.live/?view=output&session=demo
+```
 
-## Future redirect policy
+Do not remove the compatibility hostname, redirect either Output URL, remove retained Supabase redirect entries, or establish a retirement deadline without a separately authorized and verified change.
 
-No redirect is active in Phase 3. A later authoring-only redirect may be considered after the new hostname is configured, certified, and smoke-tested. The old hostname must remain functional during initial cutover so old authentication links, bookmarks, and browser-source URLs continue to work.
+## Rollback and recovery guidance
 
-Any later redirect must preserve the complete path and query string, must not expose tokens or sensitive fragments in logs or to another origin, and must keep Output exempt until browser-source compatibility is deliberately proven. Do not select a retirement date for the old hostname during this phase. Rollback must remain possible by restoring the former `APP_BASE_URL` value without a code change.
+If a future incident requires rollback:
 
-## Required future cutover order
+1. Restore `APP_BASE_URL` to `https://gfxstudio.mixup.live`.
+2. Keep the compatibility custom domain, DNS record, certificate, and Supabase redirect entries active.
+3. Do not delete or rewrite user Projects, Project documents, session identifiers, or `gfxStudio:` browser-storage keys.
+4. Return browser sources to the compatibility Output URL if needed.
+5. Reverify health, fresh authentication, account Project Save/reopen, Designer-to-Output flow, sign-out isolation, and direct Output.
+6. Record each provider change, observed result, and reversal without exposing secrets or user data.
 
-1. Deploy dual-host-ready code while the old hostname remains canonical.
-2. Add the new custom domain without removing the old one.
-3. Configure DNS using provider-verified values.
-4. Confirm certificate and unauthenticated health.
-5. Add the new Supabase redirect/callback origin before using new-host magic links.
-6. Smoke-test authentication and Request Access on the new hostname.
-7. Smoke-test account Project opening and Save/reopen.
-8. Smoke-test Designer → Sequence → Operator → Preview → Program.
-9. Smoke-test Output directly and in browser-source software.
-10. Change the configured canonical application base only after the new host passes.
-11. Keep the old hostname functional.
-12. Update dashboard and marketing links separately.
-13. Observe before considering redirects.
+Provider changes and rollback execution require separate authorization and live provider verification. This documentation closeout performs neither.
 
-Do not execute these steps without explicit cutover authorization. For every provider value or state: Requires live dashboard verification during the authorized cutover phase.
+## Deferred work
 
-## Cutover verification record
-
-Record observed results and timestamps during the authorized cutover rather than predicting them here.
-
-### Infrastructure and public configuration
-
-- [ ] Old-host health remains successful.
-- [ ] New-host health succeeds over a valid certificate.
-- [ ] `/api/auth/config` on both hosts reports the intentionally selected `publicAppBaseUrl` and no secret values.
-- [ ] Unsupported and deceptive Origin/Host probes remain denied at the request boundaries that validate application origin.
-- [ ] No unplanned redirect occurs.
-- [ ] Provider custom-domain, DNS, certificate, Supabase redirect, and email-link settings were copied into the change record from live dashboards. Requires live dashboard verification during the authorized cutover phase.
-
-### Authentication and Request Access
-
-- [ ] A new-host sign-in request returns to the new host after the new Supabase redirect origin has been added.
-- [ ] A fresh sign-in succeeds on the new origin; no token or local browser state is copied from the old origin.
-- [ ] Request Access returns its generic result on the new host.
-- [ ] Request-origin metadata records only the approved actual origin and grants no entitlement by itself.
-- [ ] Sign out remains exact-once and protected authoring fails closed afterward.
-
-### Projects and live workflow
-
-- [ ] Existing account Projects appear after authentication.
-- [ ] Open an existing safe test Show in Designer and Operator.
-- [ ] Make a bounded test edit, Save Show, reopen it, and confirm persistence.
-- [ ] Add one graphic to Sequence, load it into Preview, Take it to Program, and confirm Output.
-- [ ] Confirm Project schema version, `.gfxproject.json` portability, session identity, and Project identity are unchanged.
-
-### Output/browser-source matrix
-
-| Browser source | Old host direct | New host direct | Redirect absent | Program-only/chromeless |
-| --- | --- | --- | --- | --- |
-| Browser tab | [ ] | [ ] | [ ] | [ ] |
-| OBS | [ ] | [ ] | [ ] | [ ] |
-| Wirecast | [ ] | [ ] | [ ] | [ ] |
-| vMix, if used | [ ] | [ ] | [ ] | [ ] |
-
-Keep the old browser-source URLs operational after this matrix passes.
-
-## Rollback outline
-
-1. Restore the former authoritative `APP_BASE_URL` value for `https://gfxstudio.mixup.live`.
-2. Keep or restore the old custom domain and its working certificate.
-3. Do not delete user Projects.
-4. Do not migrate or rewrite Project documents.
-5. Do not rewrite `gfxStudio:` storage keys or attempt cross-origin cache copying.
-6. Leave old Output URLs operational and return browser sources to those URLs if any were changed manually.
-7. Re-test health, authentication, account Project open/Save/reopen, and Output.
-8. Record every external change actually made during cutover, its rollback action, owner, and observed result.
-
-Removing the planned host, changing provider settings, and confirming dashboard state all require live dashboard verification during the authorized cutover phase.
+Dashboard and marketing-link updates, telemetry, invite-lifecycle expansion, and broader infrastructure cleanup remain deferred. No redirect policy, compatibility retirement, or Phase 5 work begins through this record.

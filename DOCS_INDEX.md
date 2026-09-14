@@ -12,15 +12,16 @@ Read these first when orienting in the repo:
 - `KNOWN_RISKS.md` - active risks and safety boundaries.
 - `WORKFLOW.md` - sprint and trusted-preview workflow.
 - `SMOKE_TESTS.md` - current smoke checklist.
-- `DEKORUM_HOSTNAME_CUTOVER.md` - active Phase 3 dual-host readiness, ordered cutover, and rollback runbook.
+- `DEKORUM_HOSTNAME_CUTOVER.md` - completed Phase 4 provider/configuration record with compatibility and rollback guidance.
+- `DEKORUM_PHASE_4_HOSTNAME_CUTOVER_CLOSEOUT.md` - definitive Phase 4 production cutover evidence and boundaries.
 - `DEKORUM_PHASE_3_HOSTNAME_READINESS_CLOSEOUT.md` - Phase 3 implementation, deployment, and existing-host smoke closeout.
-- `PASS_15_CANONICAL_DEPLOYMENT_CLOSEOUT.md` - current canonical beta deployment closeout.
+- `PASS_15_CANONICAL_DEPLOYMENT_CLOSEOUT.md` - historical canonical beta deployment foundation, superseded for hostname status by Phase 4.
 - `PASS_14_PROJECT_PERSISTENCE_CLOSEOUT.md` - persistence foundation closeout.
 - `DOC_CLEANUP_INVENTORY_AND_MOVE_PLAN.md` - cleanup inventory and future move plan.
 
 ## Current Beta / Persistence Context
 
-Pass 15 is the current canonical beta baseline as of:
+Pass 15 is the historical canonical-beta foundation as of:
 
 - `e1681e6` - Merge Pass 15A canonical domain readiness.
 - `3b345f3` - Fix persisted surface initialization.
@@ -43,13 +44,15 @@ The subsequent pre-beta access-control and session-authority stabilization is cl
 - Final Phase 2 verification passed 562/562 tests, syntax checks for every changed JavaScript file, and `git diff --check`; dependencies and lockfiles were unchanged, and the protected archive remained clean and untouched.
 - Read-only authenticated production identity smoke passed on September 11, 2026 at `https://gfxstudio.mixup.live`. Home, Designer, Operator, authentication assets, and Request Access assets identified Dekorum; saved Shows remained available; the same saved Show opened in both authoring surfaces without Temporary mode; Account retained **Sign out**; production diagnostics were absent; Output remained chromeless and Program-only under the Dekorum document title; and the console remained clear. No edits, Save requests, Sequence changes, sign-out, access request, email send, or durable Project writes occurred.
 - Served HTML and application assets demonstrated that the intended identity implementation was live, but no trustworthy revision endpoint independently reported the exact deployed commit.
-- Existing technical identifiers, hostnames, Project/portable formats, storage namespaces, API paths, legacy user content, and historical records remain unchanged for compatibility. Hostname and redirect work, infrastructure configuration, dashboard and marketing identity, telemetry, activation tracking, invite-lifecycle expansion, Operator diagnostics, and dedicated visual assets remain deferred.
-- Dekorum Phase 3 prepares exact application support for the planned `https://dekorum.mixup.live` origin while keeping `https://gfxstudio.mixup.live` active, authoritative, and the hosted default. No hostname, DNS, certificate, Supabase redirect, email, production environment, or dashboard setting has changed, and no redirect is active.
-- Authentication and browser storage are origin-scoped. A future new-host visit may require a fresh sign-in; account Projects remain server-owned, Temporary caches do not transfer, and current-host Output URLs must remain operational. Existing-host production smoke is recorded below; new-host smoke is impossible until a later authorized external cutover.
+- Phase 2 preserved technical identifiers, hostnames, Project/portable formats, storage namespaces, API paths, legacy user content, and historical records. Phase 4 later completed the hostname cutover without a redirect; dashboard and marketing identity, telemetry, activation tracking, invite-lifecycle expansion, Operator diagnostics, dedicated visual assets, and broader infrastructure cleanup remain deferred.
+- Dekorum Phase 3 prepared exact dual-host application support without external changes. Authentication and browser storage remain origin-scoped; account Projects remain server-owned, Temporary caches do not transfer, and compatibility-host Output URLs remain supported.
 - `74de09e3100ed8abf9c668230cf60d23f1d9d967` — Prepare Dekorum hostname readiness.
 - `1b13b11d2719be3a1b8323ad689ca8ce1c369529` — Merge Dekorum hostname readiness; Phase 3 application readiness is closed.
-- Final Phase 3 verification passed 574/574 tests. Existing-host production smoke passed on September 11, 2026 after automatic deployment: health and auth config were correct, the current canonical base remained unchanged, served assets contained the strict dual-host and exact CORS policy, saved account authoring opened read-only, Output remained chromeless, no redirects appeared, production diagnostics remained unavailable, and the console was clear. No production write or external cutover action occurred.
-- New-host smoke remains impossible until the separately authorized Render, DNS, certificate, Supabase, email-link, and environment prerequisites are completed through `DEKORUM_HOSTNAME_CUTOVER.md`.
+- Final Phase 3 verification passed 574/574 tests. Existing-host production smoke passed on September 11, 2026 after automatic deployment: health and auth config were correct, the then-canonical base remained unchanged, served assets contained the strict dual-host and exact CORS policy, saved account authoring opened read-only, Output remained chromeless, no redirects appeared, production diagnostics remained unavailable, and the console was clear. No production write or external cutover action occurred.
+- Dekorum Phase 4 completed the user-performed provider cutover and production smoke on September 12, 2026 using application baseline `5e15f462f73ad2814570628ea2c3bde06c3f10fb`; no source change was required.
+- `https://dekorum.mixup.live` is canonical, `https://gfxstudio.mixup.live` remains a supported compatibility hostname, and `https://gfx-studio.onrender.com` remains the direct Render hostname. No redirect or retirement date exists.
+- Fresh canonical-host authentication, restored Project Save/reopen, Designer-to-Operator-to-Output, dual-host Output, OBS, Wirecast, sign-out isolation, diagnostics exclusion, and the unsubmitted Request Access rendering boundary passed. Temporary production Project changes were restored, and no durable Sequence pollution remained.
+- The exact deployed Git revision was not independently verified because production exposes no trustworthy revision identifier. Dashboard and marketing-link updates, telemetry, invite-lifecycle expansion, and infrastructure cleanup remain deferred.
 
 Most important current docs:
 
@@ -82,8 +85,8 @@ Current source-of-truth rules:
 - Designer Add to Sequence creates a reference to the active saved graphic; Save Show is required to persist that reference.
 - Operator remains Sequence-only: its former Add Graphic panel is absent, and Send to Show remains deferred.
 - Output remains the intentional unauthenticated, Program-only, chrome-free render exception.
-- The canonical private-beta app is `https://gfxstudio.mixup.live`.
-- The planned `https://dekorum.mixup.live` hostname is code-ready only; follow `DEKORUM_HOSTNAME_CUTOVER.md` for any later external activation.
+- The canonical private-beta app is `https://dekorum.mixup.live`; new integrations should use it.
+- `https://gfxstudio.mixup.live` remains a supported compatibility hostname with no redirect or retirement date, and existing Output sources do not require immediate migration.
 - Render deploys from `main`; `PUBLIC_APP_ENV=staging` and Cloudflare DNS-only are intentional.
 - Request Access notifies `beta@mixup.live` via Resend when configured.
 
