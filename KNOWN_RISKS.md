@@ -25,7 +25,7 @@ Mitigation:
 - The implementation commit `bb0016c7f244ba2b2ca9bc892ba4b794f23eab1` was merged as `73e5c8c1c95cbfe72ef3d7e5e2a4aec565ded9a2`. Final verification passed 562/562 tests, syntax checks for every changed JavaScript file, and `git diff --check`; dependencies and lockfiles were unchanged, and the protected archive remained clean and untouched.
 - Read-only authenticated production identity smoke passed on September 11, 2026 at `https://gfxstudio.mixup.live`. Existing Shows opened in Designer and Operator without Temporary mode; Account retained **Sign out**; production diagnostics remained absent; Output retained a chromeless, unauthenticated, render-only, Program-only surface under the Dekorum document title; and no write journey was repeated. Editable Program content may contain Dekorum or legacy GFX Studio text without becoming Output product chrome.
 - Served assets demonstrated that the intended Dekorum identity was live, but the service exposed no trustworthy revision endpoint to report the exact deployed commit independently.
-- Phase 2 deferred hostname and provider work; Phase 4 has since completed the cutover without a redirect. Dashboard and marketing identity, telemetry, activation tracking, invite-lifecycle expansion, Operator diagnostics, dedicated visual assets, and broader infrastructure cleanup remain deferred.
+- Phase 2 deferred hostname, provider, and dashboard work; Phase 4 later completed the cutover without a redirect, and the bounded private-preview dashboard identity/access-list update is now implemented locally. Main marketing identity, telemetry, activation/sign-in tracking, invite-lifecycle expansion, Operator diagnostics, dedicated visual assets, and broader infrastructure cleanup remain deferred.
 
 ### Resolved in Phase 4: Canonical Hostname Cutover Preserves Compatibility
 
@@ -41,7 +41,7 @@ Mitigation:
 - Phase 4 production smoke passed fresh canonical-host authentication, restored Project Save/reopen, Designer-to-Operator-to-Output, dual-host Output, OBS, Wirecast, exact-once sign out, diagnostics exclusion, and the unsubmitted Request Access rendering boundary. Temporary Project writes were restored and the temporary Sequence addition was not durably saved.
 - Treat Wirecast's **Transparent Background** option as a browser-shot setup requirement. OBS transparency worked by default, and both hostnames produced identical application Output.
 - The service exposes no trustworthy revision identifier, so the exact deployed Git revision was not independently verified. Provider configuration and served behavior establish the successful cutover within that limit.
-- Dashboard and marketing-link updates, telemetry, invite-lifecycle expansion, and broader infrastructure cleanup remain deferred.
+- At Phase 4 close, dashboard and marketing-link updates were deferred. The bounded private-preview dashboard stabilization is now implemented locally; main marketing links, telemetry, invite-lifecycle expansion, and broader infrastructure cleanup remain deferred.
 
 ### Risk: Confusing Surface Names With Broadcast State
 
@@ -502,20 +502,22 @@ Mitigation:
 - Keep `/api/projects` disabled/protected.
 - Consider signed Output links, per-show output tokens, expiring renderer URLs, or scoped output access before wider release.
 
-### Risk: Invite Funnel Admin Endpoint Exposes Tester Data
+### Risk: Private-Preview Dashboard Exposes Identified Access Records
 
-A tiny admin endpoint helps Adam notice pending private-preview requests, but it returns tester emails and optional request context. If the route is exposed without a private token or grows into public telemetry, it could leak personal information or imply a broader admin dashboard that does not exist.
+The protected dashboard helps Adam review pending requests and current entitlement, so its browser receives tester email plus optional name and context. Losing either the dashboard Basic Auth boundary or the server-to-server admin token boundary could expose personal information. Partial pagination, stale refreshes, or loose status labels could also misstate access.
 
 Mitigation:
-- Require `Authorization: Bearer <ADMIN_DASHBOARD_TOKEN>`.
-- Fail closed when `ADMIN_DASHBOARD_TOKEN` is missing.
-- Keep `ADMIN_DASHBOARD_TOKEN` in private local/Render environment settings only.
-- Keep `SUPABASE_SECRET_KEY` server-only.
-- Return only minimized admin fields.
-- Cap recent rows and order newest first.
-- Keep the endpoint read-only: no approve, delete, status mutation, invite email, or Supabase Auth user mutation.
-- Do not expose this as product telemetry or a public dashboard.
-- Keep `/api/beta-invites/check` and `/api/projects` boundaries unchanged.
+- Protect both the dashboard page and `/api/gfx-invite-funnel` with the same effective Basic Auth middleware; require `Authorization: Bearer <ADMIN_DASHBOARD_TOKEN>` only on the server-to-server GFX request.
+- Fail closed for missing/invalid credentials or service-role configuration, and keep `ADMIN_DASHBOARD_TOKEN` and `SUPABASE_SECRET_KEY` server-only.
+- Return a versioned, allowlisted, `Cache-Control: no-store` contract containing only name, email, context, requested timestamp, computed access state/reason, stored status, expiry, and Accepted status set.
+- Page deterministically across the complete dataset with exact-count consistency checks. Fail the complete refresh generically on any page, schema, timeout, or defensive-limit failure; never publish partial results as current.
+- Treat only valid unexpired `invited` and legacy `accepted` as Current Access. Keep structurally valid stored `revoked` rows in Revoked even when expiry is elapsed or malformed; treat other expired/malformed expiry, stored expired, unknown status, and malformed records as denied needs-review data.
+- Preserve legacy `counts` and capped `recent` fields in GFX v2 so the old dashboard survives a GFX-first rollout. If the dashboard deploys first, reject legacy partial data without resetting to zero and recover on the next complete v2 refresh.
+- Preserve the last complete successful display on refresh failure and never invent zero counts on initial failure.
+- Keep the dashboard read-only: no approve, decline, revoke, restore, resend, delete, status mutation, invite email, or Supabase Auth mutation.
+- Do not claim that legacy `accepted` proves activation or sign-in; this path does not query `auth.users`.
+- Private-preview access administration and anonymous product telemetry are separate systems and must never be joined through a common identifier.
+- Keep `/api/beta-invites/check`, `/api/projects`, auth, Project ownership, session, Output, and Request Access boundaries unchanged.
 
 ### Risk: Local Magic-Link Smoke Looks Flaky Because Of Provider Rate Limits
 
