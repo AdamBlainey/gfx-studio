@@ -74,7 +74,7 @@ Compatibility after cutover:
 - [x] The smoke was read-only: it made no Show edit, Save request, Sequence change, sign-out, access-request submission, email send, or durable Project write. Functional write journeys remained accepted from the preceding stabilization and UI-hygiene production passes and were not independently repeated.
 - [x] Served HTML and application assets demonstrated that the intended identity implementation was live. The service exposes no trustworthy revision endpoint, so the exact deployed Git commit was not independently reported.
 - [x] Legacy Projects containing `GFX Studio` in user-authored Show names or graphic text still import and round-trip without rewriting; schemas, format markers, `.gfxproject.json`, hostnames, API paths, storage/cache namespaces, and other technical identifiers remain unchanged.
-- [x] At Phase 2 close, hostname cutover was still pending. Phase 4 has since completed it; dashboard and marketing-link work, activation tracking, telemetry, invite-lifecycle expansion, Operator diagnostics, dedicated visual assets, and broader infrastructure cleanup remain deferred.
+- [x] At Phase 2 close, hostname cutover and dashboard work were still pending. Phase 4 completed the cutover; the bounded private-preview dashboard stabilization is now implemented locally. Main marketing-link work, activation/sign-in tracking, telemetry, invite-lifecycle expansion, Operator diagnostics, dedicated visual assets, and broader infrastructure cleanup remain deferred.
 
 ## Repo / Archive Smoke
 
@@ -124,7 +124,7 @@ Historical checkpoint: `gfxstudio.mixup.live` was canonical during Pass 15. Phas
 - [x] Missing, pending, revoked, expired, malformed, and failed entitlement lookups return the same minimized denial without personal data or upstream details.
 - [x] `invited` and `accepted` entitlement remain authorized, followed by existing owner scoping and safe cross-user `project_not_found` behavior.
 - [x] Health, public auth configuration, Request Access, and the separately token-protected admin endpoint keep their existing authorization boundaries.
-- [ ] Dashboard enhancements, activation tracking, telemetry, and the Dekorum rename remain deferred.
+- [x] The bounded private-preview dashboard status/read-only-list stabilization is covered by its dedicated smoke section below; activation/sign-in tracking, telemetry, mutation controls, and broader dashboard enhancements remain deferred.
 
 ## Session Authority And Request Boundary Smoke
 
@@ -497,17 +497,26 @@ Run only after account-owned Project persistence is explicitly implemented.
 - [ ] `ADMIN_DASHBOARD_TOKEN` is set only in private local `.env` or Render env settings.
 - [ ] `GET /api/admin/invite-funnel` without bearer token returns `401`.
 - [ ] `GET /api/admin/invite-funnel` with wrong bearer token returns `403`.
-- [ ] `GET /api/admin/invite-funnel` with valid bearer token returns `200`.
-- [ ] Valid response includes `counts.pending`.
-- [ ] Valid response includes `counts.invited`.
-- [ ] Valid response includes `counts.accepted`.
-- [ ] Valid response includes `counts.revoked`.
-- [ ] Valid response includes capped newest-first `recent` rows.
-- [ ] Recent rows include only safe admin fields: email, name, context, status, created_at, accepted_at.
+- [ ] `GET /api/admin/invite-funnel` with valid bearer token returns `200`, `schema_version: 2`, `complete: true`, and `Cache-Control: no-store`.
+- [ ] The complete response is based on every deterministic page, not the newest 50 rows; any required-page, count-consistency, or defensive-limit failure returns a generic unavailable response without partial totals or rows.
+- [ ] **Pending Requests** counts only structurally valid stored `pending` rows with no elapsed or malformed expiry.
+- [ ] **Current Access** counts only stored `invited` or legacy `accepted` rows with no elapsed or malformed expiry.
+- [ ] **Revoked** counts structurally valid stored `revoked` rows even when their expiry is elapsed or malformed.
+- [ ] **Expired / Needs Review** counts other expired or malformed expiry, stored `expired`, unknown status, and structurally invalid rows.
+- [ ] Legacy `accepted` is labelled as stored entitlement state, never Activated or Signed in.
+- [ ] Records are ordered pending, current access, needs review, then revoked; within each group they are deterministic, recent-first, then email.
+- [ ] Records expose only email, name, context, requested timestamp, computed access state/reason, stored status, expiry, and Accepted status set.
+- [ ] The dashboard filter is keyboard operable and filters all four computed states locally.
+- [ ] Initial failure retains em dashes, later failure preserves the last complete successful display and timestamp, and only one refresh is active.
 - [ ] Endpoint does not return `SUPABASE_SECRET_KEY`.
 - [ ] Endpoint does not return `ADMIN_DASHBOARD_TOKEN`.
-- [ ] Endpoint does not return cookies, magic-link URLs, Supabase env values, project data, or full invite rows.
+- [ ] Endpoint does not return cookies, magic-link URLs, Supabase env values, Project/session data, telemetry identifiers, request bodies, or unrelated invite fields.
 - [ ] Endpoint is read-only: no approve, delete, status mutation, invite email, or Supabase Auth user mutation.
+- [ ] The protected dashboard page and `/api/gfx-invite-funnel` require the same effective Basic Auth boundary and return `Cache-Control: no-store` for API data.
+- [ ] Dashboard identity reads **Dekorum Private Preview** and its active link is `https://dekorum.mixup.live`; the internal GFX route names remain unchanged.
+- [ ] With GFX v2 deployed first, the legacy dashboard still receives `counts` and capped `recent` fields; with the dashboard deployed first, legacy partial GFX data stays unavailable until a later complete v2 refresh succeeds.
+- [ ] Authentication accounts, successful sign-ins, and activation are explicitly described as untracked.
+- [ ] Private-preview access administration and anonymous product telemetry remain separate and are not joined through a common identifier.
 - [ ] `/api/beta-invites/check` without bearer token remains `401`.
 - [ ] `/api/projects` remains disabled/protected.
 - [ ] User-facing Request Access behavior remains non-enumerating.

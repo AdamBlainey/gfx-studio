@@ -732,7 +732,7 @@ test('Admin dashboard token validation fails closed and accepts only bearer toke
   }, env), { ok: true });
 });
 
-test('Admin invite funnel payload returns grouped counts and safe recent rows', async () => {
+test('Admin invite funnel payload returns complete versioned counts and safe identified rows', async () => {
   const queried = [];
   const rows = [
     {
@@ -768,22 +768,21 @@ test('Admin invite funnel payload returns grouped counts and safe recent rows', 
   const supabaseClient = {
     from(table) {
       queried.push(['from', table]);
-      return {
-        select(columns) {
-          queried.push(['select', columns]);
-          return {
-            order(column, options) {
-              queried.push(['order', column, options]);
-              return {
-                async limit(limit) {
-                  queried.push(['limit', limit]);
-                  return { data: rows, error: null };
-                }
-              };
-            }
-          };
+      const query = {
+        select(columns, options) {
+          queried.push(['select', columns, options]);
+          return query;
+        },
+        order(column, options) {
+          queried.push(['order', column, options]);
+          return query;
+        },
+        async range(from, to) {
+          queried.push(['range', from, to]);
+          return { data: rows.slice(from, to + 1), count: rows.length, error: null };
         }
       };
+      return query;
     }
   };
 
@@ -802,29 +801,46 @@ test('Admin invite funnel payload returns grouped counts and safe recent rows', 
     accepted_at: '2026-06-30T10:01:00Z'
   });
 
-  const payload = await getInviteFunnelAdminPayload(supabaseClient, { limit: 20 });
+  const payload = await getInviteFunnelAdminPayload(supabaseClient, {
+    pageSize: 20,
+    now: Date.parse('2026-07-01T00:00:00.000Z')
+  });
   assert.equal(payload.ok, true);
+  assert.equal(payload.schema_version, 2);
+  assert.equal(payload.complete, true);
+  assert.equal(payload.refreshed_at, '2026-07-01T00:00:00.000Z');
+  assert.deepEqual(payload.summary, {
+    pending_requests: 1,
+    current_access: 2,
+    revoked: 1,
+    expired_needs_review: 0
+  });
   assert.deepEqual(payload.counts, {
     pending: 1,
     invited: 1,
     accepted: 1,
     revoked: 1
   });
+  assert.equal(payload.records.length, 4);
   assert.equal(payload.recent.length, 4);
-  assert.deepEqual(payload.recent[0], {
+  assert.deepEqual(payload.records[0], {
     email: 'pending@example.com',
     name: 'Tester Name',
     context: 'Morning Show',
-    status: 'pending',
-    created_at: '2026-06-30T10:00:00Z',
-    accepted_at: '2026-06-30T10:01:00Z'
+    requested_at: '2026-06-30T10:00:00.000Z',
+    access_state: 'pending',
+    access_reason: 'pending_request',
+    stored_status: 'pending',
+    expires_at: null,
+    accepted_status_at: '2026-06-30T10:01:00.000Z'
   });
-  assert.equal('secret' in payload.recent[0], false);
+  assert.equal('secret' in payload.records[0], false);
   assert.deepEqual(queried, [
     ['from', 'beta_invites'],
-    ['select', 'email,status,notes,created_at,accepted_at'],
+    ['select', 'email,status,notes,created_at,accepted_at,expires_at', { count: 'exact' }],
     ['order', 'created_at', { ascending: false }],
-    ['limit', 20]
+    ['order', 'email', { ascending: true }],
+    ['range', 0, 19]
   ]);
 });
 
@@ -832,19 +848,14 @@ test('Admin invite funnel payload fails safely when Supabase query is unavailabl
   const missing = await getInviteFunnelAdminPayload(null);
   const failed = await getInviteFunnelAdminPayload({
     from() {
-      return {
-        select() {
-          return {
-            order() {
-              return {
-                async limit() {
-                  return { data: null, error: { message: 'not allowed' } };
-                }
-              };
-            }
-          };
+      const query = {
+        select() { return query; },
+        order() { return query; },
+        async range() {
+          return { data: null, count: null, error: { message: 'not allowed' } };
         }
       };
+      return query;
     }
   });
 
@@ -1540,16 +1551,19 @@ test('Pass 13E invite funnel admin endpoint is token protected read only and doc
   assert.match(serverSource, /validateAdminDashboardRequest\(request\)/);
   assert.match(serverSource, /getInviteFunnelAdminPayload\(createSupabaseServerClient\(\)\)/);
   assert.match(helperSource, /ADMIN_DASHBOARD_TOKEN/);
-  assert.match(helperSource, /select\('email,status,notes,created_at,accepted_at'\)/);
+  assert.match(helperSource, /select\('email,status,notes,created_at,accepted_at,expires_at', \{ count: 'exact' \}\)/);
   assert.match(helperSource, /order\('created_at', \{ ascending: false \}\)/);
-  assert.match(helperSource, /limit\(limit\)/);
-  assert.match(helperSource, /counts: getInviteFunnelCounts\(rows\)/);
-  assert.match(helperSource, /recent: rows\.map\(formatInviteFunnelRow\)/);
+  assert.match(helperSource, /order\('email', \{ ascending: true \}\)/);
+  assert.match(helperSource, /\.range\(from, to\)/);
+  assert.match(helperSource, /complete: true/);
+  assert.match(helperSource, /summary: getInviteAccessSummary\(records\)/);
+  assert.match(helperSource, /recent: rows\.slice\(0, 50\)\.map\(formatInviteFunnelRow\)/);
+  assert.match(helperSource, /records/);
   assert.match(passDoc, /GET \/api\/admin\/invite-funnel/);
   assert.match(passDoc, /read-only/);
   assert.match(passDoc, /No status mutation is performed/);
   assert.match(smoke, /Invite Funnel Admin Endpoint Smoke/);
-  assert.match(risks, /Invite Funnel Admin Endpoint Exposes Tester Data/);
+  assert.match(risks, /Private-Preview Dashboard Exposes Identified Access Records/);
   assert.match(readme, /PASS_13E_INVITE_FUNNEL_ADMIN_DASHBOARD\.md/);
   assert.match(serverSource, /\/api\/beta-invites\/check/);
   assert.match(serverSource, /\/api\/projects/);

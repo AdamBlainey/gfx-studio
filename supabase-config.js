@@ -280,32 +280,153 @@ export async function sendAccessRequestNotification(requestData = {}, context = 
   }
 }
 
+export const INVITE_FUNNEL_ADMIN_SCHEMA_VERSION = 2;
+export const INVITE_FUNNEL_ADMIN_PAGE_SIZE = 100;
+export const INVITE_FUNNEL_ADMIN_MAX_PAGES = 100;
+
 export async function getInviteFunnelAdminPayload(supabaseClient, options = {}) {
-  const limit = normalizeRecentLimit(options.limit, 50);
+  const pageSize = normalizeAdminPageSize(options.pageSize, INVITE_FUNNEL_ADMIN_PAGE_SIZE);
+  const maxPages = normalizeAdminMaxPages(options.maxPages, INVITE_FUNNEL_ADMIN_MAX_PAGES);
+  const now = normalizeAdminNow(options.now);
   if (!supabaseClient?.from) {
     return createAdminFailure(503, 'admin_unavailable', 'Admin invite funnel is unavailable.');
   }
 
   try {
-    const { data, error } = await supabaseClient
-      .from('beta_invites')
-      .select('email,status,notes,created_at,accepted_at')
-      .order('created_at', { ascending: false })
-      .limit(limit);
+    const rows = [];
+    let expectedCount = null;
 
-    if (error) {
-      return createAdminFailure(503, 'admin_query_failed', 'Admin invite funnel is unavailable.');
+    for (let page = 0; page < maxPages; page += 1) {
+      const from = page * pageSize;
+      const to = from + pageSize - 1;
+      const { data, error, count } = await supabaseClient
+        .from('beta_invites')
+        .select('email,status,notes,created_at,accepted_at,expires_at', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .order('email', { ascending: true })
+        .range(from, to);
+
+      if (error || !Array.isArray(data) || !Number.isSafeInteger(count) || count < 0) {
+        return createAdminFailure(503, 'admin_query_failed', 'Admin invite funnel is unavailable.');
+      }
+
+      if (expectedCount === null) {
+        expectedCount = count;
+        if (expectedCount > pageSize * maxPages) {
+          return createAdminFailure(503, 'admin_result_too_large', 'Admin invite funnel is unavailable.');
+        }
+      } else if (count !== expectedCount) {
+        return createAdminFailure(503, 'admin_data_changed', 'Admin invite funnel is unavailable.');
+      }
+
+      const expectedPageLength = Math.max(0, Math.min(pageSize, expectedCount - from));
+      if (data.length !== expectedPageLength) {
+        return createAdminFailure(503, 'admin_incomplete', 'Admin invite funnel is unavailable.');
+      }
+
+      rows.push(...data);
+      if (rows.length === expectedCount) break;
     }
 
-    const rows = Array.isArray(data) ? data : [];
+    if (expectedCount === null || rows.length !== expectedCount) {
+      return createAdminFailure(503, 'admin_incomplete', 'Admin invite funnel is unavailable.');
+    }
+
+    const records = rows
+      .map((row) => formatInviteAccessRecord(row, now))
+      .sort(compareInviteAccessRecords);
+
     return {
       ok: true,
+      schema_version: INVITE_FUNNEL_ADMIN_SCHEMA_VERSION,
+      complete: true,
+      refreshed_at: new Date(now).toISOString(),
+      summary: getInviteAccessSummary(records),
       counts: getInviteFunnelCounts(rows),
-      recent: rows.map(formatInviteFunnelRow)
+      recent: rows.slice(0, 50).map(formatInviteFunnelRow),
+      records
     };
   } catch {
     return createAdminFailure(503, 'admin_query_failed', 'Admin invite funnel is unavailable.');
   }
+}
+
+export function formatInviteAccessRecord(row = {}, now = Date.now()) {
+  const source = row && typeof row === 'object' && !Array.isArray(row) ? row : {};
+  const email = normalizeAdminEmail(source.email);
+  const storedStatus = normalizeStoredInviteStatus(source.status);
+  const requestedAt = normalizeAdminTimestamp(source.created_at);
+  const acceptedStatusAt = normalizeAdminTimestamp(source.accepted_at);
+  const expiry = evaluateAdminExpiry(source.expires_at, now);
+  const notesValid = source.notes == null || typeof source.notes === 'string';
+  const acceptedAtValid = source.accepted_at == null || source.accepted_at === '' || Boolean(acceptedStatusAt);
+  const structuralValid = Boolean(email && isValidInviteRequestEmail(email) && requestedAt && notesValid && acceptedAtValid);
+  let accessState = 'needs_review';
+  let accessReason = 'invalid_record';
+
+  if (structuralValid && storedStatus === 'revoked') {
+    accessState = 'revoked';
+    accessReason = 'revoked';
+  } else if (structuralValid && expiry.state === 'malformed') {
+    accessReason = 'malformed_expiry';
+  } else if (structuralValid && expiry.state === 'expired') {
+    accessReason = 'expired';
+  } else if (structuralValid && storedStatus === 'expired') {
+    accessReason = 'stored_expired';
+  } else if (structuralValid && !['pending', 'invited', 'accepted', 'revoked'].includes(storedStatus)) {
+    accessReason = 'unknown_status';
+  } else if (structuralValid && storedStatus === 'pending') {
+    accessState = 'pending';
+    accessReason = 'pending_request';
+  } else if (structuralValid && storedStatus === 'invited') {
+    accessState = 'current_access';
+    accessReason = 'invited';
+  } else if (structuralValid && storedStatus === 'accepted') {
+    accessState = 'current_access';
+    accessReason = 'legacy_accepted';
+  }
+
+  const notes = parseInviteRequestNotes(source.notes);
+  return {
+    email: email || null,
+    name: notes.name || null,
+    context: notes.context || null,
+    requested_at: requestedAt,
+    access_state: accessState,
+    access_reason: accessReason,
+    stored_status: storedStatus || null,
+    expires_at: expiry.timestamp,
+    accepted_status_at: acceptedStatusAt
+  };
+}
+
+export function getInviteAccessSummary(records = []) {
+  const summary = {
+    pending_requests: 0,
+    current_access: 0,
+    revoked: 0,
+    expired_needs_review: 0
+  };
+
+  for (const record of Array.isArray(records) ? records : []) {
+    if (record?.access_state === 'pending') summary.pending_requests += 1;
+    else if (record?.access_state === 'current_access') summary.current_access += 1;
+    else if (record?.access_state === 'revoked') summary.revoked += 1;
+    else summary.expired_needs_review += 1;
+  }
+
+  return summary;
+}
+
+export function compareInviteAccessRecords(left = {}, right = {}) {
+  const priority = { pending: 0, current_access: 1, needs_review: 2, revoked: 3 };
+  const stateDifference = (priority[left.access_state] ?? 4) - (priority[right.access_state] ?? 4);
+  if (stateDifference) return stateDifference;
+
+  const leftTime = Date.parse(left.requested_at || '') || 0;
+  const rightTime = Date.parse(right.requested_at || '') || 0;
+  if (leftTime !== rightTime) return rightTime - leftTime;
+  return String(left.email || '').localeCompare(String(right.email || ''));
 }
 
 export function getInviteFunnelCounts(rows = []) {
@@ -484,7 +605,47 @@ function createAdminFailure(status, code, message) {
 
 function normalizeInviteStatus(status) {
   const normalized = typeof status === 'string' ? status.trim().toLowerCase() : '';
-  return ['pending', 'invited', 'accepted', 'revoked'].includes(normalized) ? normalized : '';
+  return ['pending', 'invited', 'accepted', 'revoked', 'expired'].includes(normalized) ? normalized : '';
+}
+
+function normalizeStoredInviteStatus(status) {
+  return typeof status === 'string' ? status.trim().toLowerCase().slice(0, 40) : '';
+}
+
+function normalizeAdminEmail(value) {
+  return typeof value === 'string' ? value.trim().toLowerCase().slice(0, 320) : '';
+}
+
+function normalizeAdminTimestamp(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
+}
+
+function evaluateAdminExpiry(value, now) {
+  if (value == null || value === '') return { state: 'none', timestamp: null };
+  const timestamp = normalizeAdminTimestamp(value);
+  if (!timestamp) return { state: 'malformed', timestamp: null };
+  return Date.parse(timestamp) <= now
+    ? { state: 'expired', timestamp }
+    : { state: 'valid', timestamp };
+}
+
+function normalizeAdminPageSize(value, fallback) {
+  const pageSize = Number(value);
+  if (!Number.isSafeInteger(pageSize)) return fallback;
+  return Math.max(1, Math.min(1000, pageSize));
+}
+
+function normalizeAdminMaxPages(value, fallback) {
+  const maxPages = Number(value);
+  if (!Number.isSafeInteger(maxPages)) return fallback;
+  return Math.max(1, Math.min(1000, maxPages));
+}
+
+function normalizeAdminNow(value) {
+  const now = Number(value);
+  return Number.isFinite(now) ? now : Date.now();
 }
 
 function parseInviteRequestNotes(notes) {
@@ -504,12 +665,6 @@ function parseInviteRequestNotes(notes) {
 
 function normalizeNullableString(value) {
   return typeof value === 'string' ? value : null;
-}
-
-function normalizeRecentLimit(value, fallback) {
-  const limit = Number(value);
-  if (!Number.isFinite(limit)) return fallback;
-  return Math.max(1, Math.min(50, Math.floor(limit)));
 }
 
 function isValidInviteRequestEmail(email) {
