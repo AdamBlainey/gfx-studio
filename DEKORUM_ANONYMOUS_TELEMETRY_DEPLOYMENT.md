@@ -2,9 +2,9 @@
 
 ## Status
 
-The anonymous reopen telemetry foundation is implemented and locally verified on its feature branch and remains undeployed. No Cloudflare Worker, D1 database, DNS record, custom route, secret, cron, production ingestion, production consent smoke, or dashboard section has been created by this pass.
+Infrastructure Gates A and B are complete. The isolated Cloudflare Worker, D1 database, custom domain, cron, authenticated aggregate route, corrected WAF boundary, synthetic lifecycle, and exact cleanup have been deployed and proven. Production is parked with `TELEMETRY_WRITES_ENABLED="false"` and D1 empty.
 
-The intended ingestion endpoint is `https://telemetry.dekorum.mixup.live/v1/reopen`. The protected aggregate endpoint is `https://telemetry.dekorum.mixup.live/v1/metrics`.
+The ingestion endpoint is `https://telemetry.dekorum.mixup.live/v1/reopen`. The protected aggregate endpoint is `https://telemetry.dekorum.mixup.live/v1/metrics`. The Dekorum application telemetry UI has not been merged or deployed, production users cannot opt in through the deployed application, and anonymous ingestion is not live for real users. Enabling ingestion and deploying the application are the separately authorized Gate C. Dashboard presentation remains later separate work. See `DEKORUM_ANONYMOUS_TELEMETRY_GATE_AB_CHECKPOINT.md` for the definitive provider and verification record.
 
 ## Consent and Settings
 
@@ -34,14 +34,14 @@ The application-owned release source fixes all metadata for this release:
 
 ```json
 {
-  "installation_id": "00000000-0000-4000-8000-000000000001",
+  "installation_id": "<generated UUID v4>",
   "app_version": "0.1.0",
   "build": "1",
   "tier": "free"
 }
 ```
 
-The example UUID is fictional. The payload contains exactly four string fields and no others. Version, build, and tier never come from user input, URLs, Projects, packages, server responses, authentication, or invite state.
+The placeholder represents the browser-generated installation UUID and is not a recorded test identity. The payload contains exactly four string fields and no others. Version, build, and tier never come from user input, URLs, Projects, packages, server responses, authentication, or invite state.
 
 The client uses `POST`, `Content-Type: application/json`, `credentials: omit`, `cache: no-store`, `referrerPolicy: no-referrer`, and `redirect: error`. It uses no authorization header, cookies, query parameters, retry, unload resend, or `sendBeacon`. A three-second timer aborts the request. Only a non-redirected `204 No Content` with an empty body is treated as a successful response; this is transport success, not proof of confirmed ingestion. Every failure is silently contained and cannot interrupt authentication, Home, Designer, Operator, Save, or navigation.
 
@@ -57,25 +57,25 @@ Each eligible consented document permits one attempt. Reloading, reopening, dupl
 
 Mounted fixture smoke passed on September 16, 2026 using fictional in-memory storage and an injected loopback-only transport. Clean initialization showed no consent decision or UUID, zero attempts, a visible toast, the exact message and disclosure, both consent actions, and Privacy settings. **Not now** disabled sharing without generating an ID or report. First enable generated one fictional UUID and one injected attempt. Disable deleted that UUID. Re-enable generated a second fictional UUID while the document attempt count remained one. The transport target stayed validated against the fixture's loopback-only endpoint guard, and production telemetry could not be emitted.
 
-This completed local fixture smoke does not establish Worker/D1 deployment, production ingestion, production consent behavior, or dashboard presentation. Those remain pending stages governed by the deployment order below.
+This completed local fixture smoke established the browser-side contract without contacting production. Gates A and B later established the isolated Worker/D1 infrastructure and synthetic provider contract. Production application consent behavior, real-user ingestion, and dashboard presentation remain pending.
 
 ## Worker and D1 isolation
 
 The Worker source is isolated under `cloudflare/dekorum-reopen-telemetry/`. It is separate from the Render application, A-B Roll, the Private Preview dashboard, the Private Preview access endpoint, Supabase, Project storage, and every existing D1 database.
 
-Required future Cloudflare resources:
+Deployed isolated Cloudflare resources:
 
 - Dedicated Worker named `dekorum-reopen-telemetry`
 - Dedicated D1 database named `dekorum-reopen-telemetry`
 - D1 binding `DB`
 - Secret `DEKORUM_METRICS_TOKEN`
-- Server-side variable `TELEMETRY_WRITES_ENABLED`, initially `false`
-- Custom hostname or exact route for `telemetry.dekorum.mixup.live`
-- Daily cron from the template: `17 4 * * *`
+- Server-side variable `TELEMETRY_WRITES_ENABLED`, currently exact `false`
+- Custom domain `telemetry.dekorum.mixup.live`
+- Daily cron `17 4 * * *`
 
-The example Wrangler manifest contains an invalid database-ID placeholder and is not ready for deployment. No account ID, database ID, route ID, token, or secret is committed.
+`workers.dev` and Worker observability are disabled. No application logging, Tail Worker, Logpush destination, OpenTelemetry export, KV, R2, Queue, Durable Object, Analytics Engine, Hyperdrive, wildcard route, or dashboard integration was introduced. The metrics token is stored in the macOS login Keychain under service `Dekorum Telemetry Metrics Token` and account `metrics`; its value and all provider identifiers remain unrecorded. The committed example Wrangler manifest still contains an invalid database-ID placeholder and is not deployable as-is. No account ID, database ID, route ID, token, or secret is committed.
 
-Apply only `migrations/0001_installation_summaries.sql` to the dedicated database. Its single mutable `installation_summaries` table holds only SHA-256 installation hash, first seen, last seen, last counted reopen, reopen count, last application version, last build, and tier. There is no raw event history, request log, IP address, user agent, device fingerprint, account, invite, Project, session, or content table.
+Only `migrations/0001_installation_summaries.sql` was applied to the dedicated database. Its expected STRICT `installation_summaries` table and cleanup index remain intact. The table holds only SHA-256 installation hash, first seen, last seen, last counted reopen, reopen count, last application version, last build, and tier. No raw UUID is persisted, and no event-history, request-log, IP-address, user-agent, device-fingerprint, account, invite, Project, session, or content table exists. The database is empty at the Gate A/B checkpoint.
 
 ## Ingestion and duplicate suppression
 
@@ -93,7 +93,7 @@ If `TELEMETRY_WRITES_ENABLED` is missing, malformed, or anything except exact `t
 
 The scheduled handler calculates a deterministic UTC calendar cutoff 24 months before its scheduled time and deletes only rows with `last_seen` earlier than that cutoff. A row immediately short of 24 months inactive is retained; a row exactly 24 months inactive is retained; a row older than 24 months is deleted. Cleanup is idempotent, creates no archive, logs no hash, and returns no deleted row.
 
-Cloudflare account-level log retention must be reviewed before deployment. Worker observability is disabled in the template to avoid accidental payload or request logging. Any later operational logging must remain generic and must never include payloads, UUIDs, hashes, tokens, IP addresses, user agents, aggregates, or database rows.
+Provider-wide request and security-event retention remains outside this application-level checkpoint; no provider-wide retention guarantee is claimed. Worker observability is disabled to avoid application logging. Any later operational logging must remain generic and must never include payloads, UUIDs, hashes, tokens, IP addresses, user agents, aggregates, or database rows.
 
 ## Protected aggregate metrics
 
@@ -113,23 +113,32 @@ Private-preview access administration and anonymous product telemetry are separa
 
 The Worker uses no Supabase, access-admin endpoint, authentication token, account identity, email, invite, Project, session, Output, or Private Preview status. It has its own hostname, Worker, D1 database, table, metrics secret, write control, and later dashboard record.
 
-## Required staged deployment order
+## Corrected WAF boundary
 
-1. Create a dedicated Dekorum Worker.
-2. Create a dedicated Dekorum D1 database.
-3. Apply only the new telemetry migration.
-4. Configure the dedicated D1 binding, metrics secret, and server-side write control.
-5. Keep writes disabled.
-6. Configure `telemetry.dekorum.mixup.live`.
-7. Verify exact CORS, forbidden-origin rejection, metrics authentication, no query strings, and empty 204 behavior.
-8. Enable writes.
-9. Perform a synthetic consented Worker smoke using only a fictional UUID and no account identifier.
-10. Merge and deploy the Dekorum browser reporter and consent UI.
-11. Perform opt-in and opt-out production smoke without recording account identity.
-12. Observe bounded aggregate behavior through the protected route.
-13. Add a separate anonymous dashboard section only in a later authorized pass.
+The active rate-limit rule matches only the exact combination of hostname `telemetry.dekorum.mixup.live`, method `POST`, and path `/v1/reopen`. It uses IP as Cloudflare's transient edge rate-limit characteristic, permits 10 requests per 10 seconds, blocks for 10 seconds, is active, and is first in execution order. The host, method, and path predicates exclude unrelated `mixup.live` traffic and CORS preflights. The Worker application, D1, and metrics do not receive, store, or expose an IP identifier from this rule.
 
-Before enabling writes, decide and configure appropriate Cloudflare account-level rate limiting without adding IP storage to the application. Review account-level request/log retention and confirm that the provider configuration matches this privacy posture.
+Bounded validation sent 15 preflights, all of which returned 204 without a 429. Twenty invalid matching POST requests produced 10 Worker 400 responses followed by 10 Cloudflare 429 responses. After 15 seconds, another invalid POST reached the Worker and returned 400. No redirect or response-data leakage occurred. No WAF event identity, source IP, or security-event metadata was inspected.
+
+## Active-deployment inspection rule
+
+Resolve the active version through the current deployment record, require exactly one allocation at 100% traffic, and inspect that exact version. Never infer the active version from first or last position in version-list output. This method proved the initial writes-disabled version, the temporary writes-enabled synthetic-test version, and the final restored writes-disabled version. Each had one 100% allocation and the expected D1 binding; the inspected write value was respectively exact `"false"`, exact `"true"`, and exact `"false"`.
+
+## Gate C: application and real-ingestion rollout
+
+Gates A and B are complete. Gate C remains separately authorized work:
+
+1. Reconfirm the clean Git and provider baseline.
+2. Enable writes using a reviewed configuration that changes only `TELEMETRY_WRITES_ENABLED`.
+3. Resolve the current deployment record.
+4. Prove exact `"true"`, one allocation, 100% traffic, and the expected D1 binding.
+5. Confirm D1 is empty before application rollout.
+6. Merge and deploy the reviewed Dekorum application feature.
+7. Perform an authenticated production consent smoke only on exact canonical HTTPS `dekorum.mixup.live`.
+8. Verify only aggregate metrics; do not inspect installation hashes or underlying rows.
+9. Leave writes enabled only after the complete application and ingestion smoke passes.
+10. Immediately redeploy writes disabled if deployment verification or production smoke is ambiguous or fails.
+
+Dashboard presentation remains a later separate scope.
 
 ## Rollback sequence
 
@@ -141,15 +150,16 @@ Before enabling writes, decide and configure appropriate Cloudflare account-leve
 6. Retain the dedicated D1 database for the documented 24-month policy unless separately authorized for deletion.
 7. Never merge this data into another product, Private Preview administration, Supabase, Projects, or A-B Roll during rollback.
 
-## Production smoke checklist for later deployment
+## Gate A/B checkpoint and Gate C smoke
 
-- [ ] Writes begin disabled.
-- [ ] Health and existing authenticated authoring remain unchanged.
-- [ ] Exact canonical-origin preflight succeeds; compatibility, Render, localhost, preview, arbitrary, missing, and credentialed requests fail.
-- [ ] Metrics reject missing and invalid tokens and expose no browser CORS.
-- [ ] A fictional UUID with the exact four-field payload receives an empty 204 while writes are disabled and creates no row.
-- [ ] After enabling writes, one fictional UUID creates one hashed summary row without preserving the raw UUID.
-- [ ] A duplicate inside 60 seconds returns 204 without increment; a report at 60 seconds or later increments once.
+- [x] Infrastructure began and ended with writes disabled and D1 empty.
+- [x] Exact canonical-origin preflight, contained write-disabled 204 behavior, metrics authentication, and browser-CORS exclusion passed.
+- [x] The corrected WAF excluded preflights and rate-limited only matching host/method/path POST traffic.
+- [x] One authorized fictional installation created one hashed summary row without preserving the raw UUID.
+- [x] A duplicate inside 60 seconds returned 204 without increment; a report after at least 65 seconds incremented exactly once.
+- [x] Aggregate metrics returned the exact synthetic counts without any raw row or identifier.
+- [x] The exact synthetic row was deleted, D1 and metrics returned to empty, and writes were restored to exact `"false"`.
+- [ ] Reconfirm health and existing authenticated authoring during Gate C.
 - [ ] The consent toast appears only after eligible authenticated canonical Home with no decision.
 - [ ] **Not now** dismisses the prompt, leaves sharing off, creates no UUID, and does not report.
 - [ ] Settings can enable sharing and trigger one immediate attempt.
@@ -161,4 +171,4 @@ Before enabling writes, decide and configure appropriate Cloudflare account-leve
 - [ ] Scheduled cleanup retains the exact 24-month cutoff and deletes only older inactive rows.
 - [ ] No identity, account, invite, Project, session, creative content, Output activity, IP, user agent, or payload appears in storage or application logs.
 
-Deployment, provider resource creation, production smoke, and dashboard integration remain pending.
+Gate C application deployment and real-user ingestion smoke remain pending and require separate explicit authorization. Dashboard integration remains later separate work.

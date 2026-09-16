@@ -25,7 +25,7 @@ Mitigation:
 - The implementation commit `bb0016c7f244ba2b2ca9bc892ba4b794f23eab1` was merged as `73e5c8c1c95cbfe72ef3d7e5e2a4aec565ded9a2`. Final verification passed 562/562 tests, syntax checks for every changed JavaScript file, and `git diff --check`; dependencies and lockfiles were unchanged, and the protected archive remained clean and untouched.
 - Read-only authenticated production identity smoke passed on September 11, 2026 at `https://gfxstudio.mixup.live`. Existing Shows opened in Designer and Operator without Temporary mode; Account retained **Sign out**; production diagnostics remained absent; Output retained a chromeless, unauthenticated, render-only, Program-only surface under the Dekorum document title; and no write journey was repeated. Editable Program content may contain Dekorum or legacy GFX Studio text without becoming Output product chrome.
 - Served assets demonstrated that the intended Dekorum identity was live, but the service exposed no trustworthy revision endpoint to report the exact deployed commit independently.
-- Phase 2 deferred hostname, provider, and dashboard work; Phase 4 later completed the cutover without a redirect, and the bounded private-preview dashboard identity/access-list stabilization is now complete in production. The anonymous reopen telemetry foundation is local and undeployed; its deployment, dashboard presentation, and every broader telemetry category remain deferred alongside main marketing identity, activation/sign-in tracking, invite-lifecycle expansion, Operator diagnostics, dedicated visual assets, and broader infrastructure cleanup.
+- Phase 2 deferred hostname, provider, and dashboard work; Phase 4 later completed the cutover without a redirect, and the bounded private-preview dashboard identity/access-list stabilization is now complete in production. Anonymous reopen telemetry infrastructure Gates A and B are complete and safely parked with writes disabled and D1 empty; application rollout, real-user ingestion, dashboard presentation, and every broader telemetry category remain deferred alongside main marketing identity, activation/sign-in tracking, invite-lifecycle expansion, Operator diagnostics, dedicated visual assets, and broader infrastructure cleanup.
 
 ### Resolved in Phase 4: Canonical Hostname Cutover Preserves Compatibility
 
@@ -41,7 +41,7 @@ Mitigation:
 - Phase 4 production smoke passed fresh canonical-host authentication, restored Project Save/reopen, Designer-to-Operator-to-Output, dual-host Output, OBS, Wirecast, exact-once sign out, diagnostics exclusion, and the unsubmitted Request Access rendering boundary. Temporary Project writes were restored and the temporary Sequence addition was not durably saved.
 - Treat Wirecast's **Transparent Background** option as a browser-shot setup requirement. OBS transparency worked by default, and both hostnames produced identical application Output.
 - The service exposes no trustworthy revision identifier, so the exact deployed Git revision was not independently verified. Provider configuration and served behavior establish the successful cutover within that limit.
-- At Phase 4 close, dashboard, telemetry, and marketing-link updates were deferred. The bounded private-preview dashboard stabilization has since completed its two-gate production rollout, and the anonymous reopen telemetry foundation now exists locally without deployment. Main marketing links, telemetry deployment and dashboard presentation, broader telemetry, invite-lifecycle expansion, and broader infrastructure cleanup remain deferred.
+- At Phase 4 close, dashboard, telemetry, and marketing-link updates were deferred. The bounded private-preview dashboard stabilization has since completed its two-gate production rollout, and anonymous reopen telemetry infrastructure Gates A and B are now complete. Production remains writes-disabled and empty; Gate C application rollout, real-user ingestion, dashboard presentation, main marketing links, broader telemetry, invite-lifecycle expansion, and broader infrastructure cleanup remain deferred.
 
 ### Risk: Confusing Surface Names With Broadcast State
 
@@ -533,17 +533,18 @@ Mitigation:
 
 ### Risk: Telemetry Captures Creative Or Personal Content Too Early
 
-The local anonymous reopen foundation is intentionally much narrower than conventional analytics, but future expansion or deployment mistakes could still capture private creative work, link anonymous and identified systems, or enable reporting outside the exact consented canonical-authoring boundary.
+The anonymous reopen foundation is intentionally much narrower than conventional analytics. Its isolated infrastructure exists but is parked writes-disabled and empty; future expansion or deployment mistakes could still capture private creative work, link anonymous and identified systems, or enable reporting outside the exact consented canonical-authoring boundary.
 
 Mitigation:
 - Keep telemetry explicit opt-in and off by default. Show the one-time consent toast only on authenticated canonical Home, retain equally usable **Share anonymous usage** and **Not now**, and keep persistent Privacy settings available for later enable/disable.
 - Permit only one attempt per eligible top-level document at exact `https://dekorum.mixup.live`; exclude compatibility, Render, localhost, previews, Output, frames, auth gates, Request Access, signed-out state, diagnostics, and Debug.
 - Transmit exactly installation UUID, app version `0.1.0`, build `1`, and tier `free`; collect no feature, action, route, error, duration, identity, invite, Project, session, creative content, Output, IP, user-agent, referrer, screen, or fingerprint data.
-- Generate the UUID only after opt-in, keep it in the dedicated origin-scoped namespace, delete it on disable, and never put it in URLs, logs, diagnostics, DOM attributes, Projects, sessions, or errors.
+- Generate the UUID only after opt-in, keep it in the dedicated origin-scoped namespace, delete it on disable, and never put it in URLs, logs, diagnostics, DOM attributes, Projects, sessions, or errors. Deleting the browser UUID cannot retroactively delete already aggregated server data.
 - Keep the Worker, D1 database, hash prefix, token, endpoint, and future dashboard record isolated from A-B Roll and Private Preview administration. Private-preview access administration and anonymous product telemetry must never share an identifier.
 - Store only a SHA-256 hash and mutable summary row. Keep the 60-second suppression, 24-month inactive cleanup, write-disable control, exact CORS/schema validation, no-store metrics, and no-payload logging boundaries.
-- Before deployment, review provider-level rate limiting, request/log retention, DNS, Worker/D1 bindings, secrets, migration, cron, staged rollout, and rollback using `DEKORUM_ANONYMOUS_TELEMETRY_DEPLOYMENT.md`.
-- Do not deploy or add dashboard presentation until separately authorized and smoke-tested. Do not broaden this foundation into event analytics without a new privacy decision.
+- Preserve the proven WAF match on exact telemetry hostname, POST method, and `/v1/reopen` path. Cloudflare may use source IP transiently as its edge rate-counter characteristic, but the Worker application, D1, and metrics must not receive, store, or expose an IP identifier. Do not invent a provider-wide log-retention guarantee.
+- Follow the active-deployment inspection rule in `DEKORUM_ANONYMOUS_TELEMETRY_GATE_AB_CHECKPOINT.md`: resolve the current deployment record, require one 100% allocation, and inspect that exact version.
+- Do not enable writes, deploy the application telemetry UI, ingest real-user data, or add dashboard presentation until the relevant separately authorized gate passes. Do not broaden this foundation into event analytics without a new privacy decision.
 
 ### Risk: Thumbnail / Cache Overbuild Before Project Model
 
