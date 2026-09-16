@@ -74,7 +74,7 @@ Compatibility after cutover:
 - [x] The smoke was read-only: it made no Show edit, Save request, Sequence change, sign-out, access-request submission, email send, or durable Project write. Functional write journeys remained accepted from the preceding stabilization and UI-hygiene production passes and were not independently repeated.
 - [x] Served HTML and application assets demonstrated that the intended identity implementation was live. The service exposes no trustworthy revision endpoint, so the exact deployed Git commit was not independently reported.
 - [x] Legacy Projects containing `GFX Studio` in user-authored Show names or graphic text still import and round-trip without rewriting; schemas, format markers, `.gfxproject.json`, hostnames, API paths, storage/cache namespaces, and other technical identifiers remain unchanged.
-- [x] At Phase 2 close, hostname cutover and dashboard work were still pending. Phase 4 completed the cutover; the bounded private-preview dashboard stabilization is now complete in production. Main marketing-link work, activation/sign-in tracking, telemetry, invite-lifecycle expansion, Operator diagnostics, dedicated visual assets, and broader infrastructure cleanup remain deferred.
+- [x] At Phase 2 close, hostname cutover, dashboard work, and telemetry were still pending. Phase 4 completed the cutover; the bounded private-preview dashboard stabilization is now complete in production, and the anonymous reopen telemetry foundation now exists locally without deployment. Main marketing-link work, activation/sign-in tracking, telemetry deployment and dashboard presentation, broader telemetry, invite-lifecycle expansion, Operator diagnostics, dedicated visual assets, and broader infrastructure cleanup remain deferred.
 
 ## Repo / Archive Smoke
 
@@ -124,7 +124,7 @@ Historical checkpoint: `gfxstudio.mixup.live` was canonical during Pass 15. Phas
 - [x] Missing, pending, revoked, expired, malformed, and failed entitlement lookups return the same minimized denial without personal data or upstream details.
 - [x] `invited` and `accepted` entitlement remain authorized, followed by existing owner scoping and safe cross-user `project_not_found` behavior.
 - [x] Health, public auth configuration, Request Access, and the separately token-protected admin endpoint keep their existing authorization boundaries.
-- [x] The bounded private-preview dashboard status/read-only-list stabilization is covered by its dedicated smoke section below; activation/sign-in tracking, telemetry, mutation controls, and broader dashboard enhancements remain deferred.
+- [x] The bounded private-preview dashboard status/read-only-list stabilization is covered by its dedicated smoke section below; activation/sign-in tracking, anonymous telemetry deployment and dashboard presentation, broader telemetry, mutation controls, and broader dashboard enhancements remain deferred.
 
 ## Session Authority And Request Boundary Smoke
 
@@ -523,6 +523,44 @@ This bounded stabilization completed its staged production smoke. Gate A deploye
 - [ ] `/api/beta-invites/check` without bearer token remains `401`.
 - [ ] `/api/projects` remains disabled/protected.
 - [ ] User-facing Request Access behavior remains non-enumerating.
+
+## Anonymous Reopen Telemetry Foundation Smoke
+
+Use fictional UUIDs and injected local transports only. Do not contact `telemetry.dekorum.mixup.live` until the separately authorized staged deployment.
+
+### Completed mounted fixture smoke — September 16, 2026
+
+- [x] Clean initialization reported **Consent decision: none**, **Installation UUID: absent**, **Report attempts: 0**, and **Consent toast visible: yes**.
+- [x] The exact early-preview message and four-field disclosure were visible with **Share anonymous usage**, equally accessible **Not now**, and Privacy settings.
+- [x] **Not now** changed the decision to disabled, kept the UUID absent and attempts at zero, hid the toast, and left Privacy settings available.
+- [x] First enable changed the decision to enabled, created one fictional UUID, made exactly one injected report attempt, validated the transport target, and kept the production endpoint disabled.
+- [x] Disable changed the decision to disabled, deleted the fictional UUID, and left the attempt and generated-UUID counts at one.
+- [x] Re-enable changed the decision to enabled, created a second fictional UUID, retained exactly one document attempt, and kept the transport target validated and production endpoint disabled.
+- [x] The mounted fixture used fictional in-memory state, an injected transport, and a loopback-only endpoint guard. It could not emit production telemetry.
+- [x] Worker/D1 deployment, production ingestion, production consent smoke, and dashboard presentation remain pending.
+
+- [x] Consent defaults off and no installation UUID exists before explicit opt-in.
+- [x] Eligible authenticated canonical Home renders the exact early-preview message, concise four-field disclosure, **Share anonymous usage**, and equally accessible **Not now** actions.
+- [x] Ignoring the non-modal toast does not consent; **Not now** dismisses it without reporting or repeated prompting.
+- [x] Persistent Privacy settings reflect consent and can enable after **Not now**, disable at any time, delete the local UUID, and create a new UUID after re-enable without a new toast.
+- [x] Native buttons, switch semantics, labels, keyboard activation, and focus targets remain accessible.
+- [x] Output, compatibility and Render hosts, localhost/loopback, previews, frames, auth gates, Magic Link confirmation, Request Access, signed-out state, Local Authority Diagnostics, and Development Debug show no telemetry UI and emit no report.
+- [x] Eligible reporting requires exact canonical HTTPS, top-level context, authenticated authoring availability, explicit opt-in, Home/Designer/Operator, and no earlier attempt in the document.
+- [x] The document attempts at most once across route changes, rerenders, focus, visibility, and BFCache restoration; a new controller models reload, duplicate, reopen, and browser-restored new documents.
+- [x] Enabling during an eligible document triggers its immediate one attempt; disabling and re-enabling after an attempt creates no second attempt.
+- [x] The payload contains exactly string `installation_id`, `app_version: "0.1.0"`, `build: "1"`, and `tier: "free"` from the application-owned release source.
+- [x] The browser uses POST JSON, omitted credentials, no-store cache, no-referrer policy, redirect rejection, a three-second abort, no query, no authorization, no retry, no unload resend, and no beacon.
+- [x] Only an empty non-redirected 204 is transport success; every other result is silently contained without changing app UI or claiming confirmed ingestion.
+- [x] The Worker allows only exact canonical-origin POST/preflight, rejects every forbidden/missing origin, validates exact schema/types/release/UUID/content type/body size, and gives generic errors.
+- [x] Write-disable defaults closed and returns the same empty 204 for valid reports without persistence.
+- [x] Enabled writes SHA-256 hash only `dekorum-reopen-v1:<uuid>` and atomically maintain one summary row without raw UUID, event history, identity, access, Project, session, content, device, IP, or user-agent data.
+- [x] Same-install requests before 60 seconds do not increment; at 60 seconds they increment once; deterministic concurrent doubles preserve the atomic rule.
+- [x] Daily cleanup uses a UTC calendar cutoff: immediately under and exactly 24 months inactive are retained, while older rows are deleted idempotently without hash logging or an archive.
+- [x] Metrics require the dedicated bearer secret, provide no browser CORS, return no-store bounded aggregates, define Returning as `reopen_count >= 2`, and expose no raw hashes, rows, UUIDs, or installation timestamps.
+- [x] Unique, Returning, Free, Professional-zero, and last-seen version/build aggregate definitions are covered.
+- [x] The Worker, D1 schema, manifest template, token, hash namespace, and future dashboard record remain isolated from Render, A-B Roll, Private Preview administration, Supabase, Projects, sessions, and existing databases.
+- [x] No production telemetry request, Cloudflare resource, DNS/route, secret, cron registration, provider configuration, production ingestion, or dashboard integration occurred.
+- [x] `DEKORUM_ANONYMOUS_TELEMETRY_DEPLOYMENT.md` records resources, migration, rate-limit/log-retention review, staged deployment, rollback, and production smoke.
 
 ## OBS-Safe Output Smoke
 

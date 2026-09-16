@@ -4,6 +4,14 @@
 
 GFX Studio is now in trusted preview. Telemetry should be lightweight, privacy-conscious, and focused on workflow validation, not surveillance or content capture.
 
+## September 2026 Superseding Decision
+
+The broad event ideas below remain historical planning and are not the current implementation direction. They are superseded by the bounded Dekorum anonymous reopen telemetry foundation in `DEKORUM_ANONYMOUS_TELEMETRY_DEPLOYMENT.md`.
+
+The local foundation is explicit opt-in and off by default. It permits one attempt per eligible top-level authenticated authoring document at exact `https://dekorum.mixup.live`. The payload contains only a random origin-scoped installation UUID, application version `0.1.0`, build `1`, and tier `free`. It collects no action, feature, route, duration, error, identity, account, invite, Project, session, creative content, Output, device, network, or Private Preview status data.
+
+Its Worker and summary-only D1 design are isolated from Private Preview access administration, A-B Roll, Supabase, Projects, and every existing database and token. Deployment, Cloudflare resources, production ingestion, and aggregate dashboard presentation remain pending. Do not implement any candidate event listed later in this historical document without a separately authorized privacy and product decision.
+
 This pass does not implement telemetry instrumentation, analytics SDKs, databases, event pipelines, persistence, auth, accounts, billing, AI, OGraf, social comments, NDI, WebM support, multi-output routing, or Fast Access Key assignment.
 
 ## Telemetry Thesis

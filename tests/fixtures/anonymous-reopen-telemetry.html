@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Cache-Control" content="no-store">
+    <title>Dekorum telemetry local fixture</title>
+    <link rel="stylesheet" href="../../base.css">
+    <link rel="stylesheet" href="../../surfaces.css">
+  </head>
+  <body>
+    <main class="gateway-shell">
+      <section class="gateway-hero">
+        <p class="eyebrow">Local fixture</p>
+        <h1>Anonymous reopen consent</h1>
+        <p>This page uses fictional in-memory state and an injected local transport.</p>
+        <p id="fixtureStatus" role="status">Checking the mounted consent lifecycle…</p>
+        <ul id="fixtureAudit" aria-label="Mounted fixture checks"></ul>
+      </section>
+    </main>
+    <script type="module">
+      import { createAnonymousReopenTelemetry } from '../../anonymous-reopen-telemetry.js?fixture=consent-mounted-v2';
+
+      class FixtureStorage {
+        constructor() { this.values = new Map(); }
+        getItem(key) { return this.values.has(key) ? this.values.get(key) : null; }
+        setItem(key, value) { this.values.set(key, String(value)); }
+        removeItem(key) { this.values.delete(key); }
+      }
+
+      const fictionalIds = [
+        '00000000-0000-4000-8000-000000000001',
+        '00000000-0000-4000-8000-000000000002'
+      ];
+      const fictionalEndpoint = 'http://127.0.0.1:9/fictional-telemetry-disabled';
+      const storage = new FixtureStorage();
+      let generatedIds = 0;
+      let reportAttempts = 0;
+      let transportTargetValidated = false;
+      const status = document.getElementById('fixtureStatus');
+      const audit = document.getElementById('fixtureAudit');
+      const telemetry = createAnonymousReopenTelemetry({
+        storage,
+        cryptoLike: {
+          randomUUID() {
+            const value = fictionalIds[Math.min(generatedIds, fictionalIds.length - 1)];
+            generatedIds += 1;
+            return value;
+          }
+        },
+        endpoint: fictionalEndpoint,
+        fetchImpl: async (url) => {
+          if (url !== fictionalEndpoint) throw new Error('Fixture transport target rejected.');
+          transportTargetValidated = true;
+          reportAttempts += 1;
+          renderAudit();
+          return new Response(null, { status: 204 });
+        }
+      });
+
+      function isToastVisible() {
+        const toast = document.querySelector('[data-telemetry-consent-toast]');
+        if (!toast?.isConnected || toast.hidden) return false;
+        const style = getComputedStyle(toast);
+        const bounds = toast.getBoundingClientRect();
+        return style.display !== 'none'
+          && style.visibility !== 'hidden'
+          && style.opacity !== '0'
+          && bounds.width > 0
+          && bounds.height > 0
+          && bounds.bottom > 0
+          && bounds.top < innerHeight;
+      }
+
+      function renderAudit() {
+        const preference = telemetry.getPreference();
+        const decision = preference.decisionMade ? (preference.enabled ? 'enabled' : 'disabled') : 'none';
+        const rows = [
+          `Consent decision: ${decision}`,
+          `Installation UUID: ${preference.installationId ? 'present' : 'absent'}`,
+          `Report attempts: ${reportAttempts}`,
+          `Consent toast visible: ${isToastVisible() ? 'yes' : 'no'}`,
+          `Fictional UUIDs generated: ${generatedIds}`,
+          `New UUID created after re-enable: ${generatedIds >= 2 ? 'yes' : 'not yet'}`,
+          `Transport target validated: ${transportTargetValidated ? 'yes' : 'not attempted'}`,
+          'Transport: injected local only; production endpoint disabled'
+        ];
+        audit.replaceChildren(...rows.map((text) => {
+          const item = document.createElement('li');
+          item.textContent = text;
+          return item;
+        }));
+        status.textContent = `Mounted fixture checks active. Report attempts: ${reportAttempts}.`;
+      }
+
+      function afterMountedUpdate() {
+        requestAnimationFrame(() => requestAnimationFrame(renderAudit));
+      }
+
+      document.addEventListener('click', afterMountedUpdate, true);
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') afterMountedUpdate();
+      }, true);
+
+      await telemetry.sync({
+        protocol: 'https:',
+        hostname: 'dekorum.mixup.live',
+        topLevel: true,
+        authenticated: true,
+        appAvailable: true,
+        surface: 'gateway'
+      });
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      renderAudit();
+
+      const initialPreference = telemetry.getPreference();
+      if (initialPreference.decisionMade
+        || initialPreference.installationId
+        || reportAttempts !== 0
+        || !isToastVisible()) {
+        status.textContent = 'Mounted fixture initialization failed.';
+        throw new Error('Mounted fixture initialization failed.');
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,20 @@
+# Deployment template only. Replace the invalid placeholder after creating a
+# dedicated D1 database; do not run this template against an account as-is.
+name = "dekorum-reopen-telemetry"
+main = "src/worker.js"
+compatibility_date = "2026-09-15"
+workers_dev = false
+
+[observability]
+enabled = false
+
+[vars]
+TELEMETRY_WRITES_ENABLED = "false"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dekorum-reopen-telemetry"
+database_id = "REPLACE_WITH_DEDICATED_DEKORUM_D1_DATABASE_ID"
+
+[triggers]
+crons = ["17 4 * * *"]
