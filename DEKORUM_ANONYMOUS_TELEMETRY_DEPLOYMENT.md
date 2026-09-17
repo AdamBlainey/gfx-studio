@@ -2,9 +2,9 @@
 
 ## Status
 
-Infrastructure Gates A and B are complete. The isolated Cloudflare Worker, D1 database, custom domain, cron, authenticated aggregate route, corrected WAF boundary, synthetic lifecycle, and exact cleanup have been deployed and proven. Production is parked with `TELEMETRY_WRITES_ENABLED="false"` and D1 empty.
+Gates A, B, and C are complete. The isolated Cloudflare Worker, D1 database, custom domain, cron, authenticated aggregate route, exact WAF boundary, synthetic lifecycle, cleanup, application deployment, and authenticated production consent journey have been proven. The anonymous reopen foundation is live for explicitly opted-in eligible canonical production authoring. Production intentionally runs with `TELEMETRY_WRITES_ENABLED="true"`.
 
-The ingestion endpoint is `https://telemetry.dekorum.mixup.live/v1/reopen`. The protected aggregate endpoint is `https://telemetry.dekorum.mixup.live/v1/metrics`. The Dekorum application telemetry UI has not been merged or deployed, production users cannot opt in through the deployed application, and anonymous ingestion is not live for real users. Enabling ingestion and deploying the application are the separately authorized Gate C. Dashboard presentation remains later separate work. See `DEKORUM_ANONYMOUS_TELEMETRY_GATE_AB_CHECKPOINT.md` for the definitive provider and verification record.
+The ingestion endpoint is `https://telemetry.dekorum.mixup.live/v1/reopen`. The protected aggregate endpoint is `https://telemetry.dekorum.mixup.live/v1/metrics`. The first legitimate anonymous installation summary and returning-installation behavior passed production smoke on September 17, 2026. Dashboard presentation and broader analytics remain later, separate work. See `DEKORUM_ANONYMOUS_TELEMETRY_PRODUCTION_CLOSEOUT.md` for the definitive current evidence and operational record. `DEKORUM_ANONYMOUS_TELEMETRY_GATE_AB_CHECKPOINT.md` preserves the historical writes-disabled infrastructure checkpoint.
 
 ## Consent and Settings
 
@@ -57,7 +57,7 @@ Each eligible consented document permits one attempt. Reloading, reopening, dupl
 
 Mounted fixture smoke passed on September 16, 2026 using fictional in-memory storage and an injected loopback-only transport. Clean initialization showed no consent decision or UUID, zero attempts, a visible toast, the exact message and disclosure, both consent actions, and Privacy settings. **Not now** disabled sharing without generating an ID or report. First enable generated one fictional UUID and one injected attempt. Disable deleted that UUID. Re-enable generated a second fictional UUID while the document attempt count remained one. The transport target stayed validated against the fixture's loopback-only endpoint guard, and production telemetry could not be emitted.
 
-This completed local fixture smoke established the browser-side contract without contacting production. Gates A and B later established the isolated Worker/D1 infrastructure and synthetic provider contract. Production application consent behavior, real-user ingestion, and dashboard presentation remain pending.
+This completed local fixture smoke established the browser-side contract without contacting production. Gates A and B later established the isolated Worker/D1 infrastructure and synthetic provider contract. Gate C subsequently established the production application consent and aggregate behavior; dashboard presentation remains pending.
 
 ## Worker and D1 isolation
 
@@ -69,13 +69,13 @@ Deployed isolated Cloudflare resources:
 - Dedicated D1 database named `dekorum-reopen-telemetry`
 - D1 binding `DB`
 - Secret `DEKORUM_METRICS_TOKEN`
-- Server-side variable `TELEMETRY_WRITES_ENABLED`, currently exact `false`
+- Server-side variable `TELEMETRY_WRITES_ENABLED`, currently exact `true`
 - Custom domain `telemetry.dekorum.mixup.live`
 - Daily cron `17 4 * * *`
 
 `workers.dev` and Worker observability are disabled. No application logging, Tail Worker, Logpush destination, OpenTelemetry export, KV, R2, Queue, Durable Object, Analytics Engine, Hyperdrive, wildcard route, or dashboard integration was introduced. The metrics token is stored in the macOS login Keychain under service `Dekorum Telemetry Metrics Token` and account `metrics`; its value and all provider identifiers remain unrecorded. The committed example Wrangler manifest still contains an invalid database-ID placeholder and is not deployable as-is. No account ID, database ID, route ID, token, or secret is committed.
 
-Only `migrations/0001_installation_summaries.sql` was applied to the dedicated database. Its expected STRICT `installation_summaries` table and cleanup index remain intact. The table holds only SHA-256 installation hash, first seen, last seen, last counted reopen, reopen count, last application version, last build, and tier. No raw UUID is persisted, and no event-history, request-log, IP-address, user-agent, device-fingerprint, account, invite, Project, session, or content table exists. The database is empty at the Gate A/B checkpoint.
+Only `migrations/0001_installation_summaries.sql` was applied to the dedicated database. Its expected STRICT `installation_summaries` table and cleanup index remain intact. The table holds only SHA-256 installation hash, first seen, last seen, last counted reopen, reopen count, last application version, last build, and tier. No raw UUID is persisted, and no event-history, request-log, IP-address, user-agent, device-fingerprint, account, invite, Project, session, or content table exists. The database was empty at the historical Gate A/B checkpoint. Gate C then permitted legitimate opted-in production summaries under the documented retention contract.
 
 ## Ingestion and duplicate suppression
 
@@ -121,24 +121,13 @@ Bounded validation sent 15 preflights, all of which returned 204 without a 429. 
 
 ## Active-deployment inspection rule
 
-Resolve the active version through the current deployment record, require exactly one allocation at 100% traffic, and inspect that exact version. Never infer the active version from first or last position in version-list output. This method proved the initial writes-disabled version, the temporary writes-enabled synthetic-test version, and the final restored writes-disabled version. Each had one 100% allocation and the expected D1 binding; the inspected write value was respectively exact `"false"`, exact `"true"`, and exact `"false"`.
+Resolve the active version through the current deployment record, require exactly one allocation at 100% traffic, and inspect that exact version. Never infer the active version from first or last position in version-list output. This method proved the initial writes-disabled version, the temporary writes-enabled synthetic-test version, and the restored writes-disabled Gate A/B version. Each had one 100% allocation and the expected D1 binding; the inspected write value was respectively exact `"false"`, exact `"true"`, and exact `"false"`. Gate C used the same method to prove the final production deployment has one 100% allocation, exact `"true"`, and the expected D1 binding.
 
-## Gate C: application and real-ingestion rollout
+## Completed Gate C: application and real-ingestion rollout
 
-Gates A and B are complete. Gate C remains separately authorized work:
+Gate C completed on September 17, 2026. The reviewed application feature was merged at `86fc0cc2281f587a6a3e89d8472d56e665532054` and deployed automatically by Render. The current Worker deployment was resolved through its deployment record and proved exact `"true"`, one allocation, 100% traffic, and the expected D1 binding. The authenticated production consent smoke ran only on exact canonical HTTPS `dekorum.mixup.live` and used aggregate metrics without inspecting installation hashes or underlying rows.
 
-1. Reconfirm the clean Git and provider baseline.
-2. Enable writes using a reviewed configuration that changes only `TELEMETRY_WRITES_ENABLED`.
-3. Resolve the current deployment record.
-4. Prove exact `"true"`, one allocation, 100% traffic, and the expected D1 binding.
-5. Confirm D1 is empty before application rollout.
-6. Merge and deploy the reviewed Dekorum application feature.
-7. Perform an authenticated production consent smoke only on exact canonical HTTPS `dekorum.mixup.live`.
-8. Verify only aggregate metrics; do not inspect installation hashes or underlying rows.
-9. Leave writes enabled only after the complete application and ingestion smoke passes.
-10. Immediately redeploy writes disabled if deployment verification or production smoke is ambiguous or fails.
-
-Dashboard presentation remains a later separate scope.
+**Not now** created no aggregate. Explicit opt-in created the first legitimate anonymous summary. Same-document Home, Designer, Operator, and Home navigation did not increment it. A new document after more than 65 seconds changed returning installations from zero to one while unique installations remained one. The smoke-time values were one unique, one returning, one free, zero professional, and one `0.1.0` / build `1` group; live totals may change. The consenting production browser was left with sharing enabled. Dashboard presentation remains a later separate scope.
 
 ## Rollback sequence
 
@@ -152,23 +141,21 @@ Dashboard presentation remains a later separate scope.
 
 ## Gate A/B checkpoint and Gate C smoke
 
-- [x] Infrastructure began and ended with writes disabled and D1 empty.
+The Gate A/B items below describe the historical writes-disabled checkpoint; Gate C records the later production state.
+
+- [x] Infrastructure began and ended Gate A/B with writes disabled and D1 empty.
 - [x] Exact canonical-origin preflight, contained write-disabled 204 behavior, metrics authentication, and browser-CORS exclusion passed.
 - [x] The corrected WAF excluded preflights and rate-limited only matching host/method/path POST traffic.
-- [x] One authorized fictional installation created one hashed summary row without preserving the raw UUID.
-- [x] A duplicate inside 60 seconds returned 204 without increment; a report after at least 65 seconds incremented exactly once.
-- [x] Aggregate metrics returned the exact synthetic counts without any raw row or identifier.
-- [x] The exact synthetic row was deleted, D1 and metrics returned to empty, and writes were restored to exact `"false"`.
-- [ ] Reconfirm health and existing authenticated authoring during Gate C.
-- [ ] The consent toast appears only after eligible authenticated canonical Home with no decision.
-- [ ] **Not now** dismisses the prompt, leaves sharing off, creates no UUID, and does not report.
-- [ ] Settings can enable sharing and trigger one immediate attempt.
-- [ ] Home, Designer, and Operator navigation in one document creates no second attempt; reload creates one new attempt.
-- [ ] Disabling removes the local UUID and stops future reports; re-enabling creates a new UUID.
-- [ ] Output, compatibility, Render, localhost, previews, auth gates, Request Access, frames, signed-out state, diagnostics, and Debug show no telemetry UI and emit no request.
-- [ ] No request failure changes application UI or workflow behavior.
-- [ ] Aggregates use the documented definitions and expose no raw row or identifier.
-- [ ] Scheduled cleanup retains the exact 24-month cutoff and deletes only older inactive rows.
-- [ ] No identity, account, invite, Project, session, creative content, Output activity, IP, user agent, or payload appears in storage or application logs.
+- [x] One authorized fictional installation proved the lifecycle, duplicate suppression, aggregates, and exact cleanup without preserving the raw UUID.
+- [x] Gate C reconfirmed health and authenticated canonical authoring, enabled writes, and proved one 100% active allocation with exact `"true"` and the expected D1 binding.
+- [x] The consent toast appeared only after eligible authenticated canonical Home with no decision; its actions and disclosure matched the reviewed contract.
+- [x] **Not now** left sharing off and created no UUID or aggregate.
+- [x] Privacy settings enabled sharing and triggered one immediate attempt.
+- [x] Home, Designer, Operator, and Home navigation in one document created no second count; a new document after more than 65 seconds established returning-installation behavior.
+- [x] Canonical Output and compatibility-host authentication showed no telemetry UI or traffic; Output remained chromeless and Program-only.
+- [x] Aggregate verification exposed no raw row or identifier. The request contract was established from audited served client and Worker code plus aggregate transitions.
+- [x] A separate post-opt-in canonical signed-out check was skipped to preserve the authenticated production session. That exclusion had passed in an earlier isolated context and remains covered by automated tests.
+- [x] Writes remain intentionally enabled. Consent remains optional, off by default, and reversible on the client.
+- [x] No identity, account, invite, Project, session, creative content, Output activity, application-stored IP, user agent, referrer, or device fingerprint enters telemetry storage or metrics.
 
-Gate C application deployment and real-user ingestion smoke remain pending and require separate explicit authorization. Dashboard integration remains later separate work.
+See `DEKORUM_ANONYMOUS_TELEMETRY_PRODUCTION_CLOSEOUT.md` for the complete evidence, smoke-time aggregate transitions, operational state, and limitations. Dashboard integration remains later separate work.

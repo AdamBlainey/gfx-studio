@@ -74,7 +74,7 @@ Compatibility after cutover:
 - [x] The smoke was read-only: it made no Show edit, Save request, Sequence change, sign-out, access-request submission, email send, or durable Project write. Functional write journeys remained accepted from the preceding stabilization and UI-hygiene production passes and were not independently repeated.
 - [x] Served HTML and application assets demonstrated that the intended identity implementation was live. The service exposes no trustworthy revision endpoint, so the exact deployed Git commit was not independently reported.
 - [x] Legacy Projects containing `GFX Studio` in user-authored Show names or graphic text still import and round-trip without rewriting; schemas, format markers, `.gfxproject.json`, hostnames, API paths, storage/cache namespaces, and other technical identifiers remain unchanged.
-- [x] At Phase 2 close, hostname cutover, dashboard work, and telemetry were still pending. Phase 4 completed the cutover; the bounded private-preview dashboard stabilization is complete in production; and anonymous reopen telemetry infrastructure Gates A and B are complete, writes-disabled, and empty. Main marketing-link work, activation/sign-in tracking, Gate C application rollout and real-user ingestion, telemetry dashboard presentation, broader telemetry, invite-lifecycle expansion, Operator diagnostics, dedicated visual assets, and broader infrastructure cleanup remain deferred.
+- [x] At Phase 2 close, hostname cutover, dashboard work, and telemetry were still pending. Phase 4 completed the cutover; the bounded private-preview dashboard stabilization is complete in production; and anonymous reopen telemetry Gates A, B, and C are complete with the opt-in foundation live and writes enabled. Main marketing-link work, activation/sign-in tracking, telemetry dashboard presentation, broader analytics, invite-lifecycle expansion, Operator diagnostics, dedicated visual assets, and broader infrastructure cleanup remain deferred.
 
 ## Repo / Archive Smoke
 
@@ -124,7 +124,7 @@ Historical checkpoint: `gfxstudio.mixup.live` was canonical during Pass 15. Phas
 - [x] Missing, pending, revoked, expired, malformed, and failed entitlement lookups return the same minimized denial without personal data or upstream details.
 - [x] `invited` and `accepted` entitlement remain authorized, followed by existing owner scoping and safe cross-user `project_not_found` behavior.
 - [x] Health, public auth configuration, Request Access, and the separately token-protected admin endpoint keep their existing authorization boundaries.
-- [x] The bounded private-preview dashboard status/read-only-list stabilization is covered by its dedicated smoke section below; activation/sign-in tracking, anonymous telemetry Gate C and dashboard presentation, broader telemetry, mutation controls, and broader dashboard enhancements remain deferred.
+- [x] The bounded private-preview dashboard status/read-only-list stabilization is covered by its dedicated smoke section below; activation/sign-in tracking, anonymous telemetry dashboard presentation, broader analytics, mutation controls, and broader dashboard enhancements remain deferred.
 
 ## Session Authority And Request Boundary Smoke
 
@@ -550,7 +550,23 @@ For current and future application smoke, use fictional identities or aggregate-
 - [x] Missing and invalid metrics credentials returned 401. The Keychain-held credential returned no-store, no-CORS aggregate metrics with one unique, one returning, one free, zero professional, and one `0.1.0` / build `1` group.
 - [x] Exactly one synthetic row was deleted. D1 and metrics returned to empty, the table and index remained intact, and the final write-control value was exact `"false"` at one 100% allocation.
 - [x] A final valid request returned 204 and stored nothing. No real-user telemetry, application deployment, dashboard work, WAF identity inspection, or IP-metadata inspection occurred.
-- [x] Gates A and B are complete. Gate C application rollout and real-user ingestion require separate explicit authorization; dashboard presentation remains later separate work.
+- [x] Gates A and B completed at this historical checkpoint. Gate C later completed; dashboard presentation remains later separate work.
+
+### Completed production Gate C — September 17, 2026
+
+- [x] Feature `dae4a4c0ee9f3580d70fb478c68ae47864dc7376` merged as `86fc0cc2281f587a6a3e89d8472d56e665532054`; the normal `main` push and automatic Render deployment completed.
+- [x] Application 596/596 and Worker 14/14 passed before and after merge; seven relevant JavaScript syntax checks, SQL/TOML safety checks, credential scan, and diff checks passed.
+- [x] Canonical health returned 200 with `{"ok":true}`, auth configuration retained `https://dekorum.mixup.live`, compatibility health remained available, and served assets exposed release `0.1.0` / build `1` / free.
+- [x] The active Worker deployment had one 100% allocation, exact `TELEMETRY_WRITES_ENABLED="true"`, expected D1 binding, configured metrics secret, disabled observability, disabled `workers.dev`, and the scheduled cron.
+- [x] Before consent and after **Not now**, aggregates remained 0 unique / 0 returning / 0 free / 0 professional.
+- [x] Explicit opt-in changed aggregates to 1 / 0 / 1 / 0. Same-document Home → Designer → Operator → Home navigation did not change them.
+- [x] A new document after more than 65 seconds changed aggregates to 1 / 1 / 1 / 0; excluded-surface checks caused no further change. The single observed version group was `0.1.0` / build `1`.
+- [x] Canonical Output showed no telemetry UI or traffic, and compatibility-host authentication showed no telemetry controls or traffic. Output remained chromeless and Program-only.
+- [x] No raw HAR, payload, UUID, hash, raw D1 row, or per-installation timestamp was inspected. Audited served client/Worker code and aggregate transitions established the request contract.
+- [x] A separate post-opt-in canonical signed-out check was intentionally skipped to preserve the authenticated production session; the exclusion had passed in an isolated context and remains automated-test covered.
+- [x] The consenting production browser was left with sharing enabled. These aggregate values are smoke-time evidence rather than fixed live totals.
+- [x] The exact deployed Git hash remained independently unverifiable because production exposes no trustworthy revision identifier; served markers and behavior proved the telemetry build was active.
+- [x] Private Preview administration remained separate, no identity linkage was created, and dashboard presentation remained deferred.
 
 - [x] Consent defaults off and no installation UUID exists before explicit opt-in.
 - [x] Eligible authenticated canonical Home renders the exact early-preview message, concise four-field disclosure, **Share anonymous usage**, and equally accessible **Not now** actions.
@@ -572,8 +588,8 @@ For current and future application smoke, use fictional identities or aggregate-
 - [x] Metrics require the dedicated bearer secret, provide no browser CORS, return no-store bounded aggregates, define Returning as `reopen_count >= 2`, and expose no raw hashes, rows, UUIDs, or installation timestamps.
 - [x] Unique, Returning, Free, Professional-zero, and last-seen version/build aggregate definitions are covered.
 - [x] The Worker, D1 schema, manifest template, token, hash namespace, and future dashboard record remain isolated from Render, A-B Roll, Private Preview administration, Supabase, Projects, sessions, and existing databases.
-- [x] No real-user telemetry, production application telemetry UI, dashboard integration, or Private Preview linkage exists.
-- [x] `DEKORUM_ANONYMOUS_TELEMETRY_GATE_AB_CHECKPOINT.md` records the provider evidence and final safe state; `DEKORUM_ANONYMOUS_TELEMETRY_DEPLOYMENT.md` records the contract, rollback, and Gate C sequence.
+- [x] At the Gate A/B checkpoint, no real-user telemetry, production application telemetry UI, dashboard integration, or Private Preview linkage existed.
+- [x] `DEKORUM_ANONYMOUS_TELEMETRY_GATE_AB_CHECKPOINT.md` preserves that historical provider state; `DEKORUM_ANONYMOUS_TELEMETRY_DEPLOYMENT.md` records the current contract and rollback sequence.
 
 ## OBS-Safe Output Smoke
 
