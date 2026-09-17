@@ -1,0 +1,13 @@
+{
+  "name": "dekorum-reopen-telemetry",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/worker.test.js",
+    "wrangler:version": "wrangler --version"
+  },
+  "devDependencies": {
+    "wrangler": "4.133.0"
+  }
+}

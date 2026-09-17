@@ -1,4 +1,5 @@
 import { createGraphicsActions } from './graphics-actions.js';
+import { createAnonymousReopenTelemetry } from './anonymous-reopen-telemetry.js';
 import {
   getAuthorityDiagnostics,
   initializeAuthorityDiagnostics,
@@ -38,6 +39,7 @@ import { createViewController, renderAuthenticatedAccountMenu } from './view-con
 
 const root = document.getElementById('appRoot');
 const authorityDiagnostics = initializeAuthorityDiagnostics();
+const anonymousReopenTelemetry = createAnonymousReopenTelemetry();
 let route = null;
 let store = null;
 let actions = null;
@@ -118,6 +120,7 @@ async function startPublicPreviewApp(options = {}) {
 
   viewController.render(store.getState());
   renderAuthenticatedAppControls();
+  syncAnonymousReopenTelemetry();
   authorityDiagnostics.record('authoring_interactive', {
     authorityMode,
     authenticated: Boolean(authenticatedAppContext?.user),
@@ -155,6 +158,7 @@ function renderSessionStartupUnavailable() {
 }
 
 function stopPublicPreviewApp() {
+  anonymousReopenTelemetry.hide();
   if (appSurfaceStarted) {
     viewController?.destroy?.();
     root.removeEventListener('click', handleInternalNavigation);
@@ -611,7 +615,16 @@ async function renderRoute(nextRoute) {
   viewController = createRouteController(route);
   viewController.render(store.getState());
   renderAuthenticatedAppControls();
+  syncAnonymousReopenTelemetry();
   return true;
+}
+
+function syncAnonymousReopenTelemetry() {
+  void anonymousReopenTelemetry.sync({
+    authenticated: Boolean(authenticatedAppContext?.user && authenticatedAppContext?.projectApi),
+    appAvailable: appSurfaceStarted,
+    surface: route?.view
+  });
 }
 
 function enforceAuthenticatedAuthoringRoute(nextRoute, options = {}) {

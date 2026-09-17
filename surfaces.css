@@ -837,6 +837,140 @@ body.view-auth {
   line-height: 1.1;
 }
 
+.telemetry-ui-host {
+  position: relative;
+  z-index: 80;
+}
+
+.telemetry-settings {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 82;
+}
+
+.telemetry-settings-trigger {
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
+}
+
+.telemetry-settings-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: min(360px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.36);
+}
+
+.telemetry-settings-panel[hidden] {
+  display: none;
+}
+
+.telemetry-settings-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.telemetry-settings-close {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--muted);
+  background: transparent;
+  font: inherit;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.telemetry-settings-close:hover,
+.telemetry-settings-close:focus-visible {
+  color: var(--text);
+  background: var(--panel-2);
+}
+
+.telemetry-settings-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 14px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--panel-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.telemetry-settings-switch[aria-checked="true"] {
+  border-color: var(--accent);
+}
+
+.telemetry-settings-state {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.telemetry-consent-toast {
+  position: fixed;
+  left: 18px;
+  bottom: 18px;
+  z-index: 81;
+  width: min(440px, calc(100vw - 36px));
+  padding: 17px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.36);
+}
+
+.telemetry-consent-message {
+  margin: 0;
+  color: var(--text);
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.telemetry-disclosure,
+.telemetry-settings-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.telemetry-consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+@media (max-width: 720px) {
+  .telemetry-settings {
+    right: 12px;
+    bottom: 12px;
+  }
+
+  .telemetry-consent-toast {
+    left: 12px;
+    right: 12px;
+    bottom: 64px;
+    width: auto;
+  }
+}
+
 .surface-label {
   color: var(--muted);
   font-weight: 600;

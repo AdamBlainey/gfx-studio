@@ -1484,9 +1484,9 @@ test('README documents current manual show portability boundaries', () => {
   assert.match(readme, /macOS Command and Windows\/Linux Control/);
   assert.match(readme, /Operator `1-9` shortcuts are row-index shortcuts/);
   assert.match(readme, /PASS_11O_CROSS_PLATFORM_SHORTCUT_AUDIT\.md/);
-  assert.match(readme, /Telemetry is planned, not implemented/);
-  assert.match(readme, /structured tester feedback, and GitHub issue capture/);
-  assert.match(readme, /workflow counts and errors, not creative content/);
+  assert.match(readme, /broad telemetry ideas.*historical and superseded by the much narrower local anonymous reopen foundation/i);
+  assert.match(readme, /explicit opt-in and off by default/);
+  assert.match(readme, /feature\/action, route, error, duration, account, invite, Project, session, content, device, and Output telemetry remain out of scope/);
   assert.match(readme, /PASS_11P_LIGHTWEIGHT_TELEMETRY_PLAN\.md/);
   assert.match(readme, /Will\/H2R feedback has been captured as roadmap evidence/);
   assert.match(readme, /auth\/access posture comes before a wider beta cohort and advanced roadmap modules/);
@@ -1928,10 +1928,10 @@ test('Known risks document future Design Show and Live Show split', () => {
   assert.match(risks, /Never expose service-role\/secret keys client-side/);
   assert.match(risks, /Use staging\/test data first/);
   assert.match(risks, /Telemetry Captures Creative Or Personal Content Too Early/);
-  assert.match(risks, /accidentally capture private creative work or personal data/);
-  assert.match(risks, /Track counts, workflow actions, routes, and error categories, not content/);
-  assert.match(risks, /Do not capture graphic text, project JSON, uploaded assets, data URLs, lower-third names, show names, chat contents, raw inputs, or keystrokes/);
-  assert.match(risks, /Tell trusted testers if telemetry is added/);
+  assert.match(risks, /future expansion or deployment mistakes could still capture private creative work/);
+  assert.match(risks, /Transmit exactly installation UUID, app version `0\.1\.0`, build `1`, and tier `free`/);
+  assert.match(risks, /collect no feature, action, route, error, duration, identity, invite, Project, session, creative content, Output, IP, user-agent, referrer, screen, or fingerprint data/);
+  assert.match(risks, /exclude compatibility, Render, localhost, previews, Output, frames, auth gates, Request Access, signed-out state, diagnostics, and Debug/);
 });
 
 test('future multi-select and FAK plans document larger deferred UX work', () => {
