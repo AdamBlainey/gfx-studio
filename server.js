@@ -33,6 +33,8 @@ const HOST = '0.0.0.0';
 const PORT = Number(process.env.PORT || 8000);
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SERVER_STARTED_AT = new Date().toISOString();
+const ROBOTS_DIRECTIVES = 'noindex, nofollow';
+const ROBOTS_META = `<meta name="robots" content="${ROBOTS_DIRECTIVES}">`;
 
 const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
@@ -46,8 +48,14 @@ const sessions = new Map();
 const subscribers = new Map();
 
 const server = http.createServer(async (request, response) => {
+  response.setHeader('X-Robots-Tag', ROBOTS_DIRECTIVES);
   try {
     const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
+
+    if (url.pathname === '/robots.txt' && (request.method === 'GET' || request.method === 'HEAD')) {
+      response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return response.end('User-agent: *\nAllow: /\n');
+    }
 
     if (url.pathname === '/api/health') {
       return sendJson(response, 200, { ok: true });
@@ -378,8 +386,15 @@ async function serveStatic(request, response, url) {
   }
 
   try {
-    const file = await readFile(safePath);
     const ext = path.extname(safePath);
+    let file = await readFile(safePath);
+    if (ext === '.html') {
+      const html = file.toString('utf8');
+      // Apply the same policy to standalone HTML files served outside the SPA shell.
+      if (!html.includes(ROBOTS_META)) {
+        file = html.replace(/<head\b[^>]*>/i, (head) => `${head}\n    ${ROBOTS_META}`);
+      }
+    }
     response.writeHead(200, {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
       'Cache-Control': ext === '.html' ? 'no-cache' : 'no-store'
